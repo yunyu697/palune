@@ -462,24 +462,34 @@ StrCmp $R0 '' palune_ck_ok
   FileWrite $R1 'Palune installation check failed. Missing: $R0'
   FileClose $R1
   SetErrorLevel 3
+  ; 静默安装（/S）下弹框会永久阻塞，无人值守部署直接挂死；只写日志和退出码。
+  IfSilent +2
   MessageBox MB_ICONSTOP|MB_OK 'Palune 安装不完整：缺少运行所需组件（$R0）。常见原因是安全软件拦截了安装过程，请把安装目录加入信任列表后重新安装。'
 palune_ck_ok:
 ; 落盘齐全不代表能跑：再用 --version 真启动一次加载器（不建窗口），
 ; 早期 DLL 依赖缺失/损坏会在这里以非 0 退出码暴露，而不是留给用户双击时弹框。
-ExecWait '"$INSTDIR\\bin\\Palune.exe" --version' $R1
+; 注意：CPack 会把命令里的英文双引号转成分号，所以这里不用引号，
+; 而是把 $OUTDIR 切到 bin 用相对路径启动（$INSTDIR 含空格也不受影响）。
+SetOutPath '$INSTDIR\\bin'
+ExecWait 'Palune.exe --version' $R1
 StrCmp $R1 '0' palune_run_ok
   FileOpen $R2 '$INSTDIR\\install-check.log' w
   FileWrite $R2 'Palune.exe --version failed with exit code $R1'
   FileClose $R2
   SetErrorLevel 4
+  IfSilent +2
   MessageBox MB_ICONSTOP|MB_OK 'Palune 已复制到安装目录，但程序无法启动（exit $R1）。请把安装目录加入安全软件信任列表后重新安装；仍然失败时请把 install-check.log 发给支持人员。'
 palune_run_ok:
 ; 注册「双击媒体文件用 Palune 打开」所需的最小 HKCU 关联（仅当扩展名尚无默认处理程序时接管）。
-ExecWait '"$INSTDIR\\bin\\Palune.exe" --register-associations' $R1
+ExecWait 'Palune.exe --register-associations' $R1
 ]=])
     # 卸载时清掉本安装写下的文件关联（只清理仍指向 Palune.Media 的项）。
     set(CPACK_NSIS_EXTRA_UNINSTALL_COMMANDS [=[
-ExecWait '"$INSTDIR\\bin\\Palune.exe" --unregister-associations'
+SetOutPath '$INSTDIR\\bin'
+ExecWait 'Palune.exe --unregister-associations'
+; SetOutPath 会改安装器进程的当前目录；停在 bin 会让后面删除 bin 目录时
+; 因「目录是某进程的当前目录」而失败。执行完立刻挪到 TEMP。
+SetOutPath '$TEMP'
 ]=])
     # MSI 的 ProductVersion 必须是纯数字版本，alpha 后缀交给文件名表达。
     set(CPACK_WIX_PRODUCT_GUID "5B0D3C11-7E10-4E1C-9A46-2C6C2C0A0F01")

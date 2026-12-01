@@ -164,7 +164,12 @@ jobs:
         run: cmake --build build --config Release --parallel 4
 
       - name: 单元测试
-        run: ctest --test-dir build -C Release --output-on-failure -R "version|manifest"
+        run: |
+          set -euo pipefail
+          # 测试二进制在 build/，UpdateCrypto 只按「可执行文件同目录 / 系统库名」找 libsodium；
+          # brew 的 dylib 不在 dyld 默认搜索路径，先放到同目录再跑用例。
+          cp third_party/libsodium/libsodium.dylib build/
+          ctest --test-dir build -C Release --output-on-failure -R "version|manifest"
 
       - name: 打包（dmg）
         run: bash tools/release/package_macos.sh

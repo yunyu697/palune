@@ -35,7 +35,15 @@ Item {
     Component.onCompleted: win.setWindowFrameColor(tokens.layerSolid)
     onThemeIdChanged: win.setWindowFrameColor(tokens.layerSolid)
 
+    // 面板首次打开计时：openPanel → Loader.onLoaded，回写 C++ 供 --panel-timing 取证。
+    property string panelTimingName: ""
+    property double panelTimingStart: 0
+
     function openPanel(name) {
+        if (name !== "" && root.panelTimingName === "") {
+            root.panelTimingName = name
+            root.panelTimingStart = Date.now()
+        }
         root.overlayPanel = name
         uiState.overlayOpen = name !== ""
     }
@@ -102,9 +110,16 @@ Item {
         }
         MenuItem { text: qsTr("播放 / 暂停"); onTriggered: win.action("playPause") }
         MenuItem { text: qsTr("全屏 / 还原"); onTriggered: win.action("toggleFullscreen") }
+        MenuItem {
+            text: qsTr("窗口置顶")
+            checkable: true
+            checked: win.alwaysOnTop
+            onTriggered: win.action("toggleAlwaysOnTop")
+        }
         MenuItem { text: qsTr("打开文件…"); onTriggered: win.action("openFile") }
         MenuItem { text: qsTr("打开网络地址…"); onTriggered: win.action("openUrl") }
         MenuItem { text: qsTr("添加到队列…"); onTriggered: win.action("addToQueue") }
+        MenuItem { text: qsTr("播放队列…"); onTriggered: win.action("openQueue") }
         MenuItem { text: qsTr("截图"); onTriggered: win.action("screenshot") }
         MenuItem { text: qsTr("媒体库"); onTriggered: win.action("openLibrary") }
         MenuItem { text: qsTr("设置"); onTriggered: win.action("openSettings") }
@@ -321,21 +336,70 @@ Item {
         }
     }
 
-    SettingsPanel {
-        objectName: "settingsPanel"
+    // 面板延迟加载：设置/媒体库/队列都只在首次打开时实例化。
+    // 三者合计 2000+ 行 QML，启动时全量编译会占掉冷启动最大的那一段；
+    // Loader 首次激活后保持 Ready，不重复实例化。
+    Loader {
+        id: settingsLoader
         anchors.fill: parent
         visible: root.overlayPanel === "settings"
-        onCloseRequested: root.closePanel()
+        active: root.overlayPanel === "settings" || status === Loader.Ready
+        asynchronous: false
+        source: "SettingsPanel.qml"
+        onLoaded: {
+            if (root.panelTimingName === "settings") {
+                win.panelOpenMeasured("settings", Date.now() - root.panelTimingStart)
+                root.panelTimingName = ""
+            }
+        }
+    }
+    // Loader.item 是 QObject，不能直接引用未注册类型的信号；用 Connections 按信号名连接。
+    Connections {
+        target: settingsLoader.item
+        function onCloseRequested() { root.closePanel() }
     }
 
-    LibraryPanel {
+    Loader {
+        id: libraryLoader
         anchors.fill: parent
         visible: root.overlayPanel === "library"
-        onCloseRequested: root.closePanel()
-        onFileSelected: function (path) {
+        active: root.overlayPanel === "library" || status === Loader.Ready
+        asynchronous: false
+        source: "LibraryPanel.qml"
+        onLoaded: {
+            if (root.panelTimingName === "library") {
+                win.panelOpenMeasured("library", Date.now() - root.panelTimingStart)
+                root.panelTimingName = ""
+            }
+        }
+    }
+    Connections {
+        target: libraryLoader.item
+        function onCloseRequested() { root.closePanel() }
+        function onFileSelected(path) {
             root.closePanel()
             win.openPath(path)
         }
+    }
+
+    // 播放队列：A/B/C 三个布局共用同一个覆盖面板。
+    Loader {
+        id: queueLoader
+        anchors.fill: parent
+        visible: root.overlayPanel === "queue"
+        active: root.overlayPanel === "queue" || status === Loader.Ready
+        asynchronous: false
+        source: "QueuePanel.qml"
+        onLoaded: {
+            if (root.panelTimingName === "queue") {
+                win.panelOpenMeasured("queue", Date.now() - root.panelTimingStart)
+                root.panelTimingName = ""
+            }
+        }
+    }
+    Connections {
+        target: queueLoader.item
+        function onCloseRequested() { root.closePanel() }
     }
 
     // 快捷键统一走 C++ ActionRegistry（40 个 P0 动作、平台键位、冲突检测）。
@@ -359,6 +423,8 @@ Item {
                 root.openPanel("settings")
             } else if (name === "openLibrary") {
                 root.openPanel("library")
+            } else if (name === "openQueue") {
+                root.openPanel("queue")
             } else if (name === "notice") {
                 root.showToast(String(value))
             } else if (name === "openUrlDialog") {
@@ -369,6 +435,42 @@ Item {
             if (win.fullscreen)
                 uiState.chromeVisible = false
         }
+    }
+
+    // 首帧前的不透明底色覆盖层：视频首帧就绪前，透明叠加层不会透出下层窗口（瞬态闪烁）。
+    // 有文件时等 C++ 的 firstFrameReady（fileLoaded 后短延迟，或 1.5s 超时）再淡出；
+    // 无文件时 350ms 后直接淡出露出界面。截图基线（backdrop 非空）不启用，避免影响取图。
+    Rectangle {
+        id: startupCover
+        anchors.fill: parent
+        color: tokens.layerSolid
+        z: 1000000
+        visible: root.backdrop.toString() === ""
+        function fadeOut() {
+            if (!visible || opacity <= 0)
+                return
+            fadeAnim.start()
+        }
+        NumberAnimation {
+            id: fadeAnim
+            target: startupCover
+            property: "opacity"
+            from: 1; to: 0; duration: 180
+            onFinished: startupCover.visible = false
+        }
+    }
+    Timer {
+        interval: 350
+        repeat: false
+        running: root.backdrop.toString() === ""
+        onTriggered: {
+            if (!root.hasFile)
+                startupCover.fadeOut()
+        }
+    }
+    Connections {
+        target: typeof win !== "undefined" ? win : null
+        function onFirstFrameReady() { startupCover.fadeOut() }
     }
 
     // 打开网络地址：Ctrl+U 或右键菜单进入，确认后交给 C++ 判定协议并入队播放。

@@ -3,7 +3,9 @@
 #include <QColor>
 #include <QObject>
 #include <QRect>
+#include <QStringList>
 #include <QVariantList>
+#include <QVariantMap>
 #include <QUrl>
 
 class QTimer;
@@ -39,6 +41,7 @@ class WindowController : public QObject
     Q_OBJECT
     Q_PROPERTY(bool fullscreen READ isFullscreen NOTIFY fullscreenChanged)
     Q_PROPERTY(bool maximized READ isMaximized NOTIFY maximizedChanged)
+    Q_PROPERTY(bool alwaysOnTop READ isAlwaysOnTop NOTIFY alwaysOnTopChanged)
     Q_PROPERTY(int windowRadius READ windowRadius NOTIFY windowRadiusChanged)
     Q_PROPERTY(QString windowTitle READ windowTitle NOTIFY windowTitleChanged)
     Q_PROPERTY(bool ready READ ready CONSTANT)
@@ -65,6 +68,7 @@ public:
 
     bool isFullscreen() const { return m_fullscreen; }
     bool isMaximized() const { return m_maximized; }
+    bool isAlwaysOnTop() const { return m_alwaysOnTop; }
     // 当前主题的窗口圆角（逻辑像素），QML 壳层与原生窗口 Region 共用同一值。
     int windowRadius() const { return m_cornerRadius; }
     QString windowTitle() const { return m_windowTitle; }
@@ -88,6 +92,17 @@ public:
     // QML 不填默认参数，按参数个数区分两个重载。
     Q_INVOKABLE void action(const QString &name);
     Q_INVOKABLE void action(const QString &name, const QVariant &value);
+    // 面板首次打开的耗时（点击 → Loader.onLoaded），由 QML 回写；供 --panel-timing 取证。
+    Q_INVOKABLE void panelOpenMeasured(const QString &panel, int elapsedMs);
+    QVariantMap panelOpenTimings() const { return m_panelOpenMs; }
+    // 「设为默认播放器」：写 ProgID/RegisteredApplications 后打开系统默认应用设置，
+    // 不伪造 UserChoice，最终由用户确认。
+    Q_INVOKABLE void useAsDefaultPlayer();
+    // 关联格式勾选：返回 {suffix, category, selected, handler} 列表；空 category 表示全部。
+    Q_INVOKABLE QVariantList associationFormatRows(const QString &category = QString());
+    // 只对传入的格式写「打开方式」关联；取消勾选的会撤销已写键。
+    Q_INVOKABLE void setAssociationFormats(const QStringList &formats);
+    Q_INVOKABLE QString defaultHandlerFor(const QString &suffix) const;
     Q_INVOKABLE void openFolderDialog();
     Q_INVOKABLE void openRecentFile(const QString &path);
     // 拖放统一入口：区分媒体 / 字幕 / 网络地址，多文件全部入队。
@@ -105,6 +120,8 @@ public:
     Q_INVOKABLE void startSystemResize(int edges);
     Q_INVOKABLE void toggleMaximize();
     Q_INVOKABLE void minimizeWindow();
+    // 「始终置顶」：只抬覆盖窗，视频窗仍锁在覆盖窗下方，否则透明区会漏出桌面。
+    Q_INVOKABLE void toggleAlwaysOnTop();
     // 布局 B 等需要给侧栏让位时，由布局下发视频区在窗口内的逻辑像素内缩。
     // 布局切换时新布局会在 onCompleted 里重新下发，A/C 下发 0 即恢复满窗。
     Q_INVOKABLE void setVideoInsets(double left, double top, double right, double bottom);
@@ -119,6 +136,8 @@ public:
     // 设置是独立顶层窗口，不进入主窗 QML 层，避免被主窗 Region 裁剪或被视频子窗压住。
     void openSettingsWindow();
     void closeSettingsWindow();
+    // 惰性创建设置窗口（不显示）；空闲预热与首次打开共用，避免重复编译 QML。
+    void ensureSettingsWindow();
     SettingsWindow *settingsWindow() const { return m_settingsWindow; }
 
     qintptr overlayHandle() const;
@@ -143,10 +162,13 @@ public slots:
 signals:
     void fullscreenChanged();
     void maximizedChanged();
+    void alwaysOnTopChanged();
     void windowRadiusChanged();
     void windowTitleChanged();
     void recentFilesChanged();
     void uiActionRequested(const QString &name, const QVariant &value);
+    // 首帧覆盖层可淡出的时机：视频已加载/渲染或启动超时后发一次（只发一次）。
+    void firstFrameReady();
 
 private:
     bool loadQml();
@@ -167,6 +189,9 @@ private:
     void playQueueIndex(int index);
     void beginQueuePlayback(const QString &path);
     void setAspectAndNotify(const QString &mode);
+    // 打开文件后按 video-params 的 DAR 贴合窗口高度（宽度不变）。
+    void scheduleFitToVideo();
+    void tryFitToVideo();
 
     MpvClient *m_player = nullptr;
     UpdateService *m_updater = nullptr;
@@ -184,6 +209,14 @@ private:
     OverlayWindow *m_overlay = nullptr;
     SettingsWindow *m_settingsWindow = nullptr;
     bool m_ready = false;
+    // 首帧只打点一次（frameSwapped 每帧都会来）。
+    bool m_firstFrameReported = false;
+    QVariantMap m_panelOpenMs;
+    // 「贴合视频比例」的延迟重试状态（mpv 的 video-params 在文件加载后才可用）。
+    bool m_fitVideoPending = false;
+    int m_fitVideoTries = 0;
+    // 首帧覆盖层是否已允许淡出（只触发一次）。
+    bool m_startupCoverDone = false;
     // 系统窗框边框色：由 QML 按主题下发，默认取深色底层色，避免首帧出现系统亮边。
     QColor m_frameColor = QColor(0x0d, 0x0e, 0x11);
     double m_pendingResume = -1.0;
@@ -192,6 +225,7 @@ private:
     bool m_fullscreen = false;
     bool m_minimized = false;
     bool m_maximized = false;
+    bool m_alwaysOnTop = false;
     bool m_syncing = false;
     bool m_forceQuit = false;
     int m_cornerRadius = 14;

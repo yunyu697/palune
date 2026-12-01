@@ -157,6 +157,7 @@ Item {
                     onClicked: win.action("cycleSubtitle")
                 }
                 PillButton { visible: layoutA.showSecondary; label: qsTr("媒体库"); actionId: "openLibrary"; onClicked: win.action("openLibrary") }
+                PillButton { visible: layoutA.showSecondary; label: qsTr("队列"); actionId: "openQueue"; onClicked: win.action("openQueue") }
                 PillButton { label: qsTr("设置"); actionId: "openSettings"; onClicked: win.action("openSettings") }
                 PillButton {
                     label: win.fullscreen ? qsTr("退出全屏") : qsTr("全屏")

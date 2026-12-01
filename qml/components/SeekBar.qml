@@ -11,6 +11,8 @@ Item {
     property real duration: 0
     // <0 表示当前不在拖动；>=0 时显示拖动中的预览位置。
     property real dragRatio: -1
+    // 截图/取证用：不按下鼠标也能强制显示预览气泡。
+    property bool forcePreview: false
     signal seekRequested(real value)
 
     implicitHeight: tokens.seekH
@@ -80,6 +82,31 @@ Item {
             color: tokens.accent
             anchors.verticalCenter: parent.verticalCenter
             x: Math.min(trackBg.width - width, Math.max(0, trackBg.width * seek.shownRatio - width / 2))
+        }
+
+        // 拖动进度预览：滑块上方浮出目标时间，松手才真正 seek。
+        // 固定在轨道上方（不压住 2px 进度条），x 取整避免文字/描边发虚。
+        Rectangle {
+            id: previewBubble
+            visible: seek.dragRatio >= 0 || seek.forcePreview
+            z: 20
+            width: previewLabel.implicitWidth + tokens.spaceM * 2
+            height: tokens.chipH
+            radius: tokens.radiusS
+            color: tokens.layerSolid
+            border.width: tokens.stroke
+            border.color: tokens.borderStrong
+            y: -height - tokens.spaceXS
+            x: Math.round(Math.min(trackBg.width - width,
+                                   Math.max(0, trackBg.width * seek.shownRatio - width / 2)))
+            Text {
+                id: previewLabel
+                anchors.centerIn: parent
+                text: fmtTime((seek.dragRatio >= 0 ? seek.dragRatio : seek.ratio) * seek.duration)
+                color: tokens.text
+                font.pixelSize: tokens.fontS
+                font.family: tokens.fontMono
+            }
         }
 
         // 命中区域比轨道高，方便点击；拖动时只更新预览，松手才 seek。

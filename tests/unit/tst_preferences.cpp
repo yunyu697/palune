@@ -12,6 +12,7 @@
 #include "settings/Settings.h"
 #include "ui/ActionRegistry.h"
 #include "ui/CompactController.h"
+#include "window/WindowFit.h"
 
 using namespace palune;
 
@@ -31,6 +32,29 @@ private:
     }
 
 private slots:
+    // 「贴合视频比例」纯计算：宽度不变、按 DAR 出高度、夹在可用区域内、连续打开不累加。
+    void fitWindowHeightCases()
+    {
+        const QRect avail(0, 0, 2560, 1400);
+        // 16:9 / 4:3 / 2.37:1：宽度不变，按比例算高度。
+        QCOMPARE(fitWindowHeight(1180, 1920, 1080, avail, 87), 664); // 1180*9/16 = 663.75
+        QCOMPARE(fitWindowHeight(1180, 640, 480, avail, 87), 885);   // 1180*3/4
+        QCOMPARE(fitWindowHeight(1200, 2560, 1080, avail, 0), 506);  // 1200*1080/2560
+
+        // 连续打开不同比例：结果只依赖当前宽度，不会逐次累加变大。
+        const QRect screen(0, 0, 1920, 1080);
+        QCOMPARE(fitWindowHeight(1000, 4, 3, screen, 0), 750);
+        QCOMPARE(fitWindowHeight(1000, 16, 9, screen, 0), 563); // 562.5 -> 563
+        QCOMPARE(fitWindowHeight(1000, 21, 9, screen, 0), 429); // 428.57 -> 429
+
+        // 超高比例被夹到可用高度，不越出屏幕。
+        QCOMPARE(fitWindowHeight(2000, 1, 1, screen, 0), 1080);
+
+        // 参数无效返回 0（调用方跳过调整）。
+        QCOMPARE(fitWindowHeight(0, 1920, 1080, avail, 0), 0);
+        QCOMPARE(fitWindowHeight(1180, 0, 0, avail, 0), 0);
+    }
+
     void initTestCase()
     {
         QVERIFY(m_dir.isValid());
@@ -51,6 +75,7 @@ private slots:
         QCOMPARE(prefs.compactBreakpoint(), 560);
         QVERIFY(!prefs.restoreLastSession());
         QVERIFY(prefs.autoPlay());
+        QVERIFY(prefs.fitWindowToVideo());
         QVERIFY(!prefs.startMaximized());
         QVERIFY(!prefs.closeToTray());
         QVERIFY(!prefs.minimizeToTray());
@@ -204,6 +229,7 @@ private slots:
         prefs.setSubtitleDelay(99.0);
         prefs.setSubtitlePosition(99);
         prefs.setAudioDelay(-20.0);
+        prefs.setAudioGain(99.0);
         prefs.setThumbCacheLimitMb(1);
         prefs.setLogRetentionDays(9999);
         prefs.setLanguage(QStringLiteral("fr_FR"));
@@ -215,6 +241,7 @@ private slots:
         QCOMPARE(prefs.subtitleDelay(), 10.0);
         QCOMPARE(prefs.subtitlePosition(), 40);
         QCOMPARE(prefs.audioDelay(), -10.0);
+        QCOMPARE(prefs.audioGain(), 20.0);
         QCOMPARE(prefs.thumbCacheLimitMb(), 100);
         QCOMPARE(prefs.logRetentionDays(), 365);
         QCOMPARE(prefs.language(), QStringLiteral("system"));
@@ -288,6 +315,7 @@ private slots:
         prefs.setToneMapping(false);
         prefs.setTargetPeakNits(1500);
         prefs.setDeinterlace(QStringLiteral("off"));
+        prefs.setScaleAlgorithm(QStringLiteral("lanczos"));
         prefs.setResumePlayback(false);
         prefs.setAutoNext(true);
         prefs.setSubtitleFontSize(18);
@@ -300,13 +328,14 @@ private slots:
         prefs.setAudioDevice(QStringLiteral("coreaudio"));
         prefs.setAudioChannels(QStringLiteral("mono"));
         prefs.setAudioDelay(-0.5);
+        prefs.setAudioGain(3.5);
         prefs.setUpdateChannel(QStringLiteral("rc"));
         prefs.setAutoCheckUpdates(false);
         prefs.setDownloadDir(QStringLiteral("E:/media"));
         prefs.setThumbCacheLimitMb(800);
         prefs.setLogRetentionDays(7);
         prefs.setLanguage(QStringLiteral("zh_CN"));
-        QCOMPARE(spy.count(), 29);
+        QCOMPARE(spy.count(), 31);
 
         Settings reloaded(path);
         QVERIFY(reloaded.load());
@@ -318,6 +347,8 @@ private slots:
         QCOMPARE(again.subtitleOutline(), 1.5);
         QCOMPARE(again.subtitleDelay(), 1.25);
         QCOMPARE(again.audioDelay(), -0.5);
+        QCOMPARE(again.audioGain(), 3.5);
+        QCOMPARE(again.scaleAlgorithm(), QStringLiteral("lanczos"));
         QCOMPARE(again.updateChannel(), QStringLiteral("rc"));
         QCOMPARE(again.downloadDir(), QStringLiteral("E:/media"));
         QCOMPARE(again.thumbCacheLimitMb(), 800);

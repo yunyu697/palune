@@ -62,13 +62,24 @@ public:
         QString uiPanel;             // --ui-panel：settings | library
         QString uiCapture;           // --ui-capture：真实窗口 QQuickWindow::grabWindow 落盘路径
         QString uiActions;           // --ui-actions：逗号分隔的窗口动作序列（toggleMaximize/toggleFullscreen 等）
+        bool panelTiming = false;    // --panel-timing：测设置/媒体库/队列首次打开耗时
+        QString seekPreviewShot;     // --seek-preview-shot：离屏渲染进度条拖动气泡并落盘
         bool qmlCheck = false;       // --qml-check：加载 qrc 里全部 QML，有编译错误即失败
         bool p0Probe = false;        // --p0-probe：用真实 libmpv 验证章节/比例/字幕样式/截图
+        // 播放质量逐秒采样：解码器/HDR/像素格式/掉帧/音画偏差/RSS。
+        bool pqProbe = false;        // --pq-probe
+        int pqSeconds = 20;          // --pq-seconds
+        QString pqShotDir;           // --pq-shot：探针结束时截图到该目录
+        bool pqShotSubtitles = false; // --pq-shot-subtitles：截图包含字幕
     };
 
     AppController(const Options &options, Settings *settings, QObject *parent = nullptr);
+    ~AppController() override;
 
     void start();
+
+    // 第二实例转发来的打开请求：本地路径或网络 URL。窗口未就绪时忽略（主实例会先完成启动）。
+    void openExternal(const QString &payload);
 
 private:
     void startNormal();
@@ -83,6 +94,10 @@ private:
 
     void runM1Smoke();
     void runM1Perf();
+    // --panel-timing：依次首次打开设置/媒体库/队列，记录点击到 Loader.onLoaded 的耗时。
+    void runPanelTiming();
+    // --seek-preview-shot：离屏渲染 SeekBar 的拖动预览气泡，验证位置与清晰度。
+    void runSeekPreviewShot();
     void runM1ThemeSwitch();
     void runM1Soak();
     void runM2StateSwitch();
@@ -98,6 +113,8 @@ private:
     // P0 行为探针：真实 libmpv 下读取 chapter-list、写 video-aspect-override、
     // 写字幕样式属性、调 screenshot-to-file，逐项回读并落证据 JSON。
     void runP0Probe();
+    // 播放质量探针：逐秒采样解码/HDR/像素格式/掉帧/音画偏差/RSS。
+    void runPqProbe();
     // S1–S6 设置项端到端探针：走真实 Preferences → mpv → settings.toml，输出证据 JSON。
     void runPreferencesProbe(const QString &path);
     QStringList collectMedia() const;

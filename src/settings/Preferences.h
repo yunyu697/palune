@@ -40,9 +40,14 @@ class Preferences : public QObject
     Q_PROPERTY(int targetPeakNits READ targetPeakNits WRITE setTargetPeakNits
                    NOTIFY preferencesChanged)
     Q_PROPERTY(QString deinterlace READ deinterlace WRITE setDeinterlace NOTIFY preferencesChanged)
+    Q_PROPERTY(QString scaleAlgorithm READ scaleAlgorithm WRITE setScaleAlgorithm
+                   NOTIFY preferencesChanged)
     Q_PROPERTY(bool resumePlayback READ resumePlayback WRITE setResumePlayback
                    NOTIFY preferencesChanged)
     Q_PROPERTY(bool autoNext READ autoNext WRITE setAutoNext NOTIFY preferencesChanged)
+    // 打开文件时按视频宽高比贴合窗口高度（宽度不变）；默认开。
+    Q_PROPERTY(bool fitWindowToVideo READ fitWindowToVideo WRITE setFitWindowToVideo
+                   NOTIFY preferencesChanged)
 
     Q_PROPERTY(int subtitleFontSize READ subtitleFontSize WRITE setSubtitleFontSize
                    NOTIFY preferencesChanged)
@@ -77,6 +82,10 @@ class Preferences : public QObject
     Q_PROPERTY(QString audioChannels READ audioChannels WRITE setAudioChannels
                    NOTIFY preferencesChanged)
     Q_PROPERTY(double audioDelay READ audioDelay WRITE setAudioDelay NOTIFY preferencesChanged)
+    Q_PROPERTY(double audioGain READ audioGain WRITE setAudioGain NOTIFY preferencesChanged)
+    // 用户勾选的关联格式（小写扩展名，不含点）；只对勾选项写注册表。
+    Q_PROPERTY(QStringList associationFormats READ associationFormats
+                   WRITE setAssociationFormats NOTIFY preferencesChanged)
 
     Q_PROPERTY(QString updateChannel READ updateChannel WRITE setUpdateChannel
                    NOTIFY preferencesChanged)
@@ -132,10 +141,14 @@ public:
     void setTargetPeakNits(int value);
     QString deinterlace() const { return m_deinterlace; }
     void setDeinterlace(const QString &value);
+    QString scaleAlgorithm() const { return m_scaleAlgorithm; }
+    void setScaleAlgorithm(const QString &value);
     bool resumePlayback() const { return m_resumePlayback; }
     void setResumePlayback(bool value);
     bool autoNext() const { return m_autoNext; }
     void setAutoNext(bool value);
+    bool fitWindowToVideo() const { return m_fitWindowToVideo; }
+    void setFitWindowToVideo(bool value);
 
     int subtitleFontSize() const { return m_subtitleFontSize; }
     void setSubtitleFontSize(int value);
@@ -170,6 +183,10 @@ public:
     void setAudioChannels(const QString &value);
     double audioDelay() const { return m_audioDelay; }
     void setAudioDelay(double value);
+    double audioGain() const { return m_audioGain; }
+    void setAudioGain(double value);
+    QStringList associationFormats() const { return m_associationFormats; }
+    void setAssociationFormats(const QStringList &value);
 
     int thumbCacheLimitMb() const { return m_thumbCacheLimitMb; }
     void setThumbCacheLimitMb(int value);
@@ -253,8 +270,10 @@ private:
     bool m_toneMapping = true;
     int m_targetPeakNits = 1000;
     QString m_deinterlace = QStringLiteral("auto");
+    QString m_scaleAlgorithm = QStringLiteral("auto");
     bool m_resumePlayback = true;
     bool m_autoNext = false;
+    bool m_fitWindowToVideo = true;
 
     int m_subtitleFontSize = 15;
     QString m_subtitleColor = QStringLiteral("#ffffff");
@@ -273,6 +292,8 @@ private:
     QString m_audioDevice = QStringLiteral("auto");
     QString m_audioChannels = QStringLiteral("auto");
     double m_audioDelay = 0.0;
+    double m_audioGain = 0.0;
+    QStringList m_associationFormats;
 
     QString m_updateChannel = QStringLiteral("stable");
     bool m_autoCheckUpdates = true;

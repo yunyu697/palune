@@ -1,9 +1,14 @@
 #include "window/WindowController.h"
 
+#include "window/WindowFit.h"
+
 #include "core/AppPaths.h"
+#include "core/StartupClock.h"
+#include "app/FileAssociations.h"
 #include "diag/CrashBreadcrumb.h"
 #include "diag/Log.h"
 #include "media/MediaLibraryService.h"
+#include "media/MediaSuffixes.h"
 #include "mpv/MpvClient.h"
 #include "settings/Preferences.h"
 #include "settings/Settings.h"
@@ -12,12 +17,14 @@
 #include "ui/ActionRegistry.h"
 #include "ui/CompactController.h"
 #include "ui/PlayQueue.h"
+#include "ui/TrackCycler.h"
 #include "ui/UiStateStore.h"
 #include "update/UpdateService.h"
 #include "window/SettingsWindow.h"
 #include "window/SystemChrome.h"
 
 #include <QCoreApplication>
+#include <QEventLoop>
 #include <QDir>
 #include <functional>
 #include <algorithm>
@@ -117,10 +124,10 @@ WindowController::WindowController(MpvClient *player,
     connect(m_queue, &PlayQueue::playRequested, this, &WindowController::playQueueIndex);
     m_queue->load(m_queue->persistPath());
     // 本地媒体库：根目录与索引来自 settings.toml / configDir/library/index.json。
-    if (m_library) {
+    // 这里只注入设置，真正的 load()（读索引 + 调度扫描）延后到首窗显示之后，
+    // 避免大索引在启动关键路径上抢 I/O。
+    if (m_library)
         m_library->setSettings(m_settings);
-        m_library->load();
-    }
     m_compactMode->setTheme(m_themeRegistry->currentTheme());
     connect(m_themeRegistry, &ThemeRegistry::currentThemeChanged, this, [this]() {
         m_compactMode->setTheme(m_themeRegistry->currentTheme());
@@ -136,6 +143,9 @@ WindowController::WindowController(MpvClient *player,
 
     // 播放位置记忆：每秒落盘一次，强杀后按文件恢复；fileLoaded 后再 seek 避免加载中被丢弃。
     if (m_player) {
+        // media-title 是异步读到的：文件打开时 title 可能还空，等 mpv 回报后再刷一次标题，
+        // 否则任务栏/Alt-Tab 会一直停在「Palune」。
+        connect(m_player, &MpvClient::titleChanged, this, &WindowController::updateTitle);
         connect(m_player, &MpvClient::fileLoaded, this, [this]() {
             if (m_pendingResume > 3.0 && m_player) {
                 m_player->seek(m_pendingResume);
@@ -177,8 +187,85 @@ WindowController::WindowController(MpvClient *player,
     }
 }
 
-void WindowController::saveResumePosition()
+QVariantList WindowController::associationFormatRows(const QString &category)
 {
+    // 视频容器与音频格式分开列，QML 端按 category 分组渲染。
+    static const QStringList videoFormats = {
+        QStringLiteral("mp4"), QStringLiteral("mkv"), QStringLiteral("mov"),
+        QStringLiteral("webm"), QStringLiteral("avi"), QStringLiteral("ts"),
+        QStringLiteral("m2ts"), QStringLiteral("flv"), QStringLiteral("wmv"),
+        QStringLiteral("mpg"), QStringLiteral("mpeg"), QStringLiteral("ogv")
+    };
+    const QStringList selected = m_preferences ? m_preferences->associationFormats() : QStringList();
+    QVariantList rows;
+    for (const QString &suffix : mediaSuffixes()) {
+        const QString kind = videoFormats.contains(suffix) ? QStringLiteral("video")
+                                                           : QStringLiteral("audio");
+        if (!category.isEmpty() && category != kind)
+            continue;
+        QVariantMap row;
+        row.insert(QStringLiteral("suffix"), suffix);
+        row.insert(QStringLiteral("category"), kind);
+        row.insert(QStringLiteral("selected"), selected.contains(suffix));
+        row.insert(QStringLiteral("handler"), currentDefaultHandler(suffix));
+        rows << row;
+    }
+    return rows;
+}
+
+void WindowController::setAssociationFormats(const QStringList &formats)
+{
+    if (!m_preferences)
+        return;
+    m_preferences->setAssociationFormats(formats);
+    const FileAssociationResult result =
+        applyFileAssociations(QCoreApplication::applicationFilePath(),
+                              m_preferences->associationFormats());
+    emit uiActionRequested(QStringLiteral("notice"),
+                           result.ok() ? QStringLiteral("文件关联已更新（仅「打开方式」，未改默认）")
+                                       : QStringLiteral("文件关联写入失败，请检查权限"));
+}
+
+QString WindowController::defaultHandlerFor(const QString &suffix) const
+{
+    return currentDefaultHandler(suffix);
+}
+
+void WindowController::useAsDefaultPlayer()
+{
+#if defined(Q_OS_WIN)
+    // 只注册自己的 ProgID / RegisteredApplications / Capabilities，
+    // 不伪造 UserChoice 哈希；默认由用户在系统「默认应用」里自己确认。
+    const FileAssociationResult result =
+        registerFileAssociations(QCoreApplication::applicationFilePath());
+    if (!result.ok()) {
+        emit uiActionRequested(QStringLiteral("notice"),
+                               QStringLiteral("未能写入默认应用注册信息，请检查权限"));
+        return;
+    }
+    // Win11 支持 registeredAppUser 深链，直接定位到 Palune；旧系统退回默认应用首页。
+    HINSTANCE opened = ShellExecuteW(nullptr, L"open",
+                                     L"ms-settings:defaultapps?registeredAppUser=Palune",
+                                     nullptr, nullptr, SW_SHOWNORMAL);
+    if (reinterpret_cast<qintptr>(opened) <= 32) {
+        ShellExecuteW(nullptr, L"open", L"ms-settings:defaultapps", nullptr, nullptr,
+                      SW_SHOWNORMAL);
+    }
+    emit uiActionRequested(QStringLiteral("notice"),
+                           QStringLiteral("已打开系统「默认应用」，请选择 Palune"));
+#else
+    emit uiActionRequested(QStringLiteral("notice"),
+                           QStringLiteral("当前平台不支持设置默认播放器"));
+#endif
+}
+
+void WindowController::panelOpenMeasured(const QString &panel, int elapsedMs)
+{
+    m_panelOpenMs.insert(panel, elapsedMs);
+    Log::info(QStringLiteral("面板首次打开耗时：%1 = %2ms").arg(panel).arg(elapsedMs));
+}
+
+void WindowController::saveResumePosition(){
     if (!m_player || !m_settings)
         return;
     const QString path = m_player->filePath();
@@ -221,6 +308,7 @@ bool WindowController::start(int width, int height)
         return false;
     }
     Log::debug(QStringLiteral("启动计时：QML 加载完成 %1ms").arg(step.elapsed()));
+    StartupClock::checkpoint(QStringLiteral("qmlLoaded"));
 
     QScreen *screen = QGuiApplication::primaryScreen();
     const QRect available = screen ? screen->availableGeometry() : QRect(0, 0, 1280, 720);
@@ -233,10 +321,30 @@ bool WindowController::start(int width, int height)
     }
     m_normalGeometry = r;
 
+    // 先按目标逻辑几何摆好两窗再显示：QQuickView 的默认尺寸是 320×320，
+    // 若先 show 再 resize，会先闪一帧小尺寸透明窗、透出下层内容（首帧前瞬态闪烁）。
+    // 这里先把逻辑几何交给 Qt，show() 时就直接以正确尺寸创建原生窗；随后
+    // applyGeometry 再用物理像素精确对齐（含 200% DPI 换算）。
+    if (m_video)
+        m_video->setGeometry(r);
+    if (m_overlay)
+        m_overlay->setGeometry(r);
+
     m_video->show();
+    // 视频窗是不透明黑底。先让它的首次显示/绘制跑完，覆盖窗随后显示时，透明区下方
+    // 已是黑底，不会在「已可见但尚未绘制」的瞬间透出桌面或其它窗口（首帧前瞬态闪烁）。
+    QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
     Log::debug(QStringLiteral("启动计时：视频窗口显示 %1ms").arg(step.elapsed()));
     m_overlay->show();
     Log::debug(QStringLiteral("启动计时：覆盖窗口显示 %1ms").arg(step.elapsed()));
+    StartupClock::checkpoint(QStringLiteral("windowsShown"));
+    // 首帧真正呈现（GPU 交换完成）时打点，用来区分「窗口创建」与「画面可见」。
+    connect(m_overlay, &QQuickWindow::frameSwapped, this, [this]() {
+        if (m_firstFrameReported)
+            return;
+        m_firstFrameReported = true;
+        StartupClock::checkpoint(QStringLiteral("firstFrame"));
+    });
     connect(m_overlay, &QWindow::widthChanged, this, [this]() {
         if (m_compactMode && m_overlay)
             m_compactMode->feedWidth(m_overlay->width());
@@ -297,6 +405,46 @@ bool WindowController::start(int width, int height)
     }
     m_overlay->requestActivate();
     syncVideoToOverlay();
+    // 启动并行：首窗已经可见后，才在下一轮事件循环里实例化布局、读取媒体库索引。
+    // 两件事都不再占用「窗口出现」的关键路径；主题切换仍由 LayoutHost::rebuild 同步完成。
+    QTimer::singleShot(0, this, [this, step]() {
+        if (m_layoutHost && m_overlay) {
+            QQuickItem *slot = m_overlay->rootObject()
+                ? m_overlay->rootObject()->findChild<QQuickItem *>(QStringLiteral("layoutSlot"))
+                : nullptr;
+            if (!slot) {
+                Log::error(QStringLiteral("QML 中缺少 layoutSlot，布局无法挂载"));
+            } else {
+                m_layoutHost->setHostItem(slot);
+                StartupClock::checkpoint(QStringLiteral("layoutBuilt"));
+                if (m_layoutHost->layoutContainsVideoHost())
+                    Log::error(QStringLiteral("分层违规：VideoHost 出现在布局树内"));
+            }
+        }
+        if (m_library) {
+            m_library->load();
+            Log::debug(QStringLiteral("启动计时：媒体库索引加载完成 %1ms").arg(step.elapsed()));
+        }
+        // 按用户勾选的格式写「打开方式」关联；不写默认值，也不碰 UserChoice。
+        if (m_preferences) {
+            const FileAssociationResult assoc =
+                applyFileAssociations(QCoreApplication::applicationFilePath(),
+                                      m_preferences->associationFormats());
+            if (!assoc.ok()) {
+                Log::warn(QStringLiteral("文件关联应用失败：%1")
+                              .arg(assoc.errors.join(QStringLiteral("; "))));
+            }
+        }
+        // 设置窗口首开要编译 1500+ 行 QML（实测约 1s）。空闲时先建好但不显示，
+        // 首次点击只做 show/定位；不把启动省下的时间变成第一次点开的卡顿。
+        QTimer::singleShot(800, this, [this]() {
+            if (m_settingsWindow)
+                return;
+            ensureSettingsWindow();
+            StartupClock::checkpoint(QStringLiteral("settingsPrewarmed"));
+            Log::info(QStringLiteral("设置窗口已空闲预热（不显示）"));
+        });
+    });
     // 播放器属性（硬解/缓存/字幕/音频/通道）在 mpv 建好之后统一作用一次。
     if (m_preferences)
         m_preferences->applyAll();
@@ -311,6 +459,8 @@ bool WindowController::start(int width, int height)
 
     if (m_player && m_player->available())
         m_player->setVideoWindow(m_video->videoSurfaceHandle());
+    if (m_player && m_player->available())
+        StartupClock::checkpoint(QStringLiteral("mpvReady"));
 
     connect(m_overlay, &OverlayWindow::closed, this, &WindowController::close);
     if (m_player) {
@@ -321,6 +471,27 @@ bool WindowController::start(int width, int height)
         });
         m_video->setVideoSurfaceVisible(false);
     }
+
+    // 首帧覆盖层：视频加载后短延迟，或启动 1.5s 超时后，通知 QML 淡出。
+    // 目的：首帧前透明叠加层不会透出下层窗口（瞬态闪烁）。只触发一次。
+    if (m_player) {
+        connect(m_player, &MpvClient::fileLoaded, this, [this]() {
+            if (m_startupCoverDone)
+                return;
+            QTimer::singleShot(120, this, [this]() {
+                if (m_startupCoverDone)
+                    return;
+                m_startupCoverDone = true;
+                emit firstFrameReady();
+            });
+        });
+    }
+    QTimer::singleShot(1500, this, [this]() {
+        if (m_startupCoverDone)
+            return;
+        m_startupCoverDone = true;
+        emit firstFrameReady();
+    });
 
     m_ready = true;
     CrashBreadcrumb::record(QStringLiteral("主窗口已创建"));
@@ -360,15 +531,14 @@ bool WindowController::loadQml()
         return false;
     }
     m_layoutHost = new LayoutHost(m_overlay->engine(), m_themeRegistry, this);
-    m_layoutHost->setHostItem(slot);
     connect(m_layoutHost, &LayoutHost::layoutBuilt, this,
             [this](const QString &theme, double ms) {
                 Log::info(QStringLiteral("布局构建完成：%1（%2ms）")
                               .arg(theme, QString::number(ms, 'f', 2)));
                 restoreFocus();
             });
-    if (m_layoutHost->layoutContainsVideoHost())
-        Log::error(QStringLiteral("分层违规：VideoHost 出现在布局树内"));
+    // 布局不在这里同步构建：延后到窗口可见后的下一轮事件循环（见 start()），
+    // 让「窗口出现」不被布局实例化耗时拖住；主题切换仍走 LayoutHost::rebuild。
     return true;
 }
 
@@ -466,13 +636,18 @@ QString WindowController::logFile() const
 
 void WindowController::updateTitle()
 {
+    // 无标题（刚启动/刚点开、mpv 还没读到 media-title）时不要留下 "Palune — " 的空尾巴，
+    // 否则任务栏和 Alt-Tab 里会出现一个只有破折号的标题。
+    const QString mediaTitle = m_player ? m_player->title() : QString();
+    const QString title = mediaTitle.isEmpty() ? QStringLiteral("Palune")
+                                               : QStringLiteral("Palune — %1").arg(mediaTitle);
 #ifdef Q_OS_WIN
-    const QString wide = QStringLiteral("Palune — ") + m_player->title();
-    SetWindowTextW(reinterpret_cast<HWND>(m_overlay->winId()),
-                   reinterpret_cast<LPCWSTR>(wide.utf16()));
+    if (m_overlay) {
+        SetWindowTextW(reinterpret_cast<HWND>(m_overlay->winId()),
+                       reinterpret_cast<LPCWSTR>(title.utf16()));
+    }
 #endif
-    m_windowTitle = m_player->title().isEmpty() ? QStringLiteral("Palune")
-                                                : QStringLiteral("Palune — %1").arg(m_player->title());
+    m_windowTitle = title;
     emit windowTitleChanged();
 }
 
@@ -711,6 +886,24 @@ void WindowController::minimizeWindow()
     m_overlay->showMinimized();
     if (m_video)
         m_video->hide();
+}
+
+void WindowController::toggleAlwaysOnTop()
+{
+    if (!m_overlay)
+        return;
+    m_alwaysOnTop = !m_alwaysOnTop;
+    // 只改覆盖窗：视频窗必须继续锁在覆盖窗正下方，否则透明区域会露出桌面。
+    m_overlay->setFlag(Qt::WindowStaysOnTopHint, m_alwaysOnTop);
+    if (m_overlay->isVisible())
+        m_overlay->show();
+    enforceLayering();
+    emit alwaysOnTopChanged();
+    Log::info(QStringLiteral("窗口置顶：%1").arg(m_alwaysOnTop ? QStringLiteral("开")
+                                                             : QStringLiteral("关")));
+    emit uiActionRequested(QStringLiteral("notice"),
+                           m_alwaysOnTop ? QStringLiteral("窗口已置顶")
+                                         : QStringLiteral("已取消置顶"));
 }
 
 void WindowController::syncVideoToOverlay()
@@ -991,6 +1184,82 @@ void WindowController::setAspectAndNotify(const QString &mode)
                            QStringLiteral("画面比例：%1").arg(label));
 }
 
+void WindowController::scheduleFitToVideo()
+{
+    if (!m_preferences || !m_preferences->fitWindowToVideo())
+        return;
+    m_fitVideoPending = true;
+    m_fitVideoTries = 0;
+    // mpv 的 video-params 在文件真正加载后才可读，延迟重试（最多约 1.2s）。
+    QTimer::singleShot(150, this, &WindowController::tryFitToVideo);
+}
+
+void WindowController::tryFitToVideo()
+{
+    if (!m_fitVideoPending)
+        return;
+    if (!m_preferences || !m_preferences->fitWindowToVideo() || !m_overlay) {
+        m_fitVideoPending = false;
+        return;
+    }
+    // 最大化/全屏/最小化时不动窗口。
+    if (m_maximized || m_fullscreen || m_minimized) {
+        m_fitVideoPending = false;
+        return;
+    }
+
+    int videoW = 0;
+    int videoH = 0;
+    if (m_player) {
+        videoW = m_player->propertyString(QStringLiteral("video-params/dw")).toInt();
+        videoH = m_player->propertyString(QStringLiteral("video-params/dh")).toInt();
+        if (videoW <= 0 || videoH <= 0) {
+            videoW = m_player->propertyString(QStringLiteral("video-params/w")).toInt();
+            videoH = m_player->propertyString(QStringLiteral("video-params/h")).toInt();
+        }
+    }
+    if (videoW <= 0 || videoH <= 0) {
+        if (++m_fitVideoTries < 8)
+            QTimer::singleShot(150, this, &WindowController::tryFitToVideo);
+        else
+            m_fitVideoPending = false;
+        return;
+    }
+
+    const QRect geo = m_overlay->geometry();
+    QScreen *screen = m_overlay->screen();
+    if (!screen)
+        screen = QGuiApplication::primaryScreen();
+    const QRect available = screen ? screen->availableGeometry() : geo;
+    const int newHeight = fitWindowHeight(geo.width(), videoW, videoH, available, geo.y());
+    if (newHeight <= 0) {
+        m_fitVideoPending = false;
+        return;
+    }
+    if (newHeight == geo.height()) {
+        // 可能是还没有读到新文件的 video-params（仍停留在上一个文件的比例），
+        // 继续短重试几次，等参数刷新后能真正生效；比例刚好一致时重试也无害。
+        if (++m_fitVideoTries < 12)
+            QTimer::singleShot(150, this, &WindowController::tryFitToVideo);
+        else
+            m_fitVideoPending = false;
+        return;
+    }
+    m_fitVideoPending = false;
+
+    QRect target = geo;
+    target.setHeight(newHeight);
+    // 顶边不动时若底边越界，整体上移，保证窗口完整留在可用区域内（水平位置与宽度不变）。
+    if (target.bottom() > available.bottom())
+        target.moveTop(available.bottom() - newHeight + 1);
+    if (target.top() < available.top())
+        target.moveTop(available.top());
+    m_normalGeometry = target;
+    applyGeometry(target);
+    Log::info(QStringLiteral("贴合视频比例：源宽高比 %1:%2，窗口高度调整为 %3")
+                  .arg(videoW).arg(videoH).arg(target.height()));
+}
+
 void WindowController::action(const QString &name)
 {
     action(name, QVariant());
@@ -1127,45 +1396,27 @@ void WindowController::action(const QString &name, const QVariant &value)
     } else if (name == QLatin1String("cycleAudio")) {
         if (!m_player)
             return;
-        const QVariantList tracks = m_player->audioTracks();
-        if (tracks.size() > 1) {
-            int current = -1;
-            for (int i = 0; i < tracks.size(); ++i) {
-                if (tracks.at(i).toMap().value(QStringLiteral("selected")).toBool())
-                    current = i;
-            }
-            const int next = (current + 1) % tracks.size();
-            m_player->setAudioTrack(tracks.at(next).toMap().value(QStringLiteral("id")).toInt());
-        }
+        const auto result = trackcycle::cycleAudio(m_player->audioTracks());
+        if (result.changed)
+            m_player->setAudioTrack(result.trackId);
+        if (!result.notice.isEmpty())
+            emit uiActionRequested(QStringLiteral("notice"), result.notice);
     } else if (name == QLatin1String("cycleSubtitle")) {
         if (!m_player)
             return;
-        const QVariantList tracks = m_player->subtitleTracks();
-        int current = -2;
-        for (int i = 0; i < tracks.size(); ++i) {
-            if (tracks.at(i).toMap().value(QStringLiteral("selected")).toBool())
-                current = i;
-        }
-        if (tracks.isEmpty()) {
-            m_player->setSubtitleTrack(-1);
-        } else if (current < 0) {
-            m_player->setSubtitleTrack(tracks.first().toMap().value(QStringLiteral("id")).toInt());
-        } else if (current + 1 >= tracks.size()) {
-            m_player->setSubtitleTrack(-1);
-        } else {
-            m_player->setSubtitleTrack(tracks.at(current + 1).toMap().value(QStringLiteral("id")).toInt());
-        }
+        const auto result = trackcycle::cycleSubtitle(m_player->subtitleTracks());
+        if (result.changed)
+            m_player->setSubtitleTrack(result.trackId);
+        if (!result.notice.isEmpty())
+            emit uiActionRequested(QStringLiteral("notice"), result.notice);
     } else if (name == QLatin1String("toggleSubtitle")) {
-        if (m_player) {
-            const QVariantList tracks = m_player->subtitleTracks();
-            const bool selected = std::any_of(tracks.cbegin(), tracks.cend(), [](const QVariant &track) {
-                return track.toMap().value(QStringLiteral("selected")).toBool();
-            });
-            if (selected || tracks.isEmpty())
-                m_player->setSubtitleTrack(-1);
-            else
-                m_player->setSubtitleTrack(tracks.first().toMap().value(QStringLiteral("id")).toInt());
-        }
+        if (!m_player)
+            return;
+        const auto result = trackcycle::toggleSubtitle(m_player->subtitleTracks());
+        if (result.changed)
+            m_player->setSubtitleTrack(result.trackId);
+        if (!result.notice.isEmpty())
+            emit uiActionRequested(QStringLiteral("notice"), result.notice);
     } else if (name == QLatin1String("subtitleDelayUp")) {
         if (m_player)
             m_player->addSubtitleDelay(0.1);
@@ -1191,7 +1442,8 @@ void WindowController::action(const QString &name, const QVariant &value)
             m_player->setChapter(value.toInt());
     } else if (name == QLatin1String("screenshot")) {
         const QString dir = m_preferences ? m_preferences->screenshotDir() : QString();
-        const QString saved = m_player ? m_player->screenshotToDir(dir) : QString();
+        // 用户截图期望「所见即所得」：带字幕与 OSD，而不是纯画面。
+        const QString saved = m_player ? m_player->screenshotToDir(dir, true) : QString();
         emit uiActionRequested(QStringLiteral("notice"),
                                saved.isEmpty() ? QStringLiteral("截图失败，请检查保存目录")
                                                : QStringLiteral("截图已保存：%1").arg(saved));
@@ -1213,6 +1465,8 @@ void WindowController::action(const QString &name, const QVariant &value)
         toggleMaximize();
     } else if (name == QLatin1String("minimizeWindow")) {
         minimizeWindow();
+    } else if (name == QLatin1String("toggleAlwaysOnTop")) {
+        toggleAlwaysOnTop();
     } else if (name == QLatin1String("windowScaleUp") || name == QLatin1String("windowScaleDown")) {
         if (m_overlay) {
             const double factor = name == QLatin1String("windowScaleUp") ? 1.25 : 0.8;
@@ -1250,16 +1504,21 @@ void WindowController::action(const QString &name, const QVariant &value)
     }
 }
 
+void WindowController::ensureSettingsWindow()
+{
+    if (m_settingsWindow)
+        return;
+    m_settingsWindow = new SettingsWindow(this, m_themeRegistry, m_player, m_updater,
+                                          m_settings, m_compactMode, m_overlay);
+    // 仅交给 QObject 树管理生命周期；窗口层级由独立的顶层窗口决定，不做瞬态从属。
+    static_cast<QObject *>(m_settingsWindow)->setParent(this);
+}
+
 void WindowController::openSettingsWindow()
 {
     if (!m_overlay)
         return;
-    if (!m_settingsWindow) {
-        m_settingsWindow = new SettingsWindow(this, m_themeRegistry, m_player, m_updater,
-                                              m_settings, m_compactMode, m_overlay);
-        // 仅交给 QObject 树管理生命周期；窗口层级由独立的顶层窗口决定，不做瞬态从属。
-        static_cast<QObject *>(m_settingsWindow)->setParent(this);
-    }
+    ensureSettingsWindow();
     m_settingsWindow->open(m_overlay->geometry());
     // 自动化与手工排查：直接落到指定设置页（例如 PALUNE_SETTINGS_PAGE=5 打开媒体库页）。
     const QString pageText = qEnvironmentVariable("PALUNE_SETTINGS_PAGE");
@@ -1345,6 +1604,8 @@ void WindowController::openFile(const QUrl &url)
     rememberFile(path);
     CrashBreadcrumb::record(QStringLiteral("打开媒体：%1").arg(path));
     updateTitle();
+    // 新文件按视频比例贴合窗口（非最大化/全屏时生效；设置可关）。
+    scheduleFitToVideo();
 }
 
 qintptr WindowController::overlayHandle() const

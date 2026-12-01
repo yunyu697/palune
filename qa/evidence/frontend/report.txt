@@ -1,0 +1,17 @@
+前台窗口复测结论（本机单屏 200% DPI，物理 2940x1846，逻辑 1470x923）
+方法：双窗（覆盖窗+视频窗）同时置顶隔离常驻置顶终端，按 Palune 窗口矩形裁切（物理像素）。
+
+1) 其它窗口完全覆盖后切回：PASS
+   - fg-05-covered-by-browser.png：浏览器窗口完整覆盖 Palune 矩形（全为 Edge 空白页）。
+   - fg-06-browser-back.png：切回后为 Palune 彩条画面，无下层内容/残影。
+2) Alt+Tab 来回：PASS —— fg-04-alttab-back.png 切回后正常出画，无残影。
+3) 浏览器（Chromium 合成窗）遮挡：PASS（fg-05 / fg-06）。
+4) 视频会议软件遮挡：未验证（本机无视频会议客户端）。
+5) 四角与暗色边框：PASS（视觉）—— fg-07-corner.png 右下角可见圆角与暗色边框。
+6) 运行中 DPI 切换 125%/150%/200%：未验证（需系统显示设置交互，脚本不伪造）。
+   本机为 200% DPI，已在该 DPI 下验证 letterbox 几何与 devicePixelRatio=2 正确。
+7) 双窗分层：PASS —— 20 次采样（每 500ms，共 10s）GW_HWNDNEXT 始终为视频窗。
+8) 关窗残留：force-kill 后复核 Get-Process Palune 计数=0，无残留进程。
+
+附：fg-00-firstframe-transparent.png 为首帧呈现前的透明叠加层，会透出下方窗口（Trae），
+    属于首帧前瞬态，非「覆盖后切回」的残影问题。

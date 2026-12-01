@@ -23,6 +23,10 @@
 <context>
     <name>LayoutA</name>
     <message>
+        <source>队列</source>
+        <translation>Queue</translation>
+    </message>
+    <message>
         <source>全屏</source>
         <translation>Fullscreen</translation>
     </message>
@@ -229,6 +233,10 @@
 <context>
     <name>LayoutC</name>
     <message>
+        <source>队列</source>
+        <translation>Queue</translation>
+    </message>
+    <message>
         <source>全屏</source>
         <translation>Fullscreen</translation>
     </message>
@@ -323,8 +331,16 @@
 <context>
     <name>Main</name>
     <message>
+        <source>播放队列…</source>
+        <translation>Play queue…</translation>
+    </message>
+    <message>
         <source>全屏 / 还原</source>
         <translation>Fullscreen / Restore</translation>
+    </message>
+    <message>
+        <source>窗口置顶</source>
+        <translation>Always on top</translation>
     </message>
     <message>
         <source>媒体库</source>
@@ -731,6 +747,78 @@
 </context>
 <context>
     <name>SettingsPanel</name>
+    <message>
+        <source>系统集成</source>
+        <translation>System integration</translation>
+    </message>
+    <message>
+        <source>只写入 Palune 自己的 ProgID 与 RegisteredApplications，不伪造 Windows UserChoice；默认程序由你在系统设置里确认。</source>
+        <translation>Only Palune's own ProgID and RegisteredApplications are written; Windows UserChoice is never forged. You confirm the default app in Windows Settings.</translation>
+    </message>
+    <message>
+        <source>设为默认播放器…</source>
+        <translation>Set as default player…</translation>
+    </message>
+    <message>
+        <source>关联格式（视频）</source>
+        <translation>Associated formats (video)</translation>
+    </message>
+    <message>
+        <source>关联格式（音频）</source>
+        <translation>Associated formats (audio)</translation>
+    </message>
+    <message>
+        <source>关联</source>
+        <translation>Associate</translation>
+    </message>
+    <message>
+        <source>已关联</source>
+        <translation>Associated</translation>
+    </message>
+    <message>
+        <source>当前默认：</source>
+        <translation>Current default: </translation>
+    </message>
+    <message>
+        <source>当前默认：未设置</source>
+        <translation>Current default: not set</translation>
+    </message>
+    <message>
+        <source>只写「打开方式」候选；不修改 .ext 默认值与 UserChoice。取消勾选会撤销已写的键。</source>
+        <translation>Only registers "Open with" candidates; never changes the .ext default or UserChoice. Unchecking removes the keys written earlier.</translation>
+    </message>
+    <message>
+        <source>缩放算法</source>
+        <translation>Scaling algorithm</translation>
+    </message>
+    <message>
+        <source>Bilinear</source>
+        <translation>Bilinear</translation>
+    </message>
+    <message>
+        <source>Spline36</source>
+        <translation>Spline36</translation>
+    </message>
+    <message>
+        <source>Lanczos</source>
+        <translation>Lanczos</translation>
+    </message>
+    <message>
+        <source>EWA Lanczos</source>
+        <translation>EWA Lanczos</translation>
+    </message>
+    <message>
+        <source>[playback] scale = auto / bilinear / spline36 / lanczos / ewa_lanczos，即时生效</source>
+        <translation>[playback] scale = auto / bilinear / spline36 / lanczos / ewa_lanczos, applied immediately</translation>
+    </message>
+    <message>
+        <source>音频增益</source>
+        <translation>Audio gain</translation>
+    </message>
+    <message>
+        <source>[audio] gain，单位 dB（-20…+20），即时生效；关闭时写盘</source>
+        <translation>[audio] gain in dB (-20…+20), applied immediately; saved on exit</translation>
+    </message>
     <message>
         <source> / </source>
         <translation> / </translation>
@@ -1160,6 +1248,14 @@
     <message>
         <source>打开文件后自动播放</source>
         <translation>Autoplay after opening a file</translation>
+    </message>
+    <message>
+        <source>贴合视频比例</source>
+        <translation>Fit window to video aspect ratio</translation>
+    </message>
+    <message>
+        <source>[ui] fitWindowToVideo，默认开；宽度不变，按视频宽高比调整窗口高度（最大化/全屏时不生效）</source>
+        <translation>[ui] fitWindowToVideo, on by default; keeps width and adjusts height to the video aspect ratio (ignored when maximized/fullscreen)</translation>
     </message>
     <message>
         <source>打开索引目录</source>
@@ -1771,6 +1867,53 @@
     <message>
         <source>镜像只影响下载速度；SHA-256 与 Ed25519 签名校验始终基于内置公钥，不依赖镜像。</source>
         <translation>Mirrors only affect download speed; SHA-256 and Ed25519 verification always use the built-in public key and never depend on the mirror.</translation>
+    </message>
+</context>
+<context>
+    <name>QueuePanel</name>
+    <message>
+        <source>播放队列 %1</source>
+        <translation>Queue %1</translation>
+    </message>
+    <message>
+        <source>添加</source>
+        <translation>Add</translation>
+    </message>
+    <message>
+        <source>排序</source>
+        <translation>Sort</translation>
+    </message>
+    <message>
+        <source>保存</source>
+        <translation>Save</translation>
+    </message>
+    <message>
+        <source>载入</source>
+        <translation>Load</translation>
+    </message>
+    <message>
+        <source>清空</source>
+        <translation>Clear</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>队列为空：打开文件、拖入多个文件，或点「添加」</source>
+        <translation>The queue is empty: open files, drop several files, or click Add</translation>
+    </message>
+    <message>
+        <source>最近打开</source>
+        <translation>Recent</translation>
+    </message>
+    <message>
+        <source>↑</source>
+        <translation>↑</translation>
+    </message>
+    <message>
+        <source>↓</source>
+        <translation>↓</translation>
     </message>
 </context>
 </TS>

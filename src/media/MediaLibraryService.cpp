@@ -72,6 +72,11 @@ QString failureText(const QString &error)
 constexpr int kMaxItems = 2000;
 // 每轮扫描最多补多少张缩略图，避免首次扫描长时间占满工作线程。
 constexpr int kMaxThumbsPerScan = 160;
+// 缩略图批量回推粒度：每生成这么多张就把 poster 推给界面一次，边扫边出图。
+constexpr int kThumbBatch = 8;
+// 小于该字节数的文件不可能是真实视频（测试桩/占位文件）。直接跳过缩略图，
+// 否则 Shell 缩略图处理器会对每个无效文件反复重试，200 个文件能耗掉一分多钟。
+constexpr qint64 kMinThumbSourceBytes = 4096;
 
 const QStringList kMediaSuffixes = {
     QStringLiteral("mp4"), QStringLiteral("mkv"), QStringLiteral("mov"), QStringLiteral("webm"),
@@ -297,6 +302,36 @@ void MediaLibraryService::rebuildItems()
     merged.append(m_remoteItems);
     m_items = merged;
     emit itemsChanged();
+}
+
+void MediaLibraryService::applyPosterUpdates(const QVariantList &updates)
+{
+    if (updates.isEmpty())
+        return;
+    QHash<QString, QString> posters;
+    posters.reserve(updates.size());
+    for (const QVariant &entry : updates) {
+        const QVariantMap update = entry.toMap();
+        const QString id = update.value(QStringLiteral("id")).toString();
+        if (!id.isEmpty())
+            posters.insert(id, update.value(QStringLiteral("poster")).toString());
+    }
+    if (posters.isEmpty())
+        return;
+    bool changed = false;
+    for (QVariant &entry : m_localItems) {
+        QVariantMap item = entry.toMap();
+        const QString id = item.value(QStringLiteral("id")).toString();
+        const auto it = posters.constFind(id);
+        if (it == posters.constEnd())
+            continue;
+        item.insert(QStringLiteral("poster"), it.value());
+        entry = item;
+        changed = true;
+    }
+    if (!changed)
+        return;
+    rebuildItems();
 }
 
 void MediaLibraryService::setServerStatus(const QString &status)
@@ -766,24 +801,61 @@ void MediaLibraryService::scanInBackground()
                  < b.toMap().value(QStringLiteral("title")).toString().toLower();
         });
 
-        // 缩略图在后台补齐；资源管理器无缩略图处理器时失败，QML 显示占位。
+        // 阶段一：索引整表先发布。poster 只带缓存里已存在的缩略图，
+        // 媒体库列表/搜索/播放立刻可用，不再等缩略图全部生成完。
+        const QString indexedStatus = skipped > 0
+            ? QCoreApplication::translate("Palune", "已索引 %1 项（上限 %2），缩略图补全中…")
+                  .arg(scanned.size()).arg(kMaxItems)
+            : QCoreApplication::translate("Palune", "已索引 %1 项，缩略图补全中…")
+                  .arg(scanned.size());
+        QMetaObject::invokeMethod(
+            this,
+            [this, scanned, indexedStatus]() {
+                m_localItems = scanned;
+                persistIndex(scanned);
+                rebuildItems();
+                emit libraryChanged();
+                setScanStatus(indexedStatus);
+                Log::info(QStringLiteral("媒体库索引已发布：%1 项，开始补缩略图")
+                              .arg(scanned.size()));
+            },
+            Qt::QueuedConnection);
+
+        // 阶段二：后台补缩略图，每 kThumbBatch 张回填一次 poster。
         int generated = 0;
-        for (QVariant &entry : scanned) {
-            QVariantMap item = entry.toMap();
+        QVariantList pending;
+        auto flushPosters = [this, &pending]() {
+            if (pending.isEmpty())
+                return;
+            const QVariantList batch = pending;
+            pending.clear();
+            QMetaObject::invokeMethod(
+                this, [this, batch]() { applyPosterUpdates(batch); }, Qt::QueuedConnection);
+        };
+        for (const QVariant &entry : scanned) {
+            const QVariantMap item = entry.toMap();
             const QString thumb = item.value(QStringLiteral("thumb")).toString();
-            if (item.value(QStringLiteral("poster")).toString().isEmpty()
-                    && !QFileInfo::exists(thumb)) {
-                if (generated >= kMaxThumbsPerScan)
-                    continue;
-                if (ThumbnailProvider::save(item.value(QStringLiteral("path")).toString(), thumb,
-                                            QSize(320, 180))) {
-                    item.insert(QStringLiteral("poster"),
-                                QUrl::fromLocalFile(thumb).toString());
-                    ++generated;
-                }
+            if (!item.value(QStringLiteral("poster")).toString().isEmpty()
+                    || QFileInfo::exists(thumb)) {
+                continue;
             }
-            entry = item;
+            if (generated >= kMaxThumbsPerScan)
+                continue;
+            const QFileInfo source(item.value(QStringLiteral("path")).toString());
+            if (!source.exists() || source.size() < kMinThumbSourceBytes)
+                continue;
+            if (ThumbnailProvider::save(item.value(QStringLiteral("path")).toString(), thumb,
+                                        QSize(320, 180))) {
+                QVariantMap update;
+                update.insert(QStringLiteral("id"), item.value(QStringLiteral("id")));
+                update.insert(QStringLiteral("poster"), QUrl::fromLocalFile(thumb).toString());
+                pending << update;
+                ++generated;
+            }
+            if (pending.size() >= kThumbBatch)
+                flushPosters();
         }
+        flushPosters();
 
         const QString status = skipped > 0
             ? QCoreApplication::translate("Palune", "已索引 %1 项（上限 %2），缩略图新增 %3")
@@ -798,14 +870,11 @@ void MediaLibraryService::scanInBackground()
 
         QMetaObject::invokeMethod(
             this,
-            [this, scanned, status]() {
-                m_localItems = scanned;
-                persistIndex(scanned);
-                rebuildItems();
-                emit libraryChanged();
+            [this, status]() {
+                persistIndex(m_localItems);
                 setScanStatus(status);
                 setScanning(false);
-                Log::info(QStringLiteral("媒体库扫描完成：%1 项").arg(scanned.size()));
+                Log::info(QStringLiteral("媒体库扫描完成：%1 项").arg(m_localItems.size()));
             },
             Qt::QueuedConnection);
     });

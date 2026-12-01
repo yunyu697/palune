@@ -433,10 +433,29 @@ void UpdateService::handleManifestReply(QNetworkReply *reply, const ManifestSour
         }
         return;
     }
-    if (netError != QNetworkReply::NoError) {
+    if (netError != QNetworkReply::NoError && status != 404) {
         const QString detail = reply->errorString();
         reply->deleteLater();
         tryNextManifestSource(source, QStringLiteral("network-error"), detail, elapsedMs, status, {});
+        return;
+    }
+    // GitHub 的 /releases/latest 只指向正式版；预发布（1.0.0-RC*）阶段这个地址
+    // 固定 404。这不是网络故障：按「已是最新」收尾，不再切镜像、不写 ERROR，
+    // 否则每次启动都会报一条 UPD-001。
+    if (status == 404) {
+        reply->deleteLater();
+        m_manifestAttemptTimer->stop();
+        m_timeoutTimer->stop();
+        recordManifestAttempt(source, QStringLiteral("not-found"),
+                              QStringLiteral("HTTP 404（无可用清单）"), elapsedMs, status, {});
+        m_hasUpdate = false;
+        m_manifestSource = source.name;
+        m_manifestSourceUrl = source.url.toString();
+        emit manifestSourceChanged();
+        recordLastCheck();
+        setState(State::UpToDate);
+        Log::info(QStringLiteral("更新清单 404（%1）：当前通道无正式版清单，按「已是最新」处理")
+                      .arg(source.name));
         return;
     }
     if (status != 200) {

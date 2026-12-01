@@ -8,6 +8,7 @@
 #include "diag/Log.h"
 #include "m0/SelfTest.h"
 #include "media/MediaLibraryService.h"
+#include "media/MediaSuffixes.h"
 #include "mpv/MpvClient.h"
 #include "settings/Preferences.h"
 #include "settings/Settings.h"
@@ -67,13 +68,7 @@ namespace palune {
 
 namespace {
 
-const QStringList kMediaSuffixes = {
-    QStringLiteral("mp4"), QStringLiteral("mkv"), QStringLiteral("mov"), QStringLiteral("webm"),
-    QStringLiteral("avi"), QStringLiteral("ts"), QStringLiteral("m2ts"), QStringLiteral("flv"),
-    QStringLiteral("wmv"), QStringLiteral("mpg"), QStringLiteral("mpeg"), QStringLiteral("ogv"),
-    QStringLiteral("m4a"), QStringLiteral("mp3"), QStringLiteral("flac"), QStringLiteral("wav"),
-    QStringLiteral("aac"), QStringLiteral("opus")
-};
+const QStringList &kMediaSuffixes = mediaSuffixes();
 
 bool isMediaFile(const QFileInfo &info)
 {
@@ -112,9 +107,42 @@ AppController::AppController(const Options &options, Settings *settings, QObject
     m_library = new MediaLibraryService(this);
 }
 
-void AppController::start()
+AppController::~AppController()
 {
-    if (m_options.restarted) {
+    // 退出顺序：QML 引擎（覆盖窗/视频窗）持有 player 的裸指针 context property，
+    // 必须先销毁窗口与 QML 引擎，再销毁 MpvClient。否则对象树按创建顺序析构时
+    // player 先于窗口销毁，QML 绑定在 player 释放后仍被求值 —— 播放过文件时
+    // 关闭窗口会以 STATUS_HEAP_CORRUPTION(0xC0000374) 崩溃。
+    // 两者都是 this 的 QObject 子对象，delete 后会从子对象表移除，不会二次释放。
+    delete m_windows;
+    m_windows = nullptr;
+    delete m_player;
+    m_player = nullptr;
+}
+
+void AppController::openExternal(const QString &payload)
+{
+    if (!m_windows)
+        return;
+    m_windows->activate();
+    if (payload.isEmpty())
+        return;
+
+    // 裸 Windows 路径（D:\...）用 QUrl 解析会把盘符当成 scheme，必须先按字符串区分。
+    if (payload.contains(QStringLiteral("://"))) {
+        const QUrl url(payload);
+        if (url.isLocalFile())
+            m_windows->openFile(url);
+        else
+            m_windows->openUrl(payload);
+    } else {
+        m_windows->openFile(QUrl::fromLocalFile(QFileInfo(payload).absoluteFilePath()));
+    }
+    Log::info(QStringLiteral("外部打开请求：%1").arg(payload));
+}
+
+void AppController::start()
+{    if (m_options.restarted) {
         writeRestartMarker();
         QTimer::singleShot(0, qApp, &QCoreApplication::quit);
         return;
@@ -125,6 +153,10 @@ void AppController::start()
     }
     if (m_options.p0Probe) {
         runP0Probe();
+        return;
+    }
+    if (m_options.pqProbe) {
+        runPqProbe();
         return;
     }
     if (!m_options.shotDir.isEmpty()) {
@@ -168,6 +200,14 @@ void AppController::start()
     }
     if (m_options.m1Perf) {
         runM1Perf();
+        return;
+    }
+    if (m_options.panelTiming) {
+        runPanelTiming();
+        return;
+    }
+    if (!m_options.seekPreviewShot.isEmpty()) {
+        runSeekPreviewShot();
         return;
     }
     if (m_options.m1ThemeSwitch) {
@@ -306,10 +346,13 @@ void AppController::startNormal()
         QTimer::singleShot(600, this, [this]() {
             if (m_windows && !m_options.uiTheme.isEmpty())
                 m_windows->action(QStringLiteral("setTheme"), m_options.uiTheme);
-            if (!m_options.uiPanel.isEmpty())
-                m_windows->action(m_options.uiPanel == QLatin1String("library")
-                                      ? QStringLiteral("openLibrary")
-                                      : QStringLiteral("openSettings"));
+            if (!m_options.uiPanel.isEmpty()) {
+                const QString panelAction = m_options.uiPanel == QLatin1String("library")
+                    ? QStringLiteral("openLibrary")
+                    : (m_options.uiPanel == QLatin1String("queue") ? QStringLiteral("openQueue")
+                                                                   : QStringLiteral("openSettings"));
+                m_windows->action(panelAction);
+            }
             const QStringList steps = m_options.uiActions.split(QLatin1Char(','),
                                                                Qt::SkipEmptyParts);
             int delay = 1800;
@@ -764,12 +807,9 @@ void AppController::runM1Smoke()
     finishWithCode(passed >= 19 ? 0 : 2);
 }
 
-void AppController::runM1Perf()
+void AppController::runPanelTiming()
 {
     m_player = new MpvClient(this);
-    connect(m_player, &MpvClient::errorOccurred, this, [this](const QString &message) {
-        m_lastPlaybackError = message;
-    });
     if (!m_player->initialize()) {
         Log::error(QStringLiteral("libmpv 初始化失败：%1").arg(m_player->loadError()));
         finishWithCode(2);
@@ -781,7 +821,94 @@ void AppController::runM1Perf()
         finishWithCode(4);
         return;
     }
+    // 设置窗口在 800ms 开始空闲预热，约 1.8s 完成；2200ms 之后再测首次点击。
+    QTimer::singleShot(2200, this, [this]() {
+        QElapsedTimer timer;
+        timer.start();
+        m_windows->action(QStringLiteral("openSettings"));
+        m_windows->panelOpenMeasured(QStringLiteral("settings"),
+                                     static_cast<int>(timer.elapsed()));
+        m_windows->action(QStringLiteral("closeSettings"));
+    });
+    QTimer::singleShot(2800, this, [this]() { m_windows->action(QStringLiteral("openLibrary")); });
+    QTimer::singleShot(3400, this, [this]() { m_windows->action(QStringLiteral("openQueue")); });
+    QTimer::singleShot(4300, this, [this]() {
+        const QVariantMap timings = m_windows->panelOpenTimings();
+        QJsonObject measured;
+        for (auto it = timings.cbegin(); it != timings.cend(); ++it)
+            measured.insert(it.key(), it.value().toInt());
+        QJsonObject report;
+        report.insert(QStringLiteral("panelFirstOpenMs"), measured);
+        report.insert(QStringLiteral("settingsPrewarmAtMs"),
+                      StartupClock::checkpointMs(QStringLiteral("settingsPrewarmed")));
+        report.insert(QStringLiteral("verdict"),
+                      measured.size() == 3 ? QStringLiteral("MEASURED")
+                                           : QStringLiteral("INCOMPLETE"));
+        writeJsonReport(report, m_options.reportPath.isEmpty()
+                                    ? defaultReportPath(QStringLiteral("panel-timing"))
+                                    : m_options.reportPath);
+        finishWithCode(measured.size() == 3 ? 0 : 3);
+    });
+}
+
+void AppController::runSeekPreviewShot()
+{
+    // 独立 QQuickView 只放一个 SeekBar：不受控制条显隐/窗口裁剪影响，
+    // 用于确认气泡不出界、不压进度条、文字不模糊。
+    auto *view = new QQuickView;
+    view->setColor(QColor(QStringLiteral("#0d0e11")));
+    view->setResizeMode(QQuickView::SizeRootObjectToView);
+    view->resize(480, 96);
+    view->setSource(QUrl(QStringLiteral("qrc:/qml/components/SeekBar.qml")));
+    if (view->status() != QQuickView::Ready) {
+        Log::error(QStringLiteral("SeekBar 加载失败：%1").arg(view->errors().value(0).toString()));
+        finishWithCode(3);
+        return;
+    }
+    QQuickItem *bar = view->rootObject();
+    bar->setProperty("duration", 1200.0);
+    bar->setProperty("position", 300.0);
+    bar->setProperty("dragRatio", 0.62);
+    bar->setProperty("forcePreview", true);
+    view->show();
+    QTimer::singleShot(350, this, [this, view]() {
+        const QImage image = view->grabWindow();
+        bool ok = false;
+        if (!image.isNull())
+            ok = image.save(m_options.seekPreviewShot);
+        if (ok) {
+            Log::info(QStringLiteral("进度预览截图已保存：%1（%2×%3）")
+                          .arg(m_options.seekPreviewShot)
+                          .arg(image.width())
+                          .arg(image.height()));
+            finishWithCode(0);
+        } else {
+            Log::error(QStringLiteral("进度预览截图保存失败：%1").arg(m_options.seekPreviewShot));
+            finishWithCode(5);
+        }
+    });
+}
+
+void AppController::runM1Perf()
+{
+    m_player = new MpvClient(this);
+    connect(m_player, &MpvClient::errorOccurred, this, [this](const QString &message) {
+        m_lastPlaybackError = message;
+    });
+    if (!m_player->initialize()) {
+        Log::error(QStringLiteral("libmpv 初始化失败：%1").arg(m_player->loadError()));
+        finishWithCode(2);
+        return;
+    }
+    StartupClock::checkpoint(QStringLiteral("mpvLibReady"));
+    m_updater = new UpdateService(QUrl(m_options.updateUrl), m_options.downloadDir, this);
+    m_windows = new WindowController(m_player, m_updater, m_settings, m_library, this);
+    if (!m_windows->start(1180, 700)) {
+        finishWithCode(4);
+        return;
+    }
     m_windowReadyMs = static_cast<double>(StartupClock::elapsedMs());
+    StartupClock::checkpoint(QStringLiteral("windowReady"));
     sleepMs(2000);
     const double idleRss = currentRssMb();
 
@@ -819,6 +946,31 @@ void AppController::runM1Perf()
     report.insert(QStringLiteral("reachedSeconds"), reached);
     report.insert(QStringLiteral("frameDrops"), double(m_player->frameDropCount()));
     report.insert(QStringLiteral("mistimedFrames"), double(m_player->mistimedFrameCount()));
+    // 启动时间轴：每个节点是「进程启动 → 该节点」的绝对毫秒；segments 是相邻差值。
+    const qint64 qtReady = StartupClock::checkpointMs(QStringLiteral("qtReady"));
+    const qint64 qmlLoaded = StartupClock::checkpointMs(QStringLiteral("qmlLoaded"));
+    const qint64 windowsShown = StartupClock::checkpointMs(QStringLiteral("windowsShown"));
+    const qint64 mpvReady = StartupClock::checkpointMs(QStringLiteral("mpvReady"));
+    const qint64 layoutBuilt = StartupClock::checkpointMs(QStringLiteral("layoutBuilt"));
+    const qint64 firstFrame = StartupClock::checkpointMs(QStringLiteral("firstFrame"));
+    auto span = [](qint64 from, qint64 to) -> double {
+        if (from < 0 || to < 0)
+            return -1.0;
+        return static_cast<double>(to - from);
+    };
+    QJsonObject segments;
+    segments.insert(QStringLiteral("qtInit"), qtReady < 0 ? -1.0 : static_cast<double>(qtReady));
+    segments.insert(QStringLiteral("qmlLoad"), span(qtReady, qmlLoaded));
+    segments.insert(QStringLiteral("windowShow"), span(qmlLoaded, windowsShown));
+    // mpv 建句柄/初始化在 windowsShown 之后同步执行，会推迟首帧。
+    segments.insert(QStringLiteral("mpvInit"), span(windowsShown, mpvReady));
+    // 布局与 mpv 都在首窗显示之后排队执行，两者相对 windowsShown 分别计时。
+    segments.insert(QStringLiteral("layoutBuild"), span(windowsShown, layoutBuilt));
+    segments.insert(QStringLiteral("firstFrame"), span(windowsShown, firstFrame));
+    segments.insert(QStringLiteral("toWindowReady"), span(qtReady, static_cast<qint64>(m_windowReadyMs)));
+    report.insert(QStringLiteral("timeline"),
+                  QJsonObject::fromVariantMap(StartupClock::checkpointMap()));
+    report.insert(QStringLiteral("segments"), segments);
     report.insert(QStringLiteral("verdict"), verdict);
     report.insert(QStringLiteral("generatedAt"), QDateTime::currentDateTime().toString(Qt::ISODate));
     writeJsonReport(report, m_options.reportPath.isEmpty() ? defaultReportPath(QStringLiteral("perf"))
@@ -1007,7 +1159,32 @@ void AppController::runM1Soak()
         sample.insert(QStringLiteral("position"), m_player->position());
         sample.insert(QStringLiteral("startFileCount"), m_player->startFileCount());
         sample.insert(QStringLiteral("endFileCount"), m_player->endFileCount());
+        sample.insert(QStringLiteral("frameDrop"), static_cast<double>(m_player->frameDropCount()));
+        sample.insert(QStringLiteral("mistimed"), static_cast<double>(m_player->mistimedFrameCount()));
+        sample.insert(QStringLiteral("avsync"),
+                      m_player->propertyString(QStringLiteral("total-avsync-change")).toDouble());
         samples->append(sample);
+        if (samples->size() < minutes) {
+            // 每分钟落一次中间报告：长跑中途被打断也能拿到已跑部分的漂移数据。
+            QJsonObject partial;
+            partial.insert(QStringLiteral("mode"), QStringLiteral("m1-soak"));
+            partial.insert(QStringLiteral("version"), QStringLiteral(PALUNE_VERSION));
+            partial.insert(QStringLiteral("video"), video);
+            partial.insert(QStringLiteral("minutes"), samples->size());
+            partial.insert(QStringLiteral("targetMinutes"), minutes);
+            partial.insert(QStringLiteral("baselineRssMb"), *baseline);
+            partial.insert(QStringLiteral("finalRssMb"), rss);
+            partial.insert(QStringLiteral("driftMbPerHour"),
+                           (rss - *baseline) * 60.0 / samples->size());
+            partial.insert(QStringLiteral("verdict"), QStringLiteral("IN_PROGRESS"));
+            partial.insert(QStringLiteral("samples"), *samples);
+            partial.insert(QStringLiteral("generatedAt"),
+                           QDateTime::currentDateTime().toString(Qt::ISODate));
+            writeJsonReport(partial, m_options.reportPath.isEmpty()
+                                        ? defaultReportPath(QStringLiteral("soak"))
+                                        : m_options.reportPath);
+            return;
+        }
         if (samples->size() >= minutes) {
             timer->stop();
             const double finalRss = rss;
@@ -1037,6 +1214,192 @@ void AppController::runM1Soak()
     // 第一分钟给出基线，之后每分钟采样；全程循环播放。
     QTimer::singleShot(30000, timer, [timer]() { timer->start(); });
     Log::info(QStringLiteral("长时压测开始：%1 分钟，循环播放 %2").arg(minutes).arg(video));
+}
+
+void AppController::runPqProbe()
+{
+    m_player = new MpvClient(this);
+    if (!m_player->initialize()) {
+        Log::error(QStringLiteral("libmpv 初始化失败：%1").arg(m_player->loadError()));
+        finishWithCode(4);
+        return;
+    }
+    m_updater = new UpdateService(QUrl(m_options.updateUrl), m_options.downloadDir, this);
+    m_windows = new WindowController(m_player, m_updater, m_settings, m_library, this);
+    if (!m_windows->start(1180, 700)) {
+        finishWithCode(4);
+        return;
+    }
+    m_windowReadyMs = static_cast<double>(StartupClock::elapsedMs());
+
+    QString video = m_options.videoPath;
+    if (video.isEmpty())
+        video = collectMedia().value(0);
+    if (video.isEmpty()) {
+        QJsonObject report;
+        report.insert(QStringLiteral("mode"), QStringLiteral("pq-probe"));
+        report.insert(QStringLiteral("verdict"), QStringLiteral("NOT_VERIFIED"));
+        report.insert(QStringLiteral("error"), QStringLiteral("没有可用视频样本"));
+        writeJsonReport(report, m_options.reportPath.isEmpty()
+                                    ? defaultReportPath(QStringLiteral("pq"))
+                                    : m_options.reportPath);
+        finishWithCode(2);
+        return;
+    }
+
+    m_player->setLoopFile(false);
+    m_windows->openFile(QUrl::fromLocalFile(video));
+
+    const int seconds = qMax(5, m_options.pqSeconds);
+    auto samples = std::make_shared<QJsonArray>();
+    auto firstPositionMs = std::make_shared<double>(-1.0);
+    QElapsedTimer clock;
+    clock.start();
+
+    auto *timer = new QTimer(this);
+    timer->setInterval(1000);
+    connect(timer, &QTimer::timeout, this,
+            [this, timer, video, seconds, samples, firstPositionMs, clock]() {
+        if (m_player->position() > 0.0 && *firstPositionMs < 0.0)
+            *firstPositionMs = static_cast<double>(clock.elapsed());
+
+        QJsonObject sample;
+        sample.insert(QStringLiteral("t"), static_cast<double>(clock.elapsed()));
+        sample.insert(QStringLiteral("position"), m_player->position());
+        sample.insert(QStringLiteral("duration"), m_player->duration());
+        sample.insert(QStringLiteral("frameDrop"), static_cast<double>(m_player->frameDropCount()));
+        sample.insert(QStringLiteral("mistimed"), static_cast<double>(m_player->mistimedFrameCount()));
+        sample.insert(QStringLiteral("reconfig"), m_player->videoReconfigCount());
+        sample.insert(QStringLiteral("codec"), m_player->videoCodec());
+        sample.insert(QStringLiteral("codecProp"), m_player->propertyString(QStringLiteral("video-codec")));
+        sample.insert(QStringLiteral("fps"), m_player->videoFps());
+        sample.insert(QStringLiteral("bitrate"), m_player->videoBitrate());
+        sample.insert(QStringLiteral("hwdec"), m_player->hwdec());
+        sample.insert(QStringLiteral("hwdecProp"), m_player->propertyString(QStringLiteral("hwdec-current")));
+        sample.insert(QStringLiteral("hdr"), m_player->hdrMode());
+        sample.insert(QStringLiteral("pixfmt"), m_player->propertyString(QStringLiteral("video-params/pixelformat")));
+        sample.insert(QStringLiteral("primaries"), m_player->propertyString(QStringLiteral("video-params/primaries")));
+        sample.insert(QStringLiteral("gamma"), m_player->propertyString(QStringLiteral("video-params/gamma")));
+        sample.insert(QStringLiteral("avsync"),
+                      m_player->propertyString(QStringLiteral("total-avsync-change")).toDouble());
+        sample.insert(QStringLiteral("audioPts"), m_player->audioPts());
+        // 轨道证据：内嵌字幕是否真的被选中（samples/13 的 default=0 轨）。
+        sample.insert(QStringLiteral("subtitleCount"), m_player->subtitleTracks().size());
+        sample.insert(QStringLiteral("sid"), m_player->propertyString(QStringLiteral("sid")));
+        bool subtitleSelected = false;
+        for (const QVariant &track : m_player->subtitleTracks()) {
+            if (track.toMap().value(QStringLiteral("selected")).toBool()) {
+                subtitleSelected = true;
+                break;
+            }
+        }
+        sample.insert(QStringLiteral("subtitleSelected"), subtitleSelected);
+        sample.insert(QStringLiteral("rssMb"), currentRssMb());
+        sample.insert(QStringLiteral("paused"), m_player->paused());
+        sample.insert(QStringLiteral("eof"), m_player->eofReached());
+        sample.insert(QStringLiteral("error"), m_player->errorMessage());
+        // 画面几何证据：源尺寸/DAR/PAR、mpv 渲染输出、窗口客户区（逻辑/物理）与
+        // keepaspect/panscan/scale/window-scale 的当前值，用于核对黑边是否正常 letterbox。
+        const QStringList geometryProps = {
+            QStringLiteral("video-params/w"), QStringLiteral("video-params/h"),
+            QStringLiteral("video-params/aspect"), QStringLiteral("video-params/dw"),
+            QStringLiteral("video-params/dh"), QStringLiteral("video-params/par"),
+            QStringLiteral("video-out-params/w"), QStringLiteral("video-out-params/h"),
+            QStringLiteral("osd-dimensions/w"), QStringLiteral("osd-dimensions/h"),
+            QStringLiteral("keepaspect"), QStringLiteral("keepaspect-window"),
+            QStringLiteral("panscan"), QStringLiteral("window-scale"),
+            QStringLiteral("video-aspect-override"), QStringLiteral("scale")
+        };
+        for (const QString &prop : geometryProps) {
+            // 去掉「video-params/」这类前缀，报告里用扁平键名便于比对。
+            QString key = prop;
+            key.replace(QLatin1Char('/'), QLatin1Char('_'));
+            key.replace(QLatin1Char('-'), QLatin1Char('_'));
+            sample.insert(key, m_player->propertyString(prop));
+        }
+        if (m_windows && m_windows->overlay()) {
+            const QQuickView *ov = m_windows->overlay();
+            const qreal dpr = ov->devicePixelRatio();
+            sample.insert(QStringLiteral("overlayLogicalW"), ov->width());
+            sample.insert(QStringLiteral("overlayLogicalH"), ov->height());
+            sample.insert(QStringLiteral("devicePixelRatio"), dpr);
+            sample.insert(QStringLiteral("overlayPhysicalW"), qRound(ov->width() * dpr));
+            sample.insert(QStringLiteral("overlayPhysicalH"), qRound(ov->height() * dpr));
+        }
+        if (m_windows && m_windows->videoWindow()) {
+            const VideoWindow *vw = m_windows->videoWindow();
+            sample.insert(QStringLiteral("videoWinW"), vw->width());
+            sample.insert(QStringLiteral("videoWinH"), vw->height());
+        }
+        samples->append(sample);
+
+        if (samples->size() < seconds)
+            return;
+
+        timer->stop();
+        const QJsonObject last = samples->last().toObject();
+        QJsonObject report;
+        report.insert(QStringLiteral("mode"), QStringLiteral("pq-probe"));
+        report.insert(QStringLiteral("version"), QStringLiteral(PALUNE_VERSION));
+        report.insert(QStringLiteral("video"), video);
+        report.insert(QStringLiteral("seconds"), samples->size());
+        report.insert(QStringLiteral("windowReadyMs"), m_windowReadyMs);
+        report.insert(QStringLiteral("firstPositionMs"), *firstPositionMs);
+        report.insert(QStringLiteral("codec"), last.value(QStringLiteral("codec")));
+        report.insert(QStringLiteral("hwdec"), last.value(QStringLiteral("hwdec")));
+        report.insert(QStringLiteral("hdr"), last.value(QStringLiteral("hdr")));
+        report.insert(QStringLiteral("pixfmt"), last.value(QStringLiteral("pixfmt")));
+        report.insert(QStringLiteral("primaries"), last.value(QStringLiteral("primaries")));
+        report.insert(QStringLiteral("gamma"), last.value(QStringLiteral("gamma")));
+        report.insert(QStringLiteral("frameDrop"), last.value(QStringLiteral("frameDrop")));
+        report.insert(QStringLiteral("mistimed"), last.value(QStringLiteral("mistimed")));
+        report.insert(QStringLiteral("avsyncLast"), last.value(QStringLiteral("avsync")));
+        report.insert(QStringLiteral("subtitleCount"), last.value(QStringLiteral("subtitleCount")));
+        report.insert(QStringLiteral("subtitleSelected"), last.value(QStringLiteral("subtitleSelected")));
+        report.insert(QStringLiteral("sid"), last.value(QStringLiteral("sid")));
+        report.insert(QStringLiteral("rssFirstMb"), samples->first().toObject().value(QStringLiteral("rssMb")));
+        report.insert(QStringLiteral("rssLastMb"), last.value(QStringLiteral("rssMb")));
+        report.insert(QStringLiteral("lastError"), last.value(QStringLiteral("error")));
+        report.insert(QStringLiteral("samples"), *samples);
+        // 顶层附一份最后一帧的画面几何，便于直接核对黑边是否等于 letterbox 理论值。
+        QJsonObject geometry;
+        const QStringList geometryKeys = {
+            QStringLiteral("video_params_w"), QStringLiteral("video_params_h"),
+            QStringLiteral("video_params_aspect"), QStringLiteral("video_params_dw"),
+            QStringLiteral("video_params_dh"), QStringLiteral("video_params_par"),
+            QStringLiteral("video_out_params_w"), QStringLiteral("video_out_params_h"),
+            QStringLiteral("osd_dimensions_w"), QStringLiteral("osd_dimensions_h"),
+            QStringLiteral("keepaspect"), QStringLiteral("keepaspect_window"),
+            QStringLiteral("panscan"), QStringLiteral("window_scale"),
+            QStringLiteral("video_aspect_override"), QStringLiteral("scale"),
+            QStringLiteral("overlayLogicalW"), QStringLiteral("overlayLogicalH"),
+            QStringLiteral("devicePixelRatio"), QStringLiteral("overlayPhysicalW"),
+            QStringLiteral("overlayPhysicalH"), QStringLiteral("videoWinW"),
+            QStringLiteral("videoWinH")
+        };
+        for (const QString &key : geometryKeys)
+            geometry.insert(key, last.value(key));
+        report.insert(QStringLiteral("geometry"), geometry);
+
+        const bool played = last.value(QStringLiteral("position")).toDouble() > 0.5;
+        const bool errored = !last.value(QStringLiteral("error")).toString().isEmpty();
+        report.insert(QStringLiteral("decodeOk"), played && !errored);
+        report.insert(QStringLiteral("verdict"),
+                      (played && !errored) ? QStringLiteral("PASS") : QStringLiteral("FAIL"));
+        report.insert(QStringLiteral("generatedAt"),
+                      QDateTime::currentDateTime().toString(Qt::ISODate));
+        if (!m_options.pqShotDir.isEmpty()) {
+            report.insert(QStringLiteral("screenshot"),
+                          m_player->screenshotToDir(m_options.pqShotDir,
+                                                    m_options.pqShotSubtitles));
+        }
+        writeJsonReport(report, m_options.reportPath.isEmpty()
+                                    ? defaultReportPath(QStringLiteral("pq"))
+                                    : m_options.reportPath);
+        finishWithCode((played && !errored) ? 0 : 2);
+    });
+    timer->start();
+    Log::info(QStringLiteral("播放质量探针开始：%1，采样 %2 秒").arg(video).arg(seconds));
 }
 
 void AppController::runM2StateSwitch()

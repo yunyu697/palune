@@ -3,8 +3,30 @@
 #include <QSignalSpy>
 
 #include "ui/ActionRegistry.h"
+#include "ui/TrackCycler.h"
 
 using namespace palune;
+
+namespace {
+
+QVariantMap makeTrack(const QString &type, int id, bool selected,
+                      const QString &title = QString(), const QString &lang = QString(),
+                      const QString &codec = QString())
+{
+    QVariantMap track;
+    track.insert(QStringLiteral("type"), type);
+    track.insert(QStringLiteral("id"), id);
+    track.insert(QStringLiteral("selected"), selected);
+    if (!title.isEmpty())
+        track.insert(QStringLiteral("title"), title);
+    if (!lang.isEmpty())
+        track.insert(QStringLiteral("lang"), lang);
+    if (!codec.isEmpty())
+        track.insert(QStringLiteral("codec"), codec);
+    return track;
+}
+
+} // namespace
 
 class TestActions : public QObject
 {
@@ -14,7 +36,7 @@ private slots:
     void tableHasUniqueActions()
     {
         ActionRegistry registry;
-        QCOMPARE(registry.count(), 47);
+        QCOMPARE(registry.count(), 49);
         QStringList ids;
         for (const QVariant &item : registry.actions()) {
             const QVariantMap entry = item.toMap();
@@ -29,7 +51,7 @@ private slots:
             QVERIFY(keys.contains(QStringLiteral("macos")));
             QVERIFY(keys.contains(QStringLiteral("linux")));
         }
-        QCOMPARE(ids.size(), 47);
+        QCOMPARE(ids.size(), 49);
         QCOMPARE(ids.removeDuplicates(), 0);
     }
 
@@ -210,6 +232,55 @@ private slots:
         QCOMPARE(invoked, QStringLiteral("stop"));
         QVERIFY(!registry.handleKey(Qt::Key_Return, Qt::NoModifier));
         QCOMPARE(invoked, QStringLiteral("stop"));
+    }
+
+    // 轨道切换必须有用户可见反馈，且从陈旧 selected 里也能算出正确的下一条。
+    void trackCyclerNotices()
+    {
+        using namespace trackcycle;
+
+        const auto noAudio = cycleAudio({});
+        QVERIFY(!noAudio.changed);
+        QVERIFY(noAudio.notice.contains(QStringLiteral("没有音轨")));
+        QVERIFY(cycleSubtitle({}).notice.contains(QStringLiteral("没有字幕轨")));
+        QVERIFY(toggleSubtitle({}).notice.contains(QStringLiteral("没有字幕轨")));
+
+        // 单音轨：不切换，但必须告诉用户只有一条。
+        const auto single = cycleAudio({makeTrack(QStringLiteral("audio"), 1, true,
+                                                  QStringLiteral("日语"),
+                                                  QStringLiteral("jpn"))});
+        QVERIFY(!single.changed);
+        QVERIFY(single.notice.contains(QStringLiteral("仅 1")));
+        QVERIFY(single.notice.contains(QStringLiteral("日语")));
+
+        // 双音轨：第 1 条 → 第 2 条，提示含序号与描述。
+        const auto nextAudio = cycleAudio({makeTrack(QStringLiteral("audio"), 1, true,
+                                                     QStringLiteral("日语")),
+                                           makeTrack(QStringLiteral("audio"), 2, false,
+                                                     QStringLiteral("英语"))});
+        QVERIFY(nextAudio.changed);
+        QCOMPARE(nextAudio.trackId, 2);
+        QVERIFY(nextAudio.notice.contains(QStringLiteral("2/2")));
+        QVERIFY(nextAudio.notice.contains(QStringLiteral("英语")));
+
+        // 字幕：未选中时选第一条；选中最后一条时循环到关闭。
+        const auto firstSub = cycleSubtitle({makeTrack(QStringLiteral("sub"), 3, false),
+                                             makeTrack(QStringLiteral("sub"), 4, false)});
+        QVERIFY(firstSub.changed);
+        QCOMPARE(firstSub.trackId, 3);
+        QVERIFY(firstSub.notice.contains(QStringLiteral("1/2")));
+
+        const auto closed = cycleSubtitle({makeTrack(QStringLiteral("sub"), 3, false),
+                                           makeTrack(QStringLiteral("sub"), 4, true)});
+        QVERIFY(closed.changed);
+        QCOMPARE(closed.trackId, -1);
+        QVERIFY(closed.notice.contains(QStringLiteral("关闭")));
+
+        // 没有标题/语言/编码时，描述要有兜底，不能是空串。
+        const auto bare = toggleSubtitle({makeTrack(QStringLiteral("sub"), 7, false)});
+        QVERIFY(bare.changed);
+        QCOMPARE(bare.trackId, 7);
+        QVERIFY(bare.notice.contains(QStringLiteral("轨道 7")));
     }
 };
 

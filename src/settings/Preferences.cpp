@@ -1,4 +1,5 @@
 #include "settings/Preferences.h"
+#include "media/MediaSuffixes.h"
 
 #include "diag/Log.h"
 #include "mpv/MpvClient.h"
@@ -36,8 +37,10 @@ const QString kCache = QStringLiteral("playback.cacheSeconds");
 const QString kToneMapping = QStringLiteral("playback.toneMapping");
 const QString kTargetPeak = QStringLiteral("playback.targetPeakNits");
 const QString kDeinterlace = QStringLiteral("playback.deinterlace");
+const QString kScaleAlgorithm = QStringLiteral("playback.scale");
 const QString kResume = QStringLiteral("playback.resume");
 const QString kAutoNext = QStringLiteral("playback.autoNext");
+const QString kFitWindowToVideo = QStringLiteral("ui.fitWindowToVideo");
 const QString kVolume = QStringLiteral("audio.volume");
 const QString kMuted = QStringLiteral("audio.muted");
 const QString kSpeed = QStringLiteral("playback.speed");
@@ -59,6 +62,8 @@ const QString kScreenshotDir = QStringLiteral("storage.screenshotDir");
 const QString kAudioDevice = QStringLiteral("audio.device");
 const QString kAudioChannels = QStringLiteral("audio.channels");
 const QString kAudioDelay = QStringLiteral("audio.delay");
+const QString kAudioGain = QStringLiteral("audio.gain");
+const QString kAssociationFormats = QStringLiteral("integration.formats");
 
 const QString kUpdateChannel = QStringLiteral("update.channel");
 const QString kAutoCheck = QStringLiteral("update.autoCheck");
@@ -185,8 +190,10 @@ void Preferences::reload()
     m_toneMapping = boolValue(kToneMapping, true);
     m_targetPeakNits = intValue(kTargetPeak, 1000);
     m_deinterlace = stringValue(kDeinterlace, QStringLiteral("auto"));
+    m_scaleAlgorithm = stringValue(kScaleAlgorithm, QStringLiteral("auto"));
     m_resumePlayback = boolValue(kResume, true);
     m_autoNext = boolValue(kAutoNext, false);
+    m_fitWindowToVideo = boolValue(kFitWindowToVideo, true);
 
     m_subtitleFontSize = intValue(kSubFont, 15);
     m_subtitleColor = stringValue(kSubColor, QStringLiteral("#ffffff"));
@@ -205,6 +212,9 @@ void Preferences::reload()
     m_audioDevice = stringValue(kAudioDevice, QStringLiteral("auto"));
     m_audioChannels = stringValue(kAudioChannels, QStringLiteral("auto"));
     m_audioDelay = doubleValue(kAudioDelay, 0.0);
+    m_audioGain = doubleValue(kAudioGain, 0.0);
+    const QVariant rawFormats = m_settings ? m_settings->value(kAssociationFormats) : QVariant();
+    m_associationFormats = rawFormats.isValid() ? rawFormats.toStringList() : mediaSuffixes();
 
     m_updateChannel = stringValue(kUpdateChannel, QStringLiteral("stable"));
     m_autoCheckUpdates = boolValue(kAutoCheck, true);
@@ -354,6 +364,15 @@ void Preferences::setDeinterlace(const QString &value)
     emit preferencesChanged();
 }
 
+void Preferences::setScaleAlgorithm(const QString &value)
+{
+    if (value == m_scaleAlgorithm) return;
+    m_scaleAlgorithm = value;
+    store(kScaleAlgorithm, value);
+    applyPlayback();
+    emit preferencesChanged();
+}
+
 void Preferences::setResumePlayback(bool value)
 {
     if (value == m_resumePlayback) return;
@@ -367,6 +386,14 @@ void Preferences::setAutoNext(bool value)
     if (value == m_autoNext) return;
     m_autoNext = value;
     store(kAutoNext, value);
+    emit preferencesChanged();
+}
+
+void Preferences::setFitWindowToVideo(bool value)
+{
+    if (value == m_fitWindowToVideo) return;
+    m_fitWindowToVideo = value;
+    store(kFitWindowToVideo, value);
     emit preferencesChanged();
 }
 
@@ -523,6 +550,32 @@ void Preferences::setAudioDelay(double value)
     emit preferencesChanged();
 }
 
+void Preferences::setAssociationFormats(const QStringList &value)
+{
+    QStringList normalized;
+    for (const QString &suffix : value) {
+        const QString lower = suffix.toLower();
+        if (mediaSuffixes().contains(lower) && !normalized.contains(lower))
+            normalized << lower;
+    }
+    normalized.sort();
+    if (normalized == m_associationFormats)
+        return;
+    m_associationFormats = normalized;
+    store(kAssociationFormats, normalized);
+    emit preferencesChanged();
+}
+
+void Preferences::setAudioGain(double value)
+{
+    value = qBound(-20.0, value, 20.0);
+    if (qFuzzyCompare(value + 1.0, m_audioGain + 1.0)) return;
+    m_audioGain = value;
+    store(kAudioGain, value);
+    applyAudio();
+    emit preferencesChanged();
+}
+
 void Preferences::setUpdateChannel(const QString &value)
 {
     if (value == m_updateChannel) return;
@@ -602,6 +655,7 @@ void Preferences::applyPlayback()
     m_player->setCacheSeconds(m_cacheSeconds);
     m_player->setToneMapping(m_toneMapping, m_targetPeakNits);
     m_player->setDeinterlace(m_deinterlace);
+    m_player->setScaleAlgorithm(m_scaleAlgorithm);
 }
 
 void Preferences::applySubtitles()
@@ -623,6 +677,7 @@ void Preferences::applyAudio()
     m_player->setAudioDevice(m_audioDevice);
     m_player->setAudioChannels(m_audioChannels);
     m_player->setAudioDelay(m_audioDelay);
+    m_player->setAudioGain(m_audioGain);
 }
 
 void Preferences::applyUpdates()

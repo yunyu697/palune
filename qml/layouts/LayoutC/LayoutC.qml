@@ -114,6 +114,7 @@ Item {
             PillButton { visible: !layoutC.compact; label: qsTr("音轨"); actionId: "cycleAudio"; onClicked: win.action("cycleAudio") }
             PillButton { visible: !layoutC.compact; label: qsTr("字幕"); actionId: "cycleSubtitle"; onClicked: win.action("cycleSubtitle") }
             PillButton { label: qsTr("媒体库"); actionId: "openLibrary"; onClicked: win.action("openLibrary") }
+            PillButton { visible: !layoutC.compact; label: qsTr("队列"); actionId: "openQueue"; onClicked: win.action("openQueue") }
             PillButton { label: qsTr("设置"); actionId: "openSettings"; onClicked: win.action("openSettings") }
             PillButton {
                 label: win.fullscreen ? qsTr("还原") : qsTr("全屏")

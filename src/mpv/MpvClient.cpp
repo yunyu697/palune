@@ -278,6 +278,9 @@ bool MpvClient::openFile(const QString &path)
     m_errorMessage.clear();
     emit errorMessageChanged();
     clearVideoInfo();
+    // 加载完成前不自动选字幕：mpv 在 FILE_LOADED 时才最终确定轨道/sid，
+    // 之前写入的 sid 可能被判为「未生效」或随后被文件默认值覆盖。
+    m_pendingFile = true;
     // 换文件时先清空上一文件的章节，避免加载过程中界面显示旧章节。
     if (!m_chapters.isEmpty() || m_chapterCount >= 0) {
         m_chapters.clear();
@@ -356,6 +359,8 @@ void MpvClient::stop()
         return;
     const char *args[] = {"stop", nullptr};
     m_api->command(m_mpv, args);
+    m_pendingFile = false;
+    m_trackRefreshUntilMs = 0;
     clearVideoInfo();
 }
 
@@ -401,20 +406,31 @@ void MpvClient::setAudioTrack(int id)
     const char *args[] = {"set", "aid", value.constData(), nullptr};
     if (m_api->command(m_mpv, args) < 0)
         Log::warn(QStringLiteral("切换音轨失败：%1").arg(id));
-    else
+    else {
+        // 轨道数不变时 refreshTrackList 会早退，selected 标记永远停在旧值，
+        // 导致 cycleAudio 反复选中同一条。强制下一轮重读。
+        m_trackCount = -1;
+        m_trackRefreshUntilMs = QDateTime::currentMSecsSinceEpoch() + 300;
         Log::info(QStringLiteral("音轨切换为 %1").arg(id));
+    }
 }
 
-void MpvClient::setSubtitleTrack(int id)
+bool MpvClient::setSubtitleTrack(int id)
 {
     if (!m_initialized)
-        return;
+        return false;
     const QByteArray value = id < 0 ? QByteArray("no") : QByteArray::number(id);
     const char *args[] = {"set", "sid", value.constData(), nullptr};
-    if (m_api->command(m_mpv, args) < 0)
+    if (m_api->command(m_mpv, args) < 0) {
         Log::warn(QStringLiteral("切换字幕轨失败：%1").arg(id));
-    else
-        Log::info(QStringLiteral("字幕轨切换为 %1").arg(id < 0 ? QStringLiteral("关闭") : QString::number(id)));
+        return false;
+    }
+    m_trackCount = -1;
+    // sid 应用是异步的：下一次轮询可能仍读到旧的 selected=0。留 300ms 强制重读窗口，
+    // 让界面/自动选择校验拿到 mpv 的真实状态。
+    m_trackRefreshUntilMs = QDateTime::currentMSecsSinceEpoch() + 300;
+    Log::info(QStringLiteral("字幕轨切换为 %1").arg(id < 0 ? QStringLiteral("关闭") : QString::number(id)));
+    return true;
 }
 
 bool MpvClient::setStringProperty(const char *name, const char *value)
@@ -471,7 +487,130 @@ void MpvClient::setSubtitleDelayAbsolute(double seconds)
 
 void MpvClient::setSubtitleAutoLoad(bool enabled)
 {
+    m_autoLoadSubtitles = enabled;
     setStringProperty("sub-auto", enabled ? "fuzzy" : "no");
+}
+
+// 无 default 标记的内嵌字幕，mpv 不会自动选中。选轨规则（固定、可测）：
+//   1) 非评论轨优先于评论轨（多语片常见「正片字幕 + 导演评论字幕」）；
+//   2) 语言：简中/繁中 > 日 > 英 > 其它；
+//   3) 纯语种轨优先于双语轨（如「中英双语」排在纯中文之后，但仍排在其它语种之前）；
+//   4) default 标记优先，其次 forced 标记；
+//   5) 仍并列时取 track id 最小的一条。
+// 已有选中轨时返回 0（不干预）。
+namespace {
+
+struct SubtitleRank {
+    int commentary = 1; // 0 = 正片轨，1 = 评论轨
+    int language = 3;   // 0 中 / 1 日 / 2 英 / 3 其它
+    int bilingual = 1;  // 0 = 纯语种，1 = 双语
+    int defaulted = 1;  // 0 = default 标记
+    int forced = 1;     // 0 = forced 标记
+    int id = 0;
+
+    bool betterThan(const SubtitleRank &other) const
+    {
+        if (commentary != other.commentary)
+            return commentary < other.commentary;
+        if (language != other.language)
+            return language < other.language;
+        if (bilingual != other.bilingual)
+            return bilingual < other.bilingual;
+        if (defaulted != other.defaulted)
+            return defaulted < other.defaulted;
+        if (forced != other.forced)
+            return forced < other.forced;
+        return id < other.id;
+    }
+};
+
+bool textHasAny(const QString &text, const QStringList &needles)
+{
+    for (const QString &needle : needles) {
+        if (text.contains(needle))
+            return true;
+    }
+    return false;
+}
+
+// 语言字段可能是 zh / zh-Hans / zho / chi / cmn / ja / jpn / en / eng，
+// 也可能缺失，只能靠标题里的「简中 / 日语 / 英文」等关键词兜底。
+void detectLanguage(const QVariantMap &track, int *tier, bool *bilingual)
+{
+    const QString lang = track.value(QStringLiteral("lang")).toString().toLower();
+    const QString title = track.value(QStringLiteral("title")).toString().toLower();
+    // lang 可能是 zh / zh-Hans / zh-en / zho / chi / cmn / ja / jpn / en / eng，
+    // 按分隔符拆成 token 再匹配，"zh-en" 才能同时命中中文和英文。
+    const QStringList tokens = lang.split(QRegularExpression(QStringLiteral("[^a-z0-9]+")),
+                                          Qt::SkipEmptyParts);
+    auto hasToken = [&tokens](const QStringList &candidates) {
+        for (const QString &token : tokens) {
+            if (candidates.contains(token))
+                return true;
+        }
+        return false;
+    };
+
+    const bool zh = hasToken({QStringLiteral("zh"), QStringLiteral("zho"),
+                              QStringLiteral("chi"), QStringLiteral("cmn")})
+        || textHasAny(title, {QStringLiteral("简体"), QStringLiteral("简中"),
+                              QStringLiteral("繁体"), QStringLiteral("繁中"),
+                              QStringLiteral("中文"), QStringLiteral("中字"),
+                              QStringLiteral("双语"), QStringLiteral("中英"),
+                              QStringLiteral("chinese")});
+    const bool ja = hasToken({QStringLiteral("ja"), QStringLiteral("jpn"),
+                              QStringLiteral("jp")})
+        || textHasAny(title, {QStringLiteral("日语"), QStringLiteral("日文"),
+                              QStringLiteral("日本語"), QStringLiteral("japanese")});
+    const bool en = hasToken({QStringLiteral("en"), QStringLiteral("eng")})
+        || textHasAny(title, {QStringLiteral("英语"), QStringLiteral("英文"),
+                              QStringLiteral("english")});
+
+    *tier = zh ? 0 : (ja ? 1 : (en ? 2 : 3));
+    // 双语轨：lang 同时含中英 token，或标题写明「双语 / 中英」。
+    // 这类轨排在纯中文之后，但仍优先于纯英文。
+    *bilingual = (zh && en)
+        || textHasAny(title, {QStringLiteral("双语"), QStringLiteral("中英"),
+                              QStringLiteral("bilingual")});
+}
+
+SubtitleRank rankOf(const QVariantMap &track)
+{
+    SubtitleRank rank;
+    rank.id = track.value(QStringLiteral("id")).toInt();
+    const QString title = track.value(QStringLiteral("title")).toString().toLower();
+    rank.commentary = textHasAny(title, {QStringLiteral("评论"), QStringLiteral("commentary"),
+                                         QStringLiteral("解说")})
+        ? 1 : 0;
+    bool bilingual = false;
+    detectLanguage(track, &rank.language, &bilingual);
+    rank.bilingual = bilingual ? 1 : 0;
+    rank.defaulted = track.value(QStringLiteral("default")).toBool() ? 0 : 1;
+    rank.forced = track.value(QStringLiteral("forced")).toBool() ? 0 : 1;
+    return rank;
+}
+
+} // namespace
+
+int MpvClient::autoSelectSubtitleId(const QVariantList &tracks)
+{
+    for (const QVariant &value : tracks) {
+        if (value.toMap().value(QStringLiteral("selected")).toBool())
+            return 0;
+    }
+    bool found = false;
+    SubtitleRank best;
+    for (const QVariant &value : tracks) {
+        const QVariantMap track = value.toMap();
+        if (track.value(QStringLiteral("id")).toInt() <= 0)
+            continue;
+        const SubtitleRank candidate = rankOf(track);
+        if (!found || candidate.betterThan(best)) {
+            best = candidate;
+            found = true;
+        }
+    }
+    return found ? best.id : 0;
 }
 
 void MpvClient::setSubtitleEncoding(const QString &encoding)
@@ -530,7 +669,12 @@ void MpvClient::setAspectRatio(const QString &mode)
     Log::info(QStringLiteral("画面比例设为 %1").arg(m_aspectRatio));
 }
 
-QString MpvClient::screenshotToDir(const QString &dir)
+QString MpvClient::screenshotFlag(bool withSubtitles)
+{
+    return withSubtitles ? QStringLiteral("subtitles") : QStringLiteral("video");
+}
+
+QString MpvClient::screenshotToDir(const QString &dir, bool withSubtitles)
 {
     if (!m_initialized || m_filePath.isEmpty())
         return {};
@@ -549,7 +693,8 @@ QString MpvClient::screenshotToDir(const QString &dir)
     for (int i = 1; QFileInfo::exists(path) && i < 100; ++i)
         path = target.absoluteFilePath(QStringLiteral("%1-%2-%3.png").arg(base, stamp).arg(i));
     const QByteArray file = path.toUtf8();
-    const char *args[] = {"screenshot-to-file", file.constData(), "video", nullptr};
+    const char *args[] = {"screenshot-to-file", file.constData(),
+                          screenshotFlag(withSubtitles).toUtf8().constData(), nullptr};
     const int rc = m_api->command(m_mpv, args);
     if (rc < 0) {
         Log::warn(QStringLiteral("截图失败：%1").arg(m_api->errorString(rc)));
@@ -566,6 +711,15 @@ void MpvClient::setAudioDelay(double seconds)
     double writable = qBound(-10.0, seconds, 10.0);
     if (m_api->setProperty(m_mpv, "audio-delay", MPV_FORMAT_DOUBLE, &writable) < 0)
         Log::warn(QStringLiteral("音频延迟设置失败：%1").arg(seconds));
+}
+
+void MpvClient::setAudioGain(double db)
+{
+    if (!m_initialized)
+        return;
+    double writable = qBound(-20.0, db, 20.0);
+    if (m_api->setProperty(m_mpv, "volume-gain", MPV_FORMAT_DOUBLE, &writable) < 0)
+        Log::warn(QStringLiteral("音频增益设置失败：%1").arg(db));
 }
 
 void MpvClient::setAudioChannels(const QString &channels)
@@ -673,6 +827,17 @@ void MpvClient::setDeinterlace(const QString &mode)
     setStringProperty("deinterlace", value.constData());
 }
 
+void MpvClient::setScaleAlgorithm(const QString &algorithm)
+{
+    // auto 表示沿用 mpv 默认（gpu-next 自选），不写 scale 以免覆盖驱动/分辨率自适应的选择。
+    if (algorithm.isEmpty() || algorithm == QLatin1String("auto"))
+        return;
+    if (!m_initialized)
+        return;
+    if (m_api->setPropertyString(m_mpv, "scale", algorithm.toUtf8().constData()) < 0)
+        Log::warn(QStringLiteral("缩放算法设置失败：%1").arg(algorithm));
+}
+
 QString MpvClient::propertyString(const QString &name) const
 {
     if (!m_initialized || !m_api)
@@ -700,9 +865,11 @@ void MpvClient::poll()
         return;
     handleEvents();
     updateProperties();
-    // 技术信息低频刷新（约 0.5s 一次；poll 间隔 5ms），避免每帧取字符串属性。
-    if (++m_propTick >= 100) {
-        m_propTick = 0;
+    // 技术信息按时间节流（0.5s），而不是按 poll 次数：高码率 4K 解码时 poll 频率
+    // 会明显下降，按次数计数会让编码/解码/HDR 信息 5–10 秒才刷新一次，短片一直空白。
+    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
+    if (nowMs - m_lastVideoInfoMs >= 500) {
+        m_lastVideoInfoMs = nowMs;
         updateVideoInfo();
     }
     refreshTrackList();
@@ -792,15 +959,27 @@ void MpvClient::handleEvents()
         switch (event->event_id) {
         case MPV_EVENT_START_FILE:
             ++m_startFileCount;
+            // 换文件后必须重读轨表：两个文件的轨道数可能相同，靠 count 比较会漏刷新。
+            m_trackCount = -1;
+            m_subtitleAutoSelectDone = false;
+            m_subtitleAutoSelectAttempts = 0;
+            m_trackRefreshUntilMs = 0;
+            m_pendingFile = true;
+            Log::info(QStringLiteral("mpv START_FILE（第 %1 次）").arg(m_startFileCount));
             emit playbackEventsChanged();
             break;
         case MPV_EVENT_FILE_LOADED:
             m_pendingFile = false;
             refreshChapterList();
+            // 加载完成时轨道/sid 才最终确定：强制重读轨表，自动选择在本轮之后执行。
+            m_trackCount = -1;
+            Log::info(QStringLiteral("mpv FILE_LOADED"));
             emit fileLoaded();
             break;
         case MPV_EVENT_END_FILE: {
             ++m_endFileCount;
+            m_pendingFile = false;
+            m_trackRefreshUntilMs = 0;
             emit playbackEventsChanged();
             auto *end = static_cast<mpv_event_end_file *>(event->data);
             m_paused = true;
@@ -907,20 +1086,28 @@ void MpvClient::updateProperties()
 void MpvClient::refreshTrackList()
 {
     int64_t count = 0;
-    if (m_api->getProperty(m_mpv, "track-list/count", MPV_FORMAT_INT64, &count) < 0)
+    if (m_api->getProperty(m_mpv, "track-list/count", MPV_FORMAT_INT64, &count) < 0) {
+        Log::warn(QStringLiteral("track-list/count 读取失败"));
         return;
-    if (count == m_trackCount)
+    }
+    // 切换音轨/字幕后有 300ms 强制窗口：轨道数不变，但 selected 标记会变。
+    const bool forced =
+        QDateTime::currentMSecsSinceEpoch() < m_trackRefreshUntilMs;
+    if (!forced && count == m_trackCount)
         return;
-    m_trackCount = count;
 
     mpv_node node;
     memset(&node, 0, sizeof(node));
-    if (m_api->getProperty(m_mpv, "track-list", MPV_FORMAT_NODE, &node) < 0)
+    if (m_api->getProperty(m_mpv, "track-list", MPV_FORMAT_NODE, &node) < 0) {
+        // 不缓存 count：读失败时下一轮还要重试，否则 count 相同会永久早退。
+        Log::warn(QStringLiteral("track-list 读取失败（count=%1）").arg(count));
         return;
+    }
     if (node.format != MPV_FORMAT_NODE_ARRAY) {
         m_api->freeNodeContents(&node);
         return;
     }
+    m_trackCount = count;
 
     QVariantList audio;
     QVariantList subtitles;
@@ -945,6 +1132,10 @@ void MpvClient::refreshTrackList()
                 track.insert(QStringLiteral("codec"), QString::fromUtf8(value.u.string));
             else if (key == QLatin1String("selected") && value.format == MPV_FORMAT_FLAG)
                 track.insert(QStringLiteral("selected"), value.u.flag != 0);
+            else if (key == QLatin1String("default") && value.format == MPV_FORMAT_FLAG)
+                track.insert(QStringLiteral("default"), value.u.flag != 0);
+            else if (key == QLatin1String("forced") && value.format == MPV_FORMAT_FLAG)
+                track.insert(QStringLiteral("forced"), value.u.flag != 0);
             else if (key == QLatin1String("external") && value.format == MPV_FORMAT_FLAG)
                 track.insert(QStringLiteral("external"), value.u.flag != 0);
         }
@@ -958,9 +1149,51 @@ void MpvClient::refreshTrackList()
     }
     m_api->freeNodeContents(&node);
 
+    const QVariantList previousSubtitles = m_subtitleTracks;
     m_audioTracks = audio;
     m_subtitleTracks = subtitles;
     emit tracksChanged();
+
+    if (subtitles != previousSubtitles && !subtitles.isEmpty()) {
+        QStringList states;
+        for (const QVariant &value : subtitles) {
+            const QVariantMap track = value.toMap();
+            states << QStringLiteral("%1:%2")
+                          .arg(track.value(QStringLiteral("id")).toInt())
+                          .arg(track.value(QStringLiteral("selected")).toBool() ? 1 : 0);
+        }
+        Log::info(QStringLiteral("轨表刷新：count=%1 字幕状态=%2 已加载=%3")
+                      .arg(count)
+                      .arg(states.join(QLatin1Char(',')))
+                      .arg(m_pendingFile ? 0 : 1));
+    }
+
+    // 内嵌字幕若没有 default 标记，mpv 不会设 sid，用户看到「有字幕轨但没字幕」。
+    // 必须等 FILE_LOADED 之后再设置：加载过程中写入的 sid 可能被文件默认值覆盖。
+    // 每个文件最多尝试 3 次，用户随后按 V / Shift+V 关掉后不再被强制打开。
+    if (!m_subtitleAutoSelectDone && m_autoLoadSubtitles && !m_pendingFile
+        && !m_subtitleTracks.isEmpty()) {
+        const int id = autoSelectSubtitleId(m_subtitleTracks);
+        if (id <= 0) {
+            // 已有选中轨，或没有合法 id：无需再试。
+            m_subtitleAutoSelectDone = true;
+        } else if (setSubtitleTrack(id)) {
+            m_subtitleAutoSelectDone = true;
+            m_subtitleAutoSelectAttempts = 0;
+            Log::info(QStringLiteral("字幕自动选择：轨数=%1，选中 id=%2")
+                          .arg(m_subtitleTracks.size())
+                          .arg(id));
+        } else {
+            ++m_subtitleAutoSelectAttempts;
+            if (m_subtitleAutoSelectAttempts >= 3) {
+                m_subtitleAutoSelectDone = true;
+                Log::warn(QStringLiteral("字幕自动选择放弃：连续 3 次设置 sid 失败"));
+            } else {
+                // 失败后不改变轨道数：给 100ms 重试窗口，否则 refreshTrackList 会早退。
+                m_trackRefreshUntilMs = QDateTime::currentMSecsSinceEpoch() + 100;
+            }
+        }
+    }
 }
 
 void MpvClient::refreshChapterList()

@@ -1,0 +1,48 @@
+subtitle_autoselect 偶发超时：复现与修复证据
+================================================
+
+1. 超时机制
+- QTest 未设置 per-test 超时（QTEST_GUILESS_MAIN 默认无看门狗超时）。
+- 15s 来自用例自身：waitUntil([anySubtitleSelected], 15000)。
+- 失败运行的用例耗时 15.3–15.9s，与 15s 等待上限吻合。
+
+2. 修复前复现（同一二进制，连续运行）
+- 目标用例连跑 10 次：失败 6 次，通过 4 次。
+  失败耗时：15.9 / 15.7 / 15.5 / 15.4 / 15.5 / 15.3 s
+  通过耗时：2.0 / 1.4 / 1.4 / 1.3 s
+- 改为分阶段有界等待后再跑 10 次：失败 5 次，全部停在
+  「字幕轨存在但 5s 内未被自动选中」，总耗时约 5.5–6.2s。
+  说明失败点不是文件加载，而是轨表 selected 状态。
+
+3. 日志证据（before-fail.log / before-pass.log）
+- 失败：
+  START_FILE 57.864 → 轨表刷新 字幕状态=1:0 done=0 → 自动选择 id=1 →
+  set sid 1 → 下一次刷新仍 1:0 → FILE_LOADED 57.965 → 再无刷新。
+- 通过：
+  START_FILE 54.900 → 自动选择 id=1 / set sid → 24ms 后刷新到 1:1 → 用例通过。
+- 差别只在「set sid 后下一次 5ms 轮询是否早于 mpv 应用选中」；早到就把
+  selected=0 缓存下来，轨道数不变后永久早退。
+
+4. 根因
+- refreshTrackList() 仅在 track-list/count 变化时重读。
+- sid 异步生效；setSubtitleTrack 后下一次轮询常读到旧 selected=0，
+  之后 count 不变，轨表不再刷新，界面/用例永远看不到已选中。
+- 自动选择原本在 FILE_LOADED 之前执行，进一步放大了加载期竞态。
+
+5. 修复
+- 自动选择推迟到 FILE_LOADED 之后（m_pendingFile 门控）。
+- FILE_LOADED 强制 m_trackCount=-1 重读轨表。
+- 新增 300ms 强制重读窗口（m_trackRefreshUntilMs）：setAudioTrack /
+  setSubtitleTrack 后绕过 count 比较重读，直到 selected 稳定。
+- track-list 读取失败不再缓存 count；自动选择最多重试 3 次并记录日志。
+- 测试改为分阶段有界等待，失败信息包含阶段、耗时与轨道状态。
+
+6. 修复后稳定性
+- 目标用例连跑 10 次：10/10 通过，1.28–2.38s。
+- 全套 ctest 连跑 10 轮：10/10 轮通过（0 失败），字幕用例 1.36–2.07s。
+- 8 项门禁全部退出码 0。
+
+7. 证据文件
+- before-fail.log：修复前失败运行（自动选择早于 FILE_LOADED，缓存 1:0）。
+- before-pass.log：修复前通过运行（轮询恰好读到 1:1）。
+- after-fix.log ：修复后运行（FILE_LOADED 之后自动选择，11ms 内读到 1:1）。

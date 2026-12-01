@@ -1,5 +1,7 @@
 #include "app/AppController.h"
 #include "app/BrandIcon.h"
+#include "app/FileAssociations.h"
+#include "app/SingleInstance.h"
 
 #include "core/AppPaths.h"
 #include "core/StartupClock.h"
@@ -306,6 +308,8 @@ int main(int argc, char *argv[])
 #endif
 
     QApplication app(argc, argv);
+    // Qt 平台插件/字体库初始化到此完成；日志尚未 open，先记下时间点，稍后统一落盘。
+    const qint64 qtReadyMs = StartupClock::elapsedMs();
     // libmpv 要求 LC_NUMERIC 为 C；QApplication 构造时可能按系统环境重设 locale，
     // 因此必须在其之后固定。Qt 的格式化走 QLocale，不受这里影响。
     std::setlocale(LC_NUMERIC, "C");
@@ -327,6 +331,7 @@ int main(int argc, char *argv[])
     if (!Log::setMinimumLevelName(settings.rawLogLevel()))
         Log::warn(QStringLiteral("settings.toml 中的 logLevel 非法，沿用 info"));
     Log::info(QStringLiteral("Palune %1 启动").arg(QStringLiteral(PALUNE_VERSION)));
+    StartupClock::checkpoint(QStringLiteral("qtReady"), qtReadyMs);
     Log::info(QStringLiteral("配置目录：%1").arg(AppPaths::configDir()));
     Log::info(QStringLiteral("日志级别：%1，日志：%2").arg(Log::minimumLevelName(), Log::filePath()));
     CrashBreadcrumb::install(QStringLiteral(PALUNE_VERSION));
@@ -372,8 +377,16 @@ int main(int argc, char *argv[])
     options.uiPanel = valueArg(argc, argv, "--ui-panel");
     options.uiCapture = valueArg(argc, argv, "--ui-capture");
     options.uiActions = valueArg(argc, argv, "--ui-actions");
+    options.panelTiming = hasArg(argc, argv, "--panel-timing");
+    options.seekPreviewShot = valueArg(argc, argv, "--seek-preview-shot");
     options.qmlCheck = hasArg(argc, argv, "--qml-check");
     options.p0Probe = hasArg(argc, argv, "--p0-probe");
+    options.pqProbe = hasArg(argc, argv, "--pq-probe");
+    if (hasArg(argc, argv, "--pq-seconds"))
+        options.pqSeconds = valueArg(argc, argv, "--pq-seconds").toInt();
+    if (hasArg(argc, argv, "--pq-shot"))
+        options.pqShotDir = valueArg(argc, argv, "--pq-shot");
+    options.pqShotSubtitles = hasArg(argc, argv, "--pq-shot-subtitles");
     const QString shotSize = valueArg(argc, argv, "--shot-size");
     if (!shotSize.isEmpty()) {
         const QStringList parts = shotSize.split(QLatin1Char('x'));
@@ -391,6 +404,7 @@ int main(int argc, char *argv[])
         || options.m2Window
         || options.qmlCheck
         || options.p0Probe
+        || options.pqProbe
         || !options.shotDir.isEmpty();
 
     // 位置参数作为待打开文件（跳过已知的取值参数，避免把 flag 的值误当文件）
@@ -398,7 +412,9 @@ int main(int argc, char *argv[])
                                 "--download-dir", "--e2e-mode", "--e2e-marker", "--open",
                                 "--media", "--switch-count", "--soak-minute",
                                 "--state-switch-count", "--shot-backdrop", "--shot-size",
-                                "--ui-theme", "--ui-panel", "--ui-capture", "--ui-actions", "--lang"};
+                                "--ui-theme", "--ui-panel", "--ui-capture", "--ui-actions", "--lang",
+                                "--seek-preview-shot",
+                                "--assoc-root", "--pq-seconds", "--pq-shot"};
     for (int i = 1; i < argc; ++i) {
         const QString arg = QString::fromLocal8Bit(argv[i]);
         bool isValueFlag = false;
@@ -414,6 +430,39 @@ int main(int argc, char *argv[])
         options.openPath = arg;
     }
     options.openPath = resolveProtocolUrl(options.openPath);
+
+    // 安装器/卸载器调用的一次性文件关联注册：写完即退出，不建窗口。
+    // --assoc-root 仅用于测试隔离，正常安装不传。
+    if (hasArg(argc, argv, "--register-associations")
+        || hasArg(argc, argv, "--unregister-associations")) {
+        QString classesRoot = valueArg(argc, argv, "--assoc-root");
+        if (classesRoot.isEmpty())
+            classesRoot = QStringLiteral("Software\\Classes");
+        const bool unregister = hasArg(argc, argv, "--unregister-associations");
+        const FileAssociationResult result =
+            unregister ? unregisterFileAssociations(classesRoot)
+                       : registerFileAssociations(QCoreApplication::applicationFilePath(), classesRoot);
+        if (!result.ok()) {
+            for (const QString &error : result.errors)
+                std::fprintf(stderr, "%s\n", error.toLocal8Bit().constData());
+            return 2;
+        }
+        return 0;
+    }
+
+    // 单实例：同名 QLocalServer 已被占用时，把待打开文件转发给主实例后退出。
+    // 自动化模式（截图/探针）允许并行实例，不参与单实例。
+    SingleInstanceGuard instanceGuard;
+    if (!automation) {
+        const QString instanceKey = SingleInstanceGuard::keyForConfigDir(AppPaths::configDir());
+        if (!instanceGuard.tryListen(instanceKey)) {
+            const bool delivered = SingleInstanceGuard::forward(instanceKey, options.openPath);
+            Log::info(delivered
+                          ? QStringLiteral("已有实例在运行，打开请求已转发，本次退出")
+                          : QStringLiteral("已有实例在运行，但转发失败；本次启动退出"));
+            return 0;
+        }
+    }
 
     if (options.reportPath.isEmpty() && options.selftest)
         options.reportPath = QDir::currentPath() + QStringLiteral("/m0-report.json");
@@ -448,6 +497,10 @@ int main(int argc, char *argv[])
     Log::info(QStringLiteral("界面语言：%1").arg(language));
 
     AppController controller(options, &settings);
+    if (!automation) {
+        QObject::connect(&instanceGuard, &SingleInstanceGuard::openRequested, &controller,
+                         &AppController::openExternal);
+    }
     controller.start();
     return app.exec();
 }

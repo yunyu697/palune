@@ -64,7 +64,8 @@ public:
     Q_INVOKABLE void frameStep(bool forward);
     Q_INVOKABLE void addSubtitleDelay(double delta);
     Q_INVOKABLE void setAudioTrack(int id);
-    Q_INVOKABLE void setSubtitleTrack(int id); // -1 = 关闭字幕
+    // 返回 false 表示 mpv 拒绝了本次设置（自动选择会据此做有限次重试）。
+    Q_INVOKABLE bool setSubtitleTrack(int id); // -1 = 关闭字幕
     // 诊断/自动化：读取 mpv 属性字符串（不存在返回空串）。
     Q_INVOKABLE QString propertyString(const QString &name) const;
     // 设置项（Preferences 调用）：均为 mpv 属性写入，可在播放中即时生效。
@@ -81,8 +82,16 @@ public:
     // 画面比例：auto / 16:9 / 4:3 / 21:9 / 1:1 / fill（fill 为拉伸铺满）。
     Q_INVOKABLE void setAspectRatio(const QString &mode);
     // 截图：保存到指定目录，返回实际写出的绝对路径（失败返回空）。
-    Q_INVOKABLE QString screenshotToDir(const QString &dir);
+    // withSubtitles=true 时把字幕与 OSD 一起截进去（默认为纯画面）。
+    Q_INVOKABLE QString screenshotToDir(const QString &dir, bool withSubtitles = false);
+    // 截图标志的纯函数形式，便于回归测试断言（"subtitles" / "video"）。
+    static QString screenshotFlag(bool withSubtitles);
+    // 无 default 标记的内嵌字幕 mpv 不会自动选中：返回应自动选中的字幕轨 id。
+    // 已有选中轨时返回 0（不干预）；没有可选项也返回 0。
+    static int autoSelectSubtitleId(const QVariantList &tracks);
     void setAudioDelay(double seconds);
+    // 音频增益（dB），映射 mpv volume-gain，范围 [-20, 20]。
+    void setAudioGain(double db);
     void setAudioChannels(const QString &channels);
     void setAudioDevice(const QString &device);
     QVariantList audioDevices() const;
@@ -90,6 +99,8 @@ public:
     void setCacheSeconds(int seconds);
     void setToneMapping(bool enabled, int targetPeakNits);
     void setDeinterlace(const QString &mode);
+    // 视频缩放算法，映射 mpv scale（gpu-next 运行时可改）；auto 交给 mpv 默认。
+    void setScaleAlgorithm(const QString &algorithm);
     // 长时压测用：循环播放避免样本先于压测时长结束（产品默认关闭）。
     void setLoopFile(bool enabled);
 
@@ -192,6 +203,13 @@ private:
     qint64 m_chapterCount = -1;
     QString m_aspectRatio = QStringLiteral("auto");
     qint64 m_trackCount = -1;
+    // 切换音轨/字幕（或自动选中）后，轨道数不变但 selected 标记会变：
+    // 在这段时间内强制重读轨表，避免缓存停在旧状态（曾导致自动选中被误判未生效）。
+    qint64 m_trackRefreshUntilMs = 0;
+    // 内嵌字幕自动选中：跟随「自动载入字幕」设置，每个文件最多尝试 3 次。
+    bool m_autoLoadSubtitles = true;
+    bool m_subtitleAutoSelectDone = false;
+    int m_subtitleAutoSelectAttempts = 0;
     int m_startFileCount = 0;
     int m_endFileCount = 0;
     QString m_errorMessage;
@@ -200,7 +218,7 @@ private:
     QString m_hdrMode;
     double m_videoFps = 0.0;
     double m_videoBitrate = 0.0;
-    int m_propTick = 0;
+    qint64 m_lastVideoInfoMs = 0;
 };
 
 } // namespace palune

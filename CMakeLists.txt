@@ -24,6 +24,11 @@ add_library(palune_core STATIC
     src/core/ProcessMetrics.h
     src/core/StartupClock.cpp
     src/core/StartupClock.h
+    src/app/SingleInstance.cpp
+    src/app/SingleInstance.h
+    src/app/FileAssociations.cpp
+    src/app/FileAssociations.h
+    src/media/MediaSuffixes.h
     src/mpv/MpvClient.cpp
     src/mpv/MpvClient.h
     src/settings/Settings.cpp
@@ -42,6 +47,8 @@ add_library(palune_core STATIC
     src/ui/CompactController.h
     src/ui/ActionRegistry.cpp
     src/ui/ActionRegistry.h
+    src/ui/TrackCycler.cpp
+    src/ui/TrackCycler.h
     src/ui/PlayQueue.cpp
     src/ui/PlayQueue.h
     src/media/MediaLibraryService.cpp
@@ -81,6 +88,8 @@ target_compile_definitions(palune_core PUBLIC
     PALUNE_VERSION_NUMERIC_MAJOR=1
     PALUNE_VERSION_NUMERIC_MINOR=0
     PALUNE_VERSION_NUMERIC_PATCH=0
+    # 回归测试用它定位 qa/runtime/samples 下的真实样本。
+    PALUNE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
 )
 if(WIN32)
     # ole32：ThumbnailProvider 用 IShellItemImageFactory（SHCreateItemFromParsingName）。
@@ -155,6 +164,7 @@ qt_add_resources(Palune "app_resources"
         qml/SettingsWindow.qml
         qml/UpdateSection.qml
         qml/LibraryPanel.qml
+        qml/QueuePanel.qml
         qml/tokens/Tokens.qml
         qml/components/PillButton.qml
         qml/components/SeekBar.qml
@@ -268,6 +278,14 @@ endfunction()
 
 palune_deploy_dependencies(Palune)
 
+# 文件关联图标随程序分发；ProgID 的 DefaultIcon 指向 <exe目录>/icons/<ext>.ico。
+# 只拷 formats 子目录，让图标直接落在 icons/<ext>.ico（与 iconPathFor 查找路径一致）。
+add_custom_command(TARGET Palune POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/formats"
+            "$<TARGET_FILE_DIR:Palune>/icons"
+    COMMENT "部署文件关联图标")
+
 # ---------------------------------------------------------------------------
 # 安装与打包（release 工作流使用：Windows NSIS/MSI、macOS dmg、Linux AppImage/deb/rpm）
 # ---------------------------------------------------------------------------
@@ -311,6 +329,11 @@ foreach(_lib
         install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/${_lib}" DESTINATION "${PALUNE_RUNTIME_DIR}")
     endif()
 endforeach()
+
+# 文件关联图标：安装到 <运行目录>/icons/<ext>.ico，与 built 树的路径保持一致，
+# 供 ProgID 的 DefaultIcon 直接引用。
+install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/assets/icons/formats/"
+        DESTINATION "${PALUNE_RUNTIME_DIR}/icons")
 
 # 把 Qt 运行时依赖部署进安装树。
 # Windows 不用 qt_generate_deploy_app_script：它生成的脚本对含空格路径（"Program Files"、
@@ -451,6 +474,12 @@ StrCmp $R1 '0' palune_run_ok
   SetErrorLevel 4
   MessageBox MB_ICONSTOP|MB_OK 'Palune 已复制到安装目录，但程序无法启动（exit $R1）。请把安装目录加入安全软件信任列表后重新安装；仍然失败时请把 install-check.log 发给支持人员。'
 palune_run_ok:
+; 注册「双击媒体文件用 Palune 打开」所需的最小 HKCU 关联（仅当扩展名尚无默认处理程序时接管）。
+ExecWait '"$INSTDIR\\bin\\Palune.exe" --register-associations' $R1
+]=])
+    # 卸载时清掉本安装写下的文件关联（只清理仍指向 Palune.Media 的项）。
+    set(CPACK_NSIS_EXTRA_UNINSTALL_COMMANDS [=[
+ExecWait '"$INSTDIR\\bin\\Palune.exe" --unregister-associations'
 ]=])
     # MSI 的 ProductVersion 必须是纯数字版本，alpha 后缀交给文件名表达。
     set(CPACK_WIX_PRODUCT_GUID "5B0D3C11-7E10-4E1C-9A46-2C6C2C0A0F01")
@@ -512,10 +541,28 @@ add_executable(tst_media_server tests/unit/tst_media_server.cpp)
 target_link_libraries(tst_media_server PRIVATE palune_core Qt6::Test)
 add_test(NAME media_server COMMAND tst_media_server)
 
+# 单实例守卫：同一实例键只能被一个 guard 占用，第二实例的转发能被主实例收到。
+add_executable(tst_single_instance tests/unit/tst_single_instance.cpp)
+target_link_libraries(tst_single_instance PRIVATE palune_core Qt6::Test)
+add_test(NAME single_instance COMMAND tst_single_instance)
+
+# 文件关联：注册到隔离的 HKCU 测试子键，验证 ProgID/OpenWith/SupportedTypes 与清理。
+add_executable(tst_file_associations tests/unit/tst_file_associations.cpp)
+target_link_libraries(tst_file_associations PRIVATE palune_core Qt6::Test)
+add_test(NAME file_associations COMMAND tst_file_associations)
+
+# 内嵌字幕自动选中 + 截图标志：纯逻辑必跑，真机部分缺 libmpv/样本时跳过。
+add_executable(tst_subtitle_autoselect tests/unit/tst_subtitle_autoselect.cpp)
+target_link_libraries(tst_subtitle_autoselect PRIVATE palune_core Qt6::Test)
+add_test(NAME subtitle_autoselect COMMAND tst_subtitle_autoselect)
+set_tests_properties(subtitle_autoselect PROPERTIES ENVIRONMENT
+    "QT_QPA_PLATFORM=offscreen;PALUNE_CONFIG_DIR=${CMAKE_BINARY_DIR}/qa/cfg-subauto")
+
 # 所有测试程序一律获得与 Palune 同等的部署：Qt DLL、platforms 插件、Qt6Test.dll、
 # CRT、qt.conf、运行时库。它们和 Palune.exe 同目录，同样会被直接双击。
 foreach(_tst_target tst_version tst_manifest tst_settings tst_theme tst_media tst_core
-                     tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server)
+                     tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server
+                     tst_single_instance tst_file_associations tst_subtitle_autoselect)
     palune_deploy_dependencies(${_tst_target})
 endforeach()
 
@@ -530,7 +577,8 @@ if(WIN32 AND Python3_Interpreter_FOUND)
         VERBATIM)
     add_dependencies(check_exe_deps Palune
                      tst_version tst_manifest tst_settings tst_theme tst_media tst_core
-                     tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server)
+                     tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server
+                     tst_single_instance tst_file_associations tst_subtitle_autoselect)
 endif()
 
 # QML 启动自检：逐个加载 qrc 里的 QML，任何“属性名写错/类型缺失”都会让

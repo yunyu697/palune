@@ -213,6 +213,41 @@ private slots:
         AppPaths::setConfigDirOverride(QString());
     }
 
+    // 索引必须先于缩略图发布：libraryChanged 首次带出完整条数时，扫描仍在进行，
+    // 说明界面不用等缩略图就能用（先发索引、后补图）。
+    void indexPublishedBeforeThumbnails()
+    {
+        QTemporaryDir config;
+        QTemporaryDir media;
+        QVERIFY(config.isValid() && media.isValid());
+        AppPaths::setConfigDirOverride(config.path());
+        constexpr int kFiles = 50;
+        for (int i = 0; i < kFiles; ++i) {
+            QFile file(media.path() + QStringLiteral("/clip-%1.mp4").arg(i, 3, 10, QLatin1Char('0')));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write("x");
+        }
+
+        Settings settings(config.path() + "/settings.toml");
+        settings.setValue(QStringLiteral("library.roots"), QStringList{media.path()});
+        QVERIFY(settings.save());
+
+        MediaLibraryService service;
+        service.setSettings(&settings);
+        bool publishedWhileScanning = false;
+        QObject::connect(&service, &MediaLibraryService::libraryChanged, &service, [&]() {
+            if (!publishedWhileScanning && service.itemCount() == kFiles)
+                publishedWhileScanning = service.scanning();
+        });
+        service.load();
+        QTRY_VERIFY_WITH_TIMEOUT(service.itemCount() == kFiles, 30000);
+        QVERIFY2(publishedWhileScanning,
+                 "索引没有在缩略图阶段之前发布，媒体库要等缩略图才能用");
+        QTRY_VERIFY_WITH_TIMEOUT(!service.scanning(), 30000);
+
+        AppPaths::setConfigDirOverride(QString());
+    }
+
     void adapterContractIsComplete()
     {
         FakeAdapter adapter(QStringLiteral("fake"));

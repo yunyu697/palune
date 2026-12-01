@@ -8,6 +8,7 @@ import "tokens"
 // 截图模式通过 page 属性直接定位到某一页。
 Item {
     id: panelRoot
+    objectName: "settingsPanel"
     signal closeRequested()
 
     property bool shotMode: false
@@ -59,6 +60,17 @@ Item {
     readonly property bool narrow: !panelRoot.windowMode && (panelRoot.width < tokens.bpCompact || panelRoot.height < tokens.bpShort)
 
     readonly property var pageTitles: [qsTr("通用"), qsTr("播放"), qsTr("字幕"), qsTr("音频"), qsTr("快捷键"), qsTr("媒体库"), qsTr("存储"), qsTr("关于")]
+
+    // 勾选/取消某个格式：只写「打开方式」关联，不抢默认。
+    function toggleAssociation(suffix) {
+        var list = prefs.associationFormats.slice()
+        var index = list.indexOf(suffix)
+        if (index >= 0)
+            list.splice(index, 1)
+        else
+            list.push(suffix)
+        win.setAssociationFormats(list)
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -402,6 +414,113 @@ Item {
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
 
                         Text {
+                            text: qsTr("系统集成")
+                            color: panelRoot.textColor
+                            font.pixelSize: tokens.fontSubtitle
+                            font.weight: Font.DemiBold
+                        }
+                        Text {
+                            text: qsTr("只写入 Palune 自己的 ProgID 与 RegisteredApplications，不伪造 Windows UserChoice；默认程序由你在系统设置里确认。")
+                            color: panelRoot.mutedColor
+                            font.pixelSize: tokens.fontSmall
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+                        PillButton {
+                            label: qsTr("设为默认播放器…")
+                            onClicked: win.useAsDefaultPlayer()
+                        }
+
+                        Text {
+                            text: qsTr("关联格式（视频）")
+                            color: panelRoot.textColor
+                            font.pixelSize: tokens.fontSubtitle
+                            font.weight: Font.DemiBold
+                        }
+                        Repeater {
+                            model: win.associationFormatRows("video")
+                            delegate: Rectangle {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                implicitHeight: 26
+                                color: "transparent"
+                                RowLayout {
+                                    anchors.fill: parent
+                                    spacing: tokens.spaceS
+                                    Text {
+                                        text: "." + modelData.suffix
+                                        color: panelRoot.textColor
+                                        font.pixelSize: tokens.fontSmall
+                                        Layout.preferredWidth: 56
+                                    }
+                                    Text {
+                                        text: modelData.handler !== ""
+                                              ? qsTr("当前默认：") + modelData.handler
+                                              : qsTr("当前默认：未设置")
+                                        color: panelRoot.mutedColor
+                                        font.pixelSize: tokens.fontCaption
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+                                    PillButton {
+                                        label: prefs.associationFormats.indexOf(modelData.suffix) >= 0
+                                               ? qsTr("已关联") : qsTr("关联")
+                                        onClicked: panelRoot.toggleAssociation(modelData.suffix)
+                                    }
+                                }
+                            }
+                        }
+
+                        Text {
+                            text: qsTr("关联格式（音频）")
+                            color: panelRoot.textColor
+                            font.pixelSize: tokens.fontSubtitle
+                            font.weight: Font.DemiBold
+                        }
+                        Repeater {
+                            model: win.associationFormatRows("audio")
+                            delegate: Rectangle {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                implicitHeight: 26
+                                color: "transparent"
+                                RowLayout {
+                                    anchors.fill: parent
+                                    spacing: tokens.spaceS
+                                    Text {
+                                        text: "." + modelData.suffix
+                                        color: panelRoot.textColor
+                                        font.pixelSize: tokens.fontSmall
+                                        Layout.preferredWidth: 56
+                                    }
+                                    Text {
+                                        text: modelData.handler !== ""
+                                              ? qsTr("当前默认：") + modelData.handler
+                                              : qsTr("当前默认：未设置")
+                                        color: panelRoot.mutedColor
+                                        font.pixelSize: tokens.fontCaption
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+                                    PillButton {
+                                        label: prefs.associationFormats.indexOf(modelData.suffix) >= 0
+                                               ? qsTr("已关联") : qsTr("关联")
+                                        onClicked: panelRoot.toggleAssociation(modelData.suffix)
+                                    }
+                                }
+                            }
+                        }
+                        Text {
+                            text: qsTr("只写「打开方式」候选；不修改 .ext 默认值与 UserChoice。取消勾选会撤销已写的键。")
+                            color: panelRoot.mutedColor
+                            font.pixelSize: tokens.fontSmall
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
+
+                        Text {
                             text: qsTr("紧凑模式")
                             color: panelRoot.textColor
                             font.pixelSize: tokens.fontSubtitle
@@ -454,6 +573,14 @@ Item {
                             SettingSwitch {
                                 checked: prefs.autoPlay
                                 onToggled: function (v) { prefs.autoPlay = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("贴合视频比例")
+                            hint: qsTr("[ui] fitWindowToVideo，默认开；宽度不变，按视频宽高比调整窗口高度（最大化/全屏时不生效）")
+                            SettingSwitch {
+                                checked: prefs.fitWindowToVideo
+                                onToggled: function (v) { prefs.fitWindowToVideo = v }
                             }
                         }
                         SettingRow {
@@ -617,6 +744,22 @@ Item {
                                     { label: qsTr("关闭"), value: "off" }
                                 ]
                                 onPicked: function (v) { prefs.deinterlace = v }
+                            }
+                        }
+
+                        SettingRow {
+                            label: qsTr("缩放算法")
+                            hint: qsTr("[playback] scale = auto / bilinear / spline36 / lanczos / ewa_lanczos，即时生效")
+                            SettingCycle {
+                                current: prefs.scaleAlgorithm
+                                options: [
+                                    { label: qsTr("自动"), value: "auto" },
+                                    { label: qsTr("Bilinear"), value: "bilinear" },
+                                    { label: qsTr("Spline36"), value: "spline36" },
+                                    { label: qsTr("Lanczos"), value: "lanczos" },
+                                    { label: qsTr("EWA Lanczos"), value: "ewa_lanczos" }
+                                ]
+                                onPicked: function (v) { prefs.scaleAlgorithm = v }
                             }
                         }
 
@@ -1009,6 +1152,19 @@ Item {
                                 decimals: 2
                                 suffix: "s"
                                 onChanged: function (v) { prefs.audioDelay = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("音频增益")
+                            hint: qsTr("[audio] gain，单位 dB（-20…+20），即时生效；关闭时写盘")
+                            SettingStepper {
+                                value: prefs.audioGain
+                                minimum: -20
+                                maximum: 20
+                                step: 0.5
+                                decimals: 1
+                                suffix: " dB"
+                                onChanged: function (v) { prefs.audioGain = v }
                             }
                         }
 

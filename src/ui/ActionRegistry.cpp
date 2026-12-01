@@ -76,6 +76,7 @@ const QVector<ActionRegistry::Action> &ActionRegistry::actionTable()
         {QStringLiteral("toggleMaximize"), QStringLiteral("最大化"), QStringLiteral("Maximize"), QStringLiteral("window"), QStringLiteral("window"), QStringLiteral("F10")},
         {QStringLiteral("windowScaleUp"), QStringLiteral("窗口放大"), QStringLiteral("Scale window up"), QStringLiteral("window"), QStringLiteral("window"), QStringLiteral("Shift+=")},
         {QStringLiteral("windowScaleDown"), QStringLiteral("窗口缩小"), QStringLiteral("Scale window down"), QStringLiteral("window"), QStringLiteral("window"), QStringLiteral("Shift+-")},
+        {QStringLiteral("toggleAlwaysOnTop"), QStringLiteral("窗口置顶"), QStringLiteral("Always on top"), QStringLiteral("window"), QStringLiteral("global"), QStringLiteral("Ctrl+T")},
         // 打开与面板（6）
         {QStringLiteral("openFile"), QStringLiteral("打开文件"), QStringLiteral("Open file"), QStringLiteral("file"), QStringLiteral("ui"), QStringLiteral("Ctrl+O")},
         {QStringLiteral("openFolder"), QStringLiteral("打开文件夹"), QStringLiteral("Open folder"), QStringLiteral("file"), QStringLiteral("ui"), QStringLiteral("Shift+O")},
@@ -83,7 +84,8 @@ const QVector<ActionRegistry::Action> &ActionRegistry::actionTable()
         {QStringLiteral("openSettings"), QStringLiteral("设置"), QStringLiteral("Settings"), QStringLiteral("ui"), QStringLiteral("ui"), QStringLiteral("Ctrl+,")},
         {QStringLiteral("openLibrary"), QStringLiteral("媒体库"), QStringLiteral("Library"), QStringLiteral("ui"), QStringLiteral("ui"), QStringLiteral("Ctrl+L")},
         {QStringLiteral("exit"), QStringLiteral("退出"), QStringLiteral("Exit"), QStringLiteral("ui"), QStringLiteral("ui"), QStringLiteral("Ctrl+Q")},
-        // 播放队列与画面（7）
+        // 播放队列与画面（8）
+        {QStringLiteral("openQueue"), QStringLiteral("播放队列"), QStringLiteral("Play queue"), QStringLiteral("queue"), QStringLiteral("ui"), QStringLiteral("Ctrl+Shift+Q")},
         {QStringLiteral("addToQueue"), QStringLiteral("添加到队列"), QStringLiteral("Add to queue"), QStringLiteral("queue"), QStringLiteral("ui"), QStringLiteral("Ctrl+Shift+O")},
         {QStringLiteral("clearQueue"), QStringLiteral("清空队列"), QStringLiteral("Clear queue"), QStringLiteral("queue"), QStringLiteral("ui"), QString()},
         {QStringLiteral("saveQueue"), QStringLiteral("保存队列"), QStringLiteral("Save queue"), QStringLiteral("queue"), QStringLiteral("ui"), QString()},

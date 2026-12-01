@@ -127,6 +127,8 @@ signals:
 private:
     void scanInBackground();
     void persistIndex(const QVariantList &items) const;
+    // 缩略图后台补齐后，把 poster 分批回填到当前索引（只在 UI 线程执行）。
+    void applyPosterUpdates(const QVariantList &updates);
     void setScanning(bool scanning);
     void setScanStatus(const QString &status);
     void setServerStatus(const QString &status);

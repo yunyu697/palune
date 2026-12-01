@@ -1,7 +1,7 @@
 # 发行与更新链路（单仓：yunyu697/palune）
 
-更新时间：2026-11-15
-适用版本：`1.0.0-RC2` 起（2026-11-15 发布；RC 序号无上限，后缀规则见 §11）
+更新时间：2026-12-01
+适用版本：`1.0.0-RC3` 起（2026-12-01 发布；RC 序号无上限，后缀规则见 §11）
 
 ## 1. 仓库关系（两仓 → 单仓）
 
@@ -251,3 +251,19 @@ stable 之前的轮转步骤（未开始）：
 | 流程偏差（记录在案） | 按 §10 应先停用 Release 工作流再建 tag；本次漏做，`gh release create` 触发 run 43699395430，`version` job 通过后在 `windows` 构建阶段被取消，未触达 `publish`，资产未被覆盖（取消后重新核对远端 4 个资产 digest 与本地一致） |
 
 
+
+### 11.3 `1.0.0-RC3`（2026-12-01）
+
+| 项 | 实测值 |
+| --- | --- |
+| tag / commit | `1.0.0-RC3` → `05e042e2e614d7ee5a2d087f606e53cbcfb81227`（type=commit） |
+| 基线 | RC2 之后 3 个提交：`1ba49d1` 功能（单实例/文件关联/队列/贴合比例/字幕自动选择）、`4653327` qmllint 输出目录、`05e042e` 安装器与 macOS 单测修复 |
+| 产物（6 个安装包） | `Palune-1.0.0-RC3-win-x64.exe` 61,579,498 B `4a3e3d7c…c107b7`；`.msi` 82,220,027 B `bbbaf12c…79c669`；`macos-arm64.dmg` 69,420,499 B `8e16445f…76a34`；`linux-x86_64.AppImage` 124,996,088 B `525158b9…ff0334`；`.deb` 108,928,370 B `e51d1b8f…4af7`；`.rpm` 132,971,344 B `95aa9e28…454d5` |
+| 附带资产 | `latest.json`（3,807 B，已签名 `keyId=palune-test`）、`SHA256SUMS`（1,027 B）、`build-record.json`、`windows-install-evidence.json`、`install-launch.json`、`install-qml-check.json`、`qmllint.txt`；远端 digest 与本地 SHA-256 逐条一致 |
+| 清单 | `--channel stable`、`version 1.0.0-RC3`、`--base-url .../releases/download/1.0.0-RC3`；`artifacts` 三条（windows/nsis、macos/dmg、linux/appimage），msi/deb/rpm 进 `extraArtifacts`；用 `resources/trust/update.pub` 独立验签 **PASS**（`docs/evidence/release-1.0.0-rc3/latest.json`） |
+| 预发布 | `prerelease=true`、`isDraft=false`；`releases/latest` 仍为 **404**（不接管 Latest） |
+| CI | run `46666456068` 7/7 全绿：版本校验、Windows（含安装→启动→卸载验证）、macOS、Linux、清单签名、发布、匿名断言；匿名 GET `releases/download/1.0.0-RC3/latest.json` **200**，三个主产物匿名 HEAD 均 **200** |
+| 本机校验 | 8 项门禁全 0；`ctest` 15/15；`check_version.py` 0；安装→启动→QML 自检→卸载 `verdict=PASS`（`dist/release-1.0.0-rc3/verify/`） |
+| 本轮修复 | ① `check_qml.ps1` 自动创建输出目录；② CPack 引号转义导致 `ExecWait` 非法 → 自检弹框在 `/S` 下永久挂起，改用相对路径 + `IfSilent`；③ 卸载 `SetOutPath` 残留 `bin` 目录；④ macOS 单测 `libsodium.dylib` 搜索路径 |
+| 未提供 | 生产签名（`palune-test` 测试密钥）、macOS 真机视觉验证、Plex 全链路、商标检索 |
+| 流程偏差 | tag 共重指两次（`1ba49d1` → `4653327` → `05e042e`），前两次 run（`46654093739`、`46657261673`）均未触达 `publish`，Release 资产为零，未产生覆盖或残留 |

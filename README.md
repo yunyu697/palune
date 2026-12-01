@@ -160,6 +160,19 @@ macOS / Linux 依赖：`tools/ci/fetch_deps.sh`（brew / apt / dnf / pacman）�
 - 预发布（alpha / beta / RC）按 **tag 后缀** 判定：`-alphaN` / `-betaN` / `-RCn` 一律 `prerelease=true`，**不接管** `releases/latest`；裸后缀 tag 直接失败；只有正式版 tag（如 `1.0.0`）才发普通 Release
 - 最新发布页：https://github.com/yunyu697/palune/releases
 
+### 1.0.0-RC3 当前发布状态（2026-12-01 核对）
+
+| 项 | 值 |
+| --- | --- |
+| Release | [1.0.0-RC3](https://github.com/yunyu697/palune/releases/tag/1.0.0-RC3)，`prerelease=true`，tag `1.0.0-RC3` → `05e042e2e614d7ee5a2d087f606e53cbcfb81227` |
+| 资产（6 安装包 + 7 附带） | `Palune-1.0.0-RC3-win-x64.exe`（**61,579,498 B**，`4a3e3d7c…c107b7`）、`win-x64.msi`（82,220,027 B）、`macos-arm64.dmg`（69,420,499 B，`8e16445f…76a34`）、`linux-x86_64.AppImage`（124,996,088 B，`525158b9…ff0334`）、`.deb`、`.rpm`；另有 `latest.json`、`SHA256SUMS`、`build-record.json`、`windows-install-evidence.json`、`install-launch.json`、`install-qml-check.json`、`qmllint.txt` |
+| 清单 | `--channel stable`、`version 1.0.0-RC3`、`keyId palune-test`；`--base-url .../releases/download/1.0.0-RC3`；`resources/trust/update.pub` 独立验签 **PASS** |
+| 可访问性 | 匿名 GET `latest.json` 与 Windows / macOS / Linux 三个主产物均 **200**；`releases/latest` 仍为 **404**（不接管 Latest） |
+| 本版内容 | 播放体验（内嵌字幕默认显示、轨道切换 OSD、截图含字幕、1 小时压测无增长）、播放队列面板三布局统一入口、桌面集成（单实例转发、文件关联「打开方式」级别 + 18 格式图标、卸载清理）、贴合视频比例与首帧闪烁修复、字幕自动选择竞争修复；安装器静默安装挂死与卸载残留修复。详见 `docs/release-notes/1.0.0-RC3.md` |
+| CI | run `46666456068` **7/7 全绿**（含 Windows 安装→启动→卸载验证、macOS、Linux、清单签名、发布、匿名断言）；**首次三平台产物同批出齐** |
+| 本机校验 | 8 项门禁全 0；`ctest` 15/15；`check_version.py` 0；安装链路自检 `verdict=PASS` |
+| 未提供 | 生产签名（`palune-test` 测试密钥）、macOS 真机视觉验证、Plex 全链路、商标检索 |
+
 ### 1.0.0-RC2 当前发布状态（2026-11-15 核对）
 
 | 项 | 值 |

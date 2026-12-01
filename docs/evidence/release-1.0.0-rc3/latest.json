@@ -1,0 +1,99 @@
+{
+  "payload": {
+    "schemaVersion": 1,
+    "channel": "stable",
+    "version": "1.0.0-RC3",
+    "publishedAt": "2026-12-01T14:30:55Z",
+    "notes": {
+      "zh-CN": "fix(installer): 静默安装不再被自检弹框挂死，修正启动/关联命令",
+      "en": "fix(installer): 静默安装不再被自检弹框挂死，修正启动/关联命令"
+    },
+    "artifacts": [
+      {
+        "platform": "linux",
+        "arch": "x86_64",
+        "url": "https://github.com/yunyu697/palune/releases/download/1.0.0-RC3/Palune-1.0.0-RC3-linux-x86_64.AppImage",
+        "size": 124996088,
+        "sha256": "525158b9f2177492f0fedd949ffdc1e44dcdb78035b07f4fe5ea4821fdff0334",
+        "installer": "appimage",
+        "minOsVersion": "glibc 2.31",
+        "signature": {
+          "type": "ed25519",
+          "value": "T3dilN8OZJS0p+oLz2aJIusJZ42ZH1n6eNRjHs96uPHKa8nJEemLjoFDLdQEOHtWGo3XmSuV7U0HAZ4213M+AQ=="
+        }
+      },
+      {
+        "platform": "macos",
+        "arch": "aarch64",
+        "url": "https://github.com/yunyu697/palune/releases/download/1.0.0-RC3/Palune-1.0.0-RC3-macos-arm64.dmg",
+        "size": 69420499,
+        "sha256": "8e16445ff1d1ea38ff09c2d3ad57628561ed04ace9c23eb6df46092daa476a34",
+        "installer": "dmg",
+        "minOsVersion": "12.0",
+        "signature": {
+          "type": "ed25519",
+          "value": "2e1VbufUvG9n2twOatXbpotCjU5SFaGaVitRfLu2cIDQdQ1uMCw3lKpC9kGOFlDgz2C/EgrUQFXt37rQF+rpDA=="
+        }
+      },
+      {
+        "platform": "windows",
+        "arch": "x86_64",
+        "url": "https://github.com/yunyu697/palune/releases/download/1.0.0-RC3/Palune-1.0.0-RC3-win-x64.exe",
+        "size": 61579498,
+        "sha256": "4a3e3d7cb3d6b421a175aae41c7d4ef654b95786e92165a74d9958d056c107b7",
+        "installer": "nsis",
+        "minOsVersion": "10.0",
+        "signature": {
+          "type": "ed25519",
+          "value": "B9YpNTgIpAyn1ReI2uTLx4ibjqDJn9IJ46Vf5ORKboekFuEUyPnNNbMKxNasK0Igy14uHBBfbXCmHC/zUbDdDA=="
+        }
+      }
+    ],
+    "extraArtifacts": [
+      {
+        "platform": "linux",
+        "arch": "x86_64",
+        "url": "https://github.com/yunyu697/palune/releases/download/1.0.0-RC3/Palune-1.0.0-RC3-linux-x86_64.deb",
+        "size": 108928370,
+        "sha256": "e51d1b8f2c1e93ac2ba6ed33125414b4ff031e0f7daa5181eac82899afcb4af7",
+        "installer": "deb",
+        "minOsVersion": "glibc 2.31",
+        "signature": {
+          "type": "ed25519",
+          "value": "56jMR2H5G0tj6kf/GgnG+xV91FdcXtv9Sfy9+N3ZgtLhsFlhCDKckV3YjTDNipCaG37/JaGS1qyWGZvdbsLjAA=="
+        }
+      },
+      {
+        "platform": "linux",
+        "arch": "x86_64",
+        "url": "https://github.com/yunyu697/palune/releases/download/1.0.0-RC3/Palune-1.0.0-RC3-linux-x86_64.rpm",
+        "size": 132971344,
+        "sha256": "95aa9e282de2e3b332c5480c5e061fe2dee5a450fbf5cfc4f5ed0ce86ae454d5",
+        "installer": "rpm",
+        "minOsVersion": "glibc 2.31",
+        "signature": {
+          "type": "ed25519",
+          "value": "jyOUvZaBIGfPnDWB8a1SUT+raUlW2cyluSmNQgzK8epvSRP9Az7SDxJUa3r0Had1Q2/moLdriIxGhcQeM1PKBQ=="
+        }
+      },
+      {
+        "platform": "windows",
+        "arch": "x86_64",
+        "url": "https://github.com/yunyu697/palune/releases/download/1.0.0-RC3/Palune-1.0.0-RC3-win-x64.msi",
+        "size": 82220027,
+        "sha256": "bbbaf12ca896f0d99554a28987fca02941a30878c7558bb1510096ef7179c669",
+        "installer": "msi",
+        "minOsVersion": "10.0",
+        "signature": {
+          "type": "ed25519",
+          "value": "45z65ud34ibDIOWMaK+9fvq+SZiJsWxR8arPS0b5redKttVBOuAUhT9zRSqA/3S+7Ah6ZQBJPFA7xBgk4IOTCw=="
+        }
+      }
+    ]
+  },
+  "signature": {
+    "type": "ed25519",
+    "keyId": "palune-test",
+    "value": "udZx/wO9ybZie4dwuhfVULqhDajeBukwX6yD1XxvtspaojahGJxEgqvglA4VXQ2ZG6mkR0ovSeNupgeMD/qWBw=="
+  }
+}

@@ -1,0 +1,96 @@
+{
+    "count": 22,
+    "files": [
+        {
+            "file": ":/qml/shell/VideoHost.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/layouts/LayoutA/LayoutA.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/layouts/LayoutB/LayoutB.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/layouts/LayoutC/LayoutC.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/library/MediaLibraryEmpty.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/QueuePanel.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/SettingsWindow.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/SettingsPanel.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/LibraryPanel.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/components/SettingRow.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/components/SettingCycle.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/components/EmptyState.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/components/VolumeBar.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/components/SeekBar.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/components/SettingStepper.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/components/WindowButtons.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/components/OutlinedText.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/components/PillButton.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/components/SettingSwitch.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/tokens/Tokens.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/Main.qml",
+            "ok": true
+        },
+        {
+            "file": ":/qml/UpdateSection.qml",
+            "ok": true
+        }
+    ],
+    "mode": "qml-check",
+    "ok": true,
+    "version": "1.0.0-RC3"
+}

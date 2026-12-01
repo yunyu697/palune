@@ -1,0 +1,14 @@
+{
+    "configDir": "C:\\Users\\runneradmin\\AppData\\Roaming\\Palune",
+    "fallbackReason": "缺少 [ui] theme，已回退到布局 A",
+    "generatedAt": "2026-12-01T14:30:20",
+    "mode": "m2-config-check",
+    "played": false,
+    "playerAvailable": true,
+    "settingsParseFailed": false,
+    "theme": "A",
+    "verdict": "PASS",
+    "version": "1.0.0-RC3",
+    "windowReadyMs": 654,
+    "windowReadyWithin800ms": true
+}

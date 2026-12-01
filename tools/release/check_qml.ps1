@@ -34,6 +34,10 @@ $ErrorActionPreference = "Continue"
 $output = & $Qmllint @files 2>&1 | ForEach-Object { "$_" }
 $ErrorActionPreference = $previousPreference
 if ($OutFile) {
+    $parent = Split-Path -Parent $OutFile
+    if ($parent -and -not (Test-Path $parent)) {
+        New-Item -ItemType Directory -Force -Path $parent | Out-Null
+    }
     $output | Set-Content -Path $OutFile -Encoding UTF8
 }
 

@@ -25,6 +25,18 @@ Popup {
                                  : menuKind === "subtitle"
                                    ? (typeof player !== "undefined" ? player.subtitleTracks : [])
                                    : (typeof player !== "undefined" ? player.chapters : [])
+    // 当前章节由播放位置推导：mpv 的 chapter-list 本身不带 selected 标记。
+    readonly property int currentChapter: {
+        if (menuKind !== "chapters" || rows.length === 0 || typeof player === "undefined")
+            return -1
+        const position = Number(player.position || 0)
+        let index = -1
+        for (let i = 0; i < rows.length; ++i) {
+            if (Number(rows[i].time || 0) <= position + 0.001)
+                index = i
+        }
+        return index
+    }
 
     function openFor(kind) {
         menuKind = kind === "subtitle" || kind === "chapters" ? kind : "audio"
@@ -88,7 +100,9 @@ Popup {
                 width: rowList.width
                 height: 42
                 radius: tokens.radiusS
-                color: rowMouse.containsMouse ? tokens.stateHover : "transparent"
+                color: trackMenu.menuKind === "chapters" && index === trackMenu.currentChapter
+                       ? tokens.accentSoft
+                       : (rowMouse.containsMouse ? tokens.stateHover : "transparent")
 
                 Text {
                     anchors.left: parent.left
@@ -125,7 +139,9 @@ Popup {
                     anchors.rightMargin: tokens.spaceM
                     anchors.verticalCenter: parent.verticalCenter
                     width: 18
-                    text: modelData.selected === true ? "✓" : ""
+                    text: trackMenu.menuKind === "chapters"
+                          ? (index === trackMenu.currentChapter ? "▶" : "")
+                          : (modelData.selected === true ? "✓" : "")
                     color: tokens.accent
                     font.pixelSize: tokens.fontS
                 }
@@ -145,6 +161,35 @@ Popup {
                         trackMenu.close()
                     }
                 }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            visible: trackMenu.menuKind === "chapters"
+            spacing: tokens.spaceS
+
+            PillButton {
+                label: qsTr("上一章")
+                enabled: trackMenu.currentChapter > 0
+                opacity: enabled ? 1 : 0.5
+                onClicked: win.action("chapterPrev")
+            }
+            PillButton {
+                label: qsTr("下一章")
+                enabled: trackMenu.currentChapter >= 0
+                         && trackMenu.currentChapter < trackMenu.rows.length - 1
+                opacity: enabled ? 1 : 0.5
+                onClicked: win.action("chapterNext")
+            }
+            Item { Layout.fillWidth: true }
+            Text {
+                text: trackMenu.currentChapter >= 0
+                      ? qsTr("第 %1/%2 章").arg(trackMenu.currentChapter + 1)
+                            .arg(trackMenu.rows.length)
+                      : ""
+                color: tokens.textFaint
+                font.pixelSize: tokens.fontCaption
             }
         }
 

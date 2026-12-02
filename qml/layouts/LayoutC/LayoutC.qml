@@ -106,11 +106,8 @@ Item {
                 value: player.muted ? 0 : player.volume
                 onVolumeSet: function (v) { win.action("volumeSet", v) }
             }
-            PillButton {
+            SpeedMenu {
                 visible: !layoutC.compact
-                label: Math.round(player.speed * 100) / 100 + "x"
-                actionId: "speedUp"
-                onClicked: win.action("speedUp")
             }
             PillButton { visible: !layoutC.compact; label: qsTr("音轨"); actionId: "showAudioMenu"; onClicked: win.action("showTrackMenu", "audio") }
             PillButton { visible: !layoutC.compact; label: qsTr("字幕"); actionId: "showSubtitleMenu"; onClicked: win.action("showTrackMenu", "subtitle") }

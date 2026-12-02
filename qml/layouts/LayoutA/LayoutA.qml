@@ -140,11 +140,7 @@ Item {
 
                 Item { Layout.fillWidth: true }
 
-                PillButton {
-                    label: Math.round(player.speed * 100) / 100 + "x"
-                    actionId: "speedUp"
-                    onClicked: win.action("speedUp")
-                }
+                SpeedMenu {}
                 PillButton {
                     visible: layoutA.showSecondary
                     label: qsTr("音轨 ") + player.audioTracks.length

@@ -168,6 +168,7 @@ qt_add_resources(Palune "app_resources"
         qml/TrackMenu.qml
         qml/tokens/Tokens.qml
         qml/components/PillButton.qml
+        qml/components/SpeedMenu.qml
         qml/components/SeekBar.qml
         qml/components/VolumeBar.qml
         qml/components/EmptyState.qml

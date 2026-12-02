@@ -579,11 +579,7 @@ Item {
                 value: player.muted ? 0 : player.volume
                 onVolumeSet: function (v) { win.action("volumeSet", v) }
             }
-            PillButton {
-                label: Math.round(player.speed * 100) / 100 + "x"
-                actionId: "speedUp"
-                onClicked: win.action("speedUp")
-            }
+            SpeedMenu {}
             PillButton { visible: !layoutB.compact; label: qsTr("音轨"); actionId: "showAudioMenu"; onClicked: win.action("showTrackMenu", "audio") }
             PillButton { visible: !layoutB.compact; label: qsTr("字幕"); actionId: "showSubtitleMenu"; onClicked: win.action("showTrackMenu", "subtitle") }
             PillButton { visible: !layoutB.compact && player.chapters.length > 0; label: qsTr("章节"); actionId: "showChapterMenu"; onClicked: win.action("showTrackMenu", "chapters") }

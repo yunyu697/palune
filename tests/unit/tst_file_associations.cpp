@@ -100,6 +100,11 @@ void TestFileAssociations::selectiveFormatsOnlyWriteCheckedOnes()
 
 void TestFileAssociations::defaultIconPointsToMultiSizeIco()
 {
+#ifndef Q_OS_WIN
+    // DefaultIcon 与 icons/<ext>.ico 是 Windows 注册表专属；macOS/Linux 不写该键，
+    // 无头 CI 上必然拿到空值或 exe 路径，不是功能回归。
+    QSKIP("文件关联图标为 Windows 专属，其它平台跳过 DefaultIcon 校验");
+#endif
     // 用真实 exe 路径注册：DefaultIcon 应指向 <exe目录>/icons/<ext>.ico，
     // 且该 ico 必须是 16/24/32/48/64/128/256 七档多尺寸（不是退回 exe 图标）。
     const QString exe = QCoreApplication::applicationFilePath();

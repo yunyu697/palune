@@ -144,7 +144,7 @@ Item {
                         anchors.right: parent.right
                         anchors.rightMargin: tokens.space3XL * 2
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 1
+                        spacing: tokens.spaceHair
                         Text {
                             width: parent.width
                             text: (queueRow.current ? "▶ " : "") + queueRow.modelData.name

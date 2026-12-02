@@ -27,7 +27,7 @@ Item {
     Popup {
         id: speedPopup
         parent: Overlay.overlay
-        width: 160
+        width: tokens.speedMenuW
         padding: tokens.spaceS
         modal: true
         dim: false
@@ -37,22 +37,22 @@ Item {
 
         background: Rectangle {
             color: tokens.layerPopover
-            radius: tokens.radiusL
+            radius: tokens.radiusM
             border.width: tokens.stroke
             border.color: tokens.border
         }
 
         contentItem: ColumnLayout {
             width: speedPopup.availableWidth
-            spacing: 2
+            spacing: tokens.spaceHair
 
             Repeater {
                 model: root.presets
                 delegate: Rectangle {
                     required property var modelData
                     Layout.fillWidth: true
-                    implicitHeight: 32
-                    radius: tokens.radiusS
+                    implicitHeight: tokens.ctrlHXL
+                    radius: tokens.radiusM
                     color: rowArea.containsMouse || root.isCurrent(modelData)
                            ? tokens.stateHover : "transparent"
 

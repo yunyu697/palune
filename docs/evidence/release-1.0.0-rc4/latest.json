@@ -1,0 +1,32 @@
+{
+  "payload": {
+    "schemaVersion": 1,
+    "channel": "stable",
+    "version": "1.0.0-RC4",
+    "publishedAt": "2026-12-02T16:08:52Z",
+    "notes": {
+      "zh-CN": "Palune 1.0.0-RC4",
+      "en": "Palune 1.0.0-RC4"
+    },
+    "artifacts": [
+      {
+        "platform": "windows",
+        "arch": "x86_64",
+        "url": "https://github.com/yunyu697/palune/releases/download/1.0.0-RC4/Palune-1.0.0-RC4-win-x64.exe",
+        "size": 60600447,
+        "sha256": "33efe5bce53678ef2d5ed21af5419686824681b446137b5c6b20998588e3b129",
+        "installer": "nsis",
+        "minOsVersion": "10.0",
+        "signature": {
+          "type": "ed25519",
+          "value": "9FuLKxI928exNCvLeEoaJ6XQX8drp+CDLenE6mW309PDxtChFP7IpJ7R1q8SYPuvevBI3EwaVSnDwsqJ12HsBw=="
+        }
+      }
+    ]
+  },
+  "signature": {
+    "type": "ed25519",
+    "keyId": "palune-test",
+    "value": "Q0O9WDNP9V0WC+vPHk0DqsUZqBCXM4wGXJzm1jJcMG7+5rg17egLgn8ldpP9PoE+y8BpB6T2rVRcpJsBPxoHBg=="
+  }
+}

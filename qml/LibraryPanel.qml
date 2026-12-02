@@ -865,7 +865,7 @@ Item {
                                 anchors.margins: tokens.spaceS
                                 width: 20
                                 height: 20
-                                radius: 10
+                                radius: width / 2
                                 color: tokens.badgeBg
                                 z: 5
                                 Text {
@@ -1125,7 +1125,7 @@ Item {
                                 anchors.rightMargin: tokens.spaceS
                                 width: 20
                                 height: 20
-                                radius: 10
+                                radius: width / 2
                                 color: tokens.badgeBg
                                 z: 5
                                 Text {

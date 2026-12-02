@@ -1,0 +1,38 @@
+{
+  "dir": "D:\\Users\\Tyler Zhang\\Documents\\Trae-CN\\temp_20261106_08\\palune\\dist\\release-1.0.0-rc4",
+  "expectedVersion": "1.0.0-RC4",
+  "trustKeys": {
+    "update.pub": "1ef63fe4ede6e6a5e7a4e7e3551f42d8ddbadc383092ce8a4fc2ecb0221b9e88",
+    "test-update.pub": "1ef63fe4ede6e6a5e7a4e7e3551f42d8ddbadc383092ce8a4fc2ecb0221b9e88"
+  },
+  "manifest": {
+    "version": "1.0.0-RC4",
+    "channel": "stable",
+    "publishedAt": "2026-12-02T16:08:52Z",
+    "keyId": "palune-test",
+    "signaturePresent": true,
+    "artifactCount": 1,
+    "verifiedBy": "update.pub"
+  },
+  "artifacts": [
+    {
+      "name": "Palune-1.0.0-RC4-win-x64.exe",
+      "url": "https://github.com/yunyu697/palune/releases/download/1.0.0-RC4/Palune-1.0.0-RC4-win-x64.exe",
+      "platform": "windows",
+      "installer": "nsis",
+      "size": 60600447,
+      "sizeMatches": true,
+      "sha256": "33efe5bce53678ef2d5ed21af5419686824681b446137b5c6b20998588e3b129",
+      "sha256Matches": true,
+      "signaturePresent": true,
+      "artifactSignature": true
+    }
+  ],
+  "checks": {
+    "manifestSignature": true,
+    "versionMatches": true,
+    "sha256sums": true,
+    "artifacts": true
+  },
+  "verdict": "PASS"
+}

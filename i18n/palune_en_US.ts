@@ -23,10 +23,6 @@
 <context>
     <name>LayoutA</name>
     <message>
-        <source>队列</source>
-        <translation>Queue</translation>
-    </message>
-    <message>
         <source>全屏</source>
         <translation>Fullscreen</translation>
     </message>
@@ -55,12 +51,20 @@
         <translation>No file</translation>
     </message>
     <message>
+        <source>章节</source>
+        <translation>Chapters</translation>
+    </message>
+    <message>
         <source>设置</source>
         <translation>Settings</translation>
     </message>
     <message>
         <source>退出全屏</source>
         <translation>Exit fullscreen</translation>
+    </message>
+    <message>
+        <source>队列</source>
+        <translation>Queue</translation>
     </message>
     <message>
         <source>静音</source>
@@ -80,6 +84,18 @@
     <message>
         <source>HDR </source>
         <translation>HDR </translation>
+    </message>
+    <message>
+        <source>↑</source>
+        <translation>↑</translation>
+    </message>
+    <message>
+        <source>↓</source>
+        <translation>↓</translation>
+    </message>
+    <message>
+        <source>保存</source>
+        <translation>Save</translation>
     </message>
     <message>
         <source>全屏</source>
@@ -114,12 +130,16 @@
         <translation>Workbench</translation>
     </message>
     <message>
-        <source>当前文件没有章节信息</source>
-        <translation>No chapter information for this file</translation>
+        <source>排序</source>
+        <translation>Sort</translation>
     </message>
     <message>
         <source>播放</source>
         <translation>Play</translation>
+    </message>
+    <message>
+        <source>播放队列 %1</source>
+        <translation>Play queue %1</translation>
     </message>
     <message>
         <source>时长 </source>
@@ -142,6 +162,14 @@
         <translation>No file</translation>
     </message>
     <message>
+        <source>添加</source>
+        <translation>Add</translation>
+    </message>
+    <message>
+        <source>清空</source>
+        <translation>Clear</translation>
+    </message>
+    <message>
         <source>硬解 </source>
         <translation>HW decode </translation>
     </message>
@@ -162,6 +190,10 @@
         <translation>Settings</translation>
     </message>
     <message>
+        <source>载入</source>
+        <translation>Load</translation>
+    </message>
+    <message>
         <source>退出全屏</source>
         <translation>Exit fullscreen</translation>
     </message>
@@ -178,6 +210,10 @@
         <translation>Queue</translation>
     </message>
     <message>
+        <source>队列为空：打开文件、拖入多个文件，或点「添加」</source>
+        <translation>Queue is empty: open a file, drop multiple files, or click "Add"</translation>
+    </message>
+    <message>
         <source>音轨</source>
         <translation>Audio</translation>
     </message>
@@ -189,53 +225,9 @@
         <source>音轨 — · 字幕 —</source>
         <translation>Audio — · subtitles —</translation>
     </message>
-    <message>
-        <source>共 %1 个章节</source>
-        <translation>%1 chapters</translation>
-    </message>
-    <message>
-        <source>播放队列 %1</source>
-        <translation>Play queue %1</translation>
-    </message>
-    <message>
-        <source>添加</source>
-        <translation>Add</translation>
-    </message>
-    <message>
-        <source>排序</source>
-        <translation>Sort</translation>
-    </message>
-    <message>
-        <source>保存</source>
-        <translation>Save</translation>
-    </message>
-    <message>
-        <source>载入</source>
-        <translation>Load</translation>
-    </message>
-    <message>
-        <source>清空</source>
-        <translation>Clear</translation>
-    </message>
-    <message>
-        <source>队列为空：打开文件、拖入多个文件，或点「添加」</source>
-        <translation>Queue is empty: open a file, drop several files, or click Add</translation>
-    </message>
-    <message>
-        <source>↑</source>
-        <translation>↑</translation>
-    </message>
-    <message>
-        <source>↓</source>
-        <translation>↓</translation>
-    </message>
 </context>
 <context>
     <name>LayoutC</name>
-    <message>
-        <source>队列</source>
-        <translation>Queue</translation>
-    </message>
     <message>
         <source>全屏</source>
         <translation>Fullscreen</translation>
@@ -257,12 +249,20 @@
         <translation>Pause</translation>
     </message>
     <message>
+        <source>章节</source>
+        <translation>Chapters</translation>
+    </message>
+    <message>
         <source>设置</source>
         <translation>Settings</translation>
     </message>
     <message>
         <source>还原</source>
         <translation>Restore</translation>
+    </message>
+    <message>
+        <source>队列</source>
+        <translation>Queue</translation>
     </message>
     <message>
         <source>音轨</source>
@@ -272,8 +272,36 @@
 <context>
     <name>LibraryPanel</name>
     <message>
+        <source>%1 季</source>
+        <translation>Season %1</translation>
+    </message>
+    <message>
+        <source>%1 季 · %2 集</source>
+        <translation>Season %1 · Episode %2</translation>
+    </message>
+    <message>
+        <source>%1 集</source>
+        <translation>%1 episodes</translation>
+    </message>
+    <message>
+        <source>← 剧集</source>
+        <translation>← Series</translation>
+    </message>
+    <message>
         <source>修改日期</source>
         <translation>Modified</translation>
+    </message>
+    <message>
+        <source>全部</source>
+        <translation>All</translation>
+    </message>
+    <message>
+        <source>全部季</source>
+        <translation>All seasons</translation>
+    </message>
+    <message>
+        <source>全部服务器</source>
+        <translation>All servers</translation>
     </message>
     <message>
         <source>关闭</source>
@@ -284,20 +312,84 @@
         <translation>List</translation>
     </message>
     <message>
+        <source>刷新</source>
+        <translation>Refresh</translation>
+    </message>
+    <message>
+        <source>剧集</source>
+        <translation>Series</translation>
+    </message>
+    <message>
+        <source>去设置</source>
+        <translation>Open settings</translation>
+    </message>
+    <message>
         <source>名称</source>
         <translation>Name</translation>
+    </message>
+    <message>
+        <source>在设置 → 媒体库中连接 Jellyfin / Emby 后，影片和剧集会出现在这里。</source>
+        <translation>Movies and series will appear here after you connect Jellyfin / Emby in Settings → Library.</translation>
     </message>
     <message>
         <source>大小</source>
         <translation>Size</translation>
     </message>
     <message>
+        <source>大小/时长</source>
+        <translation>Size/Duration</translation>
+    </message>
+    <message>
         <source>媒体库</source>
         <translation>Library</translation>
     </message>
     <message>
+        <source>尚未连接媒体服务器</source>
+        <translation>No media server connected</translation>
+    </message>
+    <message>
+        <source>已看 %1/%2 集</source>
+        <translation>Watched %1/%2 episodes</translation>
+    </message>
+    <message>
+        <source>已连接服务器</source>
+        <translation>Connected servers</translation>
+    </message>
+    <message>
         <source>扫描中…</source>
         <translation>Scanning…</translation>
+    </message>
+    <message>
+        <source>搜索标题或文件名</source>
+        <translation>Search titles or filenames</translation>
+    </message>
+    <message>
+        <source>日期</source>
+        <translation>Date</translation>
+    </message>
+    <message>
+        <source>最近</source>
+        <translation>Recent</translation>
+    </message>
+    <message>
+        <source>最近打开</source>
+        <translation>Recent</translation>
+    </message>
+    <message>
+        <source>服务器</source>
+        <translation>Server</translation>
+    </message>
+    <message>
+        <source>服务器还没有返回影片或剧集。可以点上方「刷新」重试。</source>
+        <translation>The server has not returned any movies or series yet. Click "Refresh" above to retry.</translation>
+    </message>
+    <message>
+        <source>未开始</source>
+        <translation>Not started</translation>
+    </message>
+    <message>
+        <source>本地</source>
+        <translation>Local</translation>
     </message>
     <message>
         <source>格式</source>
@@ -308,6 +400,10 @@
         <translation>Scanning</translation>
     </message>
     <message>
+        <source>没有匹配「%1」的条目。</source>
+        <translation>No items matching "%1".</translation>
+    </message>
+    <message>
         <source>海报</source>
         <translation>Poster</translation>
     </message>
@@ -316,12 +412,40 @@
         <translation>Add folder</translation>
     </message>
     <message>
+        <source>清空最近</source>
+        <translation>Clear recent</translation>
+    </message>
+    <message>
         <source>目录</source>
         <translation>Folder</translation>
     </message>
     <message>
+        <source>看到 S%1E%2 · %3</source>
+        <translation>Watched S%1E%2 · %3</translation>
+    </message>
+    <message>
+        <source>第 %1 季</source>
+        <translation>Season %1</translation>
+    </message>
+    <message>
+        <source>继续观看 · %1</source>
+        <translation>Continue watching · %1</translation>
+    </message>
+    <message>
+        <source>视频</source>
+        <translation>Video</translation>
+    </message>
+    <message>
+        <source>还没有最近记录。打开一个文件后会出现在这里。</source>
+        <translation>No recent items yet. Open a file and it will appear here.</translation>
+    </message>
+    <message>
         <source>重新扫描</source>
         <translation>Rescan</translation>
+    </message>
+    <message>
+        <source>音频</source>
+        <translation>Audio</translation>
     </message>
     <message>
         <source>预览</source>
@@ -331,20 +455,28 @@
 <context>
     <name>Main</name>
     <message>
-        <source>播放队列…</source>
-        <translation>Play queue…</translation>
+        <source>https://、rtsp://、rtmp:// …</source>
+        <translation>https://, rtsp://, rtmp:// …</translation>
     </message>
     <message>
         <source>全屏 / 还原</source>
         <translation>Fullscreen / Restore</translation>
     </message>
     <message>
-        <source>窗口置顶</source>
-        <translation>Always on top</translation>
+        <source>取消</source>
+        <translation>Cancel</translation>
     </message>
     <message>
         <source>媒体库</source>
         <translation>Library</translation>
+    </message>
+    <message>
+        <source>字幕…</source>
+        <translation>Subtitles…</translation>
+    </message>
+    <message>
+        <source>截图</source>
+        <translation>Screenshot</translation>
     </message>
     <message>
         <source>打开其他文件</source>
@@ -355,6 +487,22 @@
         <translation>Open file…</translation>
     </message>
     <message>
+        <source>打开文件夹…</source>
+        <translation>Open folder…</translation>
+    </message>
+    <message>
+        <source>打开网络地址</source>
+        <translation>Open network URL</translation>
+    </message>
+    <message>
+        <source>打开网络地址…</source>
+        <translation>Open network URL…</translation>
+    </message>
+    <message>
+        <source>播放</source>
+        <translation>Play</translation>
+    </message>
+    <message>
         <source>播放 / 暂停</source>
         <translation>Play / Pause</translation>
     </message>
@@ -363,8 +511,24 @@
         <translation>Playback failed</translation>
     </message>
     <message>
+        <source>播放队列…</source>
+        <translation>Play queue…</translation>
+    </message>
+    <message>
+        <source>添加到队列…</source>
+        <translation>Add to queue…</translation>
+    </message>
+    <message>
         <source>知道了</source>
         <translation>Got it</translation>
+    </message>
+    <message>
+        <source>窗口置顶</source>
+        <translation>Always on top</translation>
+    </message>
+    <message>
+        <source>章节…</source>
+        <translation>Chapters…</translation>
     </message>
     <message>
         <source>设置</source>
@@ -375,32 +539,8 @@
         <translation>Exit</translation>
     </message>
     <message>
-        <source>打开网络地址…</source>
-        <translation>Open network address…</translation>
-    </message>
-    <message>
-        <source>添加到队列…</source>
-        <translation>Add to queue…</translation>
-    </message>
-    <message>
-        <source>截图</source>
-        <translation>Screenshot</translation>
-    </message>
-    <message>
-        <source>打开网络地址</source>
-        <translation>Open network address</translation>
-    </message>
-    <message>
-        <source>https://、rtsp://、rtmp:// …</source>
-        <translation>https://, rtsp://, rtmp:// …</translation>
-    </message>
-    <message>
-        <source>取消</source>
-        <translation>Cancel</translation>
-    </message>
-    <message>
-        <source>播放</source>
-        <translation>Play</translation>
+        <source>音轨…</source>
+        <translation>Audio track…</translation>
     </message>
 </context>
 <context>
@@ -746,90 +886,85 @@
     </message>
 </context>
 <context>
+    <name>QueuePanel</name>
+    <message>
+        <source>↑</source>
+        <translation>↑</translation>
+    </message>
+    <message>
+        <source>↓</source>
+        <translation>↓</translation>
+    </message>
+    <message>
+        <source>保存</source>
+        <translation>Save</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>排序</source>
+        <translation>Sort</translation>
+    </message>
+    <message>
+        <source>播放队列 %1</source>
+        <translation>Play queue %1</translation>
+    </message>
+    <message>
+        <source>暂无最近记录</source>
+        <translation>No recent items</translation>
+    </message>
+    <message>
+        <source>最近打开</source>
+        <translation>Recent</translation>
+    </message>
+    <message>
+        <source>服务器</source>
+        <translation>Server</translation>
+    </message>
+    <message>
+        <source>本地文件</source>
+        <translation>Local file</translation>
+    </message>
+    <message>
+        <source>添加</source>
+        <translation>Add</translation>
+    </message>
+    <message>
+        <source>清空</source>
+        <translation>Clear</translation>
+    </message>
+    <message>
+        <source>确认清空整个播放队列？此操作不可撤销。</source>
+        <translation>Clear the entire play queue? This cannot be undone.</translation>
+    </message>
+    <message>
+        <source>载入</source>
+        <translation>Load</translation>
+    </message>
+    <message>
+        <source>队列为空：打开文件、拖入多个文件，或点「添加」</source>
+        <translation>Queue is empty: open a file, drop multiple files, or click "Add"</translation>
+    </message>
+</context>
+<context>
     <name>SettingsPanel</name>
-    <message>
-        <source>系统集成</source>
-        <translation>System integration</translation>
-    </message>
-    <message>
-        <source>只写入 Palune 自己的 ProgID 与 RegisteredApplications，不伪造 Windows UserChoice；默认程序由你在系统设置里确认。</source>
-        <translation>Only Palune's own ProgID and RegisteredApplications are written; Windows UserChoice is never forged. You confirm the default app in Windows Settings.</translation>
-    </message>
-    <message>
-        <source>设为默认播放器…</source>
-        <translation>Set as default player…</translation>
-    </message>
-    <message>
-        <source>关联格式（视频）</source>
-        <translation>Associated formats (video)</translation>
-    </message>
-    <message>
-        <source>关联格式（音频）</source>
-        <translation>Associated formats (audio)</translation>
-    </message>
-    <message>
-        <source>关联</source>
-        <translation>Associate</translation>
-    </message>
-    <message>
-        <source>已关联</source>
-        <translation>Associated</translation>
-    </message>
-    <message>
-        <source>当前默认：</source>
-        <translation>Current default: </translation>
-    </message>
-    <message>
-        <source>当前默认：未设置</source>
-        <translation>Current default: not set</translation>
-    </message>
-    <message>
-        <source>只写「打开方式」候选；不修改 .ext 默认值与 UserChoice。取消勾选会撤销已写的键。</source>
-        <translation>Only registers "Open with" candidates; never changes the .ext default or UserChoice. Unchecking removes the keys written earlier.</translation>
-    </message>
-    <message>
-        <source>缩放算法</source>
-        <translation>Scaling algorithm</translation>
-    </message>
-    <message>
-        <source>Bilinear</source>
-        <translation>Bilinear</translation>
-    </message>
-    <message>
-        <source>Spline36</source>
-        <translation>Spline36</translation>
-    </message>
-    <message>
-        <source>Lanczos</source>
-        <translation>Lanczos</translation>
-    </message>
-    <message>
-        <source>EWA Lanczos</source>
-        <translation>EWA Lanczos</translation>
-    </message>
-    <message>
-        <source>[playback] scale = auto / bilinear / spline36 / lanczos / ewa_lanczos，即时生效</source>
-        <translation>[playback] scale = auto / bilinear / spline36 / lanczos / ewa_lanczos, applied immediately</translation>
-    </message>
-    <message>
-        <source>音频增益</source>
-        <translation>Audio gain</translation>
-    </message>
-    <message>
-        <source>[audio] gain，单位 dB（-20…+20），即时生效；关闭时写盘</source>
-        <translation>[audio] gain in dB (-20…+20), applied immediately; saved on exit</translation>
-    </message>
     <message>
         <source> / </source>
         <translation> / </translation>
     </message>
     <message>
-        <source> · libmpv 动态链接 · 渲染路径：</source>
-        <translation> · libmpv dynamic linking · render path: </translation>
-    </message>
-    <message>
         <source> · 切换语言需重启 Palune</source>
         <translation> · Restart Palune to apply</translation>
+    </message>
+    <message>
+        <source> · 渲染路径：</source>
+        <translation> · render path: </translation>
     </message>
     <message>
         <source> · 滞回 ±</source>
@@ -848,6 +983,10 @@
         <translation> items)</translation>
     </message>
     <message>
+        <source>%1 项</source>
+        <translation>%1 items</translation>
+    </message>
+    <message>
         <source>30 秒</source>
         <translation>30 s</translation>
     </message>
@@ -860,8 +999,20 @@
         <translation>API Key</translation>
     </message>
     <message>
+        <source>Arial</source>
+        <translation>Arial</translation>
+    </message>
+    <message>
         <source>BT.2390 色调映射</source>
         <translation>BT.2390 tone mapping</translation>
+    </message>
+    <message>
+        <source>Bilinear</source>
+        <translation>Bilinear</translation>
+    </message>
+    <message>
+        <source>EWA Lanczos</source>
+        <translation>EWA Lanczos</translation>
     </message>
     <message>
         <source>HDR 色调映射（BT.2390）</source>
@@ -870,6 +1021,34 @@
     <message>
         <source>Jellyfin 用户名</source>
         <translation>Jellyfin username</translation>
+    </message>
+    <message>
+        <source>Lanczos</source>
+        <translation>Lanczos</translation>
+    </message>
+    <message>
+        <source>Plex Token</source>
+        <translation>Plex Token</translation>
+    </message>
+    <message>
+        <source>Plex 仅支持直连播放（Direct Play），不会转码；播放方式对 Plex 无效。</source>
+        <translation>Plex only supports Direct Play and does not transcode; playback mode has no effect on Plex.</translation>
+    </message>
+    <message>
+        <source>Plex 登录</source>
+        <translation>Plex sign-in</translation>
+    </message>
+    <message>
+        <source>Segoe UI</source>
+        <translation>Segoe UI</translation>
+    </message>
+    <message>
+        <source>Spline36</source>
+        <translation>Spline36</translation>
+    </message>
+    <message>
+        <source>X-Plex-Token</source>
+        <translation>X-Plex-Token</translation>
     </message>
     <message>
         <source>[audio] channels = auto / stereo / 5.1，即时生效</source>
@@ -882,6 +1061,10 @@
     <message>
         <source>[audio] device，默认跟随系统；列表由 mpv 的 audio-device-list 提供，即时生效</source>
         <translation>[audio] device, follows the system by default; the list comes from the player audio-device-list and applies immediately</translation>
+    </message>
+    <message>
+        <source>[audio] gain，单位 dB（-20…+20），即时生效；关闭时写盘</source>
+        <translation>[audio] gain in dB (-20…+20); applies immediately and is written to disk when disabled</translation>
     </message>
     <message>
         <source>[playback] autoNext，默认关；播完当前文件后顺序播放下一个同目录文件</source>
@@ -904,6 +1087,10 @@
         <translation>[playback] resume, on by default; when off, playback no longer jumps back to the previous position</translation>
     </message>
     <message>
+        <source>[playback] scale = auto / bilinear / spline36 / lanczos / ewa_lanczos，即时生效</source>
+        <translation>[playback] scale = auto / bilinear / spline36 / lanczos / ewa_lanczos; applies immediately</translation>
+    </message>
+    <message>
         <source>[playback] targetPeakNits，默认 1000 nits，即时生效</source>
         <translation>[playback] targetPeakNits, default 1000 nits; applies immediately</translation>
     </message>
@@ -912,8 +1099,16 @@
         <translation>[playback] toneMapping, on by default; when off, the player chooses the mapping algorithm</translation>
     </message>
     <message>
+        <source>[playback] video-aspect-override；「填充」会同时开启 panscan，即时生效</source>
+        <translation>[playback] video-aspect-override; "Fill" also enables panscan; applies immediately</translation>
+    </message>
+    <message>
         <source>[sub] autoLoad，默认开（模糊匹配同名字幕）</source>
         <translation>[sub] autoLoad, on by default (fuzzy-matches subtitles with the same name)</translation>
+    </message>
+    <message>
+        <source>[sub] background，默认透明；格式 #RRGGBBAA</source>
+        <translation>[sub] background, transparent by default; format #RRGGBBAA</translation>
     </message>
     <message>
         <source>[sub] color，默认白，即时生效</source>
@@ -928,6 +1123,10 @@
         <translation>[sub] encoding, auto-detected by default; set manually if text is garbled</translation>
     </message>
     <message>
+        <source>[sub] fontFamily，默认跟随系统；对纯文本字幕生效，ASS 仍按自带样式</source>
+        <translation>[sub] fontFamily, follows the system by default; applies to plain-text subtitles, ASS keeps its embedded styles</translation>
+    </message>
+    <message>
         <source>[sub] fontSize，默认 15，即时生效</source>
         <translation>[sub] fontSize, default 15; applies immediately</translation>
     </message>
@@ -940,6 +1139,18 @@
         <translation>[sub] position, default 8% from the bottom; applies immediately</translation>
     </message>
     <message>
+        <source>[sub] shadow，默认 0；播放器按 shadow × 2 px 写入</source>
+        <translation>[sub] shadow, 0 by default; the player writes shadow × 2 px</translation>
+    </message>
+    <message>
+        <source>[sub] spacing，默认 0.5，即时生效</source>
+        <translation>[sub] spacing, 0.5 by default; applies immediately</translation>
+    </message>
+    <message>
+        <source>[sub] weight，默认常规；粗体写 sub-bold=yes</source>
+        <translation>[sub] weight, normal by default; bold writes sub-bold=yes</translation>
+    </message>
+    <message>
         <source>[ui] autoPlay，默认开</source>
         <translation>[ui] autoPlay, on by default</translation>
     </message>
@@ -950,6 +1161,10 @@
     <message>
         <source>[ui] confirmExit，默认关</source>
         <translation>[ui] confirmExit, off by default</translation>
+    </message>
+    <message>
+        <source>[ui] fitWindowToVideo，默认开；宽度不变，按视频宽高比调整窗口高度（最大化/全屏时不生效）</source>
+        <translation>[ui] fitWindowToVideo, on by default; keeps the width and adjusts window height to the video aspect ratio (not applied when maximized/fullscreen)</translation>
     </message>
     <message>
         <source>[ui] minimizeToTray，默认关</source>
@@ -968,8 +1183,8 @@
         <translation>[update] channel = stable / beta; beta reads latest-beta.json and has no content until the release repository publishes it</translation>
     </message>
     <message>
-        <source>[update] proxy，默认跟随系统；即时应用，下次启动仍读取该值</source>
-        <translation>[update] proxy, follows the system by default; applies immediately and is read again on next launch</translation>
+        <source>[update] proxy，默认跟随系统；可手动指定 HTTP 代理（host:port）</source>
+        <translation>[update] proxy, follows the system by default; can be set to an HTTP proxy (host:port)</translation>
     </message>
     <message>
         <source>
@@ -998,8 +1213,16 @@
         <translation>No proxy</translation>
     </message>
     <message>
+        <source>不透明黑</source>
+        <translation>Opaque black</translation>
+    </message>
+    <message>
         <source>主题</source>
         <translation>Theme</translation>
+    </message>
+    <message>
+        <source>代理地址</source>
+        <translation>Proxy address</translation>
     </message>
     <message>
         <source>保存并连接</source>
@@ -1010,12 +1233,28 @@
         <translation>Info</translation>
     </message>
     <message>
+        <source>全部库</source>
+        <translation>All libraries</translation>
+    </message>
+    <message>
         <source>全部恢复默认</source>
         <translation>Restore all defaults</translation>
     </message>
     <message>
         <source>关于</source>
         <translation>About</translation>
+    </message>
+    <message>
+        <source>关联</source>
+        <translation>Associate</translation>
+    </message>
+    <message>
+        <source>关联格式（视频）</source>
+        <translation>Associated formats (video)</translation>
+    </message>
+    <message>
+        <source>关联格式（音频）</source>
+        <translation>Associated formats (audio)</translation>
     </message>
     <message>
         <source>关闭</source>
@@ -1032,6 +1271,10 @@
     <message>
         <source>关闭（软解）</source>
         <translation>Off (software decoding)</translation>
+    </message>
+    <message>
+        <source>其他 Jellyfin</source>
+        <translation>Other Jellyfin</translation>
     </message>
     <message>
         <source>其他 Jellyfin（极空间 / 飞牛）</source>
@@ -1062,16 +1305,32 @@
         <translation>List</translation>
     </message>
     <message>
+        <source>删除</source>
+        <translation>Remove</translation>
+    </message>
+    <message>
         <source>删除连接</source>
         <translation>Remove connection</translation>
+    </message>
+    <message>
+        <source>别名</source>
+        <translation>Alias</translation>
     </message>
     <message>
         <source>加载外挂字幕…</source>
         <translation>Load external subtitles…</translation>
     </message>
     <message>
+        <source>半透明黑</source>
+        <translation>Semi-transparent black</translation>
+    </message>
+    <message>
         <source>去隔行</source>
         <translation>Deinterlace</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Cancel</translation>
     </message>
     <message>
         <source>取消改键</source>
@@ -1080,6 +1339,14 @@
     <message>
         <source>取消静音</source>
         <translation>Unmute</translation>
+    </message>
+    <message>
+        <source>只写「打开方式」候选；不修改 .ext 默认值与 UserChoice。取消勾选会撤销已写的键。</source>
+        <translation>Only writes "Open with" candidates; it does not change .ext defaults or UserChoice. Unchecking removes the keys it wrote.</translation>
+    </message>
+    <message>
+        <source>只写入 Palune 自己的 ProgID 与 RegisteredApplications，不伪造 Windows UserChoice；默认程序由你在系统设置里确认。</source>
+        <translation>Only writes Palune's own ProgID and RegisteredApplications; it never fakes Windows UserChoice. Confirm the default app in system settings.</translation>
     </message>
     <message>
         <source>只提供 A / B / C 三套布局，不设皮肤或主题包入口。</source>
@@ -1102,6 +1369,10 @@
         <translation>Check for updates at startup</translation>
     </message>
     <message>
+        <source>填充</source>
+        <translation>Fill</translation>
+    </message>
+    <message>
         <source>声道</source>
         <translation>Channels</translation>
     </message>
@@ -1122,8 +1393,12 @@
         <translation>Library: </translation>
     </message>
     <message>
-        <source>媒体服务器（Jellyfin / Emby）</source>
-        <translation>Media server (Jellyfin / Emby)</translation>
+        <source>媒体服务器（Jellyfin / Emby / Plex）</source>
+        <translation>Media server (Jellyfin / Emby / Plex)</translation>
+    </message>
+    <message>
+        <source>字体</source>
+        <translation>Font</translation>
     </message>
     <message>
         <source>字号</source>
@@ -1158,8 +1433,16 @@
         <translation>Subtitle preview: font size, color, outline, and position follow the settings on the left in real time</translation>
     </message>
     <message>
+        <source>字重</source>
+        <translation>Font weight</translation>
+    </message>
+    <message>
         <source>存储</source>
         <translation>Storage</translation>
+    </message>
+    <message>
+        <source>宋体</source>
+        <translation>SimSun</translation>
     </message>
     <message>
         <source>密码</source>
@@ -1174,6 +1457,10 @@
         <translation>Export settings…</translation>
     </message>
     <message>
+        <source>将删除该服务器配置与已保存凭据，确认？</source>
+        <translation>This will remove the server configuration and saved credentials. Continue?</translation>
+    </message>
+    <message>
         <source>就绪</source>
         <translation>Ready</translation>
     </message>
@@ -1186,8 +1473,24 @@
         <translation>Workbench: flat top bar with a persistent right inspector, highest information density</translation>
     </message>
     <message>
+        <source>已保存的服务器</source>
+        <translation>Saved servers</translation>
+    </message>
+    <message>
+        <source>已保存的服务器会同时连接并聚合到媒体库；极空间、飞牛等兼容 Jellyfin 协议的设备请选「其他 Jellyfin」。Plex 使用 X-Plex-Token。密码与密钥保存在系统凭据存储（Windows 凭据管理器 / macOS 钥匙串 / libsecret），不写入配置文件。</source>
+        <translation>Saved servers connect in parallel and aggregate into the library. Choose "Other Jellyfin" for Jellyfin-compatible devices such as ZSpace or FeiNiu. Plex uses X-Plex-Token. Passwords and keys are stored in the system credential store (Windows Credential Manager / macOS Keychain / libsecret) and never written to the config file.</translation>
+    </message>
+    <message>
+        <source>已关联</source>
+        <translation>Associated</translation>
+    </message>
+    <message>
         <source>常规</source>
         <translation>General</translation>
+    </message>
+    <message>
+        <source>应用</source>
+        <translation>Apply</translation>
     </message>
     <message>
         <source>底部位置</source>
@@ -1202,8 +1505,20 @@
         <translation>On</translation>
     </message>
     <message>
+        <source>强制直连</source>
+        <translation>Force direct play</translation>
+    </message>
+    <message>
         <source>强制硬解</source>
         <translation>Force hardware decoding</translation>
+    </message>
+    <message>
+        <source>强制转码（HLS）</source>
+        <translation>Force transcode (HLS)</translation>
+    </message>
+    <message>
+        <source>当前</source>
+        <translation>Current</translation>
     </message>
     <message>
         <source>当前播放</source>
@@ -1222,8 +1537,20 @@
         <translation>Currently active: </translation>
     </message>
     <message>
+        <source>当前默认：</source>
+        <translation>Current default: </translation>
+    </message>
+    <message>
+        <source>当前默认：未设置</source>
+        <translation>Current default: not set</translation>
+    </message>
+    <message>
         <source>当前：</source>
         <translation>Current: </translation>
+    </message>
+    <message>
+        <source>微软雅黑</source>
+        <translation>Microsoft YaHei</translation>
     </message>
     <message>
         <source>快捷键</source>
@@ -1238,6 +1565,14 @@
         <translation>Restore last session</translation>
     </message>
     <message>
+        <source>截图目录</source>
+        <translation>Screenshot folder</translation>
+    </message>
+    <message>
+        <source>手动</source>
+        <translation>Manual</translation>
+    </message>
+    <message>
         <source>打开媒体库</source>
         <translation>Open library</translation>
     </message>
@@ -1248,14 +1583,6 @@
     <message>
         <source>打开文件后自动播放</source>
         <translation>Autoplay after opening a file</translation>
-    </message>
-    <message>
-        <source>贴合视频比例</source>
-        <translation>Fit window to video aspect ratio</translation>
-    </message>
-    <message>
-        <source>[ui] fitWindowToVideo，默认开；宽度不变，按视频宽高比调整窗口高度（最大化/全屏时不生效）</source>
-        <translation>[ui] fitWindowToVideo, on by default; keeps width and adjusts height to the video aspect ratio (ignored when maximized/fullscreen)</translation>
     </message>
     <message>
         <source>打开索引目录</source>
@@ -1296,6 +1623,10 @@
     <message>
         <source>播放中</source>
         <translation>Playing</translation>
+    </message>
+    <message>
+        <source>播放方式</source>
+        <translation>Playback mode</translation>
     </message>
     <message>
         <source>播放行为</source>
@@ -1370,10 +1701,6 @@
         <translation>Entry %1 · root %2 · status: %3</translation>
     </message>
     <message>
-        <source>极空间、飞牛等兼容 Jellyfin 协议的设备请选「其他 Jellyfin」。密码或 API Key 保存在系统凭据存储（Windows 凭据管理器 / macOS 钥匙串 / libsecret），不写入配置文件。</source>
-        <translation>Choose "Other Jellyfin" for Jellyfin-compatible devices such as ZSpace or FeiNiu. Passwords and API keys are stored in the system credential store (Windows Credential Manager / macOS Keychain / libsecret) and never written to the config file.</translation>
-    </message>
-    <message>
         <source>查看许可与开源声明</source>
         <translation>View licenses and open-source notices</translation>
     </message>
@@ -1382,8 +1709,16 @@
         <translation>Title: </translation>
     </message>
     <message>
+        <source>格式应为 host:port，端口范围 1–65535</source>
+        <translation>Expected format is host:port with a port in 1–65535</translation>
+    </message>
+    <message>
         <source>检测到 </source>
         <translation>Detected </translation>
+    </message>
+    <message>
+        <source>楷体</source>
+        <translation>KaiTi</translation>
     </message>
     <message>
         <source>正在保存并拉取媒体库…</source>
@@ -1396,6 +1731,10 @@
     <message>
         <source>正在等待新快捷键…按 Esc 取消</source>
         <translation>Waiting for a new shortcut… press Esc to cancel</translation>
+    </message>
+    <message>
+        <source>正在连接…</source>
+        <translation>Connecting…</translation>
     </message>
     <message>
         <source>正式版</source>
@@ -1420,6 +1759,10 @@
     <message>
         <source>海报墙</source>
         <translation>Poster wall</translation>
+    </message>
+    <message>
+        <source>添加服务器</source>
+        <translation>Add server</translation>
     </message>
     <message>
         <source>添加目录…</source>
@@ -1450,8 +1793,16 @@
         <translation>Username + password</translation>
     </message>
     <message>
+        <source>画面比例</source>
+        <translation>Aspect ratio</translation>
+    </message>
+    <message>
         <source>界面语言</source>
         <translation>Interface language</translation>
+    </message>
+    <message>
+        <source>留空则显示地址</source>
+        <translation>Leave empty to show the address</translation>
     </message>
     <message>
         <source>登录方式</source>
@@ -1470,6 +1821,10 @@
         <translation>Hardware decoding</translation>
     </message>
     <message>
+        <source>确认删除</source>
+        <translation>Confirm removal</translation>
+    </message>
+    <message>
         <source>移除</source>
         <translation>Remove</translation>
     </message>
@@ -1482,12 +1837,24 @@
         <translation>Stereo</translation>
     </message>
     <message>
+        <source>等待授权…</source>
+        <translation>Waiting for authorization…</translation>
+    </message>
+    <message>
         <source>简体中文</source>
         <translation>Simplified Chinese</translation>
     </message>
     <message>
         <source>类型</source>
         <translation>Type</translation>
+    </message>
+    <message>
+        <source>粗体</source>
+        <translation>Bold</translation>
+    </message>
+    <message>
+        <source>系统集成</source>
+        <translation>System integration</translation>
     </message>
     <message>
         <source>索引文件：</source>
@@ -1526,6 +1893,14 @@
         <translation>Cache duration</translation>
     </message>
     <message>
+        <source>编辑</source>
+        <translation>Edit</translation>
+    </message>
+    <message>
+        <source>缩放算法</source>
+        <translation>Scaling algorithm</translation>
+    </message>
+    <message>
         <source>缩略图 %1 · 索引 %2 · 日志 %3 · 配置 %4 · 合计 %5</source>
         <translation>Thumbnails %1 · index %2 · logs %3 · config %4 · total %5</translation>
     </message>
@@ -1536,6 +1911,10 @@
     <message>
         <source>网络代理</source>
         <translation>Network proxy</translation>
+    </message>
+    <message>
+        <source>背景</source>
+        <translation>Background</translation>
     </message>
     <message>
         <source>自动</source>
@@ -1550,12 +1929,20 @@
         <translation>Autoplay next episode</translation>
     </message>
     <message>
+        <source>自动（优先直连）</source>
+        <translation>Auto (prefer direct)</translation>
+    </message>
+    <message>
         <source>自动（原样）</source>
         <translation>Auto (as-is)</translation>
     </message>
     <message>
         <source>自动（系统默认）</source>
         <translation>Auto (system default)</translation>
+    </message>
+    <message>
+        <source>行距</source>
+        <translation>Line spacing</translation>
     </message>
     <message>
         <source>解码与渲染</source>
@@ -1574,6 +1961,10 @@
         <translation>Licenses &amp; diagnostics</translation>
     </message>
     <message>
+        <source>设为默认播放器…</source>
+        <translation>Set as default player…</translation>
+    </message>
+    <message>
         <source>设置</source>
         <translation>Settings</translation>
     </message>
@@ -1588,6 +1979,10 @@
     <message>
         <source>账户</source>
         <translation>Account</translation>
+    </message>
+    <message>
+        <source>贴合视频比例</source>
+        <translation>Fit window to video</translation>
     </message>
     <message>
         <source>跟随系统</source>
@@ -1630,6 +2025,10 @@
         <translation>Choose…</translation>
     </message>
     <message>
+        <source>透明</source>
+        <translation>Transparent</translation>
+    </message>
+    <message>
         <source>通用</source>
         <translation>General</translation>
     </message>
@@ -1646,12 +2045,20 @@
         <translation>Rebuild library index</translation>
     </message>
     <message>
+        <source>重新打开授权页</source>
+        <translation>Reopen authorization page</translation>
+    </message>
+    <message>
         <source>重新扫描</source>
         <translation>Rescan</translation>
     </message>
     <message>
         <source>错误</source>
         <translation>Error</translation>
+    </message>
+    <message>
+        <source>阴影</source>
+        <translation>Shadow</translation>
     </message>
     <message>
         <source>青色</source>
@@ -1672,6 +2079,10 @@
     <message>
         <source>音频</source>
         <translation>Audio</translation>
+    </message>
+    <message>
+        <source>音频增益</source>
+        <translation>Audio gain</translation>
     </message>
     <message>
         <source>音频延迟</source>
@@ -1702,6 +2113,10 @@
         <translation>(</translation>
     </message>
     <message>
+        <source>（仅远程，需 Plex Pass）</source>
+        <translation> (remote only, requires Plex Pass)</translation>
+    </message>
+    <message>
         <source>（尚未生成）</source>
         <translation> (not generated yet)</translation>
     </message>
@@ -1717,97 +2132,52 @@
         <source>）：</source>
         <translation>): </translation>
     </message>
+</context>
+<context>
+    <name>TrackMenu</name>
     <message>
-        <source>画面比例</source>
-        <translation>Aspect ratio</translation>
+        <source>上一章</source>
+        <translation>Previous chapter</translation>
     </message>
     <message>
-        <source>[playback] video-aspect-override；「填充」会同时开启 panscan，即时生效</source>
-        <translation>[playback] video-aspect-override; Fill also enables panscan, applied immediately</translation>
+        <source>下一章</source>
+        <translation>Next chapter</translation>
     </message>
     <message>
-        <source>填充</source>
-        <translation>Fill</translation>
+        <source>关闭字幕</source>
+        <translation>Subtitles off</translation>
     </message>
     <message>
-        <source>字体</source>
-        <translation>Font</translation>
+        <source>加载字幕文件…</source>
+        <translation>Load subtitle file…</translation>
     </message>
     <message>
-        <source>[sub] fontFamily，默认跟随系统；对纯文本字幕生效，ASS 仍按自带样式</source>
-        <translation>[sub] fontFamily, follows the system by default; applies to plain-text subtitles, ASS keeps its own styles</translation>
+        <source>字幕</source>
+        <translation>Subtitles</translation>
     </message>
     <message>
-        <source>微软雅黑</source>
-        <translation>Microsoft YaHei</translation>
+        <source>当前文件没有可选轨道</source>
+        <translation>This file has no selectable tracks</translation>
     </message>
     <message>
-        <source>宋体</source>
-        <translation>SimSun</translation>
+        <source>当前文件没有章节</source>
+        <translation>This file has no chapters</translation>
     </message>
     <message>
-        <source>楷体</source>
-        <translation>KaiTi</translation>
+        <source>章节</source>
+        <translation>Chapters</translation>
     </message>
     <message>
-        <source>Arial</source>
-        <translation>Arial</translation>
+        <source>第 %1/%2 章</source>
+        <translation>Chapter %1/%2</translation>
     </message>
     <message>
-        <source>Segoe UI</source>
-        <translation>Segoe UI</translation>
+        <source>轨道 %1</source>
+        <translation>Track %1</translation>
     </message>
     <message>
-        <source>字重</source>
-        <translation>Weight</translation>
-    </message>
-    <message>
-        <source>[sub] weight，默认常规；粗体写 sub-bold=yes</source>
-        <translation>[sub] weight, regular by default; bold is sub-bold=yes</translation>
-    </message>
-    <message>
-        <source>粗体</source>
-        <translation>Bold</translation>
-    </message>
-    <message>
-        <source>背景</source>
-        <translation>Background</translation>
-    </message>
-    <message>
-        <source>[sub] background，默认透明；格式 #RRGGBBAA</source>
-        <translation>[sub] background, transparent by default; format #RRGGBBAA</translation>
-    </message>
-    <message>
-        <source>透明</source>
-        <translation>Transparent</translation>
-    </message>
-    <message>
-        <source>半透明黑</source>
-        <translation>Semi-transparent black</translation>
-    </message>
-    <message>
-        <source>不透明黑</source>
-        <translation>Opaque black</translation>
-    </message>
-    <message>
-        <source>阴影</source>
-        <translation>Shadow</translation>
-    </message>
-    <message>
-        <source>[sub] shadow，默认 0；播放器按 shadow × 2 px 写入</source>
-        <translation>[sub] shadow, 0 by default; written as shadow × 2 px</translation>
-    </message>
-    <message>
-        <source>行距</source>
-        <translation>Spacing</translation>
-    </message>
-    <message>
-        <source>[sub] spacing，默认 0.5，即时生效</source>
-        <translation>[sub] spacing, 0.5 by default, applied immediately</translation>
-    </message>
-    <message>
-        <source>截图目录</source>
-        <translation>Screenshot folder</translation>
+        <source>音轨</source>
+        <translation>Audio</translation>
     </message>
 </context>
 <context>
@@ -1831,6 +2201,10 @@
     <message>
         <source>发布 </source>
         <translation>Released </translation>
+    </message>
+    <message>
+        <source>取消下载</source>
+        <translation>Cancel download</translation>
     </message>
     <message>
         <source>安装</source>
@@ -1867,53 +2241,6 @@
     <message>
         <source>镜像只影响下载速度；SHA-256 与 Ed25519 签名校验始终基于内置公钥，不依赖镜像。</source>
         <translation>Mirrors only affect download speed; SHA-256 and Ed25519 verification always use the built-in public key and never depend on the mirror.</translation>
-    </message>
-</context>
-<context>
-    <name>QueuePanel</name>
-    <message>
-        <source>播放队列 %1</source>
-        <translation>Queue %1</translation>
-    </message>
-    <message>
-        <source>添加</source>
-        <translation>Add</translation>
-    </message>
-    <message>
-        <source>排序</source>
-        <translation>Sort</translation>
-    </message>
-    <message>
-        <source>保存</source>
-        <translation>Save</translation>
-    </message>
-    <message>
-        <source>载入</source>
-        <translation>Load</translation>
-    </message>
-    <message>
-        <source>清空</source>
-        <translation>Clear</translation>
-    </message>
-    <message>
-        <source>关闭</source>
-        <translation>Close</translation>
-    </message>
-    <message>
-        <source>队列为空：打开文件、拖入多个文件，或点「添加」</source>
-        <translation>The queue is empty: open files, drop several files, or click Add</translation>
-    </message>
-    <message>
-        <source>最近打开</source>
-        <translation>Recent</translation>
-    </message>
-    <message>
-        <source>↑</source>
-        <translation>↑</translation>
-    </message>
-    <message>
-        <source>↓</source>
-        <translation>↓</translation>
     </message>
 </context>
 </TS>

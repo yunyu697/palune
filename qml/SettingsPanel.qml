@@ -1400,7 +1400,7 @@ Item {
                                             Rectangle {
                                                 width: 8
                                                 height: 8
-                                                radius: 4
+                                                radius: width / 2
                                                 Layout.alignment: Qt.AlignVCenter
                                                 color: profileCard.modelData.online ? tokens.accent
                                                        : (String(profileCard.modelData.failure || "") !== ""
@@ -2110,7 +2110,7 @@ Item {
                         }
                         Text { text: "Palune " + panelRoot.appVersion; color: panelRoot.textColor; font.pixelSize: tokens.fontTitle; font.weight: Font.DemiBold }
                         Text { text: "Qt " + Qt.application.version
-                                     + (typeof player !== "undefined" ? " · " + player.mpvVersion() : "")
+                                     + (typeof player !== "undefined" ? " · " + player.backendVersion : "")
                                      + qsTr(" · 渲染路径：") + Qt.platform.os
                                color: panelRoot.mutedColor; font.pixelSize: tokens.fontBody
                                wrapMode: Text.WordWrap; Layout.fillWidth: true }

@@ -28,6 +28,8 @@ class MpvClient : public QObject
     Q_PROPERTY(QVariantList audioTracks READ audioTracks NOTIFY tracksChanged)
     Q_PROPERTY(QVariantList subtitleTracks READ subtitleTracks NOTIFY tracksChanged)
     Q_PROPERTY(QVariantList chapters READ chapters NOTIFY chaptersChanged)
+    Q_PROPERTY(int currentChapter READ currentChapter NOTIFY positionChanged)
+    Q_PROPERTY(QString backendVersion READ mpvVersion CONSTANT)
     Q_PROPERTY(QString aspectRatio READ aspectRatio WRITE setAspectRatio NOTIFY aspectRatioChanged)
     Q_PROPERTY(int startFileCount READ startFileCount NOTIFY playbackEventsChanged)
     Q_PROPERTY(int endFileCount READ endFileCount NOTIFY playbackEventsChanged)
@@ -122,6 +124,7 @@ public:
     QVariantList audioTracks() const { return m_audioTracks; }
     QVariantList subtitleTracks() const { return m_subtitleTracks; }
     QVariantList chapters() const { return m_chapters; }
+    int currentChapter() const { return chapterIndexAt(m_position); }
     QString aspectRatio() const { return m_aspectRatio; }
     int startFileCount() const { return m_startFileCount; }
     int endFileCount() const { return m_endFileCount; }

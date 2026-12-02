@@ -121,6 +121,7 @@ QtObject {
     readonly property int seekH: 24
     readonly property int seekLabelW: 52
     readonly property int volumeW: 120
+    readonly property int speedMenuW: 160
     readonly property int trackHitH: 18
     readonly property int badgeH: 18
     readonly property int chipH: 22

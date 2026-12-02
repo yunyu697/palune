@@ -34,6 +34,8 @@ class ShotPlayer : public QObject
     Q_PROPERTY(QString hdrMode READ hdrMode WRITE setHdrMode NOTIFY videoInfoChanged)
     // 1.1.0 P0：章节列表与画面比例，供布局 B 检查器与设置面板绑定。
     Q_PROPERTY(QVariantList chapters READ chapters WRITE setChapters NOTIFY chaptersChanged)
+    Q_PROPERTY(int currentChapter READ currentChapter NOTIFY positionChanged)
+    Q_PROPERTY(QString backendVersion READ backendVersion CONSTANT)
     Q_PROPERTY(QString aspectRatio READ aspectRatio WRITE setAspectRatio NOTIFY aspectRatioChanged)
 
 public:
@@ -73,6 +75,8 @@ public:
     void setHdrMode(const QString &v) { if (m_hdrMode != v) { m_hdrMode = v; emit videoInfoChanged(); } }
     QVariantList chapters() const { return m_chapters; }
     void setChapters(const QVariantList &v) { if (m_chapters != v) { m_chapters = v; emit chaptersChanged(); } }
+    int currentChapter() const { return MpvClient::chapterIndexAt(m_chapters, m_position); }
+    QString backendVersion() const { return QStringLiteral("mpv"); }
     QString aspectRatio() const { return m_aspectRatio; }
     Q_INVOKABLE void setAspectRatio(const QString &v) { if (m_aspectRatio != v) { m_aspectRatio = v; emit aspectRatioChanged(); } }
     Q_INVOKABLE void setChapter(int) {}
@@ -312,7 +316,7 @@ public:
         m_serverAccount = QStringLiteral("tyler@example.com");
         m_serverName = QStringLiteral("客厅 Plex");
         m_serverConnected = true;
-        m_serverStatus = QStringLiteral("已连接 Plex 1.40.2，共 64 个条目");
+        m_serverStatus = QStringLiteral("已连接 Plex 服务，共 64 个条目");
         m_serverLibraryId = QStringLiteral("1");
         m_serverLibraries = QVariantList{
             QVariantMap{{QStringLiteral("id"), QStringLiteral("1")},

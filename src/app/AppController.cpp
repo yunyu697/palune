@@ -315,6 +315,80 @@ void AppController::startNormal()
         m_tray->setToolTip(QStringLiteral("Palune 媒体播放器"));
         auto *menu = new QMenu();
         connect(qApp, &QCoreApplication::aboutToQuit, menu, &QObject::deleteLater);
+        QAction *nowPlaying = menu->addAction(QStringLiteral("未在播放"));
+        nowPlaying->setEnabled(false);
+        QAction *toggleAction = menu->addAction(QStringLiteral("播放 / 暂停"));
+        connect(toggleAction, &QAction::triggered, this, [this]() {
+            if (m_windows)
+                m_windows->action(QStringLiteral("playPause"));
+        });
+        QAction *prevAction = menu->addAction(QStringLiteral("上一集"));
+        connect(prevAction, &QAction::triggered, this, [this]() {
+            if (m_windows)
+                m_windows->action(QStringLiteral("prevEpisode"));
+        });
+        QAction *nextAction = menu->addAction(QStringLiteral("下一集"));
+        connect(nextAction, &QAction::triggered, this, [this]() {
+            if (m_windows)
+                m_windows->action(QStringLiteral("nextEpisode"));
+        });
+        auto updateTrayPlayback = [this, nowPlaying, toggleAction, prevAction, nextAction]() {
+            const bool hasFile = m_player && !m_player->filePath().isEmpty();
+            QString fallback = m_player ? m_player->filePath() : QString();
+            const int queryAt = fallback.indexOf(QLatin1Char('?'));
+            if (queryAt > 0)
+                fallback = fallback.left(queryAt); // 不在托盘里显示 URL 的 api_key
+            const QString title = m_player && !m_player->title().isEmpty()
+                                      ? m_player->title()
+                                      : QFileInfo(fallback).fileName();
+            nowPlaying->setText(hasFile ? QStringLiteral("正在播放：%1").arg(title)
+                                        : QStringLiteral("未在播放"));
+            toggleAction->setText(m_player && m_player->paused() ? QStringLiteral("播放")
+                                                                 : QStringLiteral("暂停"));
+            toggleAction->setEnabled(hasFile);
+            prevAction->setEnabled(hasFile);
+            nextAction->setEnabled(hasFile);
+            if (m_tray)
+                m_tray->setToolTip(hasFile ? QStringLiteral("Palune — %1").arg(title)
+                                           : QStringLiteral("Palune 媒体播放器"));
+        };
+        if (m_player) {
+            connect(m_player, &MpvClient::titleChanged, this, updateTrayPlayback);
+            connect(m_player, &MpvClient::filePathChanged, this, updateTrayPlayback);
+            connect(m_player, &MpvClient::pausedChanged, this, updateTrayPlayback);
+        }
+        updateTrayPlayback();
+        menu->addSeparator();
+        QMenu *recentMenu = menu->addMenu(QStringLiteral("最近打开"));
+        connect(recentMenu, &QMenu::aboutToShow, this, [this, recentMenu]() {
+            recentMenu->clear();
+            const QStringList recent = m_settings ? m_settings->recentFiles() : QStringList();
+            if (recent.isEmpty()) {
+                QAction *empty = recentMenu->addAction(QStringLiteral("暂无最近记录"));
+                empty->setEnabled(false);
+                return;
+            }
+            const int count = qMin(10, int(recent.size()));
+            for (int i = 0; i < count; ++i) {
+                const QString path = recent.at(i);
+                QString name = QFileInfo(path).fileName();
+                const int queryAt = name.indexOf(QLatin1Char('?'));
+                if (queryAt > 0)
+                    name = name.left(queryAt);
+                QAction *entry = recentMenu->addAction(name.isEmpty()
+                                                       ? QStringLiteral("服务器媒体") : name);
+                connect(entry, &QAction::triggered, this, [this, path]() {
+                    if (m_windows)
+                        m_windows->openRecentFile(path);
+                });
+            }
+        });
+        QAction *settingsAction = menu->addAction(QStringLiteral("设置…"));
+        connect(settingsAction, &QAction::triggered, this, [this]() {
+            if (m_windows)
+                m_windows->openSettingsWindow();
+        });
+        menu->addSeparator();
         QAction *showAction = menu->addAction(QStringLiteral("显示主窗口"));
         connect(showAction, &QAction::triggered, this, [this]() {
             if (m_windows) {

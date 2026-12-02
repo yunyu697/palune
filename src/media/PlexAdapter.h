@@ -41,6 +41,8 @@ public:
     AuthResult authenticate(const QUrl &baseUrl, const QString &user,
                             const QString &secret) override;
     CatalogPage fetchItems(const QString &libraryId, int offset, int limit) override;
+    // /library/sections 里的电影/剧集分区；id 即分区 key。
+    QList<Library> fetchLibraries() override;
     QUrl playbackUrl(const MediaItem &item, PlaybackMode *mode) const override;
     ProgressResult reportProgress(const QString &sessionId, const MediaItem &item,
                                   const UserState &state) override;

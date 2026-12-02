@@ -217,6 +217,39 @@ MediaServerAdapter::AuthResult PlexAdapter::authenticate(const QUrl &baseUrl,
     return out;
 }
 
+QList<MediaServerAdapter::Library> PlexAdapter::fetchLibraries()
+{
+    QList<Library> libraries;
+    if (m_token.isEmpty())
+        return libraries;
+
+    http::Headers headers = plexHeaders();
+    headers.append({"X-Plex-Token", m_token.toUtf8()});
+    const auto resp =
+        http::request("GET", QUrl(joinUrl(m_base, QStringLiteral("/library/sections"))), headers);
+    if (!resp.ok())
+        return libraries;
+
+    QXmlStreamReader xml(resp.body);
+    while (!xml.atEnd()) {
+        if (xml.readNext() != QXmlStreamReader::StartElement
+            || xml.name() != QLatin1String("Directory"))
+            continue;
+        const auto attrs = xml.attributes();
+        const QString key = attrs.value(QLatin1String("key")).toString();
+        const QString type = attrs.value(QLatin1String("type")).toString();
+        // 音乐/照片分区不进入视频媒体库。
+        if (key.isEmpty() || (type != QLatin1String("movie") && type != QLatin1String("show")))
+            continue;
+        const QString title = attrs.value(QLatin1String("title")).toString();
+        libraries.append(Library{key, title.isEmpty() ? key : title});
+    }
+    // 顺带缓存第一个分区：随后 fetchItems("") 不再重复请求 /library/sections。
+    if (m_sectionKey.isEmpty() && !libraries.isEmpty())
+        m_sectionKey = libraries.first().id;
+    return libraries;
+}
+
 MediaServerAdapter::CatalogPage PlexAdapter::fetchItems(const QString &libraryId,
                                                         int offset, int limit)
 {
@@ -284,6 +317,8 @@ MediaServerAdapter::CatalogPage PlexAdapter::fetchItems(const QString &libraryId
                 current.name = attrs.value(QLatin1String("title")).toString();
                 current.seriesName =
                     attrs.value(QLatin1String("grandparentTitle")).toString();
+                current.seriesId =
+                    attrs.value(QLatin1String("grandparentRatingKey")).toString();
                 current.type = attrs.value(QLatin1String("type")).toString()
                                        == QLatin1String("episode")
                                    ? QStringLiteral("episode")
@@ -292,7 +327,18 @@ MediaServerAdapter::CatalogPage PlexAdapter::fetchItems(const QString &libraryId
                 current.episode = attrs.value(QLatin1String("index")).toInt();
                 current.durationSeconds =
                     msToSeconds(attrs.value(QLatin1String("duration")).toString());
-                const QString thumb = attrs.value(QLatin1String("thumb")).toString();
+                // 续播与已看：viewOffset 为毫秒，viewCount>0 表示已看完。
+                current.resumeSeconds =
+                    msToSeconds(attrs.value(QLatin1String("viewOffset")).toString());
+                current.played = attrs.value(QLatin1String("viewCount")).toInt() > 0;
+                QString thumb = attrs.value(QLatin1String("thumb")).toString();
+                // 剧集没有自己的海报时用剧集所属剧的封面。
+                if (current.type == QLatin1String("episode")) {
+                    const QString seriesThumb =
+                        attrs.value(QLatin1String("grandparentThumb")).toString();
+                    if (!seriesThumb.isEmpty())
+                        thumb = seriesThumb;
+                }
                 if (!thumb.isEmpty())
                     current.posterUrl = QUrl(joinUrl(
                         m_base, QStringLiteral("%1?%2").arg(thumb, tokenParam())));

@@ -121,6 +121,10 @@ WindowController::WindowController(MpvClient *player,
     // 播放队列独立于「最近打开」：自动持久化到 configDir/queue.json。
     m_queue = new PlayQueue(this);
     m_queue->setPersistPath(QDir(AppPaths::configDir()).filePath(QStringLiteral("queue.json")));
+    // 队列落盘前把服务器 URL 的 api_key 换成占位符；旧 queue.json 在 load 时重写。
+    m_queue->setPathNormalizer([this](const QString &path) {
+        return m_library ? m_library->canonicalPersistUrl(path) : path;
+    });
     connect(m_queue, &PlayQueue::playRequested, this, &WindowController::playQueueIndex);
     m_queue->load(m_queue->persistPath());
     // 本地媒体库：根目录与索引来自 settings.toml / configDir/library/index.json。
@@ -128,6 +132,24 @@ WindowController::WindowController(MpvClient *player,
     // 避免大索引在启动关键路径上抢 I/O。
     if (m_library)
         m_library->setSettings(m_settings);
+    // 历史版本可能已经把带 api_key 的服务器 URL 写进最近列表；启动时统一脱敏。
+    if (m_library && m_settings) {
+        const QStringList recent = m_settings->recentFiles();
+        QStringList cleaned;
+        for (const QString &path : recent) {
+            const QString canonical = m_library->canonicalPersistUrl(path);
+            if (!canonical.isEmpty() && !cleaned.contains(canonical))
+                cleaned.append(canonical);
+        }
+        if (cleaned != recent) {
+            m_settings->clearRecentFiles();
+            for (int i = cleaned.size() - 1; i >= 0; --i)
+                m_settings->addRecentFile(cleaned.at(i));
+            QString error;
+            if (!m_settings->save(&error))
+                Log::warn(QStringLiteral("最近文件脱敏保存失败：%1").arg(error));
+        }
+    }
     m_compactMode->setTheme(m_themeRegistry->currentTheme());
     connect(m_themeRegistry, &ThemeRegistry::currentThemeChanged, this, [this]() {
         m_compactMode->setTheme(m_themeRegistry->currentTheme());
@@ -268,7 +290,11 @@ void WindowController::panelOpenMeasured(const QString &panel, int elapsedMs)
 void WindowController::saveResumePosition(){
     if (!m_player || !m_settings)
         return;
-    const QString path = m_player->filePath();
+    QString path = m_currentPersistPath;
+    if (path.isEmpty()) {
+        const QString current = m_player->filePath();
+        path = m_library ? m_library->canonicalPersistUrl(current) : current;
+    }
     if (path.isEmpty())
         return;
     m_settings->setResumePosition(path, m_player->position());
@@ -608,9 +634,15 @@ QVariantList WindowController::recentFiles() const
     QVariantList list;
     if (!m_settings)
         return list;
-    for (const QString &path : m_settings->recentFiles())
-        list << QVariantMap{{QStringLiteral("path"), path},
-                            {QStringLiteral("name"), QFileInfo(path).fileName()}};
+    for (const QString &path : m_settings->recentFiles()) {
+        QString name = QFileInfo(path).fileName();
+        const int queryAt = name.indexOf(QLatin1Char('?'));
+        if (queryAt > 0)
+            name = name.left(queryAt);
+        if (name.isEmpty())
+            name = QStringLiteral("服务器媒体");
+        list << QVariantMap{{QStringLiteral("path"), path}, {QStringLiteral("name"), name}};
+    }
     return list;
 }
 
@@ -799,7 +831,7 @@ void WindowController::activate()
 
 void WindowController::close()
 {
-    // 「关闭到托盘」：只隐藏两个窗口，进程与播放器状态保留在托盘。
+    // 关闭按钮：开启「关闭到托盘」时只隐藏；否则走真正的退出流程（含确认）。
     if (!m_forceQuit && m_preferences && m_preferences->closeToTray()
         && QSystemTrayIcon::isSystemTrayAvailable()) {
         m_minimized = true;
@@ -811,24 +843,26 @@ void WindowController::close()
         Log::info(QStringLiteral("关闭到托盘：窗口已隐藏"));
         return;
     }
+    quitApplication();
+}
+
+void WindowController::quitApplication()
+{
+    // 所有「退出」入口（Ctrl+Q、右键菜单、托盘、关闭按钮且未开启托盘）都走这里。
+    // m_forceQuit 只用来绕过「关闭到托盘」，不再绕过「退出前确认」。
     if (!m_forceQuit && m_preferences && m_preferences->confirmExit()) {
         const auto reply = QMessageBox::question(nullptr, QStringLiteral("退出 Palune"),
                                                  QStringLiteral("确定要退出 Palune 吗？"));
         if (reply != QMessageBox::Yes)
             return;
     }
+    m_forceQuit = true;
     if (m_preferences)
         m_preferences->saveSessionState();
     saveResumePosition();
     saveWindowState();
-    CrashBreadcrumb::record(QStringLiteral("用户关闭窗口"));
+    CrashBreadcrumb::record(QStringLiteral("用户退出应用"));
     QCoreApplication::quit();
-}
-
-void WindowController::quitApplication()
-{
-    m_forceQuit = true;
-    close();
 }
 
 void WindowController::moveBy(double dx, double dy)
@@ -1009,8 +1043,6 @@ void WindowController::applyWindowRegion()
         HRGN region = CreateRoundRectRgn(0, 0, w + 1, h + 1, radius * 2, radius * 2);
         if (SetWindowRgn(hwnd, region, TRUE) == 0)
             DeleteObject(region);
-        // 系统窗框：圆角偏好 + 暗色模式 + 主题边框色一起下发（见 SystemChrome.h）。
-        applySystemChrome(handle, m_frameColor, logical);
     };
     if (m_overlay)
         applyRegion(m_overlay->winId());
@@ -1064,7 +1096,50 @@ void WindowController::openFolderDialog()
 void WindowController::openRecentFile(const QString &path)
 {
     if (!path.isEmpty())
-        openFile(QUrl::fromLocalFile(path));
+        openPath(path);
+}
+
+void WindowController::clearRecentFiles()
+{
+    if (!m_settings)
+        return;
+    m_settings->clearRecentFiles();
+    QString error;
+    if (!m_settings->save(&error))
+        Log::warn(QStringLiteral("最近文件清空保存失败：%1").arg(error));
+    emit recentFilesChanged();
+}
+
+void WindowController::jumpChapter(int delta)
+{
+    if (!m_player || delta == 0)
+        return;
+    const QVariantList chapters = m_player->chapters();
+    if (chapters.isEmpty())
+        return;
+    const double position = m_player->position();
+    int current = -1;
+    for (int i = 0; i < chapters.size(); ++i) {
+        const double time = chapters.at(i).toMap().value(QStringLiteral("time")).toDouble();
+        if (time <= position + 0.25)
+            current = i;
+        else
+            break;
+    }
+    const int target = qBound(0, current < 0 ? 0 : current + delta, chapters.size() - 1);
+    m_player->setChapter(target);
+}
+
+void WindowController::openSubtitleFile()
+{
+    const QString file = QFileDialog::getOpenFileName(
+        nullptr, QStringLiteral("加载字幕文件"), QString(),
+        QStringLiteral("字幕文件 (*.srt *.ass *.ssa *.vtt *.sub);;所有文件 (*)"));
+    if (file.isEmpty() || !m_player)
+        return;
+    m_player->addSubtitleFile(file);
+    emit uiActionRequested(QStringLiteral("notice"),
+                           QStringLiteral("已加载字幕：%1").arg(QFileInfo(file).fileName()));
 }
 
 void WindowController::handleDrop(const QVariantList &urls)
@@ -1504,9 +1579,18 @@ void WindowController::action(const QString &name, const QVariant &value)
     } else if (name == QLatin1String("closeSettings")) {
         closeSettingsWindow();
     } else if (name == QLatin1String("openRecent")) {
-        emit uiActionRequested(QStringLiteral("openLibrary"), QVariant());
+        // 带 path 的最近条目直接播放；不带 path 时打开队列面板里的「最近打开」区。
+        const QString path = value.toString();
+        if (!path.isEmpty())
+            openRecentFile(path);
+        else
+            emit uiActionRequested(QStringLiteral("openQueue"), QVariant());
+    } else if (name == QLatin1String("chapterPrev")) {
+        jumpChapter(-1);
+    } else if (name == QLatin1String("chapterNext")) {
+        jumpChapter(1);
     } else if (name == QLatin1String("exit")) {
-        close();
+        quitApplication();
     } else {
         // 其余 UI 动作（设置、媒体库）交给 QML shell。
         emit uiActionRequested(name, value);
@@ -1590,6 +1674,15 @@ void WindowController::openFile(const QUrl &url)
         path = url.toString();
     if (path.isEmpty())
         return;
+    // 队列/最近/续播只保存脱敏路径；播放器拿还原后的地址。
+    const QString persistPath = m_library ? m_library->canonicalPersistUrl(path) : path;
+    const QString playablePath = m_library ? m_library->resolvePlaybackUrl(path) : path;
+    if (playablePath.isEmpty()) {
+        emit uiActionRequested(QStringLiteral("notice"),
+                               QStringLiteral("请先在设置中连接媒体服务器"));
+        Log::warn(QStringLiteral("服务器媒体地址无法还原：%1").arg(persistPath));
+        return;
+    }
     // 切文件前先记住当前文件的进度。
     saveResumePosition();
     // 远端条目切换时补一条停止事件，服务器据此落最终位置。
@@ -1598,20 +1691,26 @@ void WindowController::openFile(const QUrl &url)
         if (m_library && !previous.isEmpty() && previous.contains(QStringLiteral("://")))
             m_library->reportRemoteProgress(previous, m_player->position(), true);
     }
-    m_pendingResume = m_settings ? m_settings->resumePosition(path) : -1.0;
+    m_pendingResume = m_settings ? m_settings->resumePosition(persistPath) : -1.0;
+    if (m_library && persistPath.contains(QStringLiteral("://"))) {
+        const double remote = m_library->remoteResumePosition(playablePath);
+        if (remote > 3.0)
+            m_pendingResume = remote;
+    }
     if (m_preferences && !m_preferences->resumePlayback())
         m_pendingResume = -1.0;
     if (m_pendingResume <= 3.0)
         m_pendingResume = -1.0;
-    if (!m_player->openFile(path)) {
-        Log::error(QStringLiteral("打开文件失败：%1").arg(path));
+    if (!m_player->openFile(playablePath)) {
+        Log::error(QStringLiteral("打开文件失败：%1").arg(persistPath));
         return;
     }
-    Log::info(QStringLiteral("开始播放：%1").arg(path));
+    m_currentPersistPath = persistPath;
+    Log::info(QStringLiteral("开始播放：%1").arg(persistPath));
     if (!m_playingFromQueue && m_queue)
-        m_queue->setUrls(QVariantList{path}, 0);
-    rememberFile(path);
-    CrashBreadcrumb::record(QStringLiteral("打开媒体：%1").arg(path));
+        m_queue->setUrls(QVariantList{persistPath}, 0);
+    rememberFile(persistPath);
+    CrashBreadcrumb::record(QStringLiteral("打开媒体：%1").arg(persistPath));
     updateTitle();
     // 新文件按视频比例贴合窗口（非最大化/全屏时生效；设置可关）。
     scheduleFitToVideo();

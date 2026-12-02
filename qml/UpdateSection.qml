@@ -48,7 +48,7 @@ ColumnLayout {
     Text {
         Layout.fillWidth: true
         text: updater.statusText
-        color: updater.state === "error" ? tokens.danger : root.mutedColor
+        color: (updater.state === "error" || updater.state === "nomanifest") ? tokens.danger : root.mutedColor
         font.pixelSize: tokens.fontBody
         wrapMode: Text.WordWrap
     }

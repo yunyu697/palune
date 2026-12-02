@@ -81,6 +81,7 @@ QString UpdateService::stateName(State s)
     case State::Unchecked: return QStringLiteral("unchecked");
     case State::Checking: return QStringLiteral("checking");
     case State::UpToDate: return QStringLiteral("uptodate");
+    case State::NoManifest: return QStringLiteral("nomanifest");
     case State::Available: return QStringLiteral("available");
     case State::Downloading: return QStringLiteral("downloading");
     case State::Downloaded: return QStringLiteral("downloaded");
@@ -221,6 +222,10 @@ QString UpdateService::statusText() const
     case State::UpToDate:
         return QCoreApplication::translate("Palune", "已是最新版本（当前 %1）· 上次检查 %2")
             .arg(currentVersion(), lastCheckedText());
+    case State::NoManifest:
+        return QCoreApplication::translate(
+                   "Palune", "当前更新通道（%1）暂无可用清单 · 上次检查 %2 · 可切换到测试版")
+            .arg(channel(), lastCheckedText());
     case State::Available:
         return QCoreApplication::translate("Palune", "发现新版本 %1（发布于 %2，体积 %3）")
             .arg(m_manifest.version, m_manifest.publishedAt.left(10), sizeText());
@@ -440,8 +445,8 @@ void UpdateService::handleManifestReply(QNetworkReply *reply, const ManifestSour
         return;
     }
     // GitHub 的 /releases/latest 只指向正式版；预发布（1.0.0-RC*）阶段这个地址
-    // 固定 404。这不是网络故障：按「已是最新」收尾，不再切镜像、不写 ERROR，
-    // 否则每次启动都会报一条 UPD-001。
+    // 固定 404。这不是网络故障，但也不能说「已是最新」：明确告知当前通道无清单，
+    // 否则 stable 用户会一直以为已经是最新版本。
     if (status == 404) {
         reply->deleteLater();
         m_manifestAttemptTimer->stop();
@@ -453,9 +458,9 @@ void UpdateService::handleManifestReply(QNetworkReply *reply, const ManifestSour
         m_manifestSourceUrl = source.url.toString();
         emit manifestSourceChanged();
         recordLastCheck();
-        setState(State::UpToDate);
-        Log::info(QStringLiteral("更新清单 404（%1）：当前通道无正式版清单，按「已是最新」处理")
-                      .arg(source.name));
+        setState(State::NoManifest);
+        Log::info(QStringLiteral("更新清单 404（%1）：通道 %2 暂无可用清单")
+                      .arg(source.name, channel()));
         return;
     }
     if (status != 200) {
@@ -986,6 +991,9 @@ void UpdateService::setDemoState(const QString &stateNameValue)
     } else if (stateNameValue == QLatin1String("uptodate")) {
         m_hasUpdate = false;
         setState(State::UpToDate);
+    } else if (stateNameValue == QLatin1String("nomanifest")) {
+        m_hasUpdate = false;
+        setState(State::NoManifest);
     } else {
         setState(State::Unchecked);
     }

@@ -62,6 +62,11 @@ void PlayQueue::notifyChanged()
     emit changed();
 }
 
+QString PlayQueue::normalizedPath(const QString &path) const
+{
+    return m_pathNormalizer ? m_pathNormalizer(path) : path;
+}
+
 int PlayQueue::appendPath(const QString &path)
 {
     return append(QVariantList{path});
@@ -71,7 +76,7 @@ int PlayQueue::append(const QVariantList &urls)
 {
     int first = -1;
     for (const QVariant &value : urls) {
-        const QString path = normalizePath(value).trimmed();
+        const QString path = normalizedPath(normalizePath(value).trimmed());
         if (path.isEmpty())
             continue;
         const bool exists = std::any_of(m_items.cbegin(), m_items.cend(),
@@ -94,7 +99,7 @@ void PlayQueue::setUrls(const QVariantList &urls, int startIndex)
 {
     m_items.clear();
     for (const QVariant &value : urls) {
-        const QString path = normalizePath(value).trimmed();
+        const QString path = normalizedPath(normalizePath(value).trimmed());
         if (!path.isEmpty())
             m_items.append(makeItem(path));
     }
@@ -261,7 +266,9 @@ bool PlayQueue::load(const QString &path, QString *error)
             *error = file.errorString();
         return false;
     }
-    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+    const QByteArray bytes = file.readAll();
+    file.close();
+    const QJsonDocument doc = QJsonDocument::fromJson(bytes);
     if (!doc.isObject()) {
         if (error)
             *error = QStringLiteral("队列文件格式无效");
@@ -270,13 +277,19 @@ bool PlayQueue::load(const QString &path, QString *error)
     const QJsonObject root = doc.object();
     QVariantList items;
     for (const QJsonValue &value : root.value(QStringLiteral("items")).toArray()) {
-        const QString itemPath = value.toObject().value(QStringLiteral("path")).toString();
+        const QString itemPath = normalizedPath(
+            value.toObject().value(QStringLiteral("path")).toString());
         if (!itemPath.isEmpty())
             items.append(makeItem(itemPath));
     }
     m_items = items;
     const int current = root.value(QStringLiteral("current")).toInt(-1);
     m_current = m_items.isEmpty() ? -1 : qBound(-1, current, int(m_items.size()) - 1);
+    // 启动时读取 app 自己的 queue.json：顺手把历史版本留下的明文令牌重写掉。
+    if (m_pathNormalizer && !m_persistPath.isEmpty()
+        && QFileInfo(path).absoluteFilePath() == QFileInfo(m_persistPath).absoluteFilePath()) {
+        autoSave();
+    }
     emit changed();
     return true;
 }

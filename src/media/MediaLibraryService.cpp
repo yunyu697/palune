@@ -24,6 +24,7 @@
 #include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
+#include <QUrlQuery>
 #include <QVariantMap>
 
 #include <algorithm>
@@ -586,8 +587,53 @@ bool MediaLibraryService::reportRemoteProgress(const QString &path, double posit
     }
     if (m_serverItems.isEmpty())
         return false; // 还在拉库或已在退出流程中拆除
-    Log::warn(QStringLiteral("播放进度回写：未匹配到服务器条目 %1").arg(path));
+    Log::warn(QStringLiteral("播放进度回写：未匹配到服务器条目 %1")
+                  .arg(canonicalPersistUrl(path)));
     return false;
+}
+
+namespace {
+const QString kTokenPlaceholder = QStringLiteral("PALUNE_TOKEN");
+
+QString replaceApiKey(const QString &url, const QString &value)
+{
+    QUrl parsed(url);
+    if (!parsed.isValid() || parsed.isLocalFile() || parsed.scheme().isEmpty())
+        return url;
+    QUrlQuery query(parsed);
+    const auto items = query.queryItems();
+    bool changed = false;
+    QList<QPair<QString, QString>> replaced;
+    replaced.reserve(items.size());
+    for (const auto &item : items) {
+        if (item.first.compare(QStringLiteral("api_key"), Qt::CaseInsensitive) == 0) {
+            replaced.append({item.first, value});
+            changed = true;
+        } else {
+            replaced.append(item);
+        }
+    }
+    if (!changed)
+        return url;
+    query.setQueryItems(replaced);
+    parsed.setQuery(query);
+    return parsed.toString(QUrl::FullyEncoded);
+}
+} // namespace
+
+QString MediaLibraryService::canonicalPersistUrl(const QString &url) const
+{
+    return replaceApiKey(url, kTokenPlaceholder);
+}
+
+QString MediaLibraryService::resolvePlaybackUrl(const QString &url) const
+{
+    if (!url.contains(kTokenPlaceholder))
+        return url;
+    const QString token = m_server ? m_server->accessToken() : QString();
+    if (token.isEmpty())
+        return QString();
+    return replaceApiKey(url, token);
 }
 
 void MediaLibraryService::registerAdapter(std::shared_ptr<MediaServerAdapter> adapter)
@@ -783,6 +829,8 @@ void MediaLibraryService::scanInBackground()
                 item.insert(QStringLiteral("url"), QUrl::fromLocalFile(absolute).toString());
                 item.insert(QStringLiteral("folder"), QDir::fromNativeSeparators(info.absolutePath()));
                 item.insert(QStringLiteral("suffix"), suffix);
+                item.insert(QStringLiteral("type"), mediaTypeForSuffix(suffix));
+                item.insert(QStringLiteral("contentType"), mediaTypeForSuffix(suffix));
                 item.insert(QStringLiteral("size"), static_cast<qint64>(info.size()));
                 item.insert(QStringLiteral("sizeText"), humanSize(info.size()));
                 item.insert(QStringLiteral("modified"), modified);

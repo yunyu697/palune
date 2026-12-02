@@ -105,6 +105,11 @@ public:
     Q_INVOKABLE QString defaultHandlerFor(const QString &suffix) const;
     Q_INVOKABLE void openFolderDialog();
     Q_INVOKABLE void openRecentFile(const QString &path);
+    Q_INVOKABLE void clearRecentFiles();
+    // 上一章/下一章：按当前播放位置找到章节后跳转。
+    void jumpChapter(int delta);
+    // 播放中直接加载外挂字幕，不再要求用户跳到设置页。
+    Q_INVOKABLE void openSubtitleFile();
     // 拖放统一入口：区分媒体 / 字幕 / 网络地址，多文件全部入队。
     Q_INVOKABLE void handleDrop(const QVariantList &urls);
     // 打开网络地址：http/https/rtsp/rtmp 等直接交给 mpv。
@@ -223,6 +228,8 @@ private:
     qint64 m_lastResumeSaveMs = 0;
     qint64 m_lastRemoteReportMs = 0;
     bool m_fullscreen = false;
+    // 当前媒体的「可持久化路径」：远端 URL 已脱敏，播放器实际拿到的地址可能带 token。
+    QString m_currentPersistPath;
     bool m_minimized = false;
     bool m_maximized = false;
     bool m_alwaysOnTop = false;

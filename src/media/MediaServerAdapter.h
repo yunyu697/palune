@@ -59,6 +59,10 @@ public:
                                           const UserState &state) = 0;
     // 5) 能力探测（配对期完成，UI 据此隐藏不可用入口）
     virtual MediaCapability capabilities() const = 0;
+
+    // 当前会话的访问令牌。只用于把持久化的占位 URL 还原成可播放地址，
+    // 不允许写进队列/最近/配置等持久化数据。
+    virtual QString accessToken() const { return QString(); }
 };
 
 } // namespace palune

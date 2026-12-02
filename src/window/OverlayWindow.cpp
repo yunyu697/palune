@@ -62,8 +62,10 @@ void OverlayWindow::showEvent(QShowEvent *event)
 
 void OverlayWindow::closeEvent(QCloseEvent *event)
 {
+    // 关闭意图交给 WindowController：它可能隐藏到托盘、弹确认框或真正退出。
+    // 这里必须 ignore，否则用户取消退出时窗口已经被系统关掉，只剩一个无窗进程。
+    event->ignore();
     emit closed();
-    event->accept();
 }
 
 void OverlayWindow::applyNativeStyles()

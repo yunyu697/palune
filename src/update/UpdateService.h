@@ -110,7 +110,7 @@ signals:
     void finished(const QString &stateName);
 
 private:
-    enum class State { Unchecked, Checking, UpToDate, Available, Downloading, Downloaded, Installing, Error };
+    enum class State { Unchecked, Checking, UpToDate, NoManifest, Available, Downloading, Downloaded, Installing, Error };
     enum class Action { None, UpdateAndInstall, DownloadOnly };
 
     void setState(State s);

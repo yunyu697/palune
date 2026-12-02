@@ -97,11 +97,29 @@ public:
                                           const QString &user, const QString &secret,
                                           const QString &authMode);
     Q_INVOKABLE void removeServerConnection();
+    // 选择要展示的服务器库；空串表示全部库。
+    Q_INVOKABLE void selectServerLibrary(const QString &libraryId);
+    // auto / direct / transcode；切换后重新拉取，因为流地址在拉取时生成。
+    Q_INVOKABLE void setServerPlaybackMode(const QString &mode);
+    // 多服务器配置：切换/删除已保存的服务器（同一时间只激活一台）。
+    Q_INVOKABLE bool selectServerProfile(const QString &id);
+    Q_INVOKABLE void removeServerProfile(const QString &id);
+    // 服务器条目自带的续播位置（秒）；找不到返回 -1。
+    Q_INVOKABLE double remoteResumePosition(const QString &path) const;
     // 播放进度回写：path 为条目播放地址；stopped 为真时发送停止事件。
     Q_INVOKABLE bool reportRemoteProgress(const QString &path, double positionSeconds,
                                           bool stopped = false);
 
+    // 持久化 URL 与播放 URL 分离：
+    // - canonicalPersistUrl() 把 URL 里的 api_key 换成占位符，队列/最近只保存它；
+    // - resolvePlaybackUrl() 在真正播放前用当前会话 token 还原。
+    // 本地路径原样返回；没有连接服务器时还原失败返回空串。
+    QString canonicalPersistUrl(const QString &url) const;
+    QString resolvePlaybackUrl(const QString &url) const;
+
     Q_INVOKABLE void refresh();
+    // 只刷新服务器，不重新扫描本地目录。
+    Q_INVOKABLE void refreshServerLibrary();
     Q_INVOKABLE void addRoot();
     Q_INVOKABLE void removeRoot(const QString &path);
     Q_INVOKABLE void rescan();

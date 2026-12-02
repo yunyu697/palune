@@ -37,6 +37,7 @@ private slots:
     void saveLoadRoundTrip();
     void autoSaveWritesPersistPath();
     void networkUrlKeptVerbatim();
+    void pathNormalizerRedactsBeforePersist();
 };
 
 void TstPlayQueue::appendDeduplicates()
@@ -173,6 +174,39 @@ void TstPlayQueue::autoSaveWritesPersistPath()
     PlayQueue reloaded;
     QVERIFY(reloaded.load(persist));
     QCOMPARE(paths(reloaded), QStringList({QStringLiteral("a.mkv")}));
+}
+
+void TstPlayQueue::pathNormalizerRedactsBeforePersist()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString file = dir.filePath(QStringLiteral("queue.json"));
+
+    PlayQueue queue;
+    queue.setPathNormalizer([](const QString &path) {
+        return path.contains(QStringLiteral("api_key=secret"))
+                   ? QString(path).replace(QStringLiteral("api_key=secret"),
+                                           QStringLiteral("api_key=PALUNE_TOKEN"))
+                   : path;
+    });
+    queue.setPersistPath(file);
+    queue.setUrls({QStringLiteral("https://server/Videos/1/stream?api_key=secret")}, 0);
+
+    QFile saved(file);
+    QVERIFY(saved.open(QIODevice::ReadOnly));
+    const QString json = QString::fromUtf8(saved.readAll());
+    saved.close();
+    QVERIFY(!json.contains(QStringLiteral("api_key=secret")));
+    QVERIFY(json.contains(QStringLiteral("api_key=PALUNE_TOKEN")));
+
+    PlayQueue loaded;
+    loaded.setPathNormalizer([](const QString &path) {
+        return QString(path).replace(QStringLiteral("api_key=secret"),
+                                     QStringLiteral("api_key=PALUNE_TOKEN"));
+    });
+    QVERIFY(loaded.load(file));
+    QCOMPARE(paths(loaded).value(0),
+             QStringLiteral("https://server/Videos/1/stream?api_key=PALUNE_TOKEN"));
 }
 
 void TstPlayQueue::networkUrlKeptVerbatim()

@@ -4,6 +4,9 @@
 #include <QVariantList>
 #include <QString>
 
+#include <functional>
+#include <utility>
+
 namespace palune {
 
 // 播放队列：与「最近打开」分离的可编辑片单。
@@ -28,6 +31,12 @@ public:
 
     void setPersistPath(const QString &path);
     QString persistPath() const { return m_persistPath; }
+    // 持久化前的路径规范化（例如把服务器 URL 的 api_key 换成占位符）。
+    // 在 setUrls/append/load 时统一应用，保证 queue.json 不落明文令牌。
+    void setPathNormalizer(std::function<QString(const QString &)> normalizer)
+    {
+        m_pathNormalizer = std::move(normalizer);
+    }
 
     // 用一组地址重建队列并请求播放 startIndex。
     Q_INVOKABLE void setUrls(const QVariantList &urls, int startIndex = 0);
@@ -53,10 +62,12 @@ signals:
 private:
     void autoSave();
     void notifyChanged();
+    QString normalizedPath(const QString &path) const;
 
     QVariantList m_items;
     int m_current = -1;
     QString m_persistPath;
+    std::function<QString(const QString &)> m_pathNormalizer;
 };
 
 } // namespace palune

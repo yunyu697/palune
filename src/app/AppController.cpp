@@ -434,9 +434,15 @@ void AppController::startNormal()
                 const QString a = step.trimmed();
                 if (a.isEmpty())
                     continue;
-                QTimer::singleShot(delay, this, [this, a]() {
+                // 支持 name:value 形式（例如 showTrackMenu:chapters），
+                // 供截图自动化打开带参数的二级菜单；不带冒号时 value 为空。
+                const int separator = a.indexOf(QLatin1Char(':'));
+                const QString name = separator > 0 ? a.left(separator) : a;
+                const QVariant value = separator > 0 ? QVariant(a.mid(separator + 1))
+                                                     : QVariant();
+                QTimer::singleShot(delay, this, [this, name, value]() {
                     if (m_windows)
-                        m_windows->action(a);
+                        m_windows->action(name, value);
                 });
                 delay += 1400;
             }

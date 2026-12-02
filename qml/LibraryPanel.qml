@@ -64,10 +64,13 @@ Item {
                 fileName: String(entry.name || path),
                 folder: remote ? qsTr("服务器") : qsTr("最近打开"),
                 formatText: "",
-                sizeText: "",
-                modifiedText: "",
+                sizeText: String(entry.sizeText || "—"),
+                modifiedText: String(entry.modifiedText || "—"),
+                resumeText: String(entry.resumeText || ""),
                 poster: "",
-                remote: remote
+                remote: remote,
+                // 最近条目由 C++ 按后缀给出 audio/video；缺省按视频处理。
+                type: String(entry.type || "video")
             })
         }
         return out
@@ -75,6 +78,14 @@ Item {
     // 服务器页签先按剧集聚合；点进剧集后按季筛选。
     property string seriesFilter: ""
     property int seasonFilter: -1
+    function clockText(seconds) {
+        const total = Math.max(0, Math.round(Number(seconds) || 0))
+        const h = Math.floor(total / 3600)
+        const m = Math.floor((total % 3600) / 60)
+        const s = total % 60
+        return h > 0 ? h + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0")
+                     : m + ":" + String(s).padStart(2, "0")
+    }
     readonly property var serverGroups: {
         let out = []
         let byKey = ({})
@@ -103,6 +114,12 @@ Item {
                     episodeCount: 0,
                     seasonCount: 0,
                     seasons: [],
+                    playedCount: 0,
+                    resumeSeconds: 0,
+                    resumeSeason: 0,
+                    resumeEpisode: 0,
+                    progress: 0,
+                    resumeText: "",
                     sizeText: "",
                     modifiedText: ""
                 }
@@ -115,6 +132,15 @@ Item {
                 const season = Number(item.season || 0)
                 if (group.seasons.indexOf(season) < 0)
                     group.seasons.push(season)
+                if (item.played === true)
+                    group.playedCount += 1
+                // 取「未看完且进度最靠后」的一集作为续播入口。
+                const resume = Number(item.resumeSeconds || 0)
+                if (item.played !== true && resume > group.resumeSeconds) {
+                    group.resumeSeconds = resume
+                    group.resumeSeason = Number(item.season || 0)
+                    group.resumeEpisode = Number(item.episode || 0)
+                }
             }
         }
         for (let i = 0; i < out.length; ++i) {
@@ -125,6 +151,21 @@ Item {
                 group.sizeText = qsTr("%1 集").arg(group.episodeCount)
                 group.modifiedText = qsTr("%1 季").arg(group.seasonCount)
                 group.fileName = qsTr("%1 季 · %2 集").arg(group.seasonCount).arg(group.episodeCount)
+                group.progress = group.episodeCount > 0
+                                 ? group.playedCount / group.episodeCount : 0
+                if (group.resumeSeconds > 0) {
+                    group.resumeText = (group.resumeSeason > 0 || group.resumeEpisode > 0)
+                        ? qsTr("看到 S%1E%2 · %3")
+                            .arg(group.resumeSeason)
+                            .arg(group.resumeEpisode)
+                            .arg(clockText(group.resumeSeconds))
+                        : qsTr("继续观看 · %1").arg(clockText(group.resumeSeconds))
+                } else if (group.playedCount > 0) {
+                    group.resumeText = qsTr("已看 %1/%2 集")
+                        .arg(group.playedCount).arg(group.episodeCount)
+                } else {
+                    group.resumeText = qsTr("未开始")
+                }
             }
         }
         return out
@@ -172,7 +213,19 @@ Item {
     }
     property string searchText: ""
     property string sortMode: "name" // name | size | date
+    property bool sortDescending: false
     property string typeFilter: "all" // all | video | audio
+    function sortArrow(mode) {
+        return sortMode === mode ? (sortDescending ? " ↓" : " ↑") : ""
+    }
+    function setSortMode(mode) {
+        if (sortMode === mode) {
+            sortDescending = !sortDescending
+        } else {
+            sortMode = mode
+            sortDescending = mode !== "name"
+        }
+    }
     readonly property var displayItems: {
         let list = visibleItems.slice(0)
         if (typeFilter !== "all") {
@@ -188,22 +241,38 @@ Item {
                 return title.indexOf(query) >= 0 || file.indexOf(query) >= 0
             })
         }
+        const direction = sortDescending ? -1 : 1
         if (sortMode === "size") {
             list.sort(function (a, b) {
                 const av = Number(a.size) > 0 ? Number(a.size) : Number(a.durationSeconds) || 0
                 const bv = Number(b.size) > 0 ? Number(b.size) : Number(b.durationSeconds) || 0
-                return bv - av
+                return direction * (av - bv)
             })
         } else if (sortMode === "date") {
             list.sort(function (a, b) {
-                return String(b.modified || "").localeCompare(String(a.modified || ""))
+                return direction * String(a.modified || "").localeCompare(String(b.modified || ""))
             })
         } else {
             list.sort(function (a, b) {
-                return String(a.title || "").localeCompare(String(b.title || ""))
+                return direction * String(a.title || "").localeCompare(String(b.title || ""))
             })
         }
         return list
+    }
+    // 卡片/列表副标题：最近条目带续播位置，服务器剧集带已看进度。
+    function metaText(item) {
+        if (item.isGroup === true)
+            return item.resumeText || ""
+        const parts = []
+        if (item.resumeText)
+            parts.push(item.resumeText)
+        const size = String(item.sizeText || "")
+        const modified = String(item.modifiedText || "")
+        if (size !== "" && size !== "—")
+            parts.push(size)
+        if (modified !== "" && modified !== "—")
+            parts.push(modified)
+        return parts.join(" · ")
     }
     readonly property bool hasItems: displayItems.length > 0
     readonly property bool posterMode: typeof library === "undefined" || library.viewMode !== "list"
@@ -384,13 +453,14 @@ Item {
                     }
                 }
                 PillButton {
-                    label: libraryPanel.sortMode === "name" ? qsTr("名称")
+                    label: (libraryPanel.sortMode === "name" ? qsTr("名称")
                            : libraryPanel.sortMode === "size" ? qsTr("大小")
-                           : qsTr("日期")
+                           : qsTr("日期")) + (libraryPanel.sortDescending ? " ↓" : " ↑")
                     onClicked: {
-                        libraryPanel.sortMode = libraryPanel.sortMode === "name" ? "size"
-                                             : libraryPanel.sortMode === "size" ? "date"
-                                             : "name"
+                        const next = libraryPanel.sortMode === "name" ? "size"
+                                   : libraryPanel.sortMode === "size" ? "date"
+                                   : "name"
+                        libraryPanel.setSortMode(next)
                     }
                 }
             }
@@ -697,6 +767,21 @@ Item {
                                 }
                             }
 
+                            // 剧集进度：已看集数占比，贴在封面底部。
+                            Rectangle {
+                                visible: modelData.isGroup === true && Number(modelData.progress || 0) > 0
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                height: 3
+                                color: tokens.badgeBg
+                                Rectangle {
+                                    height: parent.height
+                                    width: parent.width * Math.max(0, Math.min(1, Number(modelData.progress || 0)))
+                                    color: tokens.accent
+                                }
+                            }
+
                             Rectangle {
                                 anchors.left: parent.left
                                 anchors.bottom: parent.bottom
@@ -711,6 +796,31 @@ Item {
                                     text: (modelData.suffix || "").toUpperCase()
                                     color: tokens.textMuted
                                     font.pixelSize: tokens.fontCaption
+                                }
+                            }
+
+                            // 最近条目：悬停显示 ×，单条从最近列表移除（不删播放进度）。
+                            Rectangle {
+                                readonly property bool isRecent: String(modelData.key || "").indexOf("recent:") === 0
+                                visible: isRecent && hoverArea.containsMouse
+                                anchors.top: parent.top
+                                anchors.left: parent.left
+                                anchors.margins: tokens.spaceS
+                                width: 20
+                                height: 20
+                                radius: 10
+                                color: tokens.badgeBg
+                                z: 5
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "×"
+                                    color: tokens.text
+                                    font.pixelSize: tokens.fontS
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: win.removeRecentFile(modelData.path)
                                 }
                             }
 
@@ -750,7 +860,7 @@ Item {
                             anchors.leftMargin: tokens.spaceS
                             anchors.right: parent.right
                             anchors.rightMargin: tokens.spaceS
-                            text: (modelData.sizeText || "") + " · " + (modelData.modifiedText || "")
+                            text: libraryPanel.metaText(modelData)
                             color: tokens.textFaint
                             font.pixelSize: tokens.fontCaption
                             elide: Text.ElideRight
@@ -782,9 +892,14 @@ Item {
                             }
                             Text {
                                 width: parent.width - 96 - (libraryPanel.railMode ? 118 : 324)
-                                text: qsTr("名称")
-                                color: tokens.textFaint
+                                text: qsTr("名称") + libraryPanel.sortArrow("name")
+                                color: libraryPanel.sortMode === "name" ? tokens.text : tokens.textFaint
                                 font.pixelSize: tokens.fontS
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: libraryPanel.setSortMode("name")
+                                }
                             }
                             Text {
                                 width: 52
@@ -794,16 +909,26 @@ Item {
                             }
                             Text {
                                 width: 76
-                                text: qsTr("大小")
-                                color: tokens.textFaint
+                                text: qsTr("大小/时长") + libraryPanel.sortArrow("size")
+                                color: libraryPanel.sortMode === "size" ? tokens.text : tokens.textFaint
                                 font.pixelSize: tokens.fontS
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: libraryPanel.setSortMode("size")
+                                }
                             }
                             Text {
                                 visible: !libraryPanel.railMode
                                 width: 92
-                                text: qsTr("修改日期")
-                                color: tokens.textFaint
+                                text: qsTr("修改日期") + libraryPanel.sortArrow("date")
+                                color: libraryPanel.sortMode === "date" ? tokens.text : tokens.textFaint
                                 font.pixelSize: tokens.fontS
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: libraryPanel.setSortMode("date")
+                                }
                             }
                             Text {
                                 visible: !libraryPanel.railMode
@@ -870,8 +995,12 @@ Item {
                                     }
                                     Text {
                                         width: parent.width
-                                        text: (modelData.remote === true ? qsTr("服务器") + " · " : "")
+                                        text: (modelData.isGroup !== true && modelData.resumeText
+                                               ? modelData.resumeText + " · " : "")
+                                              + (modelData.remote === true ? qsTr("服务器") + " · " : "")
                                               + (modelData.fileName !== undefined ? modelData.fileName : "")
+                                              + (modelData.isGroup === true && modelData.resumeText
+                                                 ? " · " + modelData.resumeText : "")
                                         color: tokens.textFaint
                                         font.pixelSize: tokens.fontCaption
                                         elide: Text.ElideRight
@@ -926,6 +1055,30 @@ Item {
                                     } else {
                                         libraryPanel.fileSelected(modelData.path)
                                     }
+                                }
+                            }
+
+                            Rectangle {
+                                readonly property bool isRecent: String(modelData.key || "").indexOf("recent:") === 0
+                                visible: isRecent && rowHover.containsMouse
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.rightMargin: tokens.spaceS
+                                width: 20
+                                height: 20
+                                radius: 10
+                                color: tokens.badgeBg
+                                z: 5
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "×"
+                                    color: tokens.text
+                                    font.pixelSize: tokens.fontS
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: win.removeRecentFile(modelData.path)
                                 }
                             }
                         }

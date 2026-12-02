@@ -641,7 +641,58 @@ QVariantList WindowController::recentFiles() const
             name = name.left(queryAt);
         if (name.isEmpty())
             name = QStringLiteral("服务器媒体");
-        list << QVariantMap{{QStringLiteral("path"), path}, {QStringLiteral("name"), name}};
+        // 最近页签的类型筛选需要 audio/video：仅靠 QML 默认值会把 mp3/flac 当成视频。
+        static const QStringList kAudioSuffixes = {
+            QStringLiteral("mp3"),  QStringLiteral("flac"), QStringLiteral("wav"),
+            QStringLiteral("aac"),  QStringLiteral("m4a"),  QStringLiteral("ogg"),
+            QStringLiteral("opus"), QStringLiteral("wma"),  QStringLiteral("ape"),
+            QStringLiteral("alac"),
+        };
+        const int dot = name.lastIndexOf(QLatin1Char('.'));
+        const QString suffix = dot > 0 ? name.mid(dot + 1).toLower() : QString();
+        const QString type =
+            kAudioSuffixes.contains(suffix) ? QStringLiteral("audio") : QStringLiteral("video");
+        // 列表的「大小/修改日期」列：本地文件给真实值，服务器地址给占位说明。
+        QString sizeText = QStringLiteral("—");
+        QString modifiedText = QStringLiteral("—");
+        if (path.contains(QStringLiteral("://"))) {
+            modifiedText = QStringLiteral("服务器");
+        } else {
+            const QFileInfo info(path);
+            const qint64 bytes = info.size();
+            if (bytes > 0) {
+                if (bytes >= 1024LL * 1024 * 1024)
+                    sizeText = QStringLiteral("%1 GB").arg(bytes / (1024.0 * 1024 * 1024), 0, 'f', 1);
+                else if (bytes >= 1024LL * 1024)
+                    sizeText = QStringLiteral("%1 MB").arg(bytes / (1024.0 * 1024), 0, 'f', 1);
+                else
+                    sizeText = QStringLiteral("%1 KB").arg(qMax<qint64>(1, bytes / 1024));
+            }
+            const QDateTime modified = info.lastModified();
+            if (modified.isValid())
+                modifiedText = modified.toString(QStringLiteral("yyyy-MM-dd"));
+        }
+        QString resumeText;
+        if (!path.contains(QStringLiteral("://"))) {
+            const double resume = m_settings->resumePosition(path);
+            if (resume > 3.0) {
+                const int total = static_cast<int>(resume);
+                resumeText = total >= 3600
+                    ? QStringLiteral("看到 %1:%2:%3")
+                          .arg(total / 3600)
+                          .arg((total % 3600) / 60, 2, 10, QLatin1Char('0'))
+                          .arg(total % 60, 2, 10, QLatin1Char('0'))
+                    : QStringLiteral("看到 %1:%2")
+                          .arg(total / 60)
+                          .arg(total % 60, 2, 10, QLatin1Char('0'));
+            }
+        }
+        list << QVariantMap{{QStringLiteral("path"), path},
+                            {QStringLiteral("name"), name},
+                            {QStringLiteral("type"), type},
+                            {QStringLiteral("sizeText"), sizeText},
+                            {QStringLiteral("modifiedText"), modifiedText},
+                            {QStringLiteral("resumeText"), resumeText}};
     }
     return list;
 }
@@ -1107,6 +1158,17 @@ void WindowController::clearRecentFiles()
     QString error;
     if (!m_settings->save(&error))
         Log::warn(QStringLiteral("最近文件清空保存失败：%1").arg(error));
+    emit recentFilesChanged();
+}
+
+void WindowController::removeRecentFile(const QString &path)
+{
+    if (!m_settings || path.isEmpty())
+        return;
+    m_settings->removeRecentFile(path);
+    QString error;
+    if (!m_settings->save(&error))
+        Log::warn(QStringLiteral("最近文件保存失败：%1").arg(error));
     emit recentFilesChanged();
 }
 

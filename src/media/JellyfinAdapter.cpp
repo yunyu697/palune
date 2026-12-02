@@ -291,7 +291,8 @@ MediaServerAdapter::CatalogPage JellyfinAdapter::fetchItems(const QString &libra
                    QStringLiteral("Movie,Episode"));
     q.addQueryItem(QStringLiteral("Fields"),
                    QStringLiteral("PrimaryImageAspectRatio,MediaSources,RunTimeTicks,"
-                                  "SeriesId,SeriesName,IndexNumber,ParentIndexNumber,UserData"));
+                                  "SeriesId,SeriesName,SeriesPrimaryImageTag,IndexNumber,"
+                                  "ParentIndexNumber,UserData"));
     q.addQueryItem(QStringLiteral("ImageTypeLimit"), QStringLiteral("1"));
     q.addQueryItem(QStringLiteral("EnableImageTypes"), QStringLiteral("Primary"));
     q.addQueryItem(QStringLiteral("SortBy"), QStringLiteral("SortName"));
@@ -351,9 +352,19 @@ MediaServerAdapter::CatalogPage JellyfinAdapter::fetchItems(const QString &libra
         }
         item.directPlayable = source.value(QLatin1String("SupportsDirectPlay")).toBool(true);
         // 封面和流一样需要鉴权；token 只放在内存 URL 里，QML 不持久化海报地址。
-        item.posterUrl = QUrl(joinUrl(
-            m_base, QStringLiteral("/Items/%1/Images/Primary?maxHeight=480&quality=90&api_key=%2")
-                        .arg(item.id, m_token)));
+        // 剧集优先用 Series 主图：Episodes 自带的 Primary 只是单集截图。
+        QString posterItemId = item.id;
+        QString posterTag;
+        if (!item.seriesId.isEmpty()) {
+            posterItemId = item.seriesId;
+            posterTag = obj.value(QLatin1String("SeriesPrimaryImageTag")).toString();
+        }
+        QString posterPath =
+            QStringLiteral("/Items/%1/Images/Primary?maxHeight=480&quality=90&api_key=%2")
+                .arg(posterItemId, m_token);
+        if (!posterTag.isEmpty())
+            posterPath += QStringLiteral("&tag=%1").arg(posterTag);
+        item.posterUrl = QUrl(joinUrl(m_base, posterPath));
         QString streamPath =
             QStringLiteral("/Videos/%1/stream?static=true&api_key=%2").arg(item.id, m_token);
         const QString sourceId = firstMediaSourceId(obj);

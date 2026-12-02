@@ -38,6 +38,7 @@ public:
 
     QStringList recentFiles() const;
     void addRecentFile(const QString &path, int limit = 10);
+    void removeRecentFile(const QString &path);
     void clearRecentFiles();
 
     // 每主题独立的检查器/抽屉宽度（UiStateStore 持久化用）。

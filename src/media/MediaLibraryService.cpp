@@ -978,7 +978,7 @@ QVariantMap MediaLibraryService::mapRemoteItem(const MediaItem &item) const
                QStringLiteral("%1:%2").arg(totalSeconds / 60).arg(totalSeconds % 60, 2, 10,
                                                                  QLatin1Char('0')));
     map.insert(QStringLiteral("modified"), QString());
-    map.insert(QStringLiteral("modifiedText"), QString());
+    map.insert(QStringLiteral("modifiedText"), QStringLiteral("—"));
     map.insert(QStringLiteral("thumb"), QString());
     map.insert(QStringLiteral("poster"), item.posterUrl.toString());
     map.insert(QStringLiteral("remote"), true);

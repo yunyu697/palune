@@ -162,6 +162,15 @@ void Settings::addRecentFile(const QString &path, int limit)
     setValue(kRecent, files);
 }
 
+void Settings::removeRecentFile(const QString &path)
+{
+    if (path.isEmpty())
+        return;
+    QStringList files = recentFiles();
+    if (files.removeAll(path) > 0)
+        setValue(kRecent, files);
+}
+
 void Settings::clearRecentFiles()
 {
     setValue(kRecent, QStringList());

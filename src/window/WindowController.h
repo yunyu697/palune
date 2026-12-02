@@ -106,6 +106,8 @@ public:
     Q_INVOKABLE void openFolderDialog();
     Q_INVOKABLE void openRecentFile(const QString &path);
     Q_INVOKABLE void clearRecentFiles();
+    // 单条移除：只改最近列表，不删播放进度。
+    Q_INVOKABLE void removeRecentFile(const QString &path);
     // 上一章/下一章：按当前播放位置找到章节后跳转。
     void jumpChapter(int delta);
     // 播放中直接加载外挂字幕，不再要求用户跳到设置页。

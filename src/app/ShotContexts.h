@@ -161,4 +161,272 @@ private:
     QStringList m_actions;
 };
 
+// 截图用媒体库桩：设置页/媒体库只读绑定需要的数据都给出稳定样本，
+// 不触网、不读写凭据；两个情景分别覆盖「多服务器配置」与「Plex 登录结果」。
+class ShotLibrary : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(bool available READ available NOTIFY changed)
+    Q_PROPERTY(bool paired READ paired NOTIFY changed)
+    Q_PROPERTY(QString emptyTitle READ emptyTitle CONSTANT)
+    Q_PROPERTY(QString emptyHint READ emptyHint CONSTANT)
+    Q_PROPERTY(QVariantList items READ items NOTIFY changed)
+    Q_PROPERTY(QVariantList localItems READ localItems NOTIFY changed)
+    Q_PROPERTY(QVariantList serverItems READ serverItems NOTIFY changed)
+    Q_PROPERTY(int itemCount READ itemCount NOTIFY changed)
+    Q_PROPERTY(bool scanning READ scanning NOTIFY changed)
+    Q_PROPERTY(QStringList roots READ roots NOTIFY changed)
+    Q_PROPERTY(QString viewMode READ viewMode NOTIFY changed)
+    Q_PROPERTY(QString indexFile READ indexFile NOTIFY changed)
+    Q_PROPERTY(QString scanStatus READ scanStatus NOTIFY changed)
+    Q_PROPERTY(QString serverStatus READ serverStatus NOTIFY changed)
+    Q_PROPERTY(QString serverKind READ serverKind NOTIFY changed)
+    Q_PROPERTY(QString serverUrl READ serverUrl NOTIFY changed)
+    Q_PROPERTY(QString serverUser READ serverUser NOTIFY changed)
+    Q_PROPERTY(QString serverAccount READ serverAccount NOTIFY changed)
+    Q_PROPERTY(QString serverAuthMode READ serverAuthMode NOTIFY changed)
+    Q_PROPERTY(bool serverConnected READ serverConnected NOTIFY changed)
+    Q_PROPERTY(bool serverFailed READ serverFailed NOTIFY changed)
+    Q_PROPERTY(QString serverName READ serverName NOTIFY changed)
+    Q_PROPERTY(QVariantList serverLibraries READ serverLibraries NOTIFY changed)
+    Q_PROPERTY(QString serverLibraryId READ serverLibraryId NOTIFY changed)
+    Q_PROPERTY(QString serverPlaybackMode READ serverPlaybackMode NOTIFY changed)
+    Q_PROPERTY(QVariantList serverProfiles READ serverProfiles NOTIFY changed)
+    Q_PROPERTY(QString serverProfileId READ serverProfileId NOTIFY changed)
+    Q_PROPERTY(bool serverBusy READ serverBusy NOTIFY changed)
+    Q_PROPERTY(QString plexAuthStatus READ plexAuthStatus NOTIFY changed)
+    Q_PROPERTY(bool plexAuthBusy READ plexAuthBusy NOTIFY changed)
+    Q_PROPERTY(QVariantList plexServers READ plexServers NOTIFY changed)
+
+public:
+    explicit ShotLibrary(QObject *parent = nullptr) : QObject(parent) {}
+
+    bool available() const { return m_available; }
+    bool paired() const { return false; }
+    QString emptyTitle() const { return QCoreApplication::translate("Palune", "媒体库还是空的"); }
+    QString emptyHint() const
+    {
+        return QCoreApplication::translate(
+            "Palune", "添加本地视频目录后会自动扫描并生成缩略图；支持 MP4 / MKV / AVI / MOV / WEBM / TS 等格式。");
+    }
+    QVariantList items() const { return m_items; }
+    QVariantList localItems() const { return m_items; }
+    QVariantList serverItems() const { return {}; }
+    int itemCount() const { return m_itemCount; }
+    bool scanning() const { return false; }
+    QStringList roots() const { return m_roots; }
+    QString viewMode() const { return m_viewMode; }
+    QString indexFile() const { return m_indexFile; }
+    QString scanStatus() const { return m_scanStatus; }
+    QString serverStatus() const { return m_serverStatus; }
+    QString serverKind() const { return m_serverKind; }
+    QString serverUrl() const { return m_serverUrl; }
+    QString serverUser() const { return m_serverUser; }
+    QString serverAccount() const { return m_serverAccount; }
+    QString serverAuthMode() const { return m_serverAuthMode; }
+    bool serverConnected() const { return m_serverConnected; }
+    bool serverFailed() const { return m_serverFailed; }
+    QString serverName() const { return m_serverName; }
+    QVariantList serverLibraries() const { return m_serverLibraries; }
+    QString serverLibraryId() const { return m_serverLibraryId; }
+    QString serverPlaybackMode() const { return m_serverPlaybackMode; }
+    QVariantList serverProfiles() const { return m_serverProfiles; }
+    QString serverProfileId() const { return m_serverProfileId; }
+    bool serverBusy() const { return false; }
+    QString plexAuthStatus() const { return m_plexAuthStatus; }
+    bool plexAuthBusy() const { return m_plexAuthBusy; }
+    QVariantList plexServers() const { return m_plexServers; }
+
+    // 情景一：三台已保存服务器，含在线、仅连接未刷新、失败三种状态。
+    void useServers()
+    {
+        reset();
+        m_available = true;
+        m_itemCount = 128;
+        m_roots = {QStringLiteral("D:/Media/Movies"), QStringLiteral("D:/Media/TV")};
+        m_indexFile = QStringLiteral("C:/Users/QA/AppData/Local/Palune/library-index.json");
+        m_scanStatus = QStringLiteral("已扫描 128 个条目");
+        m_serverKind = QStringLiteral("jellyfin");
+        m_serverUrl = QStringLiteral("http://192.168.1.20:8096");
+        m_serverUser = QStringLiteral("tyler");
+        m_serverAccount = QStringLiteral("tyler");
+        m_serverAuthMode = QStringLiteral("password");
+        m_serverName = QStringLiteral("客厅 Jellyfin");
+        m_serverConnected = true;
+        m_serverStatus = QStringLiteral("已连接 3 台服务器，共 128 个条目");
+        m_serverLibraryId = QStringLiteral("movies");
+        m_serverLibraries = QVariantList{
+            QVariantMap{{QStringLiteral("id"), QStringLiteral("movies")},
+                        {QStringLiteral("name"), QStringLiteral("电影")}},
+            QVariantMap{{QStringLiteral("id"), QStringLiteral("tv")},
+                        {QStringLiteral("name"), QStringLiteral("剧集")}},
+        };
+        m_serverProfiles = QVariantList{
+            QVariantMap{{QStringLiteral("id"), QStringLiteral("s1")},
+                        {QStringLiteral("kind"), QStringLiteral("jellyfin")},
+                        {QStringLiteral("url"), QStringLiteral("http://192.168.1.20:8096")},
+                        {QStringLiteral("alias"), QStringLiteral("客厅 Jellyfin")},
+                        {QStringLiteral("name"), QStringLiteral("客厅 Jellyfin")},
+                        {QStringLiteral("active"), true},
+                        {QStringLiteral("connected"), true},
+                        {QStringLiteral("online"), true},
+                        {QStringLiteral("busy"), false},
+                        {QStringLiteral("failure"), QString()},
+                        {QStringLiteral("itemCount"), 86}},
+            QVariantMap{{QStringLiteral("id"), QStringLiteral("s2")},
+                        {QStringLiteral("kind"), QStringLiteral("emby")},
+                        {QStringLiteral("url"), QStringLiteral("http://192.168.1.21:8096")},
+                        {QStringLiteral("alias"), QStringLiteral("书房 Emby")},
+                        {QStringLiteral("name"), QStringLiteral("书房 Emby")},
+                        {QStringLiteral("active"), false},
+                        {QStringLiteral("connected"), true},
+                        {QStringLiteral("online"), true},
+                        {QStringLiteral("busy"), false},
+                        {QStringLiteral("failure"), QString()},
+                        {QStringLiteral("itemCount"), 42}},
+            QVariantMap{{QStringLiteral("id"), QStringLiteral("s3")},
+                        {QStringLiteral("kind"), QStringLiteral("plex")},
+                        {QStringLiteral("url"), QStringLiteral("http://192.168.1.30:32400")},
+                        {QStringLiteral("alias"), QStringLiteral("楼下 Plex")},
+                        {QStringLiteral("name"), QStringLiteral("楼下 Plex")},
+                        {QStringLiteral("active"), false},
+                        {QStringLiteral("connected"), true},
+                        {QStringLiteral("online"), false},
+                        {QStringLiteral("busy"), false},
+                        {QStringLiteral("failure"),
+                         QStringLiteral("无法连接（不可达）：HTTP 503")},
+                        {QStringLiteral("itemCount"), 0}},
+        };
+        emit changed();
+    }
+
+    // 情景二：Plex 作为主服务器，PIN 已拿到 token 并发现两台服务器。
+    void usePlex()
+    {
+        reset();
+        m_available = true;
+        m_itemCount = 64;
+        m_serverKind = QStringLiteral("plex");
+        m_serverAuthMode = QStringLiteral("apikey");
+        m_serverUrl = QStringLiteral("http://192.168.1.30:32400");
+        m_serverAccount = QStringLiteral("tyler@example.com");
+        m_serverName = QStringLiteral("客厅 Plex");
+        m_serverConnected = true;
+        m_serverStatus = QStringLiteral("已连接 Plex 1.40.2，共 64 个条目");
+        m_serverLibraryId = QStringLiteral("1");
+        m_serverLibraries = QVariantList{
+            QVariantMap{{QStringLiteral("id"), QStringLiteral("1")},
+                        {QStringLiteral("name"), QStringLiteral("电影")}},
+        };
+        m_serverProfiles = QVariantList{
+            QVariantMap{{QStringLiteral("id"), QStringLiteral("p1")},
+                        {QStringLiteral("kind"), QStringLiteral("plex")},
+                        {QStringLiteral("url"), QStringLiteral("http://192.168.1.30:32400")},
+                        {QStringLiteral("alias"), QStringLiteral("客厅 Plex")},
+                        {QStringLiteral("name"), QStringLiteral("客厅 Plex")},
+                        {QStringLiteral("active"), true},
+                        {QStringLiteral("connected"), true},
+                        {QStringLiteral("online"), true},
+                        {QStringLiteral("busy"), false},
+                        {QStringLiteral("failure"), QString()},
+                        {QStringLiteral("itemCount"), 64}},
+        };
+        m_plexAuthStatus = QStringLiteral("已发现 2 台服务器，选择一台保存并连接");
+        m_plexServers = QVariantList{
+            QVariantMap{{QStringLiteral("name"), QStringLiteral("客厅 Plex（局域网）")},
+                        {QStringLiteral("url"), QStringLiteral("http://192.168.1.30:32400")},
+                        {QStringLiteral("remoteOnly"), false}},
+            QVariantMap{{QStringLiteral("name"), QStringLiteral("异地 Plex（中继）")},
+                        {QStringLiteral("url"), QStringLiteral("https://relay.plex.tv/example")},
+                        {QStringLiteral("remoteOnly"), true}},
+        };
+        emit changed();
+        emit serverStatusChanged();
+    }
+
+    void reset()
+    {
+        m_available = false;
+        m_items.clear();
+        m_itemCount = 0;
+        m_roots.clear();
+        m_indexFile.clear();
+        m_scanStatus.clear();
+        m_serverStatus.clear();
+        m_serverKind.clear();
+        m_serverUrl.clear();
+        m_serverUser.clear();
+        m_serverAccount.clear();
+        m_serverAuthMode = QStringLiteral("password");
+        m_serverName.clear();
+        m_serverConnected = false;
+        m_serverFailed = false;
+        m_serverLibraries.clear();
+        m_serverLibraryId.clear();
+        m_serverPlaybackMode = QStringLiteral("auto");
+        m_serverProfiles.clear();
+        m_serverProfileId.clear();
+        m_plexAuthStatus.clear();
+        m_plexAuthBusy = false;
+        m_plexServers.clear();
+        emit changed();
+    }
+
+    // 截图不点击这些入口，保留同名空实现避免 QML 运行时缺方法。
+    Q_INVOKABLE void selectServerProfile(const QString &) {}
+    Q_INVOKABLE void removeServerProfile(const QString &) {}
+    Q_INVOKABLE bool setServerAlias(const QString &, const QString &) { return true; }
+    Q_INVOKABLE void startPlexPinLogin() {}
+    Q_INVOKABLE void reopenPlexAuthPage() {}
+    Q_INVOKABLE void cancelPlexPinLogin() {}
+    Q_INVOKABLE void savePlexServer(int) {}
+    Q_INVOKABLE void testServerConnectionAsync(const QString &, const QString &, const QString &,
+                                               const QString &, const QString &) {}
+    Q_INVOKABLE void saveServerConnectionAsync(const QString &, const QString &, const QString &,
+                                               const QString &, const QString &) {}
+    Q_INVOKABLE void removeServerConnection() {}
+    Q_INVOKABLE void selectServerLibrary(const QString &) {}
+    Q_INVOKABLE void setServerPlaybackMode(const QString &) {}
+    Q_INVOKABLE void refreshServerLibrary() {}
+    Q_INVOKABLE void addRoot() {}
+    Q_INVOKABLE void removeRoot(const QString &) {}
+    Q_INVOKABLE void rescan() {}
+    Q_INVOKABLE void setViewMode(const QString &) {}
+    Q_INVOKABLE void openLibraryDir() {}
+    Q_INVOKABLE void clearThumbCache() {}
+    Q_INVOKABLE void trimThumbCache() {}
+    Q_INVOKABLE void rebuildLibraryIndex() {}
+
+signals:
+    void changed();
+    void serverStatusChanged();
+    void serverBusyChanged();
+
+private:
+    bool m_available = false;
+    QVariantList m_items;
+    int m_itemCount = 0;
+    QStringList m_roots;
+    QString m_indexFile;
+    QString m_scanStatus;
+    QString m_serverStatus;
+    QString m_serverKind;
+    QString m_serverUrl;
+    QString m_serverUser;
+    QString m_serverAccount;
+    QString m_serverAuthMode = QStringLiteral("password");
+    QString m_serverName;
+    bool m_serverConnected = false;
+    bool m_serverFailed = false;
+    QVariantList m_serverLibraries;
+    QString m_serverLibraryId;
+    QString m_serverPlaybackMode = QStringLiteral("auto");
+    QVariantList m_serverProfiles;
+    QString m_serverProfileId;
+    QString m_plexAuthStatus;
+    bool m_plexAuthBusy = false;
+    QVariantList m_plexServers;
+    QString m_viewMode = QStringLiteral("poster");
+};
+
 } // namespace palune

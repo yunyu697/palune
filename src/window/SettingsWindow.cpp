@@ -1,6 +1,7 @@
 #include "window/SettingsWindow.h"
 #include "window/SystemChrome.h"
 
+#include "app/ShotContexts.h"
 #include "media/MediaLibraryService.h"
 #include <QGuiApplication>
 #include <QQmlContext>
@@ -60,12 +61,30 @@ SettingsWindow::SettingsWindow(WindowController *controller,
     ctx->setContextProperty(QStringLiteral("compactMode"), compact);
     ctx->setContextProperty(QStringLiteral("settingsWindow"), this);
     ctx->setContextProperty(QStringLiteral("prefs"), controller ? controller->preferences() : nullptr);
-    ctx->setContextProperty(QStringLiteral("library"), controller ? controller->library() : nullptr);
+    // 实机截图/Plex 登录态取证：用桩数据替换真实媒体库，避免触网与写入凭据。
+    if (const QString shotLibraryMode = qEnvironmentVariable("PALUNE_SHOT_LIBRARY");
+        !shotLibraryMode.isEmpty()) {
+        static ShotLibrary shotLibrary;
+        if (shotLibraryMode == QLatin1String("plex"))
+            shotLibrary.usePlex();
+        else
+            shotLibrary.useServers();
+        ctx->setContextProperty(QStringLiteral("library"), &shotLibrary);
+    } else {
+        ctx->setContextProperty(QStringLiteral("library"),
+                                controller ? controller->library() : nullptr);
+    }
     const QString current = theme ? theme->currentTheme() : QStringLiteral("A");
     ctx->setContextProperty(QStringLiteral("settingsPanelRadius"), radiusForTheme(current));
 
     setSource(QUrl(QStringLiteral("qrc:/qml/SettingsWindow.qml")));
-    resize(sizeForTheme(current));
+    QSize windowSize = sizeForTheme(current);
+    // 实机截图：Plex 登录态/服务器列表需要更高窗口，允许 QA 显式指定逻辑高度。
+    if (const int shotHeight = qEnvironmentVariableIntValue("PALUNE_SHOT_SETTINGS_HEIGHT");
+        shotHeight > 0) {
+        windowSize.setHeight(shotHeight);
+    }
+    resize(windowSize);
 }
 
 QSize SettingsWindow::sizeForTheme(const QString &theme)
@@ -101,7 +120,12 @@ void SettingsWindow::reposition(const QRect &ownerLogical)
     Q_UNUSED(ownerLogical);
     if (!isVisible())
         return;
-    const QSize target = sizeForTheme(m_theme->currentTheme());
+    QSize target = sizeForTheme(m_theme->currentTheme());
+    // 与 resize 保持一致：QA 截图高度覆盖同样参与居中定位，避免被再次压回主题高度。
+    if (const int shotHeight = qEnvironmentVariableIntValue("PALUNE_SHOT_SETTINGS_HEIGHT");
+        shotHeight > 0) {
+        target.setHeight(shotHeight);
+    }
     QScreen *scr = m_owner ? m_owner->screen() : screen();
     // 独立窗口：只按当前屏幕居中一次，不再贴着主窗右下角或随主窗移动。
     QRect rect = scr ? scr->availableGeometry() : QRect(0, 0, target.width(), target.height());
@@ -132,7 +156,13 @@ void SettingsWindow::refreshForTheme(const QRect &ownerLogical)
     const int radius = radiusForTheme(theme);
     if (QQmlContext *ctx = engine() ? engine()->rootContext() : nullptr)
         ctx->setContextProperty(QStringLiteral("settingsPanelRadius"), radius);
-    resize(sizeForTheme(theme));
+    QSize windowSize = sizeForTheme(theme);
+    // 与构造函数保持一致：QA 截图可指定更高的逻辑高度，容纳 Plex 列表等长内容。
+    if (const int shotHeight = qEnvironmentVariableIntValue("PALUNE_SHOT_SETTINGS_HEIGHT");
+        shotHeight > 0) {
+        windowSize.setHeight(shotHeight);
+    }
+    resize(windowSize);
     applyNativeRegion();
     reposition(ownerLogical);
 }

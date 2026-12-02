@@ -1287,10 +1287,12 @@ Item {
                         property string serverKindValue: "jellyfin"
                         property string serverAuthValue: "password"
                         property string serverBusyText: ""
+                        property bool confirmRemove: false
                         // 只在明确是 API Key 模式时才切明文输入，其余一律按密码掩码。
                         readonly property bool apiKeyMode: serverAuthValue === "apikey"
 
                         function syncServerForm() {
+                            confirmRemove = false
                             if (library.serverUrl !== "")
                                 serverUrlField.text = library.serverUrl
                             if (library.serverAccount !== "")
@@ -1471,40 +1473,81 @@ Item {
                             spacing: tokens.spaceM
                             PillButton {
                                 label: qsTr("测试连接")
+                                enabled: !library.serverBusy
+                                opacity: enabled ? 1 : 0.5
                                 onClicked: {
                                     serverForm.serverBusyText = qsTr("正在测试连接…")
-                                    Qt.callLater(function() {
-                                        library.testServerConnection(serverForm.serverKindValue, serverUrlField.text,
-                                                                     serverUserField.text, serverSecretField.text,
-                                                                     serverForm.serverAuthValue)
-                                        serverForm.serverBusyText = ""
-                                    })
+                                    library.testServerConnectionAsync(serverForm.serverKindValue,
+                                                                      serverUrlField.text,
+                                                                      serverUserField.text,
+                                                                      serverSecretField.text,
+                                                                      serverForm.serverAuthValue)
                                 }
                             }
                             PillButton {
                                 label: qsTr("保存并连接")
+                                enabled: !library.serverBusy
+                                opacity: enabled ? 1 : 0.5
                                 onClicked: {
                                     serverForm.serverBusyText = qsTr("正在保存并拉取媒体库…")
-                                    Qt.callLater(function() {
-                                        var ok = library.saveServerConnection(serverForm.serverKindValue, serverUrlField.text,
-                                                                              serverUserField.text, serverSecretField.text,
-                                                                              serverForm.serverAuthValue)
-                                        serverForm.serverBusyText = ""
-                                        if (ok) {
-                                            serverSecretField.text = ""
-                                            serverUserField.text = library.serverAccount
-                                        }
-                                    })
+                                    library.saveServerConnectionAsync(serverForm.serverKindValue,
+                                                                      serverUrlField.text,
+                                                                      serverUserField.text,
+                                                                      serverSecretField.text,
+                                                                      serverForm.serverAuthValue)
                                 }
                             }
                             PillButton {
                                 label: qsTr("删除连接")
-                                onClicked: {
-                                    library.removeServerConnection()
-                                    serverSecretField.text = ""
-                                }
+                                enabled: !library.serverBusy
+                                opacity: enabled ? 1 : 0.5
+                                onClicked: serverForm.confirmRemove = true
                             }
                             Item { Layout.fillWidth: true }
+                        }
+
+                        // 删除会连同系统凭据一起清掉，必须二次确认。
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: serverForm.confirmRemove
+                            spacing: tokens.spaceM
+                            Text {
+                                text: qsTr("将删除该服务器配置与已保存凭据，确认？")
+                                color: tokens.dangerDim
+                                font.pixelSize: tokens.fontBody
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
+                            }
+                            PillButton {
+                                label: qsTr("取消")
+                                onClicked: serverForm.confirmRemove = false
+                            }
+                            PillButton {
+                                label: qsTr("删除")
+                                highlighted: true
+                                onClicked: {
+                                    serverForm.confirmRemove = false
+                                    serverForm.serverBusyText = ""
+                                    library.removeServerConnection()
+                                    serverSecretField.text = ""
+                                    serverUserField.text = ""
+                                }
+                            }
+                        }
+
+                        Connections {
+                            target: library
+                            function onServerBusyChanged() {
+                                if (!library.serverBusy)
+                                    serverForm.serverBusyText = ""
+                            }
+                            function onServerStatusChanged() {
+                                if (library.serverConnected && !library.serverFailed
+                                        && !library.serverBusy) {
+                                    serverSecretField.text = ""
+                                    serverUserField.text = library.serverAccount
+                                }
+                            }
                         }
 
                         // 服务器库选择：连接成功后由 /Views 返回；空值代表全部库。
@@ -1558,9 +1601,11 @@ Item {
                         Text {
                             id: serverStatusText
                             Layout.fillWidth: true
-                            text: qsTr("状态：") + (serverForm.serverBusyText !== "" ? serverForm.serverBusyText
+                            text: qsTr("状态：") + (library.serverBusy
+                                          ? (serverForm.serverBusyText !== "" ? serverForm.serverBusyText
+                                                                              : qsTr("正在连接…"))
                                           : (library.serverStatus === "" ? qsTr("未连接") : library.serverStatus))
-                            color: library.serverFailed && serverForm.serverBusyText === "" ? tokens.dangerDim : panelRoot.mutedColor
+                            color: library.serverFailed && !library.serverBusy ? tokens.dangerDim : panelRoot.mutedColor
                             font.pixelSize: tokens.fontBody
                             wrapMode: Text.WordWrap
                         }

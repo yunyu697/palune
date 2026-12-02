@@ -19,6 +19,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMetaObject>
+#include <QPointer>
 #include <QRunnable>
 #include <QSaveFile>
 #include <QThreadPool>
@@ -424,75 +425,10 @@ bool MediaLibraryService::connectServer(const QUrl &baseUrl, const QString &kind
         return false;
     }
 
-    // 先落系统凭据存储；写入失败就不改配置，避免出现「配置有、token 丢」的半截状态。
-    QString credentialError;
-    if (!credential::write(kCredentialService, kCredentialAccount, auth.token, &credentialError)) {
-        const QString message =
-            QStringLiteral("保存失败：系统凭据存储不可用（%1）").arg(credentialError);
-        m_serverFailed = true;
-        setServerStatus(message);
-        if (error)
-            *error = message;
+    if (!adoptServerSession(adapter, kind, baseUrl, user, auth.userId, authMode, auth.token,
+                            adapter->capabilities().serverVersion, error))
         return false;
-    }
 
-    m_server = adapter;
-    m_libraries.clear();
-    m_serverProfileId = profileIdFor(kind, baseUrl.toString(), user);
-    if (m_settings) {
-        m_settings->setValue(QStringLiteral("media.server.id"), m_serverProfileId);
-        QJsonArray profiles = readServerProfiles(m_settings);
-        QJsonObject profile{
-            {QStringLiteral("id"), m_serverProfileId},
-            {QStringLiteral("kind"), kind},
-            {QStringLiteral("url"), baseUrl.toString()},
-            {QStringLiteral("user"), user},
-            {QStringLiteral("account"), apiKey ? QString() : user},
-            {QStringLiteral("authMode"), apiKey ? QStringLiteral("apikey")
-                                               : QStringLiteral("password")},
-        };
-        bool replaced = false;
-        for (int i = 0; i < profiles.size(); ++i) {
-            if (profiles.at(i).toObject().value(QStringLiteral("id")).toString()
-                == m_serverProfileId) {
-                profiles.replace(i, profile);
-                replaced = true;
-                break;
-            }
-        }
-        if (!replaced)
-            profiles.append(profile);
-        writeServerProfiles(m_settings, profiles);
-        QString credentialError;
-        if (!credential::write(kCredentialService, profileCredentialAccount(m_serverProfileId),
-                               auth.token, &credentialError)) {
-            Log::warn(QStringLiteral("保存服务器配置凭据失败：%1").arg(credentialError));
-        }
-    }
-    m_serverLibraryId = m_settings
-        ? m_settings->value(QStringLiteral("media.server.libraryId")).toString() : QString();
-    m_serverKind = kind;
-    m_serverUrl = baseUrl.toString();
-    m_serverUser = auth.userId;
-    m_serverAccount = apiKey ? QString() : user;
-    m_serverAuthMode = apiKey ? QStringLiteral("apikey") : QStringLiteral("password");
-    if (m_settings) {
-        m_settings->setValue(QStringLiteral("media.server.kind"), m_serverKind);
-        m_settings->setValue(QStringLiteral("media.server.url"), m_serverUrl);
-        m_settings->setValue(QStringLiteral("media.server.userId"), m_serverUser);
-        m_settings->setValue(QStringLiteral("media.server.authMode"), m_serverAuthMode);
-        if (m_serverAccount.isEmpty())
-            m_settings->removeValue(QStringLiteral("media.server.user"));
-        else
-            m_settings->setValue(QStringLiteral("media.server.user"), m_serverAccount);
-        // 明文键必须消失：token 只在系统凭据存储里。
-        m_settings->removeValue(QStringLiteral("media.server.token"));
-        m_settings->save();
-    }
-    setServerStatus(QStringLiteral("已连接 %1 %2")
-                        .arg(adapter->displayName(), adapter->capabilities().serverVersion));
-    m_serverFailed = false;
-    emit serverStatusChanged();
     refreshServer();
     return true;
 }
@@ -528,6 +464,185 @@ bool MediaLibraryService::saveServerConnection(const QString &kind, const QStrin
     return connectServer(QUrl(url), kind, user, secret, authMode, &error);
 }
 
+void MediaLibraryService::setServerBusy(bool busy)
+{
+    if (m_serverBusy == busy)
+        return;
+    m_serverBusy = busy;
+    emit serverBusyChanged();
+}
+
+// 认证完成后统一落会话：凭据、配置、内存态一次写齐，失败就不留下半截配置。
+bool MediaLibraryService::adoptServerSession(const std::shared_ptr<MediaServerAdapter> &adapter,
+                                             const QString &kind, const QUrl &baseUrl,
+                                             const QString &user, const QString &userId,
+                                             const QString &authMode, const QString &token,
+                                             const QString &serverVersion, QString *error)
+{
+    QString credentialError;
+    if (!credential::write(kCredentialService, kCredentialAccount, token, &credentialError)) {
+        const QString message =
+            QStringLiteral("保存失败：系统凭据存储不可用（%1）").arg(credentialError);
+        m_serverFailed = true;
+        setServerStatus(message);
+        if (error)
+            *error = message;
+        return false;
+    }
+
+    ++m_serverGeneration;
+    m_server = adapter;
+    m_libraries.clear();
+    m_serverProfileId = profileIdFor(kind, baseUrl.toString(), user);
+    const bool apiKey = authMode == QLatin1String("apikey");
+    if (m_settings) {
+        m_settings->setValue(QStringLiteral("media.server.id"), m_serverProfileId);
+        QJsonArray profiles = readServerProfiles(m_settings);
+        QJsonObject profile{
+            {QStringLiteral("id"), m_serverProfileId},
+            {QStringLiteral("kind"), kind},
+            {QStringLiteral("url"), baseUrl.toString()},
+            {QStringLiteral("user"), user},
+            {QStringLiteral("account"), apiKey ? QString() : user},
+            {QStringLiteral("authMode"), apiKey ? QStringLiteral("apikey")
+                                               : QStringLiteral("password")},
+        };
+        bool replaced = false;
+        for (int i = 0; i < profiles.size(); ++i) {
+            if (profiles.at(i).toObject().value(QStringLiteral("id")).toString()
+                == m_serverProfileId) {
+                profiles.replace(i, profile);
+                replaced = true;
+                break;
+            }
+        }
+        if (!replaced)
+            profiles.append(profile);
+        writeServerProfiles(m_settings, profiles);
+        QString profileCredentialError;
+        if (!credential::write(kCredentialService, profileCredentialAccount(m_serverProfileId),
+                               token, &profileCredentialError)) {
+            Log::warn(QStringLiteral("保存服务器配置凭据失败：%1").arg(profileCredentialError));
+        }
+    }
+    m_serverLibraryId = m_settings
+        ? m_settings->value(QStringLiteral("media.server.libraryId")).toString() : QString();
+    m_serverKind = kind;
+    m_serverUrl = baseUrl.toString();
+    m_serverUser = userId.isEmpty() ? user : userId;
+    m_serverAccount = apiKey ? QString() : user;
+    m_serverAuthMode = apiKey ? QStringLiteral("apikey") : QStringLiteral("password");
+    if (m_settings) {
+        m_settings->setValue(QStringLiteral("media.server.kind"), m_serverKind);
+        m_settings->setValue(QStringLiteral("media.server.url"), m_serverUrl);
+        m_settings->setValue(QStringLiteral("media.server.userId"), m_serverUser);
+        m_settings->setValue(QStringLiteral("media.server.authMode"), m_serverAuthMode);
+        if (m_serverAccount.isEmpty())
+            m_settings->removeValue(QStringLiteral("media.server.user"));
+        else
+            m_settings->setValue(QStringLiteral("media.server.user"), m_serverAccount);
+        // 明文键必须消失：token 只在系统凭据存储里。
+        m_settings->removeValue(QStringLiteral("media.server.token"));
+        m_settings->save();
+    }
+    m_serverFailed = false;
+    setServerStatus(QStringLiteral("已连接 %1 %2").arg(adapter->displayName(), serverVersion));
+    return true;
+}
+
+void MediaLibraryService::testServerConnectionAsync(const QString &kind, const QString &url,
+                                                    const QString &user, const QString &secret,
+                                                    const QString &authMode)
+{
+    if (m_serverBusy)
+        return;
+    if (!kindSupported(kind)) {
+        m_serverFailed = true;
+        setServerStatus(QStringLiteral("不支持的服务器类型：%1").arg(kind));
+        return;
+    }
+    setServerBusy(true);
+    setServerStatus(QStringLiteral("正在测试连接…"));
+
+    QPointer<MediaLibraryService> self(this);
+    QThreadPool::globalInstance()->start(
+        new FunctionTask([self, kind, url, user, secret, authMode]() {
+            auto adapter = std::make_shared<JellyfinAdapter>(kindFromId(kind));
+            const bool apiKey = authMode == QLatin1String("apikey");
+            const auto auth = apiKey ? adapter->authenticateWithApiKey(QUrl(url), secret)
+                                     : adapter->authenticate(QUrl(url), user, secret);
+            const QString display = adapter->displayName();
+            const QString version = adapter->capabilities().serverVersion;
+            if (!self)
+                return;
+            QMetaObject::invokeMethod(
+                self.data(),
+                [self, auth, display, version]() {
+                    if (!self)
+                        return;
+                    self->setServerBusy(false);
+                    if (!auth.ok) {
+                        self->setServerFailure(auth.error);
+                        return;
+                    }
+                    self->m_serverFailed = false;
+                    self->setServerStatus(
+                        QStringLiteral("连接成功：%1 %2（未保存）").arg(display, version));
+                },
+                Qt::QueuedConnection);
+        }));
+}
+
+void MediaLibraryService::saveServerConnectionAsync(const QString &kind, const QString &url,
+                                                    const QString &user, const QString &secret,
+                                                    const QString &authMode)
+{
+    if (m_serverBusy)
+        return;
+    if (!kindSupported(kind)) {
+        m_serverFailed = true;
+        setServerStatus(QStringLiteral("不支持的服务器类型：%1").arg(kind));
+        return;
+    }
+    setServerBusy(true);
+    setServerStatus(QStringLiteral("正在保存并连接…"));
+
+    QPointer<MediaLibraryService> self(this);
+    QThreadPool::globalInstance()->start(
+        new FunctionTask([self, kind, url, user, secret, authMode]() {
+            auto adapter = std::make_shared<JellyfinAdapter>(kindFromId(kind));
+            const bool apiKey = authMode == QLatin1String("apikey");
+            const auto auth = apiKey ? adapter->authenticateWithApiKey(QUrl(url), secret)
+                                     : adapter->authenticate(QUrl(url), user, secret);
+            const QString version = adapter->capabilities().serverVersion;
+            if (!self)
+                return;
+            QMetaObject::invokeMethod(
+                self.data(),
+                [self, auth, kind, url, user, authMode, version]() {
+                    if (!self)
+                        return;
+                    if (!auth.ok) {
+                        self->setServerBusy(false);
+                        self->setServerFailure(auth.error);
+                        return;
+                    }
+                    // 认证已在后台完成；这里只恢复会话并落盘，不再发起第二次认证。
+                    auto session = std::make_shared<JellyfinAdapter>(kindFromId(kind));
+                    session->setPlaybackMode(self->m_serverPlaybackMode);
+                    session->restoreSession(QUrl(url), auth.userId, auth.token);
+                    QString error;
+                    if (!self->adoptServerSession(session, kind, QUrl(url), user, auth.userId,
+                                                  authMode, auth.token, version, &error)) {
+                        self->setServerBusy(false);
+                        return;
+                    }
+                    self->refreshServer();
+                },
+                Qt::QueuedConnection);
+        }));
+}
+
 void MediaLibraryService::removeServerConnection()
 {
     if (!m_serverProfileId.isEmpty())
@@ -538,6 +653,9 @@ void MediaLibraryService::removeServerConnection()
 
 void MediaLibraryService::disconnectServer()
 {
+    // 作废后台仍在进行的拉库：断开后旧结果不得再回填。
+    ++m_serverGeneration;
+    setServerBusy(false);
     m_server.reset();
     m_serverItems.clear();
     m_remoteItems.clear();
@@ -668,6 +786,7 @@ bool MediaLibraryService::selectServerProfile(const QString &id)
         adapter->restoreSession(QUrl(url), user, token);
     }
 
+    ++m_serverGeneration;
     m_server = adapter;
     m_serverProfileId = id;
     m_serverKind = kind;
@@ -727,41 +846,91 @@ void MediaLibraryService::refreshServer()
     if (!m_server) {
         m_serverFailed = false;
         setServerStatus(QStringLiteral("未连接媒体服务器"));
+        setServerBusy(false);
         return;
     }
-    if (m_libraries.isEmpty()) {
-        const QList<MediaServerAdapter::Library> libraries = m_server->fetchLibraries();
-        for (const auto &library : libraries) {
-            m_libraries << QVariantMap{{QStringLiteral("id"), library.id},
-                                       {QStringLiteral("name"), library.name}};
-        }
-        if (!m_serverLibraryId.isEmpty()) {
-            bool found = false;
-            for (const QVariant &value : m_libraries) {
-                if (value.toMap().value(QStringLiteral("id")).toString() == m_serverLibraryId) {
-                    found = true;
-                    break;
+
+    setServerBusy(true);
+    setServerStatus(QStringLiteral("正在拉取媒体库…"));
+
+    const QString kind = m_serverKind;
+    const QString base = m_serverUrl;
+    const QString userId = m_serverUser;
+    const QString token = m_server->accessToken();
+    const QString libraryId = m_serverLibraryId;
+    const bool needLibraries = m_libraries.isEmpty();
+    const quint64 generation = m_serverGeneration;
+    QPointer<MediaLibraryService> self(this);
+
+    QThreadPool::globalInstance()->start(new FunctionTask(
+        [self, kind, base, userId, token, libraryId, needLibraries, generation]() {
+            // 只做网络请求；MediaItem 拷回 UI 线程后再映射，避免跨线程读成员。
+            auto adapter = std::make_shared<JellyfinAdapter>(kindFromId(kind));
+            adapter->restoreSession(QUrl(base), userId, token);
+
+            QVariantList libraries;
+            if (needLibraries) {
+                const auto fetched = adapter->fetchLibraries();
+                for (const auto &library : fetched) {
+                    libraries << QVariantMap{{QStringLiteral("id"), library.id},
+                                             {QStringLiteral("name"), library.name}};
                 }
             }
-            if (!found)
-                m_serverLibraryId.clear();
+
+            QList<MediaItem> all;
+            int offset = 0;
+            bool hasMore = true;
+            QString failure;
+            while (hasMore && all.size() < kMaxItems) {
+                const auto page = adapter->fetchItems(libraryId, offset, 200);
+                if (!page.error.isEmpty()) {
+                    failure = page.error;
+                    break;
+                }
+                all.append(page.items);
+                offset += page.items.size();
+                hasMore = page.hasMore && !page.items.isEmpty();
+            }
+            const QString display = adapter->displayName();
+            if (!self)
+                return;
+            QMetaObject::invokeMethod(
+                self.data(),
+                [self, libraries, all, failure, display, libraryId, generation]() {
+                    if (!self)
+                        return;
+                    self->applyServerRefresh(libraries, all, failure, display, libraryId,
+                                             generation);
+                },
+                Qt::QueuedConnection);
+        }));
+}
+
+void MediaLibraryService::applyServerRefresh(const QVariantList &libraries,
+                                             const QList<MediaItem> &items,
+                                             const QString &failure,
+                                             const QString &displayName,
+                                             const QString &libraryId, quint64 generation)
+{
+    // 会话已切换/断开：旧请求的结果直接丢弃；忙碌态留给新请求收尾。
+    if (generation != m_serverGeneration || !m_server)
+        return;
+    setServerBusy(false);
+
+    if (!libraries.isEmpty()) {
+        m_libraries = libraries;
+        bool found = libraryId.isEmpty();
+        for (const QVariant &value : m_libraries) {
+            if (value.toMap().value(QStringLiteral("id")).toString() == libraryId) {
+                found = true;
+                break;
+            }
         }
+        if (!found)
+            m_serverLibraryId.clear();
         emit serverStatusChanged();
     }
-    QList<MediaItem> all;
-    int offset = 0;
-    bool hasMore = true;
-    QString failure;
-    while (hasMore && all.size() < kMaxItems) {
-        const auto page = m_server->fetchItems(m_serverLibraryId, offset, 200);
-        if (!page.error.isEmpty()) {
-            failure = page.error;
-            break;
-        }
-        all.append(page.items);
-        offset += page.items.size();
-        hasMore = page.hasMore && !page.items.isEmpty();
-    }
+
     if (!failure.isEmpty()) {
         m_serverFailed = true;
         setServerStatus(QStringLiteral("拉取媒体库失败：%1").arg(failure));
@@ -769,18 +938,18 @@ void MediaLibraryService::refreshServer()
         return;
     }
 
-    m_serverItems = all;
+    m_serverItems = items;
     m_remoteItems.clear();
-    for (const MediaItem &item : all)
+    for (const MediaItem &item : items)
         m_remoteItems << mapRemoteItem(item);
     rebuildItems();
     emit libraryChanged();
     m_serverFailed = false;
     setServerStatus(QStringLiteral("已连接 %1 · %2 项")
-                        .arg(m_server->displayName())
-                        .arg(all.size()));
+                        .arg(displayName)
+                        .arg(items.size()));
     Log::info(QStringLiteral("媒体服务器媒体库：%1 项（%2）")
-                  .arg(all.size()).arg(m_server->id()));
+                  .arg(items.size()).arg(displayName));
 }
 
 QVariantMap MediaLibraryService::mapRemoteItem(const MediaItem &item) const

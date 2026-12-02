@@ -52,6 +52,7 @@ class MediaLibraryService : public QObject
     Q_PROPERTY(QString serverPlaybackMode READ serverPlaybackMode NOTIFY serverStatusChanged)
     Q_PROPERTY(QVariantList serverProfiles READ serverProfiles NOTIFY serverStatusChanged)
     Q_PROPERTY(QString serverProfileId READ serverProfileId NOTIFY serverStatusChanged)
+    Q_PROPERTY(bool serverBusy READ serverBusy NOTIFY serverBusyChanged)
 
 public:
     explicit MediaLibraryService(QObject *parent = nullptr);
@@ -103,6 +104,8 @@ public:
     QString serverPlaybackMode() const { return m_serverPlaybackMode; }
     QVariantList serverProfiles() const;
     QString serverProfileId() const { return m_serverProfileId; }
+    // 认证/拉库进行中：设置页据此禁用按钮并显示忙碌态。
+    bool serverBusy() const { return m_serverBusy; }
 
     // 媒体服务器（Jellyfin 协议族）：认证成功后保存会话并拉取媒体库。
     // kind 取 jellyfin / emby / jellyfin-compat（极空间、飞牛）的稳定 id；
@@ -118,6 +121,13 @@ public:
     Q_INVOKABLE bool saveServerConnection(const QString &kind, const QString &url,
                                           const QString &user, const QString &secret,
                                           const QString &authMode);
+    // 设置页使用的异步入口：网络与拉库在工作线程执行，完成后回到 UI 线程更新状态。
+    Q_INVOKABLE void testServerConnectionAsync(const QString &kind, const QString &url,
+                                               const QString &user, const QString &secret,
+                                               const QString &authMode);
+    Q_INVOKABLE void saveServerConnectionAsync(const QString &kind, const QString &url,
+                                               const QString &user, const QString &secret,
+                                               const QString &authMode);
     Q_INVOKABLE void removeServerConnection();
     // 选择要展示的服务器库；空串表示全部库。
     Q_INVOKABLE void selectServerLibrary(const QString &libraryId);
@@ -163,6 +173,7 @@ signals:
     void viewModeChanged();
     void scanStatusChanged();
     void serverStatusChanged();
+    void serverBusyChanged();
 
 private:
     void scanInBackground();
@@ -178,6 +189,15 @@ private:
     // 远端条目与本地索引合并；本地扫描完成时复用同一入口。
     void rebuildItems();
     void refreshServer();
+    // 异步链路：后台只做网络，结果回到 UI 线程后由这两个入口落状态。
+    void applyServerRefresh(const QVariantList &libraries, const QList<MediaItem> &items,
+                            const QString &failure, const QString &displayName,
+                            const QString &libraryId, quint64 generation);
+    bool adoptServerSession(const std::shared_ptr<MediaServerAdapter> &adapter,
+                            const QString &kind, const QUrl &baseUrl, const QString &user,
+                            const QString &userId, const QString &authMode, const QString &token,
+                            const QString &serverVersion, QString *error);
+    void setServerBusy(bool busy);
     QVariantMap mapRemoteItem(const MediaItem &item) const;
 
     QList<std::shared_ptr<MediaServerAdapter>> m_adapters;
@@ -196,6 +216,9 @@ private:
     QString m_serverPlaybackMode = QStringLiteral("auto");
     QString m_serverProfileId;
     bool m_serverFailed = false;
+    bool m_serverBusy = false;
+    // 会话代次：切换/断开服务器后，作废仍在后台跑的旧拉库结果。
+    quint64 m_serverGeneration = 0;
     QVariantList m_libraries;
     QVariantList m_items;
     QStringList m_roots;

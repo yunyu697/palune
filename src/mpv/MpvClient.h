@@ -50,7 +50,7 @@ public:
 
     Q_INVOKABLE bool openFile(const QString &path);
     bool openTestPattern();
-    QString mpvVersion();
+    Q_INVOKABLE QString mpvVersion();
     Q_INVOKABLE void togglePause();
     Q_INVOKABLE void setPaused(bool paused);
     Q_INVOKABLE void seek(double seconds);

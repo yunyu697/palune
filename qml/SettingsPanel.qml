@@ -1856,7 +1856,9 @@ Item {
                             smooth: true
                         }
                         Text { text: "Palune " + panelRoot.appVersion; color: panelRoot.textColor; font.pixelSize: tokens.fontTitle; font.weight: Font.DemiBold }
-                        Text { text: "Qt " + Qt.application.version + qsTr(" · libmpv 动态链接 · 渲染路径：") + Qt.platform.os
+                        Text { text: "Qt " + Qt.application.version
+                                     + (typeof player !== "undefined" ? " · " + player.mpvVersion() : "")
+                                     + qsTr(" · 渲染路径：") + Qt.platform.os
                                color: panelRoot.mutedColor; font.pixelSize: tokens.fontBody
                                wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         Text {

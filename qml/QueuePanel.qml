@@ -14,6 +14,16 @@ Item {
     Tokens { id: tokens }
 
     readonly property bool hasItems: typeof queue !== "undefined" && queue.items.length > 0
+    property bool confirmClear: false
+
+    function sourceText(path) {
+        const value = String(path || "")
+        if (value.indexOf("://") >= 0)
+            return qsTr("服务器")
+        const normalized = value.replace(/\\/g, "/")
+        const cut = normalized.lastIndexOf("/")
+        return cut > 0 ? normalized.substring(0, cut) : qsTr("本地文件")
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -69,8 +79,34 @@ Item {
                     actionId: "loadQueue"
                     onClicked: win.action("loadQueue")
                 }
-                PillButton { label: qsTr("清空"); onClicked: queue.clear() }
+                PillButton { label: qsTr("清空"); onClicked: queuePanel.confirmClear = true }
                 PillButton { label: qsTr("关闭"); onClicked: queuePanel.closeRequested() }
+            }
+
+            // 清空不可撤销，二次确认。
+            RowLayout {
+                Layout.fillWidth: true
+                visible: queuePanel.confirmClear
+                spacing: tokens.spaceM
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("确认清空整个播放队列？此操作不可撤销。")
+                    color: tokens.dangerDim
+                    font.pixelSize: tokens.fontS
+                    wrapMode: Text.WordWrap
+                }
+                PillButton {
+                    label: qsTr("取消")
+                    onClicked: queuePanel.confirmClear = false
+                }
+                PillButton {
+                    label: qsTr("清空")
+                    highlighted: true
+                    onClicked: {
+                        queuePanel.confirmClear = false
+                        queue.clear()
+                    }
+                }
             }
 
             Text {
@@ -97,20 +133,32 @@ Item {
                     required property int index
                     readonly property bool current: queue.currentIndex === index
                     width: queueList.width
-                    height: 36
+                    height: 44
                     radius: tokens.radiusS
                     color: current ? tokens.accentSoft
                                    : (queueHover.containsMouse ? tokens.stateRow : "transparent")
 
-                    Text {
-                        anchors.fill: parent
+                    Column {
+                        anchors.left: parent.left
                         anchors.leftMargin: tokens.spaceM
+                        anchors.right: parent.right
                         anchors.rightMargin: tokens.space3XL * 2
-                        verticalAlignment: Text.AlignVCenter
-                        text: (queueRow.current ? "▶ " : "") + queueRow.modelData.name
-                        color: queueRow.current ? tokens.accent : tokens.text
-                        font.pixelSize: tokens.fontS
-                        elide: Text.ElideMiddle
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 1
+                        Text {
+                            width: parent.width
+                            text: (queueRow.current ? "▶ " : "") + queueRow.modelData.name
+                            color: queueRow.current ? tokens.accent : tokens.text
+                            font.pixelSize: tokens.fontS
+                            elide: Text.ElideMiddle
+                        }
+                        Text {
+                            width: parent.width
+                            text: queuePanel.sourceText(queueRow.modelData.path)
+                            color: tokens.textFaint
+                            font.pixelSize: tokens.fontCaption
+                            elide: Text.ElideMiddle
+                        }
                     }
                     MouseArea {
                         id: queueHover
@@ -161,17 +209,36 @@ Item {
 
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: tokens.border }
 
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    text: qsTr("最近打开")
+                    color: tokens.textMuted
+                    font.pixelSize: tokens.fontS
+                    font.letterSpacing: tokens.trackingS
+                }
+                Item { Layout.fillWidth: true }
+                PillButton {
+                    visible: win.recentFiles.length > 0
+                    label: qsTr("清空")
+                    onClicked: win.clearRecentFiles()
+                }
+            }
+
             Text {
-                text: qsTr("最近打开")
-                color: tokens.textMuted
+                visible: win.recentFiles.length === 0
+                Layout.fillWidth: true
+                text: qsTr("暂无最近记录")
+                color: tokens.textFaint
                 font.pixelSize: tokens.fontS
-                font.letterSpacing: tokens.trackingS
             }
 
             ListView {
                 id: recentList
                 Layout.fillWidth: true
-                Layout.preferredHeight: 128
+                // 自适应：按条目数收缩，最多 4 行。
+                Layout.preferredHeight: recentList.count === 0 ? 0
+                                                                : Math.min(128, recentList.count * 34)
                 clip: true
                 model: win.recentFiles
                 spacing: tokens.spaceHair

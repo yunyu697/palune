@@ -1280,8 +1280,15 @@ void WindowController::saveQueueDialog()
         QStringLiteral("播放队列 (*.json)"));
     if (path.isEmpty())
         return;
-    if (m_queue->saveTo(path))
+    QString error;
+    if (m_queue->save(path, &error)) {
         emit uiActionRequested(QStringLiteral("notice"), QStringLiteral("队列已保存"));
+    } else {
+        emit uiActionRequested(
+            QStringLiteral("notice"),
+            QStringLiteral("保存队列失败：%1")
+                .arg(error.isEmpty() ? QStringLiteral("无法写入文件") : error));
+    }
 }
 
 void WindowController::loadQueueDialog()
@@ -1291,9 +1298,15 @@ void WindowController::loadQueueDialog()
         QStringLiteral("播放队列 (*.json);;所有文件 (*)"));
     if (path.isEmpty())
         return;
-    if (m_queue->loadFrom(path)) {
+    QString error;
+    if (m_queue->load(path, &error)) {
         emit uiActionRequested(QStringLiteral("notice"),
                                QStringLiteral("队列已载入：%1 个文件").arg(m_queue->count()));
+    } else {
+        emit uiActionRequested(
+            QStringLiteral("notice"),
+            QStringLiteral("载入队列失败：%1")
+                .arg(error.isEmpty() ? QStringLiteral("文件不是有效的队列") : error));
     }
 }
 

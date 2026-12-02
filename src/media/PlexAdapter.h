@@ -45,6 +45,8 @@ public:
     ProgressResult reportProgress(const QString &sessionId, const MediaItem &item,
                                   const UserState &state) override;
     MediaCapability capabilities() const override { return m_caps; }
+    // 与 Jellyfin 一样，只用于把持久化的占位 URL 还原成可播放地址。
+    QString accessToken() const override { return m_token; }
 
     // 1) 创建 PIN（用户用浏览器完成授权）
     Pin createPin() const;

@@ -391,6 +391,7 @@ private slots:
     void mediaServiceTrimThumbCache();
     void mediaServiceTestServerConnection();
     void mediaServiceAdapterRegistry();
+    void mediaServiceAggregatesSavedServers();
 
     // CredentialStore
     void credentialStoreRoundTrip();
@@ -1567,6 +1568,9 @@ void TestMediaServer::mediaServiceTestServerConnection()
             return okJson(QJsonObject{{QStringLiteral("Id"), QStringLiteral("user-9")}});
         if (path == "/System/Info")
             return okJson(QJsonObject{{QStringLiteral("Version"), QStringLiteral("10.9.0")}});
+        if (path == "/identity")
+            return MockServer::Response{200, plexIdentityXml(QStringLiteral("1.40.0")),
+                                        "text/xml"};
         return failure(404);
     });
 
@@ -1590,8 +1594,16 @@ void TestMediaServer::mediaServiceTestServerConnection()
     QVERIFY2(service.serverStatus().contains(QStringLiteral("连接成功：Emby")),
              qPrintable(service.serverStatus()));
 
+    // Plex：X-Plex-Token 登录（/identity 探测），已接入服务器选择
+    QVERIFY(service.testServerConnection(QStringLiteral("plex"), server.base().toString(),
+                                         QString(), QStringLiteral("plex-token"),
+                                         QStringLiteral("apikey")));
+    QVERIFY2(service.serverStatus().contains(QStringLiteral("连接成功：Plex 1.40.0")),
+             qPrintable(service.serverStatus()));
+    QVERIFY(!service.serverFailed());
+
     // 不支持的类型
-    QVERIFY(!service.testServerConnection(QStringLiteral("plex"), server.base().toString(),
+    QVERIFY(!service.testServerConnection(QStringLiteral("smb"), server.base().toString(),
                                           QStringLiteral("a"), QStringLiteral("b"),
                                           QStringLiteral("password")));
     QVERIFY(service.serverStatus().contains(QStringLiteral("不支持的服务器类型")));
@@ -1620,7 +1632,7 @@ void TestMediaServer::mediaServiceTestServerConnection()
     QVERIFY(service.serverFailed());
 
     // 保存入口对不支持的类型直接拒绝（不会写入系统凭据）
-    QVERIFY(!service.saveServerConnection(QStringLiteral("plex"), server.base().toString(),
+    QVERIFY(!service.saveServerConnection(QStringLiteral("smb"), server.base().toString(),
                                           QStringLiteral("a"), QStringLiteral("b"),
                                           QStringLiteral("password")));
     QVERIFY(!service.serverConnected());
@@ -1649,6 +1661,112 @@ void TestMediaServer::mediaServiceAdapterRegistry()
     service.unregisterAdapter(QStringLiteral("plex"));
     QCOMPARE(service.adapterCount(), 1);
     QCOMPARE(spy.count(), 3);
+}
+
+// 两台已保存服务器同时连接：条目必须聚合到同一个媒体库视图里。
+void TestMediaServer::mediaServiceAggregatesSavedServers()
+{
+#if defined(Q_OS_MACOS)
+    QSKIP("macOS 钥匙串在无头 CI 下不可用，转人工验收");
+#endif
+    QVERIFY(credential::supported());
+
+    // 独立凭据 target：不读写真实的 Palune/media-server。
+    const QString serviceName =
+        QStringLiteral("PaluneAggregateTest-%1").arg(QCoreApplication::applicationPid());
+    qputenv("PALUNE_MEDIA_CREDENTIAL_SERVICE", serviceName.toUtf8());
+    struct EnvRestore {
+        ~EnvRestore() { qunsetenv("PALUNE_MEDIA_CREDENTIAL_SERVICE"); }
+    } envRestore;
+    CredentialCleanup cleanup(serviceName, QStringLiteral("media-server"));
+
+    QTemporaryDir config;
+    QVERIFY(config.isValid());
+    ConfigDirOverride guard(config.path());
+
+    auto makeHandler = [](const QString &itemId, const QString &name) {
+        return [itemId, name](const MockServer::Record &record) {
+            if (record.path == QStringLiteral("/Users/AuthenticateByName"))
+                return okJson(jellyfinLoginBody());
+            if (record.path == QStringLiteral("/Users/Me"))
+                return okJson(QJsonObject{{QStringLiteral("Id"), QStringLiteral("user-1")}});
+            if (record.path == QStringLiteral("/System/Info"))
+                return okJson(QJsonObject{{QStringLiteral("Version"), QStringLiteral("10.9.0")}});
+            if (record.path == QStringLiteral("/Users/user-1/Views")) {
+                const QJsonObject library{{QStringLiteral("Id"), QStringLiteral("lib-1")},
+                                          {QStringLiteral("Name"), QStringLiteral("Movies")}};
+                return okJson(QJsonObject{
+                    {QStringLiteral("Items"), QJsonArray{library}}});
+            }
+            if (record.path.startsWith("/Users/user-1/Items")) {
+                const QJsonArray streams{
+                    QJsonObject{{QStringLiteral("Type"), QStringLiteral("Video")},
+                                {QStringLiteral("Codec"), QStringLiteral("h264")}},
+                    QJsonObject{{QStringLiteral("Type"), QStringLiteral("Audio")},
+                                {QStringLiteral("Codec"), QStringLiteral("aac")}}};
+                const QJsonArray sources{
+                    QJsonObject{{QStringLiteral("Id"), QStringLiteral("src-") + itemId},
+                                {QStringLiteral("Container"), QStringLiteral("mkv")},
+                                {QStringLiteral("MediaStreams"), streams}}};
+                const QJsonObject item{{QStringLiteral("Id"), itemId},
+                                       {QStringLiteral("Name"), name},
+                                       {QStringLiteral("Type"), QStringLiteral("Movie")},
+                                       {QStringLiteral("RunTimeTicks"), 600000000.0},
+                                       {QStringLiteral("MediaSources"), sources}};
+                return okJson(QJsonObject{{QStringLiteral("Items"), QJsonArray{item}}});
+            }
+            return failure(404);
+        };
+    };
+
+    MockServer first;
+    MockServer second;
+    QVERIFY(first.start());
+    QVERIFY(second.start());
+    first.setHandler(makeHandler(QStringLiteral("movie-a"), QStringLiteral("Alpha")));
+    second.setHandler(makeHandler(QStringLiteral("movie-b"), QStringLiteral("Beta")));
+
+    Settings settings(config.path() + QStringLiteral("/settings.toml"));
+    MediaLibraryService service;
+    service.setSettings(&settings);
+    service.load();
+
+    // 两次保存 = 两台服务器；第二次保存不应把第一台踢掉。
+    QVERIFY2(service.saveServerConnection(QStringLiteral("jellyfin"), first.base().toString(),
+                                          QStringLiteral("alice"), QStringLiteral("pw"),
+                                          QStringLiteral("password")),
+             qPrintable(service.serverStatus()));
+    QVERIFY2(service.saveServerConnection(QStringLiteral("jellyfin"), second.base().toString(),
+                                          QStringLiteral("alice"), QStringLiteral("pw"),
+                                          QStringLiteral("password")),
+             qPrintable(service.serverStatus()));
+    QCOMPARE(service.serverProfiles().size(), 2);
+
+    QElapsedTimer wait;
+    wait.start();
+    while (wait.elapsed() < 8000 && service.items().size() != 2)
+        QTest::qWait(50);
+    QVERIFY2(service.items().size() == 2, qPrintable(service.serverStatus()));
+    QStringList titles;
+    for (const QVariant &entry : service.items())
+        titles << entry.toMap().value(QStringLiteral("title")).toString();
+    QVERIFY2(titles.contains(QStringLiteral("Alpha")), qPrintable(titles.join(',')));
+    QVERIFY2(titles.contains(QStringLiteral("Beta")), qPrintable(titles.join(',')));
+    QVERIFY2(service.serverStatus().contains(QStringLiteral("已连接 2 台服务器 · 2 项")),
+             qPrintable(service.serverStatus()));
+
+    // 删除其中一台：另一台条目仍在，回到单台聚合状态。
+    const QString active = [&service]() {
+        for (const QVariant &entry : service.serverProfiles()) {
+            if (entry.toMap().value(QStringLiteral("active")).toBool())
+                return entry.toMap().value(QStringLiteral("id")).toString();
+        }
+        return QString();
+    }();
+    QVERIFY(!active.isEmpty());
+    service.removeServerProfile(active);
+    QCOMPARE(service.serverProfiles().size(), 1);
+    QTRY_VERIFY_WITH_TIMEOUT(service.items().size() == 1, 5000);
 }
 
 // ---------------------------------------------------------------- CredentialStore

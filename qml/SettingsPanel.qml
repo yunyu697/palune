@@ -1303,8 +1303,12 @@ Item {
                             // 存储里可能是空串或缺省值：必须落回受支持的稳定 id，
                             // 否则会把 undefined 传给服务层，认证前就被判为「不支持的类型」。
                             serverKindValue = (kind === "jellyfin" || kind === "emby"
-                                               || kind === "jellyfin-compat") ? kind : "jellyfin"
+                                               || kind === "jellyfin-compat"
+                                               || kind === "plex") ? kind : "jellyfin"
                             serverAuthValue = library.serverAuthMode === "apikey" ? "apikey" : "password"
+                            // Plex 只支持 X-Plex-Token，没有用户名密码登录。
+                            if (serverKindValue === "plex")
+                                serverAuthValue = "apikey"
                         }
                         onVisibleChanged: if (visible) syncServerForm()
                         Component.onCompleted: if (visible) syncServerForm()
@@ -1321,16 +1325,17 @@ Item {
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
 
                         // 媒体服务器连接表单：认证成功后立即拉库；token 只进系统凭据存储。
-                        Text { text: qsTr("媒体服务器（Jellyfin / Emby）"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
+                        Text { text: qsTr("媒体服务器（Jellyfin / Emby / Plex）"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
                         Text {
-                            text: qsTr("极空间、飞牛等兼容 Jellyfin 协议的设备请选「其他 Jellyfin」。密码或 API Key 保存在系统凭据存储（Windows 凭据管理器 / macOS 钥匙串 / libsecret），不写入配置文件。")
+                            text: qsTr("已保存的服务器会同时连接并聚合到媒体库；极空间、飞牛等兼容 Jellyfin 协议的设备请选「其他 Jellyfin」。Plex 使用 X-Plex-Token。密码与密钥保存在系统凭据存储（Windows 凭据管理器 / macOS 钥匙串 / libsecret），不写入配置文件。")
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
                             Layout.fillWidth: true
                         }
 
-                        // 已保存的服务器配置：切换会立即使用对应凭据重连（同一时间一台）。
+                        // 已保存的服务器配置：全部同时连接并聚合展示；
+                        // 这里选择的是设置页当前编辑/媒体库主展示的那一台。
                         RowLayout {
                             Layout.fillWidth: true
                             visible: library.serverProfiles.length > 0
@@ -1369,18 +1374,26 @@ Item {
                                 options: [
                                     { label: "Jellyfin", value: "jellyfin" },
                                     { label: "Emby", value: "emby" },
+                                    { label: "Plex", value: "plex" },
                                     { label: qsTr("其他 Jellyfin（极空间 / 飞牛）"), value: "jellyfin-compat" }
                                 ]
-                                onPicked: function(value) { serverForm.serverKindValue = value }
+                                onPicked: function(value) {
+                                    serverForm.serverKindValue = value
+                                    // Plex 使用 X-Plex-Token，强制切到密钥输入。
+                                    if (value === "plex")
+                                        serverForm.serverAuthValue = "apikey"
+                                }
                             }
                             Item { Layout.fillWidth: true }
                             Text {
+                                visible: serverForm.serverKindValue !== "plex"
                                 text: qsTr("登录方式")
                                 color: panelRoot.mutedColor
                                 font.pixelSize: tokens.fontBody
                             }
                             SettingCycle {
                                 id: serverAuthCycle
+                                visible: serverForm.serverKindValue !== "plex"
                                 current: serverForm.serverAuthValue
                                 options: [
                                     { label: qsTr("用户名 + 密码"), value: "password" },
@@ -1440,7 +1453,9 @@ Item {
                         RowLayout {
                             spacing: tokens.spaceM
                             Text {
-                                text: serverForm.apiKeyMode ? qsTr("API Key") : qsTr("密码")
+                                text: serverForm.serverKindValue === "plex"
+                                      ? qsTr("Plex Token")
+                                      : (serverForm.apiKeyMode ? qsTr("API Key") : qsTr("密码"))
                                 color: panelRoot.mutedColor
                                 font.pixelSize: tokens.fontBody
                                 Layout.preferredWidth: 56
@@ -1449,9 +1464,11 @@ Item {
                                 id: serverSecretField
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 30
-                                placeholderText: serverForm.apiKeyMode
-                                                 ? qsTr("控制台 → 高级 → API 密钥")
-                                                 : qsTr("密码")
+                                placeholderText: serverForm.serverKindValue === "plex"
+                                                 ? qsTr("X-Plex-Token")
+                                                 : (serverForm.apiKeyMode
+                                                    ? qsTr("控制台 → 高级 → API 密钥")
+                                                    : qsTr("密码"))
                                 placeholderTextColor: tokens.textFaint
                                 color: panelRoot.textColor
                                 font.pixelSize: tokens.fontBody

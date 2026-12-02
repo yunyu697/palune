@@ -91,14 +91,9 @@ public:
     // 登录名（表单回填用）；serverUser 是 Jellyfin 的 userId，两者不能混用。
     QString serverAccount() const { return m_serverAccount; }
     QString serverAuthMode() const { return m_serverAuthMode; }
-    bool serverConnected() const { return static_cast<bool>(m_server); }
+    bool serverConnected() const { return !m_sessions.isEmpty(); }
     bool serverFailed() const { return m_serverFailed; }
-    QString serverName() const
-    {
-        if (m_server)
-            return m_server->displayName();
-        return m_serverKind.isEmpty() ? QString() : m_serverKind;
-    }
+    QString serverName() const;
     QVariantList serverLibraries() const { return m_libraries; }
     QString serverLibraryId() const { return m_serverLibraryId; }
     QString serverPlaybackMode() const { return m_serverPlaybackMode; }
@@ -133,7 +128,8 @@ public:
     Q_INVOKABLE void selectServerLibrary(const QString &libraryId);
     // auto / direct / transcode；切换后重新拉取，因为流地址在拉取时生成。
     Q_INVOKABLE void setServerPlaybackMode(const QString &mode);
-    // 多服务器配置：切换/删除已保存的服务器（同一时间只激活一台）。
+    // 多服务器配置：已保存的服务器会同时连接并聚合展示；
+    // selectServerProfile 只切换设置页当前编辑/主展示的那一台，不再断开其它服务器。
     Q_INVOKABLE bool selectServerProfile(const QString &id);
     Q_INVOKABLE void removeServerProfile(const QString &id);
     // 服务器条目自带的续播位置（秒）；找不到返回 -1。
@@ -188,24 +184,51 @@ private:
 
     // 远端条目与本地索引合并；本地扫描完成时复用同一入口。
     void rebuildItems();
-    void refreshServer();
-    // 异步链路：后台只做网络，结果回到 UI 线程后由这两个入口落状态。
-    void applyServerRefresh(const QVariantList &libraries, const QList<MediaItem> &items,
-                            const QString &failure, const QString &displayName,
-                            const QString &libraryId, quint64 generation);
+    // 一台已保存服务器的运行时状态：适配器 + 本次拉取结果。
+    struct ServerSession {
+        QString profileId;
+        QString kind;
+        QString url;
+        QString user;    // Jellyfin userId（Plex 为 host）
+        QString account; // 登录名（API Key / Plex Token 时为空）
+        QString authMode;
+        QString displayName;
+        std::shared_ptr<MediaServerAdapter> adapter;
+        QList<MediaItem> items;
+        QVariantList libraries;
+        QString libraryId;
+        QString failure;
+        bool busy = false;
+    };
+    ServerSession *sessionFor(const QString &profileId);
+    const ServerSession *sessionFor(const QString &profileId) const;
+    ServerSession *primarySession();
+    const ServerSession *primarySession() const;
+    // 所有已保存服务器同时拉取；单台刷新用于切换库/播放模式。
+    void refreshAllServers();
+    void refreshSession(const QString &profileId);
+    void rebuildRemoteItems();
+    void recomputeServerState();
+    void syncPrimaryLegacyKeys();
+    void clearLegacyServerKeys();
+    QString tokenForUrl(const QString &url) const;
+    // 异步链路：后台只做网络，结果回到 UI 线程后落状态。
+    void applyServerRefresh(const QString &profileId, const QString &userId,
+                            const QVariantList &libraries, const QList<MediaItem> &items,
+                            const QString &failure, quint64 generation);
     bool adoptServerSession(const std::shared_ptr<MediaServerAdapter> &adapter,
                             const QString &kind, const QUrl &baseUrl, const QString &user,
                             const QString &userId, const QString &authMode, const QString &token,
                             const QString &serverVersion, QString *error);
     void setServerBusy(bool busy);
-    QVariantMap mapRemoteItem(const MediaItem &item) const;
+    QVariantMap mapRemoteItem(const MediaItem &item, const QString &serverName) const;
 
     QList<std::shared_ptr<MediaServerAdapter>> m_adapters;
     QVariantList m_localItems;
     QVariantList m_remoteItems;
-    QList<MediaItem> m_serverItems;
+    QList<MediaItem> m_serverItems; // 所有服务器条目的并集（续播/进度回写用）
     QHash<QString, QString> m_playSessions;
-    std::shared_ptr<MediaServerAdapter> m_server;
+    QList<ServerSession> m_sessions;
     QString m_serverStatus;
     QString m_serverKind;
     QString m_serverUrl;

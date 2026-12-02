@@ -4,6 +4,7 @@
 #include "core/CredentialStore.h"
 #include "diag/Log.h"
 #include "media/JellyfinAdapter.h"
+#include "media/PlexAdapter.h"
 #include "media/ThumbnailProvider.h"
 #include "settings/Settings.h"
 
@@ -35,12 +36,19 @@ namespace palune {
 
 namespace {
 
-// 系统凭据存储里的固定条目：同一安装只保存一台媒体服务器的会话。
-const QString kCredentialService = QStringLiteral("Palune");
+// 系统凭据存储里的固定条目：保存最近一次认证的会话（多服务器另有按配置的条目）。
+// 凭据 target 名：测试可通过环境变量隔离，避免读写真实的 Palune/media-server。
+QString credentialService()
+{
+    const QString override = qEnvironmentVariable("PALUNE_MEDIA_CREDENTIAL_SERVICE");
+    return override.isEmpty() ? QStringLiteral("Palune") : override;
+}
 const QString kCredentialAccount = QStringLiteral("media-server");
 
 MediaServerAdapter::Kind kindFromId(const QString &kind)
 {
+    if (kind == QLatin1String("plex"))
+        return MediaServerAdapter::Kind::Plex;
     if (kind == QLatin1String("emby"))
         return MediaServerAdapter::Kind::Emby;
     if (kind == QLatin1String("zhispace"))
@@ -56,7 +64,42 @@ bool kindSupported(const QString &kind)
 {
     return kind == QLatin1String("jellyfin") || kind == QLatin1String("emby")
         || kind == QLatin1String("jellyfin-compat") || kind == QLatin1String("zhispace")
-        || kind == QLatin1String("feiniu");
+        || kind == QLatin1String("feiniu") || kind == QLatin1String("plex");
+}
+
+// 按稳定 id 构造适配器：Plex 有独立协议，其余都是 Jellyfin 协议族。
+std::shared_ptr<MediaServerAdapter> createAdapter(const QString &kind)
+{
+    if (kind == QLatin1String("plex"))
+        return std::make_shared<PlexAdapter>();
+    return std::make_shared<JellyfinAdapter>(kindFromId(kind));
+}
+
+// 设置页/启动恢复共用：Plex 的 secret 是 X-Plex-Token，其余走 Jellyfin 协议。
+MediaServerAdapter::AuthResult authenticateAdapter(const std::shared_ptr<MediaServerAdapter> &adapter,
+                                                   const QString &kind, const QUrl &url,
+                                                   const QString &user, const QString &secret,
+                                                   const QString &authMode)
+{
+    if (kind == QLatin1String("plex"))
+        return adapter->authenticate(url, QString(), secret);
+    if (authMode == QLatin1String("apikey")) {
+        auto jellyfin = std::static_pointer_cast<JellyfinAdapter>(adapter);
+        return jellyfin->authenticateWithApiKey(url, secret);
+    }
+    return adapter->authenticate(url, user, secret);
+}
+
+void restoreAdapterSession(const std::shared_ptr<MediaServerAdapter> &adapter, const QString &kind,
+                           const QUrl &url, const QString &userId, const QString &token)
+{
+    if (kind == QLatin1String("plex")) {
+        auto plex = std::static_pointer_cast<PlexAdapter>(adapter);
+        plex->restoreSession(url, token);
+        return;
+    }
+    auto jellyfin = std::static_pointer_cast<JellyfinAdapter>(adapter);
+    jellyfin->restoreSession(url, userId, token);
 }
 
 // 本地库只有后缀可用：把音频和视频分开，供媒体库的「视频/音频」筛选。
@@ -275,30 +318,22 @@ void MediaLibraryService::load()
     rebuildItems();
     emit libraryChanged();
 
-    // 已保存的服务器会话：启动后延后一拍拉取，避免拖慢首帧。
+    // 多服务器：恢复全部已保存配置，启动后统一拉取并聚合展示。
     if (m_settings) {
-        m_serverKind = m_settings->value(QStringLiteral("media.server.kind")).toString();
-        m_serverUrl = m_settings->value(QStringLiteral("media.server.url")).toString();
-        m_serverUser = m_settings->value(QStringLiteral("media.server.userId")).toString();
-        m_serverAccount = m_settings->value(QStringLiteral("media.server.user")).toString();
-        m_serverAuthMode = m_settings->value(QStringLiteral("media.server.authMode")).toString();
-        if (m_serverAuthMode.isEmpty())
-            m_serverAuthMode = QStringLiteral("password");
         m_serverPlaybackMode =
             m_settings->value(QStringLiteral("media.server.playbackMode")).toString();
         if (m_serverPlaybackMode.isEmpty())
             m_serverPlaybackMode = QStringLiteral("auto");
         m_serverLibraryId =
             m_settings->value(QStringLiteral("media.server.libraryId")).toString();
-        m_serverProfileId =
-            m_settings->value(QStringLiteral("media.server.id")).toString();
+        m_serverProfileId = m_settings->value(QStringLiteral("media.server.id")).toString();
 
         // token 只从系统凭据存储读取；旧版本的明文键迁移后立即从 settings.toml 删除。
-        QString token = credential::read(kCredentialService, kCredentialAccount);
-        const QString legacyToken = m_settings->value(QStringLiteral("media.server.token")).toString();
-        if (!legacyToken.isEmpty()) {
+        QString legacyToken = credential::read(credentialService(), kCredentialAccount);
+        const QString plainToken = m_settings->value(QStringLiteral("media.server.token")).toString();
+        if (!plainToken.isEmpty()) {
             QString credentialError;
-            if (credential::write(kCredentialService, kCredentialAccount, legacyToken,
+            if (credential::write(credentialService(), kCredentialAccount, plainToken,
                                   &credentialError)) {
                 m_settings->removeValue(QStringLiteral("media.server.token"));
                 m_settings->save();
@@ -309,38 +344,88 @@ void MediaLibraryService::load()
                                          "本次仍使用旧值，明文键暂不删除")
                               .arg(credentialError));
             }
-            token = legacyToken;
+            legacyToken = plainToken;
         }
 
-        if (!m_serverKind.isEmpty() && !m_serverUrl.isEmpty() && !token.isEmpty()) {
-            auto adapter = std::make_shared<JellyfinAdapter>(kindFromId(m_serverKind));
-            adapter->setPlaybackMode(m_serverPlaybackMode);
-            bool ready = true;
-            if (m_serverUser.isEmpty()) {
-                // 旧配置缺 userId（例如只保存了 API Key）：用 /Users/Me 补查。
-                const auto auth = adapter->authenticateWithApiKey(QUrl(m_serverUrl), token);
-                if (!auth.ok) {
-                    setServerFailure(auth.error);
-                    ready = false;
-                } else {
-                    m_serverUser = auth.userId;
-                    m_settings->setValue(QStringLiteral("media.server.userId"), m_serverUser);
-                    m_settings->save();
-                }
-            } else {
-                adapter->restoreSession(QUrl(m_serverUrl), m_serverUser, token);
+        const QString legacyKind = m_settings->value(QStringLiteral("media.server.kind")).toString();
+        const QString legacyUrl = m_settings->value(QStringLiteral("media.server.url")).toString();
+        const QString legacyUserId = m_settings->value(QStringLiteral("media.server.userId")).toString();
+        const QString legacyAccount = m_settings->value(QStringLiteral("media.server.user")).toString();
+        QString legacyAuthMode = m_settings->value(QStringLiteral("media.server.authMode")).toString();
+        if (legacyAuthMode.isEmpty())
+            legacyAuthMode = QStringLiteral("password");
+
+        QJsonArray profiles = readServerProfiles(m_settings);
+        // 旧版只有单条 media.server.* 键：迁入 profiles，后续统一按多配置恢复。
+        if (profiles.isEmpty() && !legacyKind.isEmpty() && !legacyUrl.isEmpty()) {
+            const QString id = m_serverProfileId.isEmpty()
+                ? profileIdFor(legacyKind, legacyUrl, legacyAccount)
+                : m_serverProfileId;
+            QJsonObject profile{
+                {QStringLiteral("id"), id},
+                {QStringLiteral("kind"), legacyKind},
+                {QStringLiteral("url"), legacyUrl},
+                {QStringLiteral("user"), legacyAccount},
+                {QStringLiteral("userId"), legacyUserId},
+                {QStringLiteral("account"), legacyAccount},
+                {QStringLiteral("authMode"), legacyAuthMode},
+            };
+            profiles.append(profile);
+            writeServerProfiles(m_settings, profiles);
+            m_serverProfileId = id;
+        }
+
+        m_sessions.clear();
+        for (const QJsonValue &value : profiles) {
+            const QJsonObject profile = value.toObject();
+            ServerSession session;
+            session.profileId = profile.value(QStringLiteral("id")).toString();
+            if (session.profileId.isEmpty())
+                continue;
+            session.kind = profile.value(QStringLiteral("kind")).toString();
+            session.url = profile.value(QStringLiteral("url")).toString();
+            session.account = profile.value(QStringLiteral("account")).toString();
+            if (session.account.isEmpty())
+                session.account = profile.value(QStringLiteral("user")).toString();
+            session.user = profile.value(QStringLiteral("userId")).toString();
+            session.authMode = profile.value(QStringLiteral("authMode")).toString();
+            if (session.authMode.isEmpty())
+                session.authMode = QStringLiteral("password");
+            session.displayName = createAdapter(session.kind)->displayName();
+            if (session.kind == QLatin1String("plex"))
+                session.user = QUrl(session.url).host();
+
+            QString token = credential::read(credentialService(),
+                                             profileCredentialAccount(session.profileId));
+            if (token.isEmpty() && session.profileId == m_serverProfileId)
+                token = legacyToken;
+            if (token.isEmpty()) {
+                session.failure = QStringLiteral("缺少凭据，请重新输入密码或 Token");
+                m_sessions.append(session);
+                continue;
             }
-            if (ready) {
-                m_server = adapter;
-                m_serverFailed = false;
-                setServerStatus(QStringLiteral("已连接 %1").arg(adapter->displayName()));
-                QTimer::singleShot(800, this, [this]() { refreshServer(); });
-            }
-            emit serverStatusChanged();
+            session.adapter = createAdapter(session.kind);
+            if (auto jellyfin = std::dynamic_pointer_cast<JellyfinAdapter>(session.adapter))
+                jellyfin->setPlaybackMode(m_serverPlaybackMode);
+            restoreAdapterSession(session.adapter, session.kind, QUrl(session.url),
+                                  session.user, token);
+            m_sessions.append(session);
+        }
+
+        if (!m_sessions.isEmpty()) {
+            if (!sessionFor(m_serverProfileId))
+                m_serverProfileId = m_sessions.first().profileId;
+            if (auto *primary = primarySession())
+                primary->libraryId = m_serverLibraryId;
+            syncPrimaryLegacyKeys();
+            recomputeServerState();
+            // 延后一拍统一拉取，不抢窗口创建与首帧的 I/O。
+            QTimer::singleShot(800, this, [this]() { refreshAllServers(); });
         } else {
             m_serverFailed = false;
-            emit serverStatusChanged();
+            setServerStatus(QString());
         }
+        emit serverStatusChanged();
     }
 
     if (!m_roots.isEmpty()) {
@@ -413,11 +498,10 @@ bool MediaLibraryService::connectServer(const QUrl &baseUrl, const QString &kind
             *error = message;
         return false;
     }
-    auto adapter = std::make_shared<JellyfinAdapter>(kindFromId(kind));
-    adapter->setPlaybackMode(m_serverPlaybackMode);
-    const bool apiKey = authMode == QLatin1String("apikey");
-    const auto auth = apiKey ? adapter->authenticateWithApiKey(baseUrl, secret)
-                             : adapter->authenticate(baseUrl, user, secret);
+    auto adapter = createAdapter(kind);
+    if (auto jellyfin = std::dynamic_pointer_cast<JellyfinAdapter>(adapter))
+        jellyfin->setPlaybackMode(m_serverPlaybackMode);
+    const auto auth = authenticateAdapter(adapter, kind, baseUrl, user, secret, authMode);
     if (!auth.ok) {
         setServerFailure(auth.error);
         if (error)
@@ -429,7 +513,7 @@ bool MediaLibraryService::connectServer(const QUrl &baseUrl, const QString &kind
                             adapter->capabilities().serverVersion, error))
         return false;
 
-    refreshServer();
+    refreshAllServers();
     return true;
 }
 
@@ -442,10 +526,8 @@ bool MediaLibraryService::testServerConnection(const QString &kind, const QStrin
         setServerStatus(QStringLiteral("不支持的服务器类型：%1").arg(kind));
         return false;
     }
-    auto adapter = std::make_shared<JellyfinAdapter>(kindFromId(kind));
-    const auto auth = authMode == QLatin1String("apikey")
-                          ? adapter->authenticateWithApiKey(QUrl(url), secret)
-                          : adapter->authenticate(QUrl(url), user, secret);
+    auto adapter = createAdapter(kind);
+    const auto auth = authenticateAdapter(adapter, kind, QUrl(url), user, secret, authMode);
     if (!auth.ok) {
         setServerFailure(auth.error);
         return false;
@@ -480,7 +562,7 @@ bool MediaLibraryService::adoptServerSession(const std::shared_ptr<MediaServerAd
                                              const QString &serverVersion, QString *error)
 {
     QString credentialError;
-    if (!credential::write(kCredentialService, kCredentialAccount, token, &credentialError)) {
+    if (!credential::write(credentialService(), kCredentialAccount, token, &credentialError)) {
         const QString message =
             QStringLiteral("保存失败：系统凭据存储不可用（%1）").arg(credentialError);
         m_serverFailed = true;
@@ -490,11 +572,10 @@ bool MediaLibraryService::adoptServerSession(const std::shared_ptr<MediaServerAd
         return false;
     }
 
+    // 作废仍在后台跑的旧结果：配置已变，旧会话的拉取结果不再适用。
     ++m_serverGeneration;
-    m_server = adapter;
-    m_libraries.clear();
+    const bool tokenMode = authMode == QLatin1String("apikey") || kind == QLatin1String("plex");
     m_serverProfileId = profileIdFor(kind, baseUrl.toString(), user);
-    const bool apiKey = authMode == QLatin1String("apikey");
     if (m_settings) {
         m_settings->setValue(QStringLiteral("media.server.id"), m_serverProfileId);
         QJsonArray profiles = readServerProfiles(m_settings);
@@ -502,10 +583,11 @@ bool MediaLibraryService::adoptServerSession(const std::shared_ptr<MediaServerAd
             {QStringLiteral("id"), m_serverProfileId},
             {QStringLiteral("kind"), kind},
             {QStringLiteral("url"), baseUrl.toString()},
-            {QStringLiteral("user"), user},
-            {QStringLiteral("account"), apiKey ? QString() : user},
-            {QStringLiteral("authMode"), apiKey ? QStringLiteral("apikey")
-                                               : QStringLiteral("password")},
+            {QStringLiteral("user"), tokenMode ? QString() : user},
+            {QStringLiteral("userId"), userId},
+            {QStringLiteral("account"), tokenMode ? QString() : user},
+            {QStringLiteral("authMode"), tokenMode ? QStringLiteral("apikey")
+                                                   : QStringLiteral("password")},
         };
         bool replaced = false;
         for (int i = 0; i < profiles.size(); ++i) {
@@ -520,33 +602,40 @@ bool MediaLibraryService::adoptServerSession(const std::shared_ptr<MediaServerAd
             profiles.append(profile);
         writeServerProfiles(m_settings, profiles);
         QString profileCredentialError;
-        if (!credential::write(kCredentialService, profileCredentialAccount(m_serverProfileId),
+        if (!credential::write(credentialService(), profileCredentialAccount(m_serverProfileId),
                                token, &profileCredentialError)) {
             Log::warn(QStringLiteral("保存服务器配置凭据失败：%1").arg(profileCredentialError));
         }
     }
-    m_serverLibraryId = m_settings
-        ? m_settings->value(QStringLiteral("media.server.libraryId")).toString() : QString();
-    m_serverKind = kind;
-    m_serverUrl = baseUrl.toString();
-    m_serverUser = userId.isEmpty() ? user : userId;
-    m_serverAccount = apiKey ? QString() : user;
-    m_serverAuthMode = apiKey ? QStringLiteral("apikey") : QStringLiteral("password");
-    if (m_settings) {
-        m_settings->setValue(QStringLiteral("media.server.kind"), m_serverKind);
-        m_settings->setValue(QStringLiteral("media.server.url"), m_serverUrl);
-        m_settings->setValue(QStringLiteral("media.server.userId"), m_serverUser);
-        m_settings->setValue(QStringLiteral("media.server.authMode"), m_serverAuthMode);
-        if (m_serverAccount.isEmpty())
-            m_settings->removeValue(QStringLiteral("media.server.user"));
-        else
-            m_settings->setValue(QStringLiteral("media.server.user"), m_serverAccount);
-        // 明文键必须消失：token 只在系统凭据存储里。
-        m_settings->removeValue(QStringLiteral("media.server.token"));
-        m_settings->save();
+
+    // 更新/插入该服务器的会话；其它已保存服务器保持连接，条目继续聚合。
+    ServerSession session;
+    session.profileId = m_serverProfileId;
+    session.kind = kind;
+    session.url = baseUrl.toString();
+    session.user = kind == QLatin1String("plex") ? baseUrl.host() : userId;
+    session.account = tokenMode ? QString() : user;
+    session.authMode = tokenMode ? QStringLiteral("apikey") : QStringLiteral("password");
+    session.displayName = adapter->displayName();
+    session.adapter = adapter;
+    if (auto *existing = sessionFor(m_serverProfileId)) {
+        // 沿用旧条目：刷新期间不闪空，拉取完成后再整体替换。
+        session.items = existing->items;
+        session.libraries = existing->libraries;
+        session.libraryId = existing->libraryId;
+        *existing = session;
+    } else {
+        m_sessions.append(session);
     }
+
     m_serverFailed = false;
+    syncPrimaryLegacyKeys();
+    if (auto *primary = primarySession()) {
+        m_libraries = primary->libraries;
+        m_serverLibraryId = primary->libraryId;
+    }
     setServerStatus(QStringLiteral("已连接 %1 %2").arg(adapter->displayName(), serverVersion));
+    emit serverStatusChanged();
     return true;
 }
 
@@ -567,10 +656,8 @@ void MediaLibraryService::testServerConnectionAsync(const QString &kind, const Q
     QPointer<MediaLibraryService> self(this);
     QThreadPool::globalInstance()->start(
         new FunctionTask([self, kind, url, user, secret, authMode]() {
-            auto adapter = std::make_shared<JellyfinAdapter>(kindFromId(kind));
-            const bool apiKey = authMode == QLatin1String("apikey");
-            const auto auth = apiKey ? adapter->authenticateWithApiKey(QUrl(url), secret)
-                                     : adapter->authenticate(QUrl(url), user, secret);
+            auto adapter = createAdapter(kind);
+            const auto auth = authenticateAdapter(adapter, kind, QUrl(url), user, secret, authMode);
             const QString display = adapter->displayName();
             const QString version = adapter->capabilities().serverVersion;
             if (!self)
@@ -610,10 +697,8 @@ void MediaLibraryService::saveServerConnectionAsync(const QString &kind, const Q
     QPointer<MediaLibraryService> self(this);
     QThreadPool::globalInstance()->start(
         new FunctionTask([self, kind, url, user, secret, authMode]() {
-            auto adapter = std::make_shared<JellyfinAdapter>(kindFromId(kind));
-            const bool apiKey = authMode == QLatin1String("apikey");
-            const auto auth = apiKey ? adapter->authenticateWithApiKey(QUrl(url), secret)
-                                     : adapter->authenticate(QUrl(url), user, secret);
+            auto adapter = createAdapter(kind);
+            const auto auth = authenticateAdapter(adapter, kind, QUrl(url), user, secret, authMode);
             const QString version = adapter->capabilities().serverVersion;
             if (!self)
                 return;
@@ -628,16 +713,20 @@ void MediaLibraryService::saveServerConnectionAsync(const QString &kind, const Q
                         return;
                     }
                     // 认证已在后台完成；这里只恢复会话并落盘，不再发起第二次认证。
-                    auto session = std::make_shared<JellyfinAdapter>(kindFromId(kind));
-                    session->setPlaybackMode(self->m_serverPlaybackMode);
-                    session->restoreSession(QUrl(url), auth.userId, auth.token);
+                    auto session = createAdapter(kind);
+                    if (auto jellyfin = std::dynamic_pointer_cast<JellyfinAdapter>(session))
+                        jellyfin->setPlaybackMode(self->m_serverPlaybackMode);
+                    const bool plex = kind == QLatin1String("plex");
+                    const QString userId = plex ? QUrl(url).host() : auth.userId;
+                    restoreAdapterSession(session, kind, QUrl(url), userId, auth.token);
                     QString error;
-                    if (!self->adoptServerSession(session, kind, QUrl(url), user, auth.userId,
-                                                  authMode, auth.token, version, &error)) {
+                    if (!self->adoptServerSession(session, kind, QUrl(url), user, userId,
+                                                  plex ? QStringLiteral("apikey") : authMode,
+                                                  auth.token, version, &error)) {
                         self->setServerBusy(false);
                         return;
                     }
-                    self->refreshServer();
+                    self->refreshAllServers();
                 },
                 Qt::QueuedConnection);
         }));
@@ -656,29 +745,16 @@ void MediaLibraryService::disconnectServer()
     // 作废后台仍在进行的拉库：断开后旧结果不得再回填。
     ++m_serverGeneration;
     setServerBusy(false);
-    m_server.reset();
+    m_sessions.clear();
     m_serverItems.clear();
     m_remoteItems.clear();
     m_playSessions.clear();
     QString credentialError;
-    if (!credential::remove(kCredentialService, kCredentialAccount, &credentialError))
+    if (!credential::remove(credentialService(), kCredentialAccount, &credentialError))
         Log::warn(QStringLiteral("删除系统凭据失败：%1").arg(credentialError));
-    m_serverKind.clear();
-    m_serverUrl.clear();
-    m_serverUser.clear();
-    m_serverAccount.clear();
-    m_serverAuthMode = QStringLiteral("password");
-    m_libraries.clear();
-    m_serverLibraryId.clear();
+    clearLegacyServerKeys();
     m_serverProfileId.clear();
     if (m_settings) {
-        m_settings->removeValue(QStringLiteral("media.server.kind"));
-        m_settings->removeValue(QStringLiteral("media.server.url"));
-        m_settings->removeValue(QStringLiteral("media.server.userId"));
-        m_settings->removeValue(QStringLiteral("media.server.user"));
-        m_settings->removeValue(QStringLiteral("media.server.authMode"));
-        m_settings->removeValue(QStringLiteral("media.server.token"));
-        m_settings->removeValue(QStringLiteral("media.server.libraryId"));
         m_settings->removeValue(QStringLiteral("media.server.id"));
         m_settings->save();
     }
@@ -691,7 +767,7 @@ void MediaLibraryService::disconnectServer()
 
 void MediaLibraryService::refreshServerLibrary()
 {
-    refreshServer();
+    refreshAllServers();
 }
 
 void MediaLibraryService::selectServerLibrary(const QString &libraryId)
@@ -699,6 +775,8 @@ void MediaLibraryService::selectServerLibrary(const QString &libraryId)
     if (m_serverLibraryId == libraryId)
         return;
     m_serverLibraryId = libraryId;
+    if (auto *primary = primarySession())
+        primary->libraryId = libraryId;
     if (m_settings) {
         if (libraryId.isEmpty())
             m_settings->removeValue(QStringLiteral("media.server.libraryId"));
@@ -707,7 +785,9 @@ void MediaLibraryService::selectServerLibrary(const QString &libraryId)
         m_settings->save();
     }
     emit serverStatusChanged();
-    refreshServer();
+    // 库筛选只作用于主展示的那一台，其它服务器条目继续聚合。
+    if (!m_serverProfileId.isEmpty())
+        refreshSession(m_serverProfileId);
 }
 
 void MediaLibraryService::setServerPlaybackMode(const QString &mode)
@@ -722,10 +802,12 @@ void MediaLibraryService::setServerPlaybackMode(const QString &mode)
         m_settings->setValue(QStringLiteral("media.server.playbackMode"), normalized);
         m_settings->save();
     }
-    if (auto jellyfin = std::dynamic_pointer_cast<JellyfinAdapter>(m_server))
-        jellyfin->setPlaybackMode(normalized);
+    for (ServerSession &session : m_sessions) {
+        if (auto jellyfin = std::dynamic_pointer_cast<JellyfinAdapter>(session.adapter))
+            jellyfin->setPlaybackMode(normalized);
+    }
     emit serverStatusChanged();
-    refreshServer();
+    refreshAllServers();
 }
 
 QVariantList MediaLibraryService::serverProfiles() const
@@ -738,11 +820,14 @@ QVariantList MediaLibraryService::serverProfiles() const
         if (id.isEmpty())
             continue;
         const QString url = profile.value(QStringLiteral("url")).toString();
+        const ServerSession *session = sessionFor(id);
         out << QVariantMap{
             {QStringLiteral("id"), id},
             {QStringLiteral("url"), url},
             {QStringLiteral("name"), QUrl(url).host().isEmpty() ? url : QUrl(url).host()},
             {QStringLiteral("active"), id == m_serverProfileId},
+            {QStringLiteral("connected"), session && session->adapter},
+            {QStringLiteral("itemCount"), session ? session->items.size() : 0},
         };
     }
     return out;
@@ -750,63 +835,65 @@ QVariantList MediaLibraryService::serverProfiles() const
 
 bool MediaLibraryService::selectServerProfile(const QString &id)
 {
-    const QJsonArray profiles = readServerProfiles(m_settings);
-    QJsonObject profile;
-    for (const QJsonValue &value : profiles) {
-        if (value.toObject().value(QStringLiteral("id")).toString() == id) {
-            profile = value.toObject();
-            break;
+    ServerSession *session = sessionFor(id);
+    if (!session) {
+        // 会话缺失（例如启动时凭据缺失）：从配置与凭据重建这一台。
+        QJsonObject profile;
+        const QJsonArray profiles = readServerProfiles(m_settings);
+        for (const QJsonValue &value : profiles) {
+            if (value.toObject().value(QStringLiteral("id")).toString() == id) {
+                profile = value.toObject();
+                break;
+            }
         }
-    }
-    if (profile.isEmpty()) {
-        setServerStatus(QStringLiteral("服务器配置不存在"));
-        return false;
-    }
-    const QString kind = profile.value(QStringLiteral("kind")).toString();
-    const QString url = profile.value(QStringLiteral("url")).toString();
-    const QString user = profile.value(QStringLiteral("user")).toString();
-    const QString authMode = profile.value(QStringLiteral("authMode")).toString();
-    QString token = credential::read(kCredentialService, profileCredentialAccount(id));
-    if (token.isEmpty())
-        token = credential::read(kCredentialService, kCredentialAccount);
-    if (token.isEmpty()) {
-        setServerStatus(QStringLiteral("服务器配置缺少凭据，请重新输入密码或 API Key"));
-        return false;
-    }
-
-    auto adapter = std::make_shared<JellyfinAdapter>(kindFromId(kind));
-    adapter->setPlaybackMode(m_serverPlaybackMode);
-    if (user.isEmpty()) {
-        const auto auth = adapter->authenticateWithApiKey(QUrl(url), token);
-        if (!auth.ok) {
-            setServerFailure(auth.error);
+        if (profile.isEmpty()) {
+            setServerStatus(QStringLiteral("服务器配置不存在"));
             return false;
         }
-    } else {
-        adapter->restoreSession(QUrl(url), user, token);
+        const QString kind = profile.value(QStringLiteral("kind")).toString();
+        const QString url = profile.value(QStringLiteral("url")).toString();
+        const QString userId = profile.value(QStringLiteral("userId")).toString();
+        QString token = credential::read(credentialService(), profileCredentialAccount(id));
+        if (token.isEmpty())
+            token = credential::read(credentialService(), kCredentialAccount);
+        if (token.isEmpty()) {
+            setServerStatus(QStringLiteral("服务器配置缺少凭据，请重新输入密码或 Token"));
+            return false;
+        }
+        ServerSession restored;
+        restored.profileId = id;
+        restored.kind = kind;
+        restored.url = url;
+        restored.user = kind == QLatin1String("plex") ? QUrl(url).host() : userId;
+        restored.account = profile.value(QStringLiteral("account")).toString();
+        restored.authMode = profile.value(QStringLiteral("authMode")).toString();
+        if (restored.authMode.isEmpty())
+            restored.authMode = QStringLiteral("password");
+        restored.displayName = createAdapter(kind)->displayName();
+        restored.adapter = createAdapter(kind);
+        if (auto jellyfin = std::dynamic_pointer_cast<JellyfinAdapter>(restored.adapter))
+            jellyfin->setPlaybackMode(m_serverPlaybackMode);
+        restoreAdapterSession(restored.adapter, kind, QUrl(url), restored.user, token);
+        m_sessions.append(restored);
+        session = &m_sessions.last();
     }
 
-    ++m_serverGeneration;
-    m_server = adapter;
     m_serverProfileId = id;
-    m_serverKind = kind;
-    m_serverUrl = url;
-    m_serverUser = adapter->userId();
-    m_serverAccount = profile.value(QStringLiteral("account")).toString();
-    m_serverAuthMode = authMode.isEmpty() ? QStringLiteral("password") : authMode;
-    m_libraries.clear();
     if (m_settings) {
-        m_settings->setValue(QStringLiteral("media.server.id"), m_serverProfileId);
-        m_settings->setValue(QStringLiteral("media.server.kind"), m_serverKind);
-        m_settings->setValue(QStringLiteral("media.server.url"), m_serverUrl);
-        m_settings->setValue(QStringLiteral("media.server.userId"), m_serverUser);
-        m_settings->setValue(QStringLiteral("media.server.user"), m_serverAccount);
-        m_settings->setValue(QStringLiteral("media.server.authMode"), m_serverAuthMode);
+        m_settings->setValue(QStringLiteral("media.server.id"), id);
         m_settings->save();
     }
+    syncPrimaryLegacyKeys();
+    if (auto *primary = primarySession()) {
+        m_libraries = primary->libraries;
+        m_serverLibraryId = primary->libraryId;
+    }
     m_serverFailed = false;
-    setServerStatus(QStringLiteral("已连接 %1").arg(adapter->displayName()));
-    refreshServer();
+    recomputeServerState();
+    emit serverStatusChanged();
+    // 已经拉过库的服务器只切主展示；没有条目的才补拉一次。
+    if (session->items.isEmpty() && session->adapter)
+        refreshSession(id);
     return true;
 }
 
@@ -820,139 +907,421 @@ void MediaLibraryService::removeServerProfile(const QString &id)
     }
     writeServerProfiles(m_settings, kept);
     QString error;
-    credential::remove(kCredentialService, profileCredentialAccount(id), &error);
-    if (id == m_serverProfileId) {
-        disconnectServer();
-        m_serverProfileId.clear();
-        if (m_settings)
-            m_settings->removeValue(QStringLiteral("media.server.id"));
+    credential::remove(credentialService(), profileCredentialAccount(id), &error);
+
+    // 只移除这一台；其它服务器继续聚合。
+    for (int i = 0; i < m_sessions.size(); ++i) {
+        if (m_sessions.at(i).profileId == id) {
+            m_sessions.removeAt(i);
+            break;
+        }
     }
+    if (id == m_serverProfileId) {
+        m_serverProfileId = m_sessions.isEmpty() ? QString() : m_sessions.first().profileId;
+        if (m_serverProfileId.isEmpty()) {
+            clearLegacyServerKeys();
+            m_libraries.clear();
+            m_serverLibraryId.clear();
+        } else {
+            syncPrimaryLegacyKeys();
+            if (auto *primary = primarySession()) {
+                m_libraries = primary->libraries;
+                m_serverLibraryId = primary->libraryId;
+            }
+        }
+    }
+    rebuildRemoteItems();
+    recomputeServerState();
     emit serverStatusChanged();
+    emit libraryChanged();
 }
 
 double MediaLibraryService::remoteResumePosition(const QString &path) const
 {
     if (path.isEmpty())
         return -1.0;
-    for (const MediaItem &item : m_serverItems) {
-        if (item.streamUrl.toString() == path)
-            return item.resumeSeconds > 0.0 ? item.resumeSeconds : -1.0;
+    for (const ServerSession &session : m_sessions) {
+        for (const MediaItem &item : session.items) {
+            if (item.streamUrl.toString() == path)
+                return item.resumeSeconds > 0.0 ? item.resumeSeconds : -1.0;
+        }
     }
     return -1.0;
 }
 
-void MediaLibraryService::refreshServer()
+MediaLibraryService::ServerSession *MediaLibraryService::sessionFor(const QString &profileId)
 {
-    if (!m_server) {
+    for (ServerSession &session : m_sessions) {
+        if (session.profileId == profileId)
+            return &session;
+    }
+    return nullptr;
+}
+
+const MediaLibraryService::ServerSession *MediaLibraryService::sessionFor(
+    const QString &profileId) const
+{
+    for (const ServerSession &session : m_sessions) {
+        if (session.profileId == profileId)
+            return &session;
+    }
+    return nullptr;
+}
+
+MediaLibraryService::ServerSession *MediaLibraryService::primarySession()
+{
+    return sessionFor(m_serverProfileId);
+}
+
+const MediaLibraryService::ServerSession *MediaLibraryService::primarySession() const
+{
+    return sessionFor(m_serverProfileId);
+}
+
+QString MediaLibraryService::serverName() const
+{
+    if (const ServerSession *primary = primarySession())
+        return primary->displayName;
+    return m_serverKind.isEmpty() ? QString() : m_serverKind;
+}
+
+void MediaLibraryService::refreshAllServers()
+{
+    if (m_sessions.isEmpty()) {
         m_serverFailed = false;
         setServerStatus(QStringLiteral("未连接媒体服务器"));
         setServerBusy(false);
         return;
     }
+    // 一次批量刷新共用一个代次；期间新增/删除配置会让旧结果自动作废。
+    ++m_serverGeneration;
+    setServerStatus(QStringLiteral("正在拉取媒体库…"));
+    const QStringList ids = [this]() {
+        QStringList out;
+        for (const ServerSession &session : m_sessions)
+            out << session.profileId;
+        return out;
+    }();
+    for (const QString &id : ids)
+        refreshSession(id);
+}
 
+void MediaLibraryService::refreshSession(const QString &profileId)
+{
+    ServerSession *session = sessionFor(profileId);
+    if (!session) {
+        recomputeServerState();
+        return;
+    }
+    if (!session->adapter) {
+        session->failure = QStringLiteral("缺少凭据，请重新输入密码或 Token");
+        recomputeServerState();
+        return;
+    }
+
+    session->busy = true;
     setServerBusy(true);
     setServerStatus(QStringLiteral("正在拉取媒体库…"));
 
-    const QString kind = m_serverKind;
-    const QString base = m_serverUrl;
-    const QString userId = m_serverUser;
-    const QString token = m_server->accessToken();
-    const QString libraryId = m_serverLibraryId;
-    const bool needLibraries = m_libraries.isEmpty();
+    const QString kind = session->kind;
+    const QString base = session->url;
+    const QString userId = session->user;
+    const QString token = session->adapter->accessToken();
+    const QString libraryId = session->libraryId;
+    const bool needLibraries = session->libraries.isEmpty();
+    const QString playbackMode = m_serverPlaybackMode;
     const quint64 generation = m_serverGeneration;
     QPointer<MediaLibraryService> self(this);
 
     QThreadPool::globalInstance()->start(new FunctionTask(
-        [self, kind, base, userId, token, libraryId, needLibraries, generation]() {
+        [self, profileId, kind, base, userId, token, libraryId, needLibraries, playbackMode,
+         generation]() {
             // 只做网络请求；MediaItem 拷回 UI 线程后再映射，避免跨线程读成员。
-            auto adapter = std::make_shared<JellyfinAdapter>(kindFromId(kind));
-            adapter->restoreSession(QUrl(base), userId, token);
+            auto adapter = createAdapter(kind);
+            if (auto jellyfin = std::dynamic_pointer_cast<JellyfinAdapter>(adapter))
+                jellyfin->setPlaybackMode(playbackMode);
+
+            QString resolvedUserId = userId;
+            QString failure;
+            if (kind == QLatin1String("plex")) {
+                restoreAdapterSession(adapter, kind, QUrl(base), QUrl(base).host(), token);
+            } else if (resolvedUserId.isEmpty()) {
+                // 旧配置只有凭据、没有 userId：先用 /Users/Me 反查。
+                const auto probe = std::dynamic_pointer_cast<JellyfinAdapter>(adapter);
+                const auto auth = probe->authenticateWithApiKey(QUrl(base), token);
+                if (!auth.ok) {
+                    failure = auth.error;
+                } else {
+                    resolvedUserId = auth.userId;
+                    probe->restoreSession(QUrl(base), resolvedUserId, token);
+                }
+            } else {
+                restoreAdapterSession(adapter, kind, QUrl(base), resolvedUserId, token);
+            }
 
             QVariantList libraries;
-            if (needLibraries) {
+            QList<MediaItem> all;
+            if (failure.isEmpty() && needLibraries) {
                 const auto fetched = adapter->fetchLibraries();
                 for (const auto &library : fetched) {
                     libraries << QVariantMap{{QStringLiteral("id"), library.id},
                                              {QStringLiteral("name"), library.name}};
                 }
             }
-
-            QList<MediaItem> all;
-            int offset = 0;
-            bool hasMore = true;
-            QString failure;
-            while (hasMore && all.size() < kMaxItems) {
-                const auto page = adapter->fetchItems(libraryId, offset, 200);
-                if (!page.error.isEmpty()) {
-                    failure = page.error;
-                    break;
+            if (failure.isEmpty()) {
+                int offset = 0;
+                bool hasMore = true;
+                while (hasMore && all.size() < kMaxItems) {
+                    const auto page = adapter->fetchItems(libraryId, offset, 200);
+                    if (!page.error.isEmpty()) {
+                        failure = page.error;
+                        break;
+                    }
+                    all.append(page.items);
+                    offset += page.items.size();
+                    hasMore = page.hasMore && !page.items.isEmpty();
                 }
-                all.append(page.items);
-                offset += page.items.size();
-                hasMore = page.hasMore && !page.items.isEmpty();
             }
-            const QString display = adapter->displayName();
+
             if (!self)
                 return;
             QMetaObject::invokeMethod(
                 self.data(),
-                [self, libraries, all, failure, display, libraryId, generation]() {
+                [self, profileId, resolvedUserId, libraries, all, failure, generation]() {
                     if (!self)
                         return;
-                    self->applyServerRefresh(libraries, all, failure, display, libraryId,
+                    self->applyServerRefresh(profileId, resolvedUserId, libraries, all, failure,
                                              generation);
                 },
                 Qt::QueuedConnection);
         }));
 }
 
-void MediaLibraryService::applyServerRefresh(const QVariantList &libraries,
-                                             const QList<MediaItem> &items,
-                                             const QString &failure,
-                                             const QString &displayName,
-                                             const QString &libraryId, quint64 generation)
+void MediaLibraryService::rebuildRemoteItems()
 {
-    // 会话已切换/断开：旧请求的结果直接丢弃；忙碌态留给新请求收尾。
-    if (generation != m_serverGeneration || !m_server)
-        return;
-    setServerBusy(false);
+    m_serverItems.clear();
+    m_remoteItems.clear();
+    for (const ServerSession &session : m_sessions) {
+        for (const MediaItem &item : session.items) {
+            m_serverItems.append(item);
+            m_remoteItems << mapRemoteItem(item, session.displayName);
+        }
+    }
+    rebuildItems();
+}
 
-    if (!libraries.isEmpty()) {
-        m_libraries = libraries;
-        bool found = libraryId.isEmpty();
-        for (const QVariant &value : m_libraries) {
-            if (value.toMap().value(QStringLiteral("id")).toString() == libraryId) {
+void MediaLibraryService::recomputeServerState()
+{
+    if (m_sessions.isEmpty()) {
+        m_serverFailed = false;
+        setServerStatus(QString());
+        return;
+    }
+    int online = 0;
+    int totalItems = 0;
+    bool anyBusy = false;
+    QString firstFailure;
+    for (const ServerSession &session : m_sessions) {
+        if (session.busy)
+            anyBusy = true;
+        totalItems += static_cast<int>(session.items.size());
+        if (session.failure.isEmpty() && session.adapter) {
+            ++online;
+        } else if (firstFailure.isEmpty() && !session.failure.isEmpty()) {
+            firstFailure = session.failure;
+        }
+    }
+    if (anyBusy) {
+        m_serverFailed = false;
+        setServerStatus(QStringLiteral("正在拉取媒体库…（%1 台）").arg(m_sessions.size()));
+        return;
+    }
+    if (online == 0) {
+        m_serverFailed = true;
+        setServerStatus(QStringLiteral("媒体服务器不可用：%1")
+                            .arg(firstFailure.isEmpty() ? QStringLiteral("未连接") : firstFailure));
+        return;
+    }
+    m_serverFailed = false;
+    if (online < m_sessions.size())
+        setServerStatus(QStringLiteral("已连接 %1/%2 台服务器 · %3 项")
+                            .arg(online).arg(m_sessions.size()).arg(totalItems));
+    else
+        setServerStatus(QStringLiteral("已连接 %1 台服务器 · %2 项").arg(online).arg(totalItems));
+}
+
+void MediaLibraryService::syncPrimaryLegacyKeys()
+{
+    const ServerSession *primary = primarySession();
+    if (!primary) {
+        clearLegacyServerKeys();
+        return;
+    }
+    m_serverKind = primary->kind;
+    m_serverUrl = primary->url;
+    m_serverUser = primary->user;
+    m_serverAccount = primary->account;
+    m_serverAuthMode = primary->authMode;
+    m_serverLibraryId = primary->libraryId;
+    m_libraries = primary->libraries;
+    if (!m_settings)
+        return;
+    m_settings->setValue(QStringLiteral("media.server.id"), primary->profileId);
+    m_settings->setValue(QStringLiteral("media.server.kind"), m_serverKind);
+    m_settings->setValue(QStringLiteral("media.server.url"), m_serverUrl);
+    m_settings->setValue(QStringLiteral("media.server.userId"), m_serverUser);
+    m_settings->setValue(QStringLiteral("media.server.authMode"), m_serverAuthMode);
+    if (m_serverAccount.isEmpty())
+        m_settings->removeValue(QStringLiteral("media.server.user"));
+    else
+        m_settings->setValue(QStringLiteral("media.server.user"), m_serverAccount);
+    if (m_serverLibraryId.isEmpty())
+        m_settings->removeValue(QStringLiteral("media.server.libraryId"));
+    else
+        m_settings->setValue(QStringLiteral("media.server.libraryId"), m_serverLibraryId);
+    // 明文键必须消失：token 只在系统凭据存储里。
+    m_settings->removeValue(QStringLiteral("media.server.token"));
+    m_settings->save();
+}
+
+void MediaLibraryService::clearLegacyServerKeys()
+{
+    m_serverKind.clear();
+    m_serverUrl.clear();
+    m_serverUser.clear();
+    m_serverAccount.clear();
+    m_serverAuthMode = QStringLiteral("password");
+    m_libraries.clear();
+    m_serverLibraryId.clear();
+    if (!m_settings)
+        return;
+    m_settings->removeValue(QStringLiteral("media.server.kind"));
+    m_settings->removeValue(QStringLiteral("media.server.url"));
+    m_settings->removeValue(QStringLiteral("media.server.userId"));
+    m_settings->removeValue(QStringLiteral("media.server.user"));
+    m_settings->removeValue(QStringLiteral("media.server.authMode"));
+    m_settings->removeValue(QStringLiteral("media.server.token"));
+    m_settings->removeValue(QStringLiteral("media.server.libraryId"));
+    m_settings->save();
+}
+
+QString MediaLibraryService::tokenForUrl(const QString &url) const
+{
+    const QUrl parsed(url);
+    // 先按协议+主机+端口匹配，确保多服务器时用对令牌。
+    for (const ServerSession &session : m_sessions) {
+        if (!session.adapter)
+            continue;
+        const QUrl base(session.url);
+        if (base.host().isEmpty())
+            continue;
+        if (base.host().compare(parsed.host(), Qt::CaseInsensitive) != 0)
+            continue;
+        if (base.port() != parsed.port())
+            continue;
+        const QString token = session.adapter->accessToken();
+        if (!token.isEmpty())
+            return token;
+    }
+    // 旧队列只存了一条服务器地址：退化为使用任一可用令牌。
+    for (const ServerSession &session : m_sessions) {
+        if (session.adapter && !session.adapter->accessToken().isEmpty())
+            return session.adapter->accessToken();
+    }
+    return QString();
+}
+
+void MediaLibraryService::applyServerRefresh(const QString &profileId, const QString &userId,
+                                             const QVariantList &libraries,
+                                             const QList<MediaItem> &items,
+                                             const QString &failure, quint64 generation)
+{
+    // 配置已变：旧请求的结果直接丢弃。
+    if (generation != m_serverGeneration)
+        return;
+    ServerSession *session = sessionFor(profileId);
+    if (!session)
+        return;
+    session->busy = false;
+
+    // 后台补查到的 userId 写回会话与配置，避免每次启动重复探测。
+    if (!userId.isEmpty() && session->user != userId) {
+        session->user = userId;
+        if (m_settings) {
+            QJsonArray profiles = readServerProfiles(m_settings);
+            bool changed = false;
+            for (int i = 0; i < profiles.size(); ++i) {
+                QJsonObject profile = profiles.at(i).toObject();
+                if (profile.value(QStringLiteral("id")).toString() != profileId)
+                    continue;
+                if (profile.value(QStringLiteral("userId")).toString() == userId)
+                    break;
+                profile.insert(QStringLiteral("userId"), userId);
+                profiles.replace(i, profile);
+                changed = true;
+                break;
+            }
+            if (changed)
+                writeServerProfiles(m_settings, profiles);
+            if (profileId == m_serverProfileId) {
+                m_settings->setValue(QStringLiteral("media.server.userId"), userId);
+                m_settings->save();
+            }
+        }
+    }
+
+    if (!libraries.isEmpty())
+        session->libraries = libraries;
+    if (!session->libraries.isEmpty()) {
+        bool found = session->libraryId.isEmpty();
+        for (const QVariant &value : session->libraries) {
+            if (value.toMap().value(QStringLiteral("id")).toString() == session->libraryId) {
                 found = true;
                 break;
             }
         }
         if (!found)
-            m_serverLibraryId.clear();
-        emit serverStatusChanged();
+            session->libraryId.clear();
     }
 
     if (!failure.isEmpty()) {
-        m_serverFailed = true;
-        setServerStatus(QStringLiteral("拉取媒体库失败：%1").arg(failure));
-        Log::warn(QStringLiteral("媒体服务器拉取失败：%1").arg(failure));
-        return;
+        session->failure = failure;
+        Log::warn(QStringLiteral("媒体服务器拉取失败（%1）：%2")
+                      .arg(session->displayName, failure));
+    } else {
+        session->failure.clear();
+        session->items = items;
+        Log::info(QStringLiteral("媒体服务器媒体库：%1 项（%2）")
+                      .arg(items.size()).arg(session->displayName));
     }
 
-    m_serverItems = items;
-    m_remoteItems.clear();
-    for (const MediaItem &item : items)
-        m_remoteItems << mapRemoteItem(item);
-    rebuildItems();
+    rebuildRemoteItems();
+    if (profileId == m_serverProfileId) {
+        m_libraries = session->libraries;
+        m_serverLibraryId = session->libraryId;
+        if (m_settings) {
+            if (m_serverLibraryId.isEmpty())
+                m_settings->removeValue(QStringLiteral("media.server.libraryId"));
+            else
+                m_settings->setValue(QStringLiteral("media.server.libraryId"), m_serverLibraryId);
+            m_settings->save();
+        }
+    }
+    bool anyBusy = false;
+    for (const ServerSession &entry : m_sessions) {
+        if (entry.busy) {
+            anyBusy = true;
+            break;
+        }
+    }
+    if (!anyBusy)
+        setServerBusy(false);
+    recomputeServerState();
     emit libraryChanged();
-    m_serverFailed = false;
-    setServerStatus(QStringLiteral("已连接 %1 · %2 项")
-                        .arg(displayName)
-                        .arg(items.size()));
-    Log::info(QStringLiteral("媒体服务器媒体库：%1 项（%2）")
-                  .arg(items.size()).arg(displayName));
 }
 
-QVariantMap MediaLibraryService::mapRemoteItem(const MediaItem &item) const
+QVariantMap MediaLibraryService::mapRemoteItem(const MediaItem &item,
+                                               const QString &serverName) const
 {
     const QString stream = item.streamUrl.toString();
     QString title = item.name;
@@ -970,7 +1339,8 @@ QVariantMap MediaLibraryService::mapRemoteItem(const MediaItem &item) const
     map.insert(QStringLiteral("fileName"), item.name);
     map.insert(QStringLiteral("path"), stream);
     map.insert(QStringLiteral("url"), item.posterUrl.toString());
-    map.insert(QStringLiteral("folder"), m_server ? m_server->displayName() : QString());
+    map.insert(QStringLiteral("folder"), serverName);
+    map.insert(QStringLiteral("serverName"), serverName);
     map.insert(QStringLiteral("suffix"),
                item.container.isEmpty() ? QStringLiteral("stream") : item.container);
     map.insert(QStringLiteral("size"), qint64{0});
@@ -999,9 +1369,12 @@ QVariantMap MediaLibraryService::mapRemoteItem(const MediaItem &item) const
 bool MediaLibraryService::reportRemoteProgress(const QString &path, double positionSeconds,
                                                bool stopped)
 {
-    if (!m_server || path.isEmpty() || positionSeconds <= 0.0)
+    if (m_sessions.isEmpty() || path.isEmpty() || positionSeconds <= 0.0)
         return false;
-    for (const MediaItem &item : m_serverItems) {
+    for (const ServerSession &session : m_sessions) {
+        if (!session.adapter)
+            continue;
+        for (const MediaItem &item : session.items) {
         if (item.streamUrl.toString() != path)
             continue;
         QString &sessionId = m_playSessions[path];
@@ -1014,7 +1387,7 @@ bool MediaLibraryService::reportRemoteProgress(const QString &path, double posit
         state.itemId = item.id;
         state.positionSeconds = positionSeconds;
         state.played = stopped;
-        const auto result = m_server->reportProgress(sessionId, item, state);
+        const auto result = session.adapter->reportProgress(sessionId, item, state);
         if (stopped)
             m_playSessions.remove(path);
         if (result.ok) {
@@ -1025,6 +1398,7 @@ bool MediaLibraryService::reportRemoteProgress(const QString &path, double posit
             Log::warn(QStringLiteral("播放进度回写失败：%1").arg(result.error));
         }
         return result.ok;
+        }
     }
     if (m_serverItems.isEmpty())
         return false; // 还在拉库或已在退出流程中拆除
@@ -1047,7 +1421,10 @@ QString replaceApiKey(const QString &url, const QString &value)
     QList<QPair<QString, QString>> replaced;
     replaced.reserve(items.size());
     for (const auto &item : items) {
-        if (item.first.compare(QStringLiteral("api_key"), Qt::CaseInsensitive) == 0) {
+        // Jellyfin 用 api_key，Plex 用 X-Plex-Token；两者都必须换成占位符，
+        // 否则令牌会随队列/最近记录落盘。
+        if (item.first.compare(QStringLiteral("api_key"), Qt::CaseInsensitive) == 0
+            || item.first.compare(QStringLiteral("X-Plex-Token"), Qt::CaseInsensitive) == 0) {
             replaced.append({item.first, value});
             changed = true;
         } else {
@@ -1071,7 +1448,7 @@ QString MediaLibraryService::resolvePlaybackUrl(const QString &url) const
 {
     if (!url.contains(kTokenPlaceholder))
         return url;
-    const QString token = m_server ? m_server->accessToken() : QString();
+    const QString token = tokenForUrl(url);
     if (token.isEmpty())
         return QString();
     return replaceApiKey(url, token);
@@ -1105,8 +1482,8 @@ void MediaLibraryService::unregisterAdapter(const QString &id)
 
 void MediaLibraryService::refresh()
 {
-    if (m_server)
-        refreshServer();
+    if (!m_sessions.isEmpty())
+        refreshAllServers();
     if (m_roots.isEmpty()) {
         emit libraryChanged();
         return;

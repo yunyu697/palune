@@ -251,6 +251,30 @@ MediaServerAdapter::AuthResult JellyfinAdapter::authenticateWithApiKey(const QUr
     return out;
 }
 
+QList<MediaServerAdapter::Library> JellyfinAdapter::fetchLibraries()
+{
+    QList<Library> libraries;
+    if (m_token.isEmpty() || m_userId.isEmpty())
+        return libraries;
+
+    const QUrl url(joinUrl(m_base, QStringLiteral("/Users/%1/Views").arg(m_userId)));
+    const http::Headers headers{{"X-Emby-Token", m_token.toUtf8()}};
+    const auto resp = http::request("GET", url, headers);
+    if (!resp.ok())
+        return libraries;
+
+    const QJsonArray items =
+        QJsonDocument::fromJson(resp.body).object().value(QLatin1String("Items")).toArray();
+    for (const auto &value : items) {
+        const QJsonObject obj = value.toObject();
+        const QString id = obj.value(QLatin1String("Id")).toString();
+        const QString name = obj.value(QLatin1String("Name")).toString();
+        if (!id.isEmpty() && !name.isEmpty())
+            libraries.append(Library{id, name});
+    }
+    return libraries;
+}
+
 MediaServerAdapter::CatalogPage JellyfinAdapter::fetchItems(const QString &libraryId,
                                                             int offset, int limit)
 {
@@ -267,7 +291,7 @@ MediaServerAdapter::CatalogPage JellyfinAdapter::fetchItems(const QString &libra
                    QStringLiteral("Movie,Episode"));
     q.addQueryItem(QStringLiteral("Fields"),
                    QStringLiteral("PrimaryImageAspectRatio,MediaSources,RunTimeTicks,"
-                                  "SeriesName,IndexNumber,ParentIndexNumber"));
+                                  "SeriesId,SeriesName,IndexNumber,ParentIndexNumber,UserData"));
     q.addQueryItem(QStringLiteral("ImageTypeLimit"), QStringLiteral("1"));
     q.addQueryItem(QStringLiteral("EnableImageTypes"), QStringLiteral("Primary"));
     q.addQueryItem(QStringLiteral("SortBy"), QStringLiteral("SortName"));
@@ -299,6 +323,7 @@ MediaServerAdapter::CatalogPage JellyfinAdapter::fetchItems(const QString &libra
         item.id = obj.value(QLatin1String("Id")).toString();
         item.libraryId = libraryId;
         item.name = obj.value(QLatin1String("Name")).toString();
+        item.seriesId = obj.value(QLatin1String("SeriesId")).toString();
         item.seriesName = obj.value(QLatin1String("SeriesName")).toString();
         item.type = type == QLatin1String("Movie") ? QStringLiteral("movie")
                                                    : QStringLiteral("episode");
@@ -307,9 +332,15 @@ MediaServerAdapter::CatalogPage JellyfinAdapter::fetchItems(const QString &libra
         item.durationSeconds =
             ticksToSeconds(static_cast<qint64>(obj.value(QLatin1String("RunTimeTicks"))
                                                    .toDouble()));
+        const QJsonObject userData = obj.value(QLatin1String("UserData")).toObject();
+        item.resumeSeconds =
+            ticksToSeconds(static_cast<qint64>(userData.value(QLatin1String("PlaybackPositionTicks"))
+                                                   .toDouble()));
+        item.played = userData.value(QLatin1String("Played")).toBool();
         const QJsonObject source =
             obj.value(QLatin1String("MediaSources")).toArray().first().toObject();
         item.container = source.value(QLatin1String("Container")).toString();
+        item.mediaSourceId = source.value(QLatin1String("Id")).toString();
         for (const auto &stream : source.value(QLatin1String("MediaStreams")).toArray()) {
             const QJsonObject s = stream.toObject();
             const QString streamType = s.value(QLatin1String("Type")).toString();
@@ -318,13 +349,17 @@ MediaServerAdapter::CatalogPage JellyfinAdapter::fetchItems(const QString &libra
             else if (streamType == QLatin1String("Audio") && item.audioCodec.isEmpty())
                 item.audioCodec = s.value(QLatin1String("Codec")).toString();
         }
-        item.directPlayable = true;
+        item.directPlayable = source.value(QLatin1String("SupportsDirectPlay")).toBool(true);
+        // 封面和流一样需要鉴权；token 只放在内存 URL 里，QML 不持久化海报地址。
         item.posterUrl = QUrl(joinUrl(
-            m_base, QStringLiteral("/Items/%1/Images/Primary?maxHeight=480&quality=90")
-                        .arg(item.id)));
-        item.streamUrl = QUrl(joinUrl(
-            m_base, QStringLiteral("/Videos/%1/stream?static=true&api_key=%2&MediaSourceId=%3")
-                        .arg(item.id, m_token, firstMediaSourceId(obj))));
+            m_base, QStringLiteral("/Items/%1/Images/Primary?maxHeight=480&quality=90&api_key=%2")
+                        .arg(item.id, m_token)));
+        QString streamPath =
+            QStringLiteral("/Videos/%1/stream?static=true&api_key=%2").arg(item.id, m_token);
+        const QString sourceId = firstMediaSourceId(obj);
+        if (!sourceId.isEmpty())
+            streamPath += QStringLiteral("&MediaSourceId=%1").arg(sourceId);
+        item.streamUrl = QUrl(joinUrl(m_base, streamPath));
         page.items.append(item);
     }
 
@@ -335,13 +370,28 @@ MediaServerAdapter::CatalogPage JellyfinAdapter::fetchItems(const QString &libra
 
 QUrl JellyfinAdapter::playbackUrl(const MediaItem &item, PlaybackMode *mode) const
 {
+    // auto/direct 都优先直连；只有显式选「强制转码」才走 HLS，
+    // 避免服务器没返回 SupportsDirectPlay 时被误判成必须转码。
+    const bool transcode = m_playbackMode == QLatin1String("transcode");
+    if (transcode) {
+        if (mode)
+            *mode = PlaybackMode::Transcode;
+        QString path = QStringLiteral("/Videos/%1/master.m3u8?api_key=%2").arg(item.id, m_token);
+        if (!item.mediaSourceId.isEmpty())
+            path += QStringLiteral("&MediaSourceId=%1").arg(item.mediaSourceId);
+        path += QStringLiteral("&VideoCodec=h264&AudioCodec=aac&TranscodingContainer=ts"
+                               "&TranscodingProtocol=hls&Static=false");
+        return QUrl(joinUrl(m_base, path));
+    }
     if (mode)
         *mode = PlaybackMode::DirectPlay;
     if (!item.streamUrl.isEmpty())
         return item.streamUrl;
-    return QUrl(joinUrl(
-        m_base, QStringLiteral("/Videos/%1/stream?static=true&api_key=%2")
-                    .arg(item.id, m_token)));
+    QString streamPath =
+        QStringLiteral("/Videos/%1/stream?static=true&api_key=%2").arg(item.id, m_token);
+    if (!item.mediaSourceId.isEmpty())
+        streamPath += QStringLiteral("&MediaSourceId=%1").arg(item.mediaSourceId);
+    return QUrl(joinUrl(m_base, streamPath));
 }
 
 MediaServerAdapter::ProgressResult JellyfinAdapter::reportProgress(

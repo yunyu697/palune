@@ -29,6 +29,9 @@ class MediaLibraryService : public QObject
     Q_PROPERTY(QVariantList libraries READ libraries NOTIFY libraryChanged)
     Q_PROPERTY(int adapterCount READ adapterCount NOTIFY adaptersChanged)
     Q_PROPERTY(QVariantList items READ items NOTIFY itemsChanged)
+    // 来源分组：QML 的「本地/服务器」页签直接绑定，不在 UI 线程反复 filter。
+    Q_PROPERTY(QVariantList localItems READ localItems NOTIFY itemsChanged)
+    Q_PROPERTY(QVariantList serverItems READ serverItems NOTIFY itemsChanged)
     Q_PROPERTY(int itemCount READ itemCount NOTIFY itemsChanged)
     Q_PROPERTY(bool scanning READ scanning NOTIFY scanningChanged)
     Q_PROPERTY(QStringList roots READ roots NOTIFY rootsChanged)
@@ -43,6 +46,12 @@ class MediaLibraryService : public QObject
     Q_PROPERTY(QString serverAuthMode READ serverAuthMode NOTIFY serverStatusChanged)
     Q_PROPERTY(bool serverConnected READ serverConnected NOTIFY serverStatusChanged)
     Q_PROPERTY(bool serverFailed READ serverFailed NOTIFY serverStatusChanged)
+    Q_PROPERTY(QString serverName READ serverName NOTIFY serverStatusChanged)
+    Q_PROPERTY(QVariantList serverLibraries READ serverLibraries NOTIFY serverStatusChanged)
+    Q_PROPERTY(QString serverLibraryId READ serverLibraryId NOTIFY serverStatusChanged)
+    Q_PROPERTY(QString serverPlaybackMode READ serverPlaybackMode NOTIFY serverStatusChanged)
+    Q_PROPERTY(QVariantList serverProfiles READ serverProfiles NOTIFY serverStatusChanged)
+    Q_PROPERTY(QString serverProfileId READ serverProfileId NOTIFY serverStatusChanged)
 
 public:
     explicit MediaLibraryService(QObject *parent = nullptr);
@@ -66,6 +75,8 @@ public:
     int adapterCount() const { return static_cast<int>(m_adapters.size()); }
 
     QVariantList items() const { return m_items; }
+    QVariantList localItems() const { return m_localItems; }
+    QVariantList serverItems() const { return m_remoteItems; }
     int itemCount() const { return static_cast<int>(m_items.size()); }
     bool scanning() const { return m_scanning; }
     QStringList roots() const { return m_roots; }
@@ -81,6 +92,17 @@ public:
     QString serverAuthMode() const { return m_serverAuthMode; }
     bool serverConnected() const { return static_cast<bool>(m_server); }
     bool serverFailed() const { return m_serverFailed; }
+    QString serverName() const
+    {
+        if (m_server)
+            return m_server->displayName();
+        return m_serverKind.isEmpty() ? QString() : m_serverKind;
+    }
+    QVariantList serverLibraries() const { return m_libraries; }
+    QString serverLibraryId() const { return m_serverLibraryId; }
+    QString serverPlaybackMode() const { return m_serverPlaybackMode; }
+    QVariantList serverProfiles() const;
+    QString serverProfileId() const { return m_serverProfileId; }
 
     // 媒体服务器（Jellyfin 协议族）：认证成功后保存会话并拉取媒体库。
     // kind 取 jellyfin / emby / jellyfin-compat（极空间、飞牛）的稳定 id；
@@ -170,6 +192,9 @@ private:
     QString m_serverUser;
     QString m_serverAccount;
     QString m_serverAuthMode = QStringLiteral("password");
+    QString m_serverLibraryId;
+    QString m_serverPlaybackMode = QStringLiteral("auto");
+    QString m_serverProfileId;
     bool m_serverFailed = false;
     QVariantList m_libraries;
     QVariantList m_items;

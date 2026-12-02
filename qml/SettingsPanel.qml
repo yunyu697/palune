@@ -1328,6 +1328,36 @@ Item {
                             Layout.fillWidth: true
                         }
 
+                        // 已保存的服务器配置：切换会立即使用对应凭据重连（同一时间一台）。
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: library.serverProfiles.length > 0
+                            spacing: tokens.spaceM
+                            Text {
+                                text: qsTr("服务器")
+                                color: panelRoot.mutedColor
+                                font.pixelSize: tokens.fontBody
+                                Layout.preferredWidth: 56
+                            }
+                            SettingCycle {
+                                current: library.serverProfileId
+                                options: {
+                                    let out = []
+                                    for (let i = 0; i < library.serverProfiles.length; ++i) {
+                                        const profile = library.serverProfiles[i]
+                                        out.push({ label: profile.name, value: profile.id })
+                                    }
+                                    return out
+                                }
+                                onPicked: function (value) { library.selectServerProfile(value) }
+                            }
+                            PillButton {
+                                label: qsTr("删除此配置")
+                                onClicked: library.removeServerProfile(library.serverProfileId)
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
+
                         RowLayout {
                             spacing: tokens.spaceM
                             Text { text: qsTr("类型"); color: panelRoot.mutedColor; font.pixelSize: tokens.fontBody; Layout.preferredWidth: 56 }
@@ -1473,6 +1503,53 @@ Item {
                                     library.removeServerConnection()
                                     serverSecretField.text = ""
                                 }
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
+
+                        // 服务器库选择：连接成功后由 /Views 返回；空值代表全部库。
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: library.serverLibraries.length > 0
+                            spacing: tokens.spaceM
+                            Text {
+                                text: qsTr("媒体库")
+                                color: panelRoot.mutedColor
+                                font.pixelSize: tokens.fontBody
+                                Layout.preferredWidth: 56
+                            }
+                            SettingCycle {
+                                current: library.serverLibraryId
+                                options: {
+                                    let out = [{ label: qsTr("全部库"), value: "" }]
+                                    for (let i = 0; i < library.serverLibraries.length; ++i) {
+                                        const lib = library.serverLibraries[i]
+                                        out.push({ label: lib.name, value: lib.id })
+                                    }
+                                    return out
+                                }
+                                onPicked: function (value) { library.selectServerLibrary(value) }
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: tokens.spaceM
+                            Text {
+                                text: qsTr("播放方式")
+                                color: panelRoot.mutedColor
+                                font.pixelSize: tokens.fontBody
+                                Layout.preferredWidth: 56
+                            }
+                            SettingCycle {
+                                current: library.serverPlaybackMode
+                                options: [
+                                    { label: qsTr("自动（优先直连）"), value: "auto" },
+                                    { label: qsTr("强制直连"), value: "direct" },
+                                    { label: qsTr("强制转码（HLS）"), value: "transcode" }
+                                ]
+                                onPicked: function (value) { library.setServerPlaybackMode(value) }
                             }
                             Item { Layout.fillWidth: true }
                         }

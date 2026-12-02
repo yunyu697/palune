@@ -35,6 +35,11 @@ public:
         QString error;
     };
 
+    struct Library {
+        QString id;
+        QString name;
+    };
+
     struct ProgressResult {
         bool ok = false;
         QString error;
@@ -49,7 +54,8 @@ public:
 
     // 1) 认证
     virtual AuthResult authenticate(const QUrl &baseUrl, const QString &user, const QString &secret) = 0;
-    // 2) 目录（分页拉取）
+    // 2) 目录（分页拉取）；libraryId 为空表示全部库。
+    virtual QList<Library> fetchLibraries() { return {}; }
     virtual CatalogPage fetchItems(const QString &libraryId, int offset, int limit) = 0;
     // 3) 播放（返回直链；mode 说明客户端应走的播放路径）
     virtual QUrl playbackUrl(const MediaItem &item, PlaybackMode *mode) const = 0;

@@ -12,12 +12,16 @@ struct MediaItem {
     QString id;
     QString libraryId;
     QString name;
+    QString seriesId;
     QString seriesName;
     QString type; // movie | episode
     int season = 0;
     int episode = 0;
     double durationSeconds = 0.0;
+    double resumeSeconds = 0.0;
+    bool played = false;
     QString container;
+    QString mediaSourceId;
     QString videoCodec;
     QString audioCodec;
     QUrl streamUrl;

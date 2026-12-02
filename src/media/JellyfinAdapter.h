@@ -23,6 +23,7 @@ public:
     // API Key 登录：Jellyfin 控制台生成的密钥直接作为 X-Emby-Token，
     // 用 /Users/Me 反查 userId，供后续 /Users/{id}/Items 使用。
     AuthResult authenticateWithApiKey(const QUrl &baseUrl, const QString &apiKey);
+    QList<Library> fetchLibraries() override;
     CatalogPage fetchItems(const QString &libraryId, int offset, int limit) override;
     QUrl playbackUrl(const MediaItem &item, PlaybackMode *mode) const override;
     ProgressResult reportProgress(const QString &sessionId, const MediaItem &item,
@@ -34,7 +35,10 @@ public:
 
     QString userId() const { return m_userId; }
     QString token() const { return m_token; }
+    QString accessToken() const override { return m_token; }
     QUrl baseUrl() const { return m_base; }
+    // auto：优先直连；direct：强制直连；transcode：强制 HLS 转码。
+    void setPlaybackMode(const QString &mode) { m_playbackMode = mode; }
 
 private:
     void probeCapabilities(const QUrl &base, const QString &token);
@@ -46,6 +50,7 @@ private:
     QUrl m_base;
     QString m_userId;
     QString m_token;
+    QString m_playbackMode = QStringLiteral("auto");
     QSet<QString> m_startedSessions;
     MediaCapability m_caps;
 };

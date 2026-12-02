@@ -341,12 +341,14 @@ QByteArray plexMoviesXml()
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
         "<MediaContainer size=\"2\">"
         "<Video ratingKey=\"101\" type=\"movie\" title=\"alien\" duration=\"5400000\""
+        " viewOffset=\"600000\" viewCount=\"1\""
         " thumb=\"/library/metadata/101/thumb/1\">"
         "<Media><Part key=\"/library/parts/101/file.mkv\" container=\"mkv\">"
         "<Stream streamType=\"1\" codec=\"hevc\"/><Stream streamType=\"2\" codec=\"eac3\"/>"
         "</Part></Media></Video>"
         "<Video ratingKey=\"102\" type=\"episode\" title=\"pilot\" grandparentTitle=\"series\""
-        " parentIndex=\"1\" index=\"2\" duration=\"1200000\">"
+        " grandparentRatingKey=\"900\" grandparentThumb=\"/library/metadata/900/thumb/2\""
+        " viewOffset=\"300000\" parentIndex=\"1\" index=\"2\" duration=\"1200000\">"
         "<Media><Part key=\"/library/parts/102/file.mp4\" container=\"mp4\"/>"
         "<Stream streamType=\"1\" codec=\"h264\"/><Stream streamType=\"2\" codec=\"aac\"/>"
         "</Media></Video>"
@@ -381,6 +383,7 @@ private slots:
     void plexPollPin();
     void plexListServers();
     void plexAuthenticate();
+    void plexFetchLibraries();
     void plexFetchItems();
     void plexFetchItemsErrors();
     void plexPlaybackUrlAndProgress();
@@ -392,6 +395,7 @@ private slots:
     void mediaServiceTestServerConnection();
     void mediaServiceAdapterRegistry();
     void mediaServiceAggregatesSavedServers();
+    void mediaServiceResolvesOnlyMatchingServerToken();
 
     // CredentialStore
     void credentialStoreRoundTrip();
@@ -1166,6 +1170,43 @@ void TestMediaServer::plexAuthenticate()
     QVERIFY(!unreachable.error.startsWith(QStringLiteral("连接 Plex 服务器失败")));
 }
 
+void TestMediaServer::plexFetchLibraries()
+{
+    PlexAdapter adapter;
+    QVERIFY(adapter.fetchLibraries().isEmpty()); // 未登录不发请求
+
+    MockServer server;
+    QVERIFY(server.start());
+    server.setHandler([](const MockServer::Record &record) {
+        const QString path = pathOf(record);
+        if (path == "/library/sections")
+            return okXml(plexSectionsXml());
+        if (path == "/library/sections/1/all")
+            return okXml(plexMoviesXml());
+        return failure(404);
+    });
+    adapter.restoreSession(server.base(), QStringLiteral("tok"));
+
+    const auto libraries = adapter.fetchLibraries();
+    QCOMPARE(libraries.size(), 2); // 音乐分区被过滤
+    QCOMPARE(libraries.at(0).id, QStringLiteral("1"));
+    QCOMPARE(libraries.at(0).name, QStringLiteral("movies"));
+    QCOMPARE(libraries.at(1).id, QStringLiteral("2"));
+    QCOMPARE(libraries.at(1).name, QStringLiteral("shows"));
+
+    // fetchLibraries 已缓存首个分区：随后拉全部条目不再重复请求分区列表。
+    const auto page = adapter.fetchItems(QString(), 0, 10);
+    QVERIFY2(page.error.isEmpty(), qPrintable(page.error));
+    QCOMPARE(page.items.size(), 2);
+    int sectionsRequests = 0;
+    for (const auto &record : server.requests) {
+        if (pathOf(record) == "/library/sections")
+            ++sectionsRequests;
+    }
+    QCOMPARE(sectionsRequests, 1);
+    QCOMPARE(pathOf(server.requests.last()), QStringLiteral("/library/sections/1/all"));
+}
+
 void TestMediaServer::plexFetchItems()
 {
     MockServer server;
@@ -1202,6 +1243,9 @@ void TestMediaServer::plexFetchItems()
     QCOMPARE(movie.season, 0);
     QCOMPARE(movie.episode, 0);
     QCOMPARE(movie.durationSeconds, 5400.0);
+    QCOMPARE(movie.resumeSeconds, 600.0);
+    QVERIFY(movie.played); // viewCount > 0
+    QVERIFY(movie.seriesId.isEmpty());
     QCOMPARE(movie.container, QStringLiteral("mkv"));
     QCOMPARE(movie.videoCodec, QStringLiteral("hevc"));
     QCOMPARE(movie.audioCodec, QStringLiteral("eac3"));
@@ -1217,9 +1261,16 @@ void TestMediaServer::plexFetchItems()
     QCOMPARE(episode.id, QStringLiteral("102"));
     QCOMPARE(episode.type, QStringLiteral("episode"));
     QCOMPARE(episode.seriesName, QStringLiteral("series"));
+    QCOMPARE(episode.seriesId, QStringLiteral("900"));
     QCOMPARE(episode.season, 1);
     QCOMPARE(episode.episode, 2);
     QCOMPARE(episode.durationSeconds, 1200.0);
+    QCOMPARE(episode.resumeSeconds, 300.0);
+    QVERIFY(!episode.played);
+    // 剧集用所属剧的主图（grandparentThumb），不是单集截图。
+    QCOMPARE(episode.posterUrl.toString(),
+             server.base().toString()
+                 + QStringLiteral("/library/metadata/900/thumb/2?X-Plex-Token=tok"));
     QCOMPARE(episode.container, QStringLiteral("mp4"));
     QCOMPARE(episode.videoCodec, QStringLiteral("h264"));
     QCOMPARE(episode.audioCodec, QStringLiteral("aac"));
@@ -1755,6 +1806,47 @@ void TestMediaServer::mediaServiceAggregatesSavedServers()
     QVERIFY2(service.serverStatus().contains(QStringLiteral("已连接 2 台服务器 · 2 项")),
              qPrintable(service.serverStatus()));
 
+    // 条目 id 必须带服务器前缀：两台服务器的协议 id 可能重名。
+    QStringList serverIds;
+    for (const QVariant &entry : service.items()) {
+        const QVariantMap map = entry.toMap();
+        const QString serverId = map.value(QStringLiteral("serverId")).toString();
+        QVERIFY(!serverId.isEmpty());
+        QVERIFY2(map.value(QStringLiteral("id")).toString().startsWith(serverId + QLatin1Char(':')),
+                 qPrintable(map.value(QStringLiteral("id")).toString()));
+        serverIds << serverId;
+    }
+    QCOMPARE(serverIds.size(), 2);
+    QVERIFY(serverIds.at(0) != serverIds.at(1));
+
+    // 配置列表带类型与真实在线状态（刷新成功后两台的 failure 都为空）。
+    const QVariantList profiles = service.serverProfiles();
+    QCOMPARE(profiles.size(), 2);
+    for (const QVariant &entry : profiles) {
+        const QVariantMap profile = entry.toMap();
+        QCOMPARE(profile.value(QStringLiteral("kind")).toString(), QStringLiteral("jellyfin"));
+        QVERIFY(profile.value(QStringLiteral("online")).toBool());
+        QVERIFY(profile.value(QStringLiteral("failure")).toString().isEmpty());
+        QVERIFY(!profile.value(QStringLiteral("name")).toString().isEmpty());
+    }
+
+    // 别名落盘并立即反映到配置名与媒体库条目的来源名。
+    const QString aliasTarget = serverIds.at(0);
+    QVERIFY(service.setServerAlias(aliasTarget, QStringLiteral("客厅")));
+    for (const QVariant &entry : service.serverProfiles()) {
+        const QVariantMap profile = entry.toMap();
+        if (profile.value(QStringLiteral("id")).toString() != aliasTarget)
+            continue;
+        QCOMPARE(profile.value(QStringLiteral("alias")).toString(), QStringLiteral("客厅"));
+        QCOMPARE(profile.value(QStringLiteral("name")).toString(), QStringLiteral("客厅"));
+    }
+    for (const QVariant &entry : service.items()) {
+        const QVariantMap map = entry.toMap();
+        if (map.value(QStringLiteral("serverId")).toString() != aliasTarget)
+            continue;
+        QCOMPARE(map.value(QStringLiteral("serverName")).toString(), QStringLiteral("客厅"));
+    }
+
     // 删除其中一台：另一台条目仍在，回到单台聚合状态。
     const QString active = [&service]() {
         for (const QVariant &entry : service.serverProfiles()) {
@@ -1767,6 +1859,69 @@ void TestMediaServer::mediaServiceAggregatesSavedServers()
     service.removeServerProfile(active);
     QCOMPARE(service.serverProfiles().size(), 1);
     QTRY_VERIFY_WITH_TIMEOUT(service.items().size() == 1, 5000);
+}
+
+// 占位 URL 只能用「同主机同端口」那台服务器的令牌还原；
+// 未知主机必须返回空，不能借用其它服务器的令牌。
+void TestMediaServer::mediaServiceResolvesOnlyMatchingServerToken()
+{
+#if defined(Q_OS_MACOS)
+    QSKIP("macOS 钥匙串在无头 CI 下不可用，转人工验收");
+#endif
+    QVERIFY(credential::supported());
+
+    const QString serviceName =
+        QStringLiteral("PaluneTokenScopeTest-%1").arg(QCoreApplication::applicationPid());
+    qputenv("PALUNE_MEDIA_CREDENTIAL_SERVICE", serviceName.toUtf8());
+    struct EnvRestore {
+        ~EnvRestore() { qunsetenv("PALUNE_MEDIA_CREDENTIAL_SERVICE"); }
+    } envRestore;
+    CredentialCleanup cleanup(serviceName, QStringLiteral("media-server"));
+
+    QTemporaryDir config;
+    QVERIFY(config.isValid());
+    ConfigDirOverride guard(config.path());
+
+    MockServer server;
+    QVERIFY(server.start());
+    server.setHandler([](const MockServer::Record &record) {
+        if (record.path == QStringLiteral("/Users/AuthenticateByName"))
+            return okJson(jellyfinLoginBody());
+        if (record.path == QStringLiteral("/Users/Me"))
+            return okJson(QJsonObject{{QStringLiteral("Id"), QStringLiteral("user-1")}});
+        if (record.path == QStringLiteral("/System/Info"))
+            return okJson(QJsonObject{{QStringLiteral("Version"), QStringLiteral("10.9.0")}});
+        if (record.path == QStringLiteral("/Users/user-1/Views"))
+            return okJson(QJsonObject{{QStringLiteral("Items"), QJsonArray{}}});
+        if (record.path.startsWith("/Users/user-1/Items"))
+            return okJson(QJsonObject{{QStringLiteral("Items"), QJsonArray{}}});
+        return failure(404);
+    });
+
+    Settings settings(config.path() + QStringLiteral("/settings.toml"));
+    MediaLibraryService service;
+    service.setSettings(&settings);
+    service.load();
+    QVERIFY2(service.saveServerConnection(QStringLiteral("jellyfin"), server.base().toString(),
+                                          QStringLiteral("alice"), QStringLiteral("pw"),
+                                          QStringLiteral("password")),
+             qPrintable(service.serverStatus()));
+
+    // 保存会触发后台拉库：必须让事件循环把 mock 请求处理完，
+    // 否则进程退出时线程池会与 MockServer 互相等待。
+    QElapsedTimer wait;
+    wait.start();
+    while (wait.elapsed() < 5000 && service.serverBusy())
+        QTest::qWait(20);
+
+    const QString matched =
+        server.base().toString() + QStringLiteral("/stream?api_key=PALUNE_TOKEN");
+    QVERIFY2(service.resolvePlaybackUrl(matched).contains(QStringLiteral("tok-123")),
+             qPrintable(service.resolvePlaybackUrl(matched)));
+
+    const QString unknownHost =
+        QStringLiteral("http://unknown.invalid/stream?api_key=PALUNE_TOKEN");
+    QVERIFY(service.resolvePlaybackUrl(unknownHost).isEmpty());
 }
 
 // ---------------------------------------------------------------- CredentialStore

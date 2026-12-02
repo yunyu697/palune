@@ -2,7 +2,7 @@
 
 轻量、无位图皮肤、面向 Windows 优先的桌面视频播放器。
 
-当前版本：**1.0.0-RC3**（`VERSION` = `1.0.0-RC3`；功能冻结候选，**尚未收口**，见「已知限制」；对外不得称正式版）。
+当前版本：**1.0.0-RC4**（`VERSION` = `1.0.0-RC4`；功能冻结候选，**尚未收口**，见「已知限制」；对外不得称正式版）。
 
 已实现主线（截至 2026-11-13）：
 
@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 三主题 A/B/C + 四层主题架构 | 已实现 | `qml/layouts/*`、`src/theme/*` |
 | 本地媒体库（扫描 / 索引 / 缩略图 / 海报墙 + 列表） | 已实现 | `src/media/MediaLibraryService.*`、`qml/LibraryPanel.qml` |
-| 媒体服务器 | **Jellyfin / Emby 已可用**（连接表单、测试连接、保存/删除、重启回填、拉库与进度上报）；极空间、飞牛选「其他 Jellyfin」；**Plex 未完成**（仅骨架，未验证，设置页暂无入口） | 设置 → 媒体库 → 媒体服务器；`src/media/JellyfinAdapter.*`、`PlexAdapter.*` |
+| 媒体服务器 | **Jellyfin / Emby 已可用**（连接表单、测试连接、保存/删除、重启回填、拉库与进度上报）；极空间、飞牛选「其他 Jellyfin」；**Plex 已接入 PIN 登录**（创建 PIN → 授权页 → 轮询 → 服务器列表 → 保存；仅直连播放），多服务器并行聚合、别名与媒体库筛选已可用，Plex 真机全链路未验证 | 设置 → 媒体库 → 媒体服务器；`src/media/JellyfinAdapter.*`、`PlexAdapter.*` |
 | 凭据存储 | token/密码走系统凭据存储（Windows Credential Manager；macOS Keychain / Linux libsecret 同接口），旧明文自动迁移并删除 | `src/core/CredentialStore.*` |
 | 更新机制（清单签名 + 产物签名 + 镜像回退 + 断点续传） | 已实现（测试密钥） | `src/update/*` |
 | 设置（8 页：通用 / 播放 / 字幕 / 音频 / 快捷键 / 媒体库〔含媒体服务器〕/ 存储 / 关于） | 已实现，独立顶层设置窗 | `qml/SettingsPanel.qml`、`src/settings/Preferences.*` |
@@ -91,7 +91,7 @@
 2. 安装器在结束前做落盘自检：关键组件缺失时弹中文提示、写出 `install-check.log`、退出码为 3。最常见原因是安全软件拦截了写入，把安装目录加入信任列表后重装即可。
 3. 从开始菜单「Palune」或桌面快捷方式启动；卸载走「设置 → 应用」或开始菜单里的卸载项。
 
-### 连接媒体服务器（Jellyfin / Emby）
+### 连接媒体服务器（Jellyfin / Emby / Plex）
 
 设置 →「媒体库」页 →「媒体服务器」区块：
 
@@ -99,7 +99,7 @@
 2. 登录方式二选一：用户名 + 密码，或 API Key（Jellyfin 控制台 → 高级 → API 密钥）。
 3. 填服务器地址（如 `http://192.168.1.10:8096`），先点「测试连接」确认可达，再点「保存并连接」；保存成功后立即拉取媒体库。
 4. 密码 / token / API Key 只写入系统凭据存储（Windows 凭据管理器、macOS 钥匙串、Linux libsecret），不落 `settings.toml`；重启后自动回填账号。「删除连接」同时删除系统凭据。
-5. Plex 暂无入口：适配器只有骨架，未验证（见「已知限制」）。
+5. Plex：类型选 `Plex` → 点「Plex 登录」，浏览器打开授权页并确认；应用轮询到令牌后列出账号下的服务器，选一台「保存并连接」。Plex 只走直连播放（Direct Play），设置里的「播放方式」对其置灰；只返回远程地址的服务器会标注「需 Plex Pass」。
 
 ### 设置本地媒体库目录
 
@@ -160,7 +160,21 @@ macOS / Linux 依赖：`tools/ci/fetch_deps.sh`（brew / apt / dnf / pacman）�
 - 预发布（alpha / beta / RC）按 **tag 后缀** 判定：`-alphaN` / `-betaN` / `-RCn` 一律 `prerelease=true`，**不接管** `releases/latest`；裸后缀 tag 直接失败；只有正式版 tag（如 `1.0.0`）才发普通 Release
 - 最新发布页：https://github.com/yunyu697/palune/releases
 
-### 1.0.0-RC3 当前发布状态（2026-12-01 核对）
+### 1.0.0-RC4 当前发布状态（2026-12-03 核对）
+
+| 项 | 值 |
+| --- | --- |
+| Release | [1.0.0-RC4](https://github.com/yunyu697/palune/releases/tag/1.0.0-RC4)，`prerelease=true`，tag `1.0.0-RC4` → `a7510f04f594df6b7c49107d8894ede1b157c02a` |
+| 资产（6 安装包 + 7 附带） | `Palune-1.0.0-RC4-win-x64.exe`（**61,652,475 B**，`3ea9096ece34c329c910f7f47cb7677aae1dff9b19e40d8c833dd74c2f5a9650`）、`win-x64.msi`（82,314,235 B，`0fa2eb70…dce435`）、`macos-arm64.dmg`（69,520,169 B，`bf51cb40…d66f40`）、`linux-x86_64.AppImage`（125,114,872 B，`346bd3c0…27bf9`）、`.deb`（109,045,262 B）、`.rpm`（133,092,272 B）；另有 `latest.json`（3,761 B）、`SHA256SUMS`（1,027 B）、`build-record.json`、`windows-install-evidence.json`、`install-launch.json`、`install-qml-check.json`、`qmllint.txt` |
+| 清单 | `--channel stable`、`version 1.0.0-RC4`、`keyId palune-test`、`--base-url .../releases/download/1.0.0-RC4`；`artifacts` 三条（windows/nsis、macos/dmg、linux/appimage），msi/deb/rpm 进 `extraArtifacts`；用 `resources/trust/update.pub` 独立验签 **PASS** |
+| 哈希核对 | 6 个安装包的 `SHA256SUMS`、签名清单 `payload.sha256`、GitHub 资产 `digest` 三方逐条一致（2026-12-03 独立脚本核对，6/6 PASS） |
+| 预发布 | `prerelease=true`、`isDraft=false`；`releases/latest` 仍为 **404**（不接管 Latest） |
+| CI | run [46922994940](https://github.com/yunyu697/palune/actions/runs/46922994940) **7/7 全绿**（版本校验、Windows 含安装→启动→卸载验证、macOS、Linux、清单签名、发布、匿名断言） |
+| 本版内容 | 章节归属/跳章口径统一、章节刻度可点与 `Ctrl+Shift+C` 章节菜单；Plex PIN 登录、多服务器并行聚合与令牌按服务器隔离；媒体库来源页签/最近/剧集聚合/排序；播放队列来源与清空确认；托盘控制；更新下载可取消与手动代理。详见 `docs/release-notes/1.0.0-RC4.md` |
+| 本机校验 | 8 项静态门禁全 0；`ctest` 15/15；`check_version.py` 0；构建为 Qt 6.8.3（发布二进制以 CI 的 Qt 6.9.3 产物为准） |
+| 未提供 | 生产签名（`palune-test` 测试密钥）、macOS 真机视觉验证、Plex 真机全链路、商标检索 |
+
+### 1.0.0-RC3 发布状态（2026-12-01 核对）
 
 | 项 | 值 |
 | --- | --- |
@@ -283,15 +297,15 @@ docs/evidence/  实测报告与截图
 
 ## 已知限制（1.0.0-RC）
 
-- **媒体服务器**：Jellyfin / Emby 已可用（Windows 真机完成连接 → 拉库 → 播放 → 进度回写）；**Plex 未完成**（仅适配器骨架，无设置入口，未验证）；极空间 / 飞牛只能走「其他 Jellyfin」，未在真机验证；macOS Keychain / Linux libsecret 代码路径已实现，未实机验证
+- **媒体服务器**：Jellyfin / Emby 已可用（Windows 真机完成连接 → 拉库 → 播放 → 进度回写）；Plex 已接入 PIN 登录与多服务器并行聚合，仅直连播放（Direct Play），**真机全链路未验证**；极空间 / 飞牛只能走「其他 Jellyfin」，未在真机验证；macOS Keychain / Linux libsecret 代码路径已实现，未实机验证
 - **HDR/色调映射曲线**：设置页不画 BT.2390 曲线（缺真实数据源），只显示“曲线预览不可用”，不是占位图
 - **英文界面**：`en_US` 覆盖历史文案；本轮新增的设置文案在英文下回退中文（PARTIAL）
 - **设置行为取证**：十项中 8 项 DONE，3 项 NOT_VERIFIED（下载真实落盘位置、外部许可查看器打开、beta manifest 真实拉取），见 `docs/SETTINGS-GAP.md` §10.2
-- **平台**：macOS/Linux 只有 CI 构建与冒烟，**未在真机安装运行**；MSI 未产出（本机无 WiX）；**签名使用测试密钥**（`update.pub` 与测试私钥同对，不是生产签名）
+- **平台**：macOS/Linux 只有 CI 构建与冒烟，**未在真机安装运行**；MSI 由 CI 产出（本机无 WiX）；**签名使用测试密钥**（`update.pub` 与测试私钥同对，不是生产签名）
 - **跨屏 DPI**：单显示器环境，跨屏拖动与运行时 DPI 切换只能模拟
 - **冷启动**：安装包实测 1878ms，高于 800ms 基线（P3，未修）
 - **更新链（504 出口限制）**：`releases/latest/download/*` 在本机与独立出口均返回 GitHub 边缘 504（alpha6 历史资产同样如此），**受影响出口上直连更新链不可用，只能依赖第三方镜像 `ghfast.top`**。客户端已加清单与安装包多源回退（直连 → `ghfast.top`）；但该镜像对 tag 定点 RC 清单同样 504，镜像不可达时更新链仍不可用。是否全球影响 **NOT_VERIFIED**：GitHub 状态页显示 All Systems Operational 且无相关事故，未提供旁证（见 `docs/evidence/release-1.0.0-rc/feed-504-diagnosis.json`）
-- **源码仓 tag / 发行仓 Release**：源码仓 alpha1/4/5/7/8/9/10 已在远端；发行仓 alpha8/9/10 已手动补发 prerelease（不接管 `releases/latest`）；`1.0.0` 暂留本地，等 RC 收口后按正式通道处理（历史 tag 的提交带旧工作流，推送时须先停用 Release 工作流）
+- **源码仓 tag**：alpha1/4/5/7/8/9/10 与 RC1–RC4 均已在远端（`1.0.0-RC4` → `a7510f0`）；`1.0.0` 暂留本地，等 RC 收口后按正式通道处理
 
 ## 明确不做（M0 与文档排除项）
 

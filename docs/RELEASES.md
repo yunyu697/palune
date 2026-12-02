@@ -1,7 +1,7 @@
 # 发行与更新链路（单仓：yunyu697/palune）
 
-更新时间：2026-12-01
-适用版本：`1.0.0-RC3` 起（2026-12-01 发布；RC 序号无上限，后缀规则见 §11）
+更新时间：2026-12-03
+适用版本：`1.0.0-RC4` 起（2026-12-03 发布；RC 序号无上限，后缀规则见 §11）
 
 ## 1. 仓库关系（两仓 → 单仓）
 
@@ -267,3 +267,19 @@ stable 之前的轮转步骤（未开始）：
 | 本轮修复 | ① `check_qml.ps1` 自动创建输出目录；② CPack 引号转义导致 `ExecWait` 非法 → 自检弹框在 `/S` 下永久挂起，改用相对路径 + `IfSilent`；③ 卸载 `SetOutPath` 残留 `bin` 目录；④ macOS 单测 `libsodium.dylib` 搜索路径 |
 | 未提供 | 生产签名（`palune-test` 测试密钥）、macOS 真机视觉验证、Plex 全链路、商标检索 |
 | 流程偏差 | tag 共重指两次（`1ba49d1` → `4653327` → `05e042e`），前两次 run（`46654093739`、`46657261673`）均未触达 `publish`，Release 资产为零，未产生覆盖或残留 |
+
+### 11.4 `1.0.0-RC4`（2026-12-03）
+
+| 项 | 实测值 |
+| --- | --- |
+| tag / commit | `1.0.0-RC4` → `a7510f04f594df6b7c49107d8894ede1b157c02a`（type=commit） |
+| 基线 | RC3（`05e042e`）之后 26 个提交：章节归属/菜单、Plex PIN 登录与多服务器聚合、媒体库页签/最近/剧集、队列与托盘、更新下载取消/代理、i18n 与截图证据；最后一个提交 `a7510f0` 升版本 |
+| 产物（6 个安装包） | `Palune-1.0.0-RC4-win-x64.exe` 61,652,475 B `3ea9096e…f5a9650`；`.msi` 82,314,235 B `0fa2eb70…dce435`；`macos-arm64.dmg` 69,520,169 B `bf51cb40…d66f40`；`linux-x86_64.AppImage` 125,114,872 B `346bd3c0…27bf9`；`.deb` 109,045,262 B `0e75383e…4ad9ae`；`.rpm` 133,092,272 B `4327c5d0…61db0b6` |
+| 附带资产 | `latest.json`（3,761 B，已签名 `keyId=palune-test`）、`SHA256SUMS`（1,027 B）、`build-record.json`（3,383 B）、`windows-install-evidence.json`（2,128 B）、`install-launch.json`（428 B）、`install-qml-check.json`（2,419 B）、`qmllint.txt`（341,304 B） |
+| 清单 | `--channel stable`、`version 1.0.0-RC4`、`--base-url .../releases/download/1.0.0-RC4`；`artifacts` 三条（windows/nsis、macos/dmg、linux/appimage），msi/deb/rpm 进 `extraArtifacts`；用 `resources/trust/update.pub` 独立验签 **PASS** |
+| 哈希核对 | 六个安装包的 `SHA256SUMS`、签名清单 `payload.sha256`、GitHub 资产 `digest` 三方逐条一致（2026-12-03 独立脚本核对，6/6 PASS） |
+| 预发布 | `prerelease=true`、`isDraft=false`；`releases/latest` 仍为 **404**（不接管 Latest） |
+| CI | run `46922994940` **7/7 全绿**：版本校验、Windows（含安装→启动→卸载验证）、macOS、Linux、清单签名、发布、匿名断言；匿名 GET `releases/download/1.0.0-RC4/latest.json` **200**，三个主产物匿名 HEAD 均 **200** |
+| 本机校验 | 8 项静态门禁全 0；`ctest` 15/15；`check_version.py` 0 |
+| 已知红（已修） | main CI run `46922979368` 的 Linux/覆盖率 job 中 `media_server` 两条用例失败：Ubuntu 无 Secret Service，`saveServerConnection` 写凭据返回 false。`f398cc1` 在两条用例前探测凭据写入，不可用则 `QSKIP`，不再把环境缺失当成功能回归 |
+| 未提供 | 生产签名（`palune-test` 测试密钥）、macOS 真机视觉验证、Plex 真机全链路、商标检索 |

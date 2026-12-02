@@ -82,6 +82,8 @@ public:
     Q_INVOKABLE void startDownloadOnly();
     Q_INVOKABLE void installDownloaded();
     Q_INVOKABLE void retry();
+    // 下载中取消：中止请求、删除 .part，并回到可重新开始的状态。
+    Q_INVOKABLE void cancelDownload();
     Q_INVOKABLE void openHomePage();
 
     // 截图/演示用：在 --ui-shot 模式下直接设定状态，不触发网络。

@@ -1811,9 +1811,41 @@ Item {
 
                     // 7 关于
                     ColumnLayout {
+                        id: aboutPage
                         Layout.fillWidth: true
                         visible: panelRoot.page === 7
                         spacing: tokens.spaceL
+
+                        // 代理表单：手动模式保存为 manual:host:port，随 preferences 立即应用。
+                        property string proxyMode: "system"
+                        property string proxyManual: ""
+                        property bool proxyInvalid: false
+
+                        function syncProxyForm() {
+                            const value = prefs.updateProxy
+                            proxyMode = value.indexOf("manual:") === 0 ? "manual"
+                                      : (value === "none" ? "none" : "system")
+                            if (value.indexOf("manual:") === 0)
+                                proxyManual = value.substring(7)
+                            proxyInvalid = false
+                        }
+
+                        function applyManualProxy() {
+                            const endpoint = proxyManual.trim()
+                            const parts = endpoint.split(":")
+                            const port = parts.length === 2 ? Number(parts[1]) : 0
+                            if (parts.length !== 2 || parts[0] === ""
+                                    || !(port > 0 && port <= 65535)) {
+                                proxyInvalid = true
+                                return false
+                            }
+                            proxyInvalid = false
+                            prefs.updateProxy = "manual:" + endpoint
+                            return true
+                        }
+
+                        onVisibleChanged: if (visible) syncProxyForm()
+                        Component.onCompleted: syncProxyForm()
 
                         // 品牌图标与窗口/任务栏/exe 共用同一份源（resources/brand）。
                         Image {
@@ -1863,15 +1895,72 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("网络代理")
-                            hint: qsTr("[update] proxy，默认跟随系统；即时应用，下次启动仍读取该值")
+                            hint: qsTr("[update] proxy，默认跟随系统；可手动指定 HTTP 代理（host:port）")
                             SettingCycle {
-                                current: prefs.updateProxy
+                                current: aboutPage.proxyMode
                                 options: [
                                     { label: qsTr("跟随系统"), value: "system" },
-                                    { label: qsTr("不使用代理"), value: "none" }
+                                    { label: qsTr("不使用代理"), value: "none" },
+                                    { label: qsTr("手动"), value: "manual" }
                                 ]
-                                onPicked: function (v) { prefs.updateProxy = v }
+                                onPicked: function (v) {
+                                    aboutPage.proxyMode = v
+                                    if (v === "manual") {
+                                        if (aboutPage.proxyManual !== "")
+                                            aboutPage.applyManualProxy()
+                                    } else {
+                                        prefs.updateProxy = v
+                                    }
+                                }
                             }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: aboutPage.proxyMode === "manual"
+                            spacing: tokens.spaceM
+                            Text {
+                                text: qsTr("代理地址")
+                                color: panelRoot.mutedColor
+                                font.pixelSize: tokens.fontBody
+                                Layout.preferredWidth: 56
+                            }
+                            TextField {
+                                id: proxyManualField
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 30
+                                placeholderText: "127.0.0.1:7890"
+                                placeholderTextColor: tokens.textFaint
+                                color: panelRoot.textColor
+                                font.pixelSize: tokens.fontBody
+                                selectByMouse: true
+                                leftPadding: tokens.spaceM
+                                rightPadding: tokens.spaceM
+                                text: aboutPage.proxyManual
+                                onTextEdited: {
+                                    aboutPage.proxyManual = text
+                                    aboutPage.proxyInvalid = false
+                                }
+                                onEditingFinished: aboutPage.applyManualProxy()
+                                background: Rectangle {
+                                    radius: tokens.radiusS
+                                    color: tokens.stateRest
+                                    border.width: tokens.stroke
+                                    border.color: proxyManualField.activeFocus ? panelRoot.accent
+                                                                               : panelRoot.lineColor
+                                }
+                            }
+                            PillButton {
+                                label: qsTr("应用")
+                                onClicked: aboutPage.applyManualProxy()
+                            }
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            visible: aboutPage.proxyMode === "manual" && aboutPage.proxyInvalid
+                            text: qsTr("格式应为 host:port，端口范围 1–65535")
+                            color: tokens.dangerDim
+                            font.pixelSize: tokens.fontSmall
+                            wrapMode: Text.WordWrap
                         }
                         SettingRow {
                             label: qsTr("下载目录")

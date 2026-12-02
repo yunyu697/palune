@@ -208,13 +208,13 @@ ColumnLayout {
         spacing: tokens.spaceM
 
         UButton {
-            visible: updater.state === "available" || updater.state === "error"
+            visible: updater.state === "available"
             label: qsTr("更新")
             primary: true
             onClicked: updater.startUpdate()
         }
         UButton {
-            visible: updater.state === "available" || updater.state === "error"
+            visible: updater.state === "available"
             label: qsTr("仅下载")
             onClicked: updater.startDownloadOnly()
         }
@@ -228,6 +228,11 @@ ColumnLayout {
             visible: updater.state === "error"
             label: qsTr("重试")
             onClicked: updater.retry()
+        }
+        UButton {
+            visible: updater.state === "downloading"
+            label: qsTr("取消下载")
+            onClicked: updater.cancelDownload()
         }
 
         Item { Layout.fillWidth: true }

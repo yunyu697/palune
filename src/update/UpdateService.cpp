@@ -741,6 +741,34 @@ void UpdateService::startDownload(Action action)
     });
 }
 
+void UpdateService::cancelDownload()
+{
+    if (m_state != State::Downloading)
+        return;
+    m_progressTimer->stop();
+    if (m_reply) {
+        QNetworkReply *reply = m_reply;
+        m_reply = nullptr;
+        // 先断开 finished 处理器，避免 abort 后被当成下载失败并触发换通道。
+        reply->disconnect(this);
+        reply->abort();
+        reply->deleteLater();
+    }
+    if (m_file) {
+        m_file->close();
+        m_file->remove();
+        delete m_file;
+        m_file = nullptr;
+    }
+    m_restartingDownload = false;
+    m_received = 0;
+    m_progress = 0;
+    m_speedBytesPerSecond = 0;
+    emit progressChanged();
+    setState(m_manifest.valid ? State::Available : State::Unchecked);
+    Log::info(QStringLiteral("更新下载已取消"));
+}
+
 void UpdateService::handleDownloadProgress()
 {
     if (m_state != State::Downloading)

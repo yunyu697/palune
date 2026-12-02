@@ -91,7 +91,9 @@ Popup {
         ListView {
             id: rowList
             Layout.fillWidth: true
-            height: Math.min(trackMenu.rows.length * 42, 320)
+            // ColumnLayout 会按 implicitHeight 布局子项；这里必须用
+            // Layout.preferredHeight，直接写 height 会被压成 0（章节列表整段消失）。
+            Layout.preferredHeight: Math.min(trackMenu.rows.length * 42, 320)
             clip: true
             model: trackMenu.rows
             boundsBehavior: Flickable.StopAtBounds

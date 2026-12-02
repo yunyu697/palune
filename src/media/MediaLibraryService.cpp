@@ -155,6 +155,17 @@ QString failureText(const QString &error)
     return QStringLiteral("无法连接（不可达）：%1").arg(error);
 }
 
+// 服务器默认展示名：用户没起别名时用 host[:port]，比协议名更能区分多台设备。
+QString serverHostPort(const QString &url)
+{
+    const QUrl parsed(url);
+    if (parsed.host().isEmpty())
+        return url;
+    if (parsed.port() > 0)
+        return QStringLiteral("%1:%2").arg(parsed.host()).arg(parsed.port());
+    return parsed.host();
+}
+
 // 扫描上限：索引不至于无限增长，海报墙一次也不会取上万张贴图。
 constexpr int kMaxItems = 2000;
 // 每轮扫描最多补多少张缩略图，避免首次扫描长时间占满工作线程。
@@ -384,6 +395,7 @@ void MediaLibraryService::load()
                 continue;
             session.kind = profile.value(QStringLiteral("kind")).toString();
             session.url = profile.value(QStringLiteral("url")).toString();
+            session.alias = profile.value(QStringLiteral("alias")).toString();
             session.account = profile.value(QStringLiteral("account")).toString();
             if (session.account.isEmpty())
                 session.account = profile.value(QStringLiteral("user")).toString();
@@ -576,9 +588,24 @@ bool MediaLibraryService::adoptServerSession(const std::shared_ptr<MediaServerAd
     ++m_serverGeneration;
     const bool tokenMode = authMode == QLatin1String("apikey") || kind == QLatin1String("plex");
     m_serverProfileId = profileIdFor(kind, baseUrl.toString(), user);
+    QString existingAlias;
+    if (auto *existing = sessionFor(m_serverProfileId))
+        existingAlias = existing->alias;
     if (m_settings) {
         m_settings->setValue(QStringLiteral("media.server.id"), m_serverProfileId);
         QJsonArray profiles = readServerProfiles(m_settings);
+        int index = -1;
+        for (int i = 0; i < profiles.size(); ++i) {
+            if (profiles.at(i).toObject().value(QStringLiteral("id")).toString()
+                != m_serverProfileId)
+                continue;
+            // 重新保存同一台服务器不能把用户起的别名冲掉。
+            if (existingAlias.isEmpty())
+                existingAlias =
+                    profiles.at(i).toObject().value(QStringLiteral("alias")).toString();
+            index = i;
+            break;
+        }
         QJsonObject profile{
             {QStringLiteral("id"), m_serverProfileId},
             {QStringLiteral("kind"), kind},
@@ -589,16 +616,11 @@ bool MediaLibraryService::adoptServerSession(const std::shared_ptr<MediaServerAd
             {QStringLiteral("authMode"), tokenMode ? QStringLiteral("apikey")
                                                    : QStringLiteral("password")},
         };
-        bool replaced = false;
-        for (int i = 0; i < profiles.size(); ++i) {
-            if (profiles.at(i).toObject().value(QStringLiteral("id")).toString()
-                == m_serverProfileId) {
-                profiles.replace(i, profile);
-                replaced = true;
-                break;
-            }
-        }
-        if (!replaced)
+        if (!existingAlias.isEmpty())
+            profile.insert(QStringLiteral("alias"), existingAlias);
+        if (index >= 0)
+            profiles.replace(index, profile);
+        else
             profiles.append(profile);
         writeServerProfiles(m_settings, profiles);
         QString profileCredentialError;
@@ -616,6 +638,7 @@ bool MediaLibraryService::adoptServerSession(const std::shared_ptr<MediaServerAd
     session.user = kind == QLatin1String("plex") ? baseUrl.host() : userId;
     session.account = tokenMode ? QString() : user;
     session.authMode = tokenMode ? QStringLiteral("apikey") : QStringLiteral("password");
+    session.alias = existingAlias;
     session.displayName = adapter->displayName();
     session.adapter = adapter;
     if (auto *existing = sessionFor(m_serverProfileId)) {
@@ -820,17 +843,55 @@ QVariantList MediaLibraryService::serverProfiles() const
         if (id.isEmpty())
             continue;
         const QString url = profile.value(QStringLiteral("url")).toString();
+        const QString alias = profile.value(QStringLiteral("alias")).toString();
         const ServerSession *session = sessionFor(id);
+        // 在线口径：有适配器且最近一次拉取没有失败；刷新中仍显示为在线。
+        const bool online = session && session->adapter && session->failure.isEmpty();
         out << QVariantMap{
             {QStringLiteral("id"), id},
+            {QStringLiteral("kind"), profile.value(QStringLiteral("kind")).toString()},
             {QStringLiteral("url"), url},
-            {QStringLiteral("name"), QUrl(url).host().isEmpty() ? url : QUrl(url).host()},
+            {QStringLiteral("alias"), alias},
+            {QStringLiteral("name"), alias.isEmpty() ? serverHostPort(url) : alias},
             {QStringLiteral("active"), id == m_serverProfileId},
             {QStringLiteral("connected"), session && session->adapter},
+            {QStringLiteral("online"), online},
+            {QStringLiteral("busy"), session && session->busy},
+            {QStringLiteral("failure"), session ? session->failure : QString()},
             {QStringLiteral("itemCount"), session ? session->items.size() : 0},
         };
     }
     return out;
+}
+
+bool MediaLibraryService::setServerAlias(const QString &id, const QString &alias)
+{
+    if (id.isEmpty())
+        return false;
+    const QString trimmed = alias.trimmed();
+    QJsonArray profiles = readServerProfiles(m_settings);
+    bool changed = false;
+    for (int i = 0; i < profiles.size(); ++i) {
+        QJsonObject profile = profiles.at(i).toObject();
+        if (profile.value(QStringLiteral("id")).toString() != id)
+            continue;
+        if (trimmed.isEmpty())
+            profile.remove(QStringLiteral("alias"));
+        else
+            profile.insert(QStringLiteral("alias"), trimmed);
+        profiles.replace(i, profile);
+        changed = true;
+        break;
+    }
+    if (!changed)
+        return false;
+    writeServerProfiles(m_settings, profiles);
+    if (ServerSession *session = sessionFor(id))
+        session->alias = trimmed;
+    // 媒体库角标/目录显示的是别名，改完同步重建。
+    rebuildRemoteItems();
+    emit serverStatusChanged();
+    return true;
 }
 
 bool MediaLibraryService::selectServerProfile(const QString &id)
@@ -867,6 +928,7 @@ bool MediaLibraryService::selectServerProfile(const QString &id)
         restored.user = kind == QLatin1String("plex") ? QUrl(url).host() : userId;
         restored.account = profile.value(QStringLiteral("account")).toString();
         restored.authMode = profile.value(QStringLiteral("authMode")).toString();
+        restored.alias = profile.value(QStringLiteral("alias")).toString();
         if (restored.authMode.isEmpty())
             restored.authMode = QStringLiteral("password");
         restored.displayName = createAdapter(kind)->displayName();
@@ -1102,9 +1164,11 @@ void MediaLibraryService::rebuildRemoteItems()
     m_serverItems.clear();
     m_remoteItems.clear();
     for (const ServerSession &session : m_sessions) {
+        const QString displayName =
+            session.alias.isEmpty() ? serverHostPort(session.url) : session.alias;
         for (const MediaItem &item : session.items) {
             m_serverItems.append(item);
-            m_remoteItems << mapRemoteItem(item, session.displayName);
+            m_remoteItems << mapRemoteItem(item, session.profileId, displayName);
         }
     }
     rebuildItems();
@@ -1223,11 +1287,7 @@ QString MediaLibraryService::tokenForUrl(const QString &url) const
         if (!token.isEmpty())
             return token;
     }
-    // 旧队列只存了一条服务器地址：退化为使用任一可用令牌。
-    for (const ServerSession &session : m_sessions) {
-        if (session.adapter && !session.adapter->accessToken().isEmpty())
-            return session.adapter->accessToken();
-    }
+    // 主机不匹配时不得借用其它服务器的令牌：占位 URL 可能来自已删除的配置。
     return QString();
 }
 
@@ -1320,7 +1380,7 @@ void MediaLibraryService::applyServerRefresh(const QString &profileId, const QSt
     emit libraryChanged();
 }
 
-QVariantMap MediaLibraryService::mapRemoteItem(const MediaItem &item,
+QVariantMap MediaLibraryService::mapRemoteItem(const MediaItem &item, const QString &serverId,
                                                const QString &serverName) const
 {
     const QString stream = item.streamUrl.toString();
@@ -1334,7 +1394,9 @@ QVariantMap MediaLibraryService::mapRemoteItem(const MediaItem &item,
     }
     const int totalSeconds = static_cast<int>(item.durationSeconds);
     QVariantMap map;
-    map.insert(QStringLiteral("id"), item.id);
+    // 不同服务器的 ratingKey 可能相同：展示层 id 必须带配置前缀。
+    map.insert(QStringLiteral("id"), serverId + QLatin1Char(':') + item.id);
+    map.insert(QStringLiteral("serverId"), serverId);
     map.insert(QStringLiteral("title"), title);
     map.insert(QStringLiteral("fileName"), item.name);
     map.insert(QStringLiteral("path"), stream);

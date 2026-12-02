@@ -132,6 +132,8 @@ public:
     // selectServerProfile 只切换设置页当前编辑/主展示的那一台，不再断开其它服务器。
     Q_INVOKABLE bool selectServerProfile(const QString &id);
     Q_INVOKABLE void removeServerProfile(const QString &id);
+    // 设置页给服务器起别名；空串表示恢复为 host:port。
+    Q_INVOKABLE bool setServerAlias(const QString &id, const QString &alias);
     // 服务器条目自带的续播位置（秒）；找不到返回 -1。
     Q_INVOKABLE double remoteResumePosition(const QString &path) const;
     // 播放进度回写：path 为条目播放地址；stopped 为真时发送停止事件。
@@ -192,6 +194,7 @@ private:
         QString user;    // Jellyfin userId（Plex 为 host）
         QString account; // 登录名（API Key / Plex Token 时为空）
         QString authMode;
+        QString alias; // 用户起的名字；空串时界面回退到 host:port
         QString displayName;
         std::shared_ptr<MediaServerAdapter> adapter;
         QList<MediaItem> items;
@@ -221,7 +224,8 @@ private:
                             const QString &userId, const QString &authMode, const QString &token,
                             const QString &serverVersion, QString *error);
     void setServerBusy(bool busy);
-    QVariantMap mapRemoteItem(const MediaItem &item, const QString &serverName) const;
+    QVariantMap mapRemoteItem(const MediaItem &item, const QString &serverId,
+                              const QString &serverName) const;
 
     QList<std::shared_ptr<MediaServerAdapter>> m_adapters;
     QVariantList m_localItems;

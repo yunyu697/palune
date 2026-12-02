@@ -77,7 +77,17 @@ Item {
     }
     // 服务器页签先按剧集聚合；点进剧集后按季筛选。
     property string seriesFilter: ""
+    // 剧集钻取标题与当前服务器筛选（空串 = 全部服务器）。
+    property string seriesTitle: ""
+    property string serverFilter: ""
     property int seasonFilter: -1
+    // 剧集聚合键必须带服务器前缀：不同服务器的同名片/同 seriesId 不能合并。
+    function seriesGroupKey(item) {
+        const serverId = String(item.serverId || "")
+        const seriesId = String(item.seriesId || "")
+        const seriesKey = seriesId !== "" ? seriesId : String(item.seriesName || "")
+        return serverId + "|" + seriesKey
+    }
     function clockText(seconds) {
         const total = Math.max(0, Math.round(Number(seconds) || 0))
         const h = Math.floor(total / 3600)
@@ -94,20 +104,24 @@ Item {
         const items = library.serverItems
         for (let i = 0; i < items.length; ++i) {
             const item = items[i]
+            if (serverFilter !== "" && String(item.serverId || "") !== serverFilter)
+                continue
             const isEpisode = String(item.contentType || "") === "episode"
                 && String(item.seriesName || "") !== ""
-            const key = isEpisode ? "series:" + String(item.seriesName) : "item:" + String(item.id)
+            const key = isEpisode ? "series:" + seriesGroupKey(item) : "item:" + String(item.id)
             if (!byKey[key]) {
                 const group = {
                     key: key,
-                    groupKey: isEpisode ? String(item.seriesName) : "",
+                    groupKey: isEpisode ? seriesGroupKey(item) : "",
                     isGroup: isEpisode,
                     title: isEpisode ? String(item.seriesName) : String(item.title || ""),
                     fileName: isEpisode ? "" : String(item.fileName || ""),
                     path: isEpisode ? "" : String(item.path || ""),
                     poster: String(item.poster || ""),
                     suffix: isEpisode ? qsTr("剧集") : String(item.suffix || ""),
-                    folder: isEpisode ? qsTr("剧集") : String(item.folder || ""),
+                    folder: isEpisode ? String(item.serverName || "") : String(item.folder || ""),
+                    serverId: String(item.serverId || ""),
+                    serverName: String(item.serverName || ""),
                     remote: true,
                     type: "video",
                     contentType: isEpisode ? "series" : String(item.contentType || "movie"),
@@ -176,8 +190,11 @@ Item {
             return out
         for (let i = 0; i < library.serverItems.length; ++i) {
             const item = library.serverItems[i]
+            if (serverFilter !== "" && String(item.serverId || "") !== serverFilter)
+                continue
             if (String(item.contentType || "") === "episode"
-                    && String(item.seriesName || "") === seriesFilter)
+                    && String(item.seriesName || "") !== ""
+                    && seriesGroupKey(item) === seriesFilter)
                 out.push(item)
         }
         return out
@@ -201,6 +218,16 @@ Item {
         }
         return out
     }
+    readonly property var serverFilterOptions: {
+        let out = [{ id: "", name: qsTr("全部服务器") }]
+        if (typeof library === "undefined")
+            return out
+        for (let i = 0; i < library.serverProfiles.length; ++i) {
+            const profile = library.serverProfiles[i]
+            out.push({ id: String(profile.id), name: String(profile.name || profile.id) })
+        }
+        return out
+    }
     readonly property var visibleItems: typeof library === "undefined" ? []
                                         : sourceFilter === "recent" ? recentItems
                                         : sourceFilter === "local" ? library.localItems
@@ -209,7 +236,9 @@ Item {
                                         : library.items
     onSourceFilterChanged: {
         seriesFilter = ""
+        seriesTitle = ""
         seasonFilter = -1
+        serverFilter = ""
     }
     property string searchText: ""
     property string sortMode: "name" // name | size | date
@@ -360,6 +389,29 @@ Item {
                 Item { Layout.fillWidth: true }
             }
 
+            // 多服务器筛选：只在服务器页签且保存了多台时出现。
+            RowLayout {
+                Layout.fillWidth: true
+                visible: libraryPanel.sourceFilter === "server"
+                         && libraryPanel.serverFilterOptions.length > 2
+                spacing: tokens.spaceS
+                Repeater {
+                    model: libraryPanel.serverFilterOptions
+                    delegate: PillButton {
+                        required property var modelData
+                        label: String(modelData.name)
+                        highlighted: libraryPanel.serverFilter === String(modelData.id)
+                        onClicked: {
+                            libraryPanel.serverFilter = String(modelData.id)
+                            libraryPanel.seriesFilter = ""
+                            libraryPanel.seriesTitle = ""
+                            libraryPanel.seasonFilter = -1
+                        }
+                    }
+                }
+                Item { Layout.fillWidth: true }
+            }
+
             // 类型筛选：本地按后缀、服务器统一按视频归类。
             RowLayout {
                 Layout.fillWidth: true
@@ -392,11 +444,12 @@ Item {
                     label: qsTr("← 剧集")
                     onClicked: {
                         libraryPanel.seriesFilter = ""
+                        libraryPanel.seriesTitle = ""
                         libraryPanel.seasonFilter = -1
                     }
                 }
                 Text {
-                    text: libraryPanel.seriesFilter
+                    text: libraryPanel.seriesTitle
                     color: tokens.text
                     font.pixelSize: tokens.fontBody
                     elide: Text.ElideRight
@@ -755,13 +808,17 @@ Item {
                                 anchors.right: parent.right
                                 anchors.margins: tokens.spaceS
                                 height: 18
-                                width: serverLabel.implicitWidth + 12
+                                width: Math.min(serverLabel.implicitWidth + 12, 120)
                                 radius: tokens.radiusXS
                                 color: tokens.badgeBg
                                 Text {
                                     id: serverLabel
                                     anchors.centerIn: parent
-                                    text: qsTr("服务器")
+                                    width: parent.width - 12
+                                    horizontalAlignment: Text.AlignHCenter
+                                    elide: Text.ElideRight
+                                    text: String(modelData.serverName || "") !== ""
+                                          ? String(modelData.serverName) : qsTr("服务器")
                                     color: tokens.accent
                                     font.pixelSize: tokens.fontCaption
                                 }
@@ -832,6 +889,7 @@ Item {
                                 onClicked: {
                                     if (modelData.isGroup === true) {
                                         libraryPanel.seriesFilter = modelData.groupKey
+                                        libraryPanel.seriesTitle = String(modelData.title || "")
                                         libraryPanel.seasonFilter = -1
                                     } else {
                                         libraryPanel.fileSelected(modelData.path)
@@ -1051,6 +1109,7 @@ Item {
                                 onClicked: {
                                     if (modelData.isGroup === true) {
                                         libraryPanel.seriesFilter = modelData.groupKey
+                                        libraryPanel.seriesTitle = String(modelData.title || "")
                                         libraryPanel.seasonFilter = -1
                                     } else {
                                         libraryPanel.fileSelected(modelData.path)

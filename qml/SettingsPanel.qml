@@ -61,6 +61,17 @@ Item {
 
     readonly property var pageTitles: [qsTr("通用"), qsTr("播放"), qsTr("字幕"), qsTr("音频"), qsTr("快捷键"), qsTr("媒体库"), qsTr("存储"), qsTr("关于")]
 
+    // 服务器类型展示名（配置里存的是稳定 id）。
+    function serverKindLabel(kind) {
+        if (kind === "plex")
+            return "Plex"
+        if (kind === "emby")
+            return "Emby"
+        if (kind === "jellyfin-compat")
+            return qsTr("其他 Jellyfin")
+        return "Jellyfin"
+    }
+
     // 勾选/取消某个格式：只写「打开方式」关联，不抢默认。
     function toggleAssociation(suffix) {
         var list = prefs.associationFormats.slice()
@@ -1297,6 +1308,8 @@ Item {
                                 serverUrlField.text = library.serverUrl
                             if (library.serverAccount !== "")
                                 serverUserField.text = library.serverAccount
+                            // 切换服务器时不沿用上一台的密钥/密码。
+                            serverSecretField.text = ""
                             var kind = library.serverKind
                             if (kind === "zhispace" || kind === "feiniu")
                                 kind = "jellyfin-compat"
@@ -1312,6 +1325,16 @@ Item {
                         }
                         onVisibleChanged: if (visible) syncServerForm()
                         Component.onCompleted: if (visible) syncServerForm()
+
+                        // 「添加服务器」：清空表单回到新建态；保存时按 kind|url|user 生成新配置。
+                        function resetForNew() {
+                            confirmRemove = false
+                            serverUrlField.text = ""
+                            serverUserField.text = ""
+                            serverSecretField.text = ""
+                            serverKindValue = "jellyfin"
+                            serverAuthValue = "password"
+                        }
 
                         Text { text: qsTr("账户"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
                         Text {
@@ -1334,33 +1357,163 @@ Item {
                             Layout.fillWidth: true
                         }
 
-                        // 已保存的服务器配置：全部同时连接并聚合展示；
-                        // 这里选择的是设置页当前编辑/媒体库主展示的那一台。
-                        RowLayout {
+                        // 已保存的服务器：全部同时连接并聚合展示；
+                        // 每行可改名/编辑/两段确认删除，"当前"为主展示的那一台。
+                        ColumnLayout {
                             Layout.fillWidth: true
                             visible: library.serverProfiles.length > 0
-                            spacing: tokens.spaceM
+                            spacing: tokens.spaceS
+
                             Text {
-                                text: qsTr("服务器")
+                                text: qsTr("已保存的服务器")
                                 color: panelRoot.mutedColor
                                 font.pixelSize: tokens.fontBody
-                                Layout.preferredWidth: 56
                             }
-                            SettingCycle {
-                                current: library.serverProfileId
-                                options: {
-                                    let out = []
-                                    for (let i = 0; i < library.serverProfiles.length; ++i) {
-                                        const profile = library.serverProfiles[i]
-                                        out.push({ label: profile.name, value: profile.id })
+
+                            Repeater {
+                                model: library.serverProfiles
+                                delegate: Rectangle {
+                                    id: profileCard
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    implicitHeight: profileColumn.implicitHeight + 2 * tokens.spaceM
+                                    radius: tokens.radiusS
+                                    color: modelData.active ? tokens.stateRow : tokens.stateRest
+                                    border.width: tokens.stroke
+                                    border.color: modelData.active ? tokens.accentBorder
+                                                                   : panelRoot.lineColor
+                                    property bool confirmDelete: false
+
+                                    ColumnLayout {
+                                        id: profileColumn
+                                        anchors.fill: parent
+                                        anchors.margins: tokens.spaceM
+                                        spacing: tokens.spaceXS
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: tokens.spaceS
+                                            // 真实在线状态：有适配器且最近一次拉取未失败。
+                                            Rectangle {
+                                                width: 8
+                                                height: 8
+                                                radius: 4
+                                                Layout.alignment: Qt.AlignVCenter
+                                                color: profileCard.modelData.online ? tokens.accent
+                                                       : (String(profileCard.modelData.failure || "") !== ""
+                                                          ? tokens.danger : tokens.textFaint)
+                                            }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: String(profileCard.modelData.name
+                                                             || profileCard.modelData.id)
+                                                color: panelRoot.textColor
+                                                font.pixelSize: tokens.fontBody
+                                                font.weight: profileCard.modelData.active
+                                                             ? Font.DemiBold : Font.Normal
+                                                elide: Text.ElideRight
+                                            }
+                                            Text {
+                                                visible: profileCard.modelData.active
+                                                text: qsTr("当前")
+                                                color: tokens.accent
+                                                font.pixelSize: tokens.fontCaption
+                                            }
+                                            PillButton {
+                                                label: qsTr("编辑")
+                                                onClicked: {
+                                                    library.selectServerProfile(
+                                                        String(profileCard.modelData.id))
+                                                    serverForm.syncServerForm()
+                                                }
+                                            }
+                                            PillButton {
+                                                visible: !profileCard.confirmDelete
+                                                label: qsTr("删除")
+                                                onClicked: profileCard.confirmDelete = true
+                                            }
+                                            PillButton {
+                                                visible: profileCard.confirmDelete
+                                                label: qsTr("取消")
+                                                onClicked: profileCard.confirmDelete = false
+                                            }
+                                            PillButton {
+                                                visible: profileCard.confirmDelete
+                                                label: qsTr("确认删除")
+                                                highlighted: true
+                                                onClicked: {
+                                                    profileCard.confirmDelete = false
+                                                    library.removeServerProfile(
+                                                        String(profileCard.modelData.id))
+                                                }
+                                            }
+                                        }
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: panelRoot.serverKindLabel(
+                                                      String(profileCard.modelData.kind || ""))
+                                                  + " · " + String(profileCard.modelData.url || "")
+                                                  + " · " + qsTr("%1 项")
+                                                      .arg(Number(profileCard.modelData.itemCount || 0))
+                                            color: panelRoot.mutedColor
+                                            font.pixelSize: tokens.fontSmall
+                                            elide: Text.ElideRight
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            visible: String(profileCard.modelData.failure || "") !== ""
+                                            text: String(profileCard.modelData.failure || "")
+                                            color: tokens.dangerDim
+                                            font.pixelSize: tokens.fontSmall
+                                            wrapMode: Text.WordWrap
+                                        }
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: tokens.spaceS
+                                            Text {
+                                                text: qsTr("别名")
+                                                color: panelRoot.mutedColor
+                                                font.pixelSize: tokens.fontSmall
+                                                Layout.preferredWidth: 40
+                                            }
+                                            TextField {
+                                                id: aliasField
+                                                Layout.fillWidth: true
+                                                Layout.preferredHeight: 26
+                                                text: String(profileCard.modelData.alias || "")
+                                                placeholderText: qsTr("留空则显示地址")
+                                                placeholderTextColor: tokens.textFaint
+                                                color: panelRoot.textColor
+                                                font.pixelSize: tokens.fontSmall
+                                                selectByMouse: true
+                                                leftPadding: tokens.spaceS
+                                                rightPadding: tokens.spaceS
+                                                // 失焦/回车时落盘；空串恢复地址显示。
+                                                onEditingFinished: library.setServerAlias(
+                                                    String(profileCard.modelData.id), text)
+                                                background: Rectangle {
+                                                    radius: tokens.radiusS
+                                                    color: tokens.stateRest
+                                                    border.width: tokens.stroke
+                                                    border.color: aliasField.activeFocus
+                                                                  ? panelRoot.accent
+                                                                  : panelRoot.lineColor
+                                                }
+                                            }
+                                        }
                                     }
-                                    return out
                                 }
-                                onPicked: function (value) { library.selectServerProfile(value) }
                             }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
                             PillButton {
-                                label: qsTr("删除此配置")
-                                onClicked: library.removeServerProfile(library.serverProfileId)
+                                label: qsTr("添加服务器")
+                                highlighted: true
+                                onClicked: serverForm.resetForNew()
                             }
                             Item { Layout.fillWidth: true }
                         }

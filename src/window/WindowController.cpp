@@ -984,8 +984,8 @@ void WindowController::setWindowFrameColor(const QColor &color)
 void WindowController::applyWindowRegion()
 {
 #if defined(Q_OS_WIN)
-    // 无边框 + 透明背景的窗口，DWM 不会给圆角，只能自己裁 Region；
-    // 逻辑圆角按 DPR 换算成物理像素，两窗用同一半径才不会出现视频露出直角。
+    // 窗口形状只能有一个来源：Win11 由 DWM 圆角接管，Win10 才回退到原生 Region。
+    // 两套掩码同时存在时半径不同，四角内侧会留下一条透明缝（浅色桌面上就是白边）。
     const qreal dpr = m_overlay ? m_overlay->devicePixelRatio() : 1.0;
     const int logical = (m_fullscreen || m_maximized) ? 0 : m_cornerRadius;
     const int radius = qRound(logical * dpr);
@@ -993,6 +993,15 @@ void WindowController::applyWindowRegion()
         HWND hwnd = reinterpret_cast<HWND>(handle);
         if (!hwnd)
             return;
+        // 系统窗框：圆角偏好 + 暗色模式 + 主题边框色一起下发（见 SystemChrome.h）。
+        const bool dwmShaped = applySystemChrome(handle, m_frameColor, logical);
+        if (dwmShaped || logical <= 0) {
+            // DWM 已经按系统圆角裁切（或当前应保持直角）：清掉可能残留的 Region，
+            // 避免两套掩码叠加在四角留下透明缝。
+            SetWindowRgn(hwnd, nullptr, TRUE);
+            return;
+        }
+        // Win10 等无 DWM 圆角的系统：Region 是唯一的形状来源。
         RECT rc{};
         GetWindowRect(hwnd, &rc);
         const int w = rc.right - rc.left;

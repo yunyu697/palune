@@ -249,3 +249,77 @@ check_design_tokens: OK
 | `src/window/WindowController.{h,cpp}` | 新增 `setWindowFrameColor`；Region 之后统一下发系统窗框 |
 | `tools/ci/check_design_tokens.py` | D1 扩展 + D8/D9/D10 |
 | `docs/DESIGN-SYSTEM.md` | §5 / §5.1 / §9 同步 |
+
+---
+
+## 9. 2026-12-02 真机复验：DWM 圆角与 Region 双掩码在四角留下透明缝
+
+### 9.1 现象与复现
+
+用户反馈：「窗口 4 个圆角露出一点白边」。上一轮（§3）只处理了 QML 自绘发丝描边，
+并把窗口外框交给系统，但真机四角仍有白边。本轮在 Windows 11（build 26300，DPR=200%）
+上直接抓屏，用一个插入到视频窗正下方的纯色窗口做背景，把「透明」变成可判读的颜色：
+
+- 洋红背景：透明像素会保留洋红；窗口内容/边框不会。
+- 白色背景：直接复现用户看到的白边。
+
+复现脚本与产物：`qa/evidence/radius/real-corners/`（`probe-corner.ps1` + 各主题 JSON/PNG）。
+
+### 9.2 根因
+
+窗口形状同时被两套掩码裁切：
+
+1. `applySystemChrome()` 下发 `DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND`，
+   由 DWM 按系统半径（本机 8 逻辑像素）裁切并绘制 1px 窗框；
+2. `WindowController::applyWindowRegion()` / `SettingsWindow::applyNativeRegion()`
+   又调用 `SetWindowRgn(CreateRoundRectRgn(...))`，按主题半径（A=12 / B=8 / C=18）
+   做 1-bit 裁切。
+
+两套圆的半径不同，边界在四角不重合：DWM 窗框内侧与 Region 外侧之间留下一条
+1 像素透明缝。深色窗口放在浅色桌面上，这条缝就是四角那圈白边。
+直边处两套边界都落在窗口矩形上，所以只在四个圆角出现。
+
+像素证据（左上角 45° 对角线，从窗口外向内逐像素，DPR=200%）：
+
+| 版本 | 背景 | 对角线像素（前 8 个） | 判读 |
+| --- | --- | --- | --- |
+| 修复前 | 白 | `DADADA D7D7D7 D1D1D1 CCCCCC 79797B 0D0E11 1B1C1F 000000` | 边框 `0D0E11` 之后又出现 `1B1C1F`（桌面色混入）→ 透明缝 |
+| 修复后 | 白 | `DADADA D7D7D7 D1D1D1 CCCCCC 79797B 0D0E11 010101 000000` | 边框之后直接进入内容色，无回弹 |
+| 修复前 | 洋红 | `DA00DA D700D7 D100D1 CC00CC 79057B 0D0E11 1B0D1F 000000` | `1B0D1F` 是洋红混入 → 透明缝 |
+| 修复后 | 洋红 | `DA00DA D700D7 D100D1 CC00CC 79057B 0D0E11 010101 000000` | 无洋红残留 |
+
+四角判定（判据：边框内侧 3 像素若与窗口内容色距离 > 24，即存在透明缝）：
+
+| 产物 | TL | TR | BL | BR |
+| --- | --- | --- | --- | --- |
+| `before-A-white.json` | 有缝 | 有缝 | 有缝 | 有缝 |
+| `after-A-white.json` | 无缝 | 无缝 | 无缝 | 无缝 |
+| `before-A-magenta.json` | 有缝 | 有缝 | 有缝 | 有缝 |
+| `after-A-magenta.json` | 无缝 | 无缝 | 无缝 | 无缝 |
+| `after-B-magenta.json` | 无缝 | 无缝 | 无缝 | 无缝 |
+| `after-C-magenta.json` | 无缝 | 无缝 | 无缝 | 无缝 |
+
+8× 角部放大对照：`before-A-white-TL-8x.png` 能看到黑色边框内侧的一条亮台阶；
+`after-A-white-TL-8x.png` 同位置为纯深色。
+
+### 9.3 修复方式（结构性，不是盖色）
+
+原则：**窗口形状只能有一个来源**。
+
+- `applySystemChrome()` 改为返回「DWM 是否接管了圆角」。
+- Win11：DWM 调用成功 → `SetWindowRgn(hwnd, nullptr, TRUE)` 清掉任何 Region，
+  由 DWM 的圆角与 1px 窗框负责形状；不再叠加 Region。
+- Win10：DWM 圆角属性不可用 → 仍用 `CreateRoundRectRgn` 回退，且不画 DWM 边框。
+- 最大化/全屏：`radius = 0` → `DWMWCP_DONOTROUND`，同时清掉 Region。
+- `OverlayWindow::applyNativeStyles()` 删除重复的 `DWMWA_WINDOW_CORNER_PREFERENCE`
+  调用，避免出现第三个形状来源。
+- `SettingsWindow` 走同一判定，独立设置窗的四角同样不再叠两套掩码。
+
+### 9.4 影响与未验证
+
+- Win11 上窗口圆角现在由系统决定（本机实测 8 逻辑像素）。主题里的
+  `windowRadius`（A=12 / B=8 / C=18）只在 Win10 Region 回退路径生效；
+  `docs/DESIGN-SYSTEM.md` §5 与 §5.1 对此的表述需要后续统一（见自检记录）。
+- 已验证：Win11 24H2/26H2、DPR=200%、A/B/C 三主题、洋红与白色两种背景、四角。
+- 未验证：Windows 10 Region 回退路径、100%/125%/150% DPI、最大化/全屏往返后的角部、
+  设置窗独立窗口的真机四角。

@@ -9,7 +9,6 @@
 #if defined(Q_OS_WIN)
 #include <windows.h>
 #include <commctrl.h>
-#include <dwmapi.h>
 #pragma comment(lib, "comctl32.lib")
 #endif
 
@@ -82,9 +81,8 @@ void OverlayWindow::applyNativeStyles()
     LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
     style |= WS_THICKFRAME | WS_MAXIMIZEBOX | WS_MINIMIZEBOX;
     SetWindowLongPtrW(hwnd, GWL_STYLE, style);
-    // Windows 11：保留系统圆角（无边框窗口默认可能丢失）
-    DWORD corner = 2; // DWMWCP_ROUND
-    DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
+    // 圆角/边框统一走 SystemChrome（WindowController::applyWindowRegion 下发），
+    // 这里不再单独设 DWMWA_WINDOW_CORNER_PREFERENCE，避免出现第二个形状来源。
 
     // WS_THICKFRAME 是为了保留系统缩放/贴边命中，但它同时给窗口加了一圈 1px 非客户区。
     // 无边框窗口的 QML 只绘制客户区，这 1px 就成了「窗口外缘一圈方框」，最大化/全屏

@@ -123,14 +123,15 @@ Item { anchors.margins: tokens.space3XL }
 - 圆形元素：用 `radius: height / 2` / `radius: width / 2`，不写死 11/4.5 这类半高值。
 - 窗口圆角只有一个来源：`ThemeRegistry::windowRadius`，取值必须落在上面的阶梯内
   （A 12=radiusM / B 8=radiusS / C 18=radiusL）。设置窗不再维护第二张表。
+  该值只用于 **Windows 10 的 Region 回退**；Windows 11 由系统圆角决定实际半径。
   QML 不读这个值去自绘窗口外框，只用于需要与原生裁切对齐的面。
 
 ### 5.1 窗口外框：交给系统，QML 不自绘
 
 | 平台 | 圆角 | 边框 | 说明 |
 | --- | --- | --- | --- |
-| Windows 11 | `DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND` | `DWMWA_BORDER_COLOR` = 主题 `layerSolid` | 三个 DWM 属性必须一起下发：圆角偏好 + `DWMWA_USE_IMMERSIVE_DARK_MODE` + 边框色。只设圆角不声明暗色，系统会按浅色应用画一圈亮边 |
-| Windows 10 | 无系统圆角 | 无 | 回退：`CreateRoundRectRgn` 原生裁切（硬边、无抗锯齿），不画描边 |
+| Windows 11 | `DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND` | `DWMWA_BORDER_COLOR` = 主题 `layerSolid` | 三个 DWM 属性必须一起下发：圆角偏好 + `DWMWA_USE_IMMERSIVE_DARK_MODE` + 边框色。**DWM 调用成功后必须清掉 Region**，形状只能有一套掩码；两套半径不同的圆角会在四角内侧留下 1px 透明缝（浅色桌面上就是白边） |
+| Windows 10 | 无系统圆角 | 无 | 回退：`CreateRoundRectRgn` 原生裁切（硬边、无抗锯齿），半径取 `windowRadius`，此时不要再设 DWM 圆角/边框 |
 | macOS | 跟随系统窗口圆角 | 系统 | 不做 Region 裁切；无边框窗口没有系统圆角时保持直角，这是平台限制，不自绘补 |
 | Linux | 无系统圆角 | 无 | 回退同上：不做自绘圆角描边，窗口直角 |
 
@@ -138,8 +139,9 @@ Item { anchors.margins: tokens.space3XL }
 
 - QML 里**不允许**出现窗口级 `border` / `radius: win.windowRadius ± n`。窗口外框只有系统一层，
   应用内面板、按钮、输入框保留自己的圆角。
-- 透明覆盖窗与视频窗的分工：视频窗负责画面与窗口形状（原生 Region），覆盖窗只负责内容，
-  不画窗口底、不画窗口描边。两边都画就会出现「两圈边」。
+- 透明覆盖窗与视频窗的分工：视频窗负责画面，覆盖窗负责内容；窗口形状两窗共用同一个来源
+  （Win11 = DWM 圆角，Win10 = 原生 Region），覆盖窗不另画窗口底、不画窗口描边。
+  两边都画就会出现「两圈边」；两套掩码叠加就会出现四角白边。
 - 静态检查 D8/D9/D10（`tools/ci/check_design_tokens.py`）拦住：窗口圆角越档、设置窗另起一张表、
   同一组件并存两档圆角、窗口圆角做偏移。
 

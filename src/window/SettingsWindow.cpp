@@ -175,13 +175,18 @@ void SettingsWindow::applyNativeRegion()
         return;
     const QString theme = m_theme ? m_theme->currentTheme() : QStringLiteral("A");
     const double dpr = devicePixelRatio();
-    const int physicalRadius = qRound(radiusForTheme(theme) * dpr);
+    const int logicalRadius = radiusForTheme(theme);
+    // 系统窗框与主窗口同一入口：形状只能有一个来源。Win11 由 DWM 圆角接管，
+    // 不再设 Region；Win10 没有 DWM 圆角时才回退到原生 Region。
+    if (applySystemChrome(winId(), QColor(0x0d, 0x0e, 0x11), logicalRadius)) {
+        SetWindowRgn(reinterpret_cast<HWND>(winId()), nullptr, TRUE);
+        return;
+    }
+    const int physicalRadius = qRound(logicalRadius * dpr);
     const int w = qRound(width() * dpr);
     const int h = qRound(height() * dpr);
     HRGN region = CreateRoundRectRgn(0, 0, w + 1, h + 1, physicalRadius * 2, physicalRadius * 2);
     SetWindowRgn(reinterpret_cast<HWND>(winId()), region, TRUE);
-    // 系统窗框与主窗口同一入口：暗色模式 + 主题边框色，否则设置窗会单独带一圈亮边。
-    applySystemChrome(winId(), QColor(0x0d, 0x0e, 0x11), radiusForTheme(theme));
 #endif
 }
 

@@ -12,6 +12,7 @@ Item {
     id: libraryPanel
     signal closeRequested()
     signal fileSelected(string path)
+    signal settingsRequested()
 
     Tokens { id: tokens }
 
@@ -42,7 +43,169 @@ Item {
     readonly property bool drawerMode: libraryPanel.mode === "C"
     readonly property int railWidth: 352
     readonly property int drawerWidth: Math.round(parent.width * 0.76)
-    readonly property bool hasItems: typeof library !== "undefined" && library.items.length > 0
+    // 来源页签：全部 / 本地 / 服务器 / 最近。前三组由 C++ 分好，最近来自 win.recentFiles。
+    property string sourceFilter: "all"
+    readonly property bool hasServer: typeof library !== "undefined"
+                                       && (library.serverConnected || library.serverUrl.length > 0)
+    readonly property var recentItems: {
+        let out = []
+        if (typeof win === "undefined" || !win.recentFiles)
+            return out
+        for (let i = 0; i < win.recentFiles.length; ++i) {
+            const entry = win.recentFiles[i]
+            const path = String(entry.path || "")
+            if (path === "")
+                continue
+            const remote = path.indexOf("://") >= 0
+            out.push({
+                key: "recent:" + path,
+                path: path,
+                title: String(entry.name || path),
+                fileName: String(entry.name || path),
+                folder: remote ? qsTr("服务器") : qsTr("最近打开"),
+                formatText: "",
+                sizeText: "",
+                modifiedText: "",
+                poster: "",
+                remote: remote
+            })
+        }
+        return out
+    }
+    // 服务器页签先按剧集聚合；点进剧集后按季筛选。
+    property string seriesFilter: ""
+    property int seasonFilter: -1
+    readonly property var serverGroups: {
+        let out = []
+        let byKey = ({})
+        if (typeof library === "undefined")
+            return out
+        const items = library.serverItems
+        for (let i = 0; i < items.length; ++i) {
+            const item = items[i]
+            const isEpisode = String(item.contentType || "") === "episode"
+                && String(item.seriesName || "") !== ""
+            const key = isEpisode ? "series:" + String(item.seriesName) : "item:" + String(item.id)
+            if (!byKey[key]) {
+                const group = {
+                    key: key,
+                    groupKey: isEpisode ? String(item.seriesName) : "",
+                    isGroup: isEpisode,
+                    title: isEpisode ? String(item.seriesName) : String(item.title || ""),
+                    fileName: isEpisode ? "" : String(item.fileName || ""),
+                    path: isEpisode ? "" : String(item.path || ""),
+                    poster: String(item.poster || ""),
+                    suffix: isEpisode ? qsTr("剧集") : String(item.suffix || ""),
+                    folder: isEpisode ? qsTr("剧集") : String(item.folder || ""),
+                    remote: true,
+                    type: "video",
+                    contentType: isEpisode ? "series" : String(item.contentType || "movie"),
+                    episodeCount: 0,
+                    seasonCount: 0,
+                    seasons: [],
+                    sizeText: "",
+                    modifiedText: ""
+                }
+                byKey[key] = group
+                out.push(group)
+            }
+            const group = byKey[key]
+            if (isEpisode) {
+                group.episodeCount += 1
+                const season = Number(item.season || 0)
+                if (group.seasons.indexOf(season) < 0)
+                    group.seasons.push(season)
+            }
+        }
+        for (let i = 0; i < out.length; ++i) {
+            const group = out[i]
+            if (group.isGroup) {
+                group.seasons.sort(function (a, b) { return a - b })
+                group.seasonCount = group.seasons.length
+                group.sizeText = qsTr("%1 集").arg(group.episodeCount)
+                group.modifiedText = qsTr("%1 季").arg(group.seasonCount)
+                group.fileName = qsTr("%1 季 · %2 集").arg(group.seasonCount).arg(group.episodeCount)
+            }
+        }
+        return out
+    }
+    readonly property var seriesEpisodes: {
+        let out = []
+        if (seriesFilter === "" || typeof library === "undefined")
+            return out
+        for (let i = 0; i < library.serverItems.length; ++i) {
+            const item = library.serverItems[i]
+            if (String(item.contentType || "") === "episode"
+                    && String(item.seriesName || "") === seriesFilter)
+                out.push(item)
+        }
+        return out
+    }
+    readonly property var seasonOptions: {
+        let seasons = [-1]
+        for (let i = 0; i < seriesEpisodes.length; ++i) {
+            const season = Number(seriesEpisodes[i].season || 0)
+            if (seasons.indexOf(season) < 0)
+                seasons.push(season)
+        }
+        seasons.sort(function (a, b) { return a - b })
+        return seasons
+    }
+    readonly property var serverEpisodes: {
+        let out = []
+        for (let i = 0; i < seriesEpisodes.length; ++i) {
+            const item = seriesEpisodes[i]
+            if (seasonFilter < 0 || Number(item.season || 0) === seasonFilter)
+                out.push(item)
+        }
+        return out
+    }
+    readonly property var visibleItems: typeof library === "undefined" ? []
+                                        : sourceFilter === "recent" ? recentItems
+                                        : sourceFilter === "local" ? library.localItems
+                                        : sourceFilter === "server"
+                                          ? (seriesFilter === "" ? serverGroups : serverEpisodes)
+                                        : library.items
+    onSourceFilterChanged: {
+        seriesFilter = ""
+        seasonFilter = -1
+    }
+    property string searchText: ""
+    property string sortMode: "name" // name | size | date
+    property string typeFilter: "all" // all | video | audio
+    readonly property var displayItems: {
+        let list = visibleItems.slice(0)
+        if (typeFilter !== "all") {
+            list = list.filter(function (item) {
+                return String(item.type || "video") === typeFilter
+            })
+        }
+        const query = searchText.trim().toLowerCase()
+        if (query !== "") {
+            list = list.filter(function (item) {
+                const title = String(item.title || "").toLowerCase()
+                const file = String(item.fileName || "").toLowerCase()
+                return title.indexOf(query) >= 0 || file.indexOf(query) >= 0
+            })
+        }
+        if (sortMode === "size") {
+            list.sort(function (a, b) {
+                const av = Number(a.size) > 0 ? Number(a.size) : Number(a.durationSeconds) || 0
+                const bv = Number(b.size) > 0 ? Number(b.size) : Number(b.durationSeconds) || 0
+                return bv - av
+            })
+        } else if (sortMode === "date") {
+            list.sort(function (a, b) {
+                return String(b.modified || "").localeCompare(String(a.modified || ""))
+            })
+        } else {
+            list.sort(function (a, b) {
+                return String(a.title || "").localeCompare(String(b.title || ""))
+            })
+        }
+        return list
+    }
+    readonly property bool hasItems: displayItems.length > 0
     readonly property bool posterMode: typeof library === "undefined" || library.viewMode !== "list"
 
     // A 是滑出侧栏、不压暗画面；C 是覆盖式抽屉，压暗背景。
@@ -90,7 +253,7 @@ Item {
                 }
                 Text {
                     visible: libraryPanel.hasItems
-                    text: typeof library !== "undefined" ? library.itemCount : 0
+                    text: libraryPanel.displayItems.length
                     color: tokens.textMuted
                     font.pixelSize: tokens.fontM
                 }
@@ -101,19 +264,187 @@ Item {
                 }
             }
 
+            // 来源页签：服务器条目不再混在本地列表里，用户可直接切到「服务器」查看。
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: tokens.spaceS
+                PillButton {
+                    label: qsTr("全部")
+                    highlighted: libraryPanel.sourceFilter === "all"
+                    onClicked: libraryPanel.sourceFilter = "all"
+                }
+                PillButton {
+                    label: qsTr("本地")
+                    highlighted: libraryPanel.sourceFilter === "local"
+                    onClicked: libraryPanel.sourceFilter = "local"
+                }
+                PillButton {
+                    label: qsTr("服务器")
+                    highlighted: libraryPanel.sourceFilter === "server"
+                    onClicked: libraryPanel.sourceFilter = "server"
+                }
+                PillButton {
+                    label: qsTr("最近")
+                    highlighted: libraryPanel.sourceFilter === "recent"
+                    onClicked: libraryPanel.sourceFilter = "recent"
+                }
+                Item { Layout.fillWidth: true }
+            }
+
+            // 类型筛选：本地按后缀、服务器统一按视频归类。
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: tokens.spaceS
+                PillButton {
+                    label: qsTr("全部")
+                    highlighted: libraryPanel.typeFilter === "all"
+                    onClicked: libraryPanel.typeFilter = "all"
+                }
+                PillButton {
+                    label: qsTr("视频")
+                    highlighted: libraryPanel.typeFilter === "video"
+                    onClicked: libraryPanel.typeFilter = "video"
+                }
+                PillButton {
+                    label: qsTr("音频")
+                    highlighted: libraryPanel.typeFilter === "audio"
+                    onClicked: libraryPanel.typeFilter = "audio"
+                }
+                Item { Layout.fillWidth: true }
+            }
+
+            // 剧集钻取：返回剧集 → 季筛选 → 集列表。
+            RowLayout {
+                Layout.fillWidth: true
+                visible: libraryPanel.sourceFilter === "server"
+                         && libraryPanel.seriesFilter !== ""
+                spacing: tokens.spaceS
+                PillButton {
+                    label: qsTr("← 剧集")
+                    onClicked: {
+                        libraryPanel.seriesFilter = ""
+                        libraryPanel.seasonFilter = -1
+                    }
+                }
+                Text {
+                    text: libraryPanel.seriesFilter
+                    color: tokens.text
+                    font.pixelSize: tokens.fontBody
+                    elide: Text.ElideRight
+                    Layout.maximumWidth: libraryPanel.railMode ? 120 : 260
+                }
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: tokens.spaceS
+                    Repeater {
+                        model: libraryPanel.seasonOptions
+                        delegate: PillButton {
+                            required property int modelData
+                            label: modelData < 0 ? qsTr("全部季") : qsTr("第 %1 季").arg(modelData)
+                            highlighted: libraryPanel.seasonFilter === modelData
+                            onClicked: libraryPanel.seasonFilter = modelData
+                        }
+                    }
+                }
+            }
+
+            // 搜索 + 排序：按标题/文件名过滤，排序只影响当前页签。
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: tokens.spaceS
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 28
+                    radius: tokens.radiusS
+                    color: tokens.stateRest
+                    border.width: tokens.stroke
+                    border.color: searchInput.activeFocus ? tokens.accent : tokens.border
+                    TextInput {
+                        id: searchInput
+                        anchors.fill: parent
+                        anchors.leftMargin: tokens.spaceM
+                        anchors.rightMargin: tokens.spaceM
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: tokens.text
+                        selectionColor: tokens.accent
+                        selectedTextColor: tokens.layerCard
+                        font.pixelSize: tokens.fontS
+                        clip: true
+                        onTextChanged: libraryPanel.searchText = text
+                    }
+                    Text {
+                        anchors.fill: parent
+                        anchors.leftMargin: tokens.spaceM
+                        anchors.rightMargin: tokens.spaceM
+                        verticalAlignment: Text.AlignVCenter
+                        visible: searchInput.text.length === 0
+                        text: qsTr("搜索标题或文件名")
+                        color: tokens.textFaint
+                        font.pixelSize: tokens.fontS
+                    }
+                }
+                PillButton {
+                    label: libraryPanel.sortMode === "name" ? qsTr("名称")
+                           : libraryPanel.sortMode === "size" ? qsTr("大小")
+                           : qsTr("日期")
+                    onClicked: {
+                        libraryPanel.sortMode = libraryPanel.sortMode === "name" ? "size"
+                                             : libraryPanel.sortMode === "size" ? "date"
+                                             : "name"
+                    }
+                }
+            }
+
+            // 服务器状态只在「服务器」页签显示：在线/离线、条目数、刷新入口。
+            RowLayout {
+                Layout.fillWidth: true
+                visible: libraryPanel.sourceFilter === "server"
+                spacing: tokens.spaceS
+                Text {
+                    Layout.fillWidth: true
+                    text: {
+                        if (!libraryPanel.hasServer)
+                            return qsTr("尚未连接媒体服务器")
+                        return library.serverStatus !== "" ? library.serverStatus : qsTr("已连接服务器")
+                    }
+                    color: typeof library !== "undefined" && library.serverFailed
+                           ? tokens.danger : tokens.textMuted
+                    font.pixelSize: tokens.fontS
+                    elide: Text.ElideRight
+                }
+                PillButton {
+                    visible: libraryPanel.hasServer
+                    label: qsTr("刷新")
+                    onClicked: library.refreshServerLibrary()
+                }
+                PillButton {
+                    visible: !libraryPanel.hasServer
+                    label: qsTr("去设置")
+                    highlighted: true
+                    onClicked: libraryPanel.settingsRequested()
+                }
+            }
+
             // 目录 + 操作条
             RowLayout {
                 Layout.fillWidth: true
                 spacing: tokens.spaceS
                 PillButton {
+                    visible: libraryPanel.sourceFilter !== "recent"
                     label: qsTr("添加目录")
                     highlighted: true
                     onClicked: library.addRoot()
                 }
                 PillButton {
+                    visible: libraryPanel.sourceFilter !== "recent"
                     label: typeof library !== "undefined" && library.scanning ? qsTr("扫描中…") : qsTr("重新扫描")
                     enabled: typeof library !== "undefined" && !library.scanning
                     onClicked: library.rescan()
+                }
+                PillButton {
+                    visible: libraryPanel.sourceFilter === "recent"
+                    label: qsTr("清空最近")
+                    onClicked: win.clearRecentFiles()
                 }
                 Item { Layout.fillWidth: true }
                 // 视图切换：海报墙 / 列表
@@ -165,7 +496,9 @@ Item {
             // 根目录 chips（可逐个移除）
             Flow {
                 Layout.fillWidth: true
-                visible: typeof library !== "undefined" && library.roots.length > 0
+                visible: libraryPanel.sourceFilter !== "server"
+                         && libraryPanel.sourceFilter !== "recent"
+                         && typeof library !== "undefined" && library.roots.length > 0
                 spacing: tokens.spaceS
                 Repeater {
                     model: typeof library !== "undefined" ? library.roots : []
@@ -233,12 +566,59 @@ Item {
 
                 MediaLibraryEmpty {
                     anchors.fill: parent
-                    visible: !libraryPanel.hasItems && !(typeof library !== "undefined" && library.scanning)
+                    visible: libraryPanel.sourceFilter !== "server"
+                             && libraryPanel.sourceFilter !== "recent"
+                             && !libraryPanel.hasItems
+                             && libraryPanel.searchText === ""
+                             && !(typeof library !== "undefined" && library.scanning)
                 }
 
                 BusyLabel {
                     anchors.centerIn: parent
-                    visible: !libraryPanel.hasItems && typeof library !== "undefined" && library.scanning
+                    visible: libraryPanel.sourceFilter !== "server"
+                             && libraryPanel.sourceFilter !== "recent"
+                             && !libraryPanel.hasItems
+                             && libraryPanel.searchText === ""
+                             && typeof library !== "undefined" && library.scanning
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width - tokens.space3XL * 2, 420)
+                    visible: libraryPanel.sourceFilter === "recent"
+                             && !libraryPanel.hasItems && libraryPanel.searchText === ""
+                    text: qsTr("还没有最近记录。打开一个文件后会出现在这里。")
+                    color: tokens.textMuted
+                    font.pixelSize: tokens.fontM
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width - tokens.space3XL * 2, 420)
+                    visible: libraryPanel.sourceFilter !== "server"
+                             && !libraryPanel.hasItems && libraryPanel.searchText !== ""
+                    text: qsTr("没有匹配「%1」的条目。").arg(libraryPanel.searchText)
+                    color: tokens.textMuted
+                    font.pixelSize: tokens.fontM
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width - tokens.space3XL * 2, 420)
+                    visible: libraryPanel.sourceFilter === "server" && !libraryPanel.hasItems
+                    text: libraryPanel.hasServer
+                          ? (libraryPanel.searchText !== ""
+                             ? qsTr("没有匹配「%1」的条目。").arg(libraryPanel.searchText)
+                             : qsTr("服务器还没有返回影片或剧集。可以点上方「刷新」重试。"))
+                          : qsTr("在设置 → 媒体库中连接 Jellyfin / Emby 后，影片和剧集会出现在这里。")
+                    color: tokens.textMuted
+                    font.pixelSize: tokens.fontM
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
                 }
 
                 // 海报墙
@@ -251,8 +631,9 @@ Item {
                         const columns = Math.max(2, Math.floor(width / (libraryPanel.railMode ? 156 : 168)))
                         return width / columns
                     }
-                    cellHeight: cellWidth * 9 / 16 + 50
-                    model: typeof library !== "undefined" ? library.items : []
+                    // 2:3 是电影海报的常见比例；本地 16:9 缩略图用 PreserveAspectFit 留边，不裁切。
+                    cellHeight: cellWidth * 3 / 2 + 50
+                    model: libraryPanel.displayItems
                     boundsBehavior: Flickable.StopAtBounds
 
                     delegate: Item {
@@ -274,7 +655,8 @@ Item {
                                 anchors.fill: parent
                                 source: modelData.poster !== undefined ? modelData.poster : ""
                                 visible: source.toString() !== ""
-                                fillMode: Image.PreserveAspectCrop
+                                fillMode: modelData.remote === true ? Image.PreserveAspectCrop
+                                                                    : Image.PreserveAspectFit
                                 asynchronous: true
                                 cache: false
                             }
@@ -293,6 +675,25 @@ Item {
                                     color: tokens.textFaint
                                     font.pixelSize: tokens.fontBodyL
                                     font.weight: Font.DemiBold
+                                }
+                            }
+
+                            // 服务器来源徽标：A 侧栏没有「目录」列，靠它区分本地/远端。
+                            Rectangle {
+                                visible: modelData.remote === true
+                                anchors.top: parent.top
+                                anchors.right: parent.right
+                                anchors.margins: tokens.spaceS
+                                height: 18
+                                width: serverLabel.implicitWidth + 12
+                                radius: tokens.radiusXS
+                                color: tokens.badgeBg
+                                Text {
+                                    id: serverLabel
+                                    anchors.centerIn: parent
+                                    text: qsTr("服务器")
+                                    color: tokens.accent
+                                    font.pixelSize: tokens.fontCaption
                                 }
                             }
 
@@ -318,7 +719,14 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: libraryPanel.fileSelected(modelData.path)
+                                onClicked: {
+                                    if (modelData.isGroup === true) {
+                                        libraryPanel.seriesFilter = modelData.groupKey
+                                        libraryPanel.seasonFilter = -1
+                                    } else {
+                                        libraryPanel.fileSelected(modelData.path)
+                                    }
+                                }
                             }
                         }
 
@@ -411,7 +819,7 @@ Item {
                         width: parent.width
                         height: parent.height - 28
                         clip: true
-                        model: typeof library !== "undefined" ? library.items : []
+                        model: libraryPanel.displayItems
                         boundsBehavior: Flickable.StopAtBounds
                         delegate: Rectangle {
                             width: ListView.view.width
@@ -462,7 +870,8 @@ Item {
                                     }
                                     Text {
                                         width: parent.width
-                                        text: modelData.fileName !== undefined ? modelData.fileName : ""
+                                        text: (modelData.remote === true ? qsTr("服务器") + " · " : "")
+                                              + (modelData.fileName !== undefined ? modelData.fileName : "")
                                         color: tokens.textFaint
                                         font.pixelSize: tokens.fontCaption
                                         elide: Text.ElideRight
@@ -510,7 +919,14 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: libraryPanel.fileSelected(modelData.path)
+                                onClicked: {
+                                    if (modelData.isGroup === true) {
+                                        libraryPanel.seriesFilter = modelData.groupKey
+                                        libraryPanel.seasonFilter = -1
+                                    } else {
+                                        libraryPanel.fileSelected(modelData.path)
+                                    }
+                                }
                             }
                         }
                     }

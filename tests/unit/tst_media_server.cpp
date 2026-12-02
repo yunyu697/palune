@@ -315,6 +315,35 @@ private:
     QString m_account;
 };
 
+// 把媒体服务器的凭据写入限定到测试专用 target，避免碰真实的 Palune/media-server。
+class CredentialServiceOverride
+{
+public:
+    explicit CredentialServiceOverride(const QString &service)
+        : m_previous(qgetenv("PALUNE_MEDIA_CREDENTIAL_SERVICE"))
+        , m_hadPrevious(qEnvironmentVariableIsSet("PALUNE_MEDIA_CREDENTIAL_SERVICE"))
+    {
+        qputenv("PALUNE_MEDIA_CREDENTIAL_SERVICE", service.toUtf8());
+    }
+
+    ~CredentialServiceOverride()
+    {
+        if (m_hadPrevious)
+            qputenv("PALUNE_MEDIA_CREDENTIAL_SERVICE", m_previous);
+        else
+            qunsetenv("PALUNE_MEDIA_CREDENTIAL_SERVICE");
+    }
+
+private:
+    QByteArray m_previous;
+    bool m_hadPrevious = false;
+};
+
+QString profilesToJson(const QJsonArray &profiles)
+{
+    return QString::fromUtf8(QJsonDocument(profiles).toJson(QJsonDocument::Compact));
+}
+
 QByteArray plexIdentityXml(const QString &version)
 {
     return QStringLiteral("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
@@ -396,6 +425,11 @@ private slots:
     void mediaServiceAdapterRegistry();
     void mediaServiceAggregatesSavedServers();
     void mediaServiceResolvesOnlyMatchingServerToken();
+    void mediaServiceProfilesAliasAndRemoval();
+    void mediaServiceAggregatesFromSavedProfiles();
+    void mediaServicePlexResumeAndProgress();
+    void mediaServiceUrlPlaceholdersAndGuards();
+    void mediaServiceAsyncRejectsUnsupported();
 
     // CredentialStore
     void credentialStoreRoundTrip();
@@ -1934,6 +1968,359 @@ void TestMediaServer::mediaServiceResolvesOnlyMatchingServerToken()
     const QString unknownHost =
         QStringLiteral("http://unknown.invalid/stream?api_key=PALUNE_TOKEN");
     QVERIFY(service.resolvePlaybackUrl(unknownHost).isEmpty());
+}
+
+// 仅凭 settings 里的多服务器配置（没有凭据）：配置解析、别名、主服务器切换、
+// 库筛选/播放模式落盘，以及删除配置后的主服务器回退与旧版键清理。
+void TestMediaServer::mediaServiceProfilesAliasAndRemoval()
+{
+    const QString serviceName =
+        QStringLiteral("PaluneProfilesTest-%1").arg(QCoreApplication::applicationPid());
+    CredentialServiceOverride credentials(serviceName);
+    CredentialCleanup cleanup(serviceName, QStringLiteral("media-server"));
+
+    QTemporaryDir config;
+    QVERIFY(config.isValid());
+    ConfigDirOverride guard(config.path());
+
+    Settings settings(config.path() + QStringLiteral("/settings.toml"));
+    const QJsonArray profiles{
+        QJsonObject{{QStringLiteral("id"), QStringLiteral("prof-a")},
+                    {QStringLiteral("kind"), QStringLiteral("jellyfin")},
+                    {QStringLiteral("url"), QStringLiteral("http://127.0.0.1:18096")},
+                    {QStringLiteral("user"), QStringLiteral("alice")},
+                    {QStringLiteral("userId"), QStringLiteral("user-1")},
+                    {QStringLiteral("account"), QStringLiteral("alice")},
+                    {QStringLiteral("authMode"), QStringLiteral("password")}},
+        QJsonObject{{QStringLiteral("id"), QStringLiteral("prof-b")},
+                    {QStringLiteral("kind"), QStringLiteral("emby")},
+                    {QStringLiteral("url"), QStringLiteral("http://127.0.0.1:18097")},
+                    {QStringLiteral("user"), QStringLiteral("bob")},
+                    {QStringLiteral("account"), QStringLiteral("bob")},
+                    {QStringLiteral("authMode"), QStringLiteral("password")}},
+        QJsonObject{{QStringLiteral("id"), QStringLiteral("prof-c")},
+                    {QStringLiteral("kind"), QStringLiteral("plex")},
+                    {QStringLiteral("url"), QStringLiteral("http://plex.example:32400")}},
+    };
+    settings.setValue(QStringLiteral("media.servers"), profilesToJson(profiles));
+    settings.setValue(QStringLiteral("media.server.id"), QStringLiteral("prof-a"));
+    settings.setValue(QStringLiteral("media.server.libraryId"), QStringLiteral("lib-1"));
+    QVERIFY(settings.save());
+
+    MediaLibraryService service;
+    service.setSettings(&settings);
+    service.load();
+    QTest::qWait(900); // 让 load() 延迟的刷新先跑完：无凭据时统一落到失败态
+
+    QCOMPARE(service.serverProfiles().size(), 3);
+    // serverConnected 只表示「有配置/会话」，不代表凭据可用。
+    QVERIFY(service.serverConnected());
+    QVERIFY(service.serverFailed());
+    QVERIFY(service.serverStatus().contains(QStringLiteral("缺少凭据")));
+    QCOMPARE(service.serverKind(), QStringLiteral("jellyfin"));
+    QCOMPARE(service.serverUrl(), QStringLiteral("http://127.0.0.1:18096"));
+    QCOMPARE(service.serverAccount(), QStringLiteral("alice"));
+
+    QVariantMap first = service.serverProfiles().at(0).toMap();
+    QCOMPARE(first.value(QStringLiteral("name")).toString(), QStringLiteral("127.0.0.1:18096"));
+    QVERIFY(first.value(QStringLiteral("active")).toBool());
+    QVERIFY(!first.value(QStringLiteral("connected")).toBool());
+    QVERIFY(!first.value(QStringLiteral("online")).toBool());
+    QVERIFY(first.value(QStringLiteral("failure")).toString().contains(QStringLiteral("缺少凭据")));
+
+    // 别名落盘并立即反映到配置名。
+    QVERIFY(service.setServerAlias(QStringLiteral("prof-a"), QStringLiteral("  客厅  ")));
+    first = service.serverProfiles().at(0).toMap();
+    QCOMPARE(first.value(QStringLiteral("alias")).toString(), QStringLiteral("客厅"));
+    QCOMPARE(first.value(QStringLiteral("name")).toString(), QStringLiteral("客厅"));
+    QVERIFY(settings.value(QStringLiteral("media.servers"))
+                .toString()
+                .contains(QStringLiteral("客厅")));
+    QVERIFY(!service.setServerAlias(QString(), QStringLiteral("x")));
+    QVERIFY(!service.setServerAlias(QStringLiteral("missing"), QStringLiteral("x")));
+    QVERIFY(service.setServerAlias(QStringLiteral("prof-a"), QString())); // 清空后回退 host:port
+
+    // 主服务器切换：没有凭据时只切换展示，不伪造连接。
+    QVERIFY(service.selectServerProfile(QStringLiteral("prof-b")));
+    QCOMPARE(service.serverKind(), QStringLiteral("emby"));
+    QVERIFY(service.serverFailed());
+    QVERIFY(service.serverStatus().contains(QStringLiteral("媒体服务器不可用")));
+    QVERIFY(!service.selectServerProfile(QString()));
+    QCOMPARE(service.serverStatus(), QStringLiteral("服务器配置不存在"));
+    QVERIFY(!service.selectServerProfile(QStringLiteral("nope")));
+
+    // 库筛选与播放模式落盘。
+    service.selectServerLibrary(QStringLiteral("lib-2"));
+    QCOMPARE(service.serverLibraryId(), QStringLiteral("lib-2"));
+    QCOMPARE(settings.value(QStringLiteral("media.server.libraryId")).toString(),
+             QStringLiteral("lib-2"));
+    service.selectServerLibrary(QString());
+    QVERIFY(settings.value(QStringLiteral("media.server.libraryId")).toString().isEmpty());
+
+    service.setServerPlaybackMode(QStringLiteral("transcode"));
+    QCOMPARE(service.serverPlaybackMode(), QStringLiteral("transcode"));
+    QCOMPARE(settings.value(QStringLiteral("media.server.playbackMode")).toString(),
+             QStringLiteral("transcode"));
+    service.setServerPlaybackMode(QStringLiteral("transcode")); // 同值早退
+    service.setServerPlaybackMode(QStringLiteral("bogus"));
+    QCOMPARE(service.serverPlaybackMode(), QStringLiteral("auto"));
+    service.setServerPlaybackMode(QStringLiteral("direct"));
+    QCOMPARE(service.serverPlaybackMode(), QStringLiteral("direct"));
+
+    // 删除当前主服务器：自动切到下一台；删空后清掉旧版键。
+    service.removeServerProfile(QStringLiteral("prof-b"));
+    QCOMPARE(service.serverProfiles().size(), 2);
+    QCOMPARE(service.serverProfileId(), QStringLiteral("prof-a"));
+    service.removeServerProfile(QStringLiteral("prof-a"));
+    QCOMPARE(service.serverProfileId(), QStringLiteral("prof-c"));
+    service.removeServerProfile(QStringLiteral("prof-c"));
+    QCOMPARE(service.serverProfiles().size(), 0);
+    QVERIFY(service.serverProfileId().isEmpty());
+    QVERIFY(service.serverStatus().isEmpty());
+    QVERIFY(settings.value(QStringLiteral("media.server.kind")).toString().isEmpty());
+    QVERIFY(settings.value(QStringLiteral("media.server.url")).toString().isEmpty());
+    service.removeServerConnection(); // 已无主配置：安全空操作
+}
+
+// 已保存配置 + 旧版明文 token：启动后补 token、拉库并聚合；
+// 缺凭据的另一台只标失败，不影响在线服务器的条目。
+void TestMediaServer::mediaServiceAggregatesFromSavedProfiles()
+{
+    const QString serviceName =
+        QStringLiteral("PaluneSavedProfilesTest-%1").arg(QCoreApplication::applicationPid());
+    CredentialServiceOverride credentials(serviceName);
+    CredentialCleanup cleanup(serviceName, QStringLiteral("media-server"));
+
+    MockServer server;
+    QVERIFY(server.start());
+    server.setHandler([](const MockServer::Record &record) {
+        const QString path = pathOf(record);
+        if (path == QStringLiteral("/Users/AuthenticateByName"))
+            return okJson(jellyfinLoginBody());
+        if (path == QStringLiteral("/Users/Me"))
+            return okJson(QJsonObject{{QStringLiteral("Id"), QStringLiteral("user-1")}});
+        if (path == QStringLiteral("/System/Info"))
+            return okJson(QJsonObject{{QStringLiteral("Version"), QStringLiteral("10.9.0")}});
+        if (path == QStringLiteral("/Users/user-1/Views"))
+            return okJson(QJsonObject{
+                {QStringLiteral("Items"),
+                 QJsonArray{QJsonObject{{QStringLiteral("Id"), QStringLiteral("lib-1")},
+                                        {QStringLiteral("Name"), QStringLiteral("Movies")}}}}});
+        if (path.startsWith(QStringLiteral("/Users/user-1/Items")))
+            return okJson(QJsonObject{
+                {QStringLiteral("Items"), QJsonArray{jellyfinMovieItem(), jellyfinEpisodeItem()}},
+                {QStringLiteral("TotalRecordCount"), 2}});
+        return failure(404);
+    });
+
+    QTemporaryDir config;
+    QVERIFY(config.isValid());
+    ConfigDirOverride guard(config.path());
+
+    Settings settings(config.path() + QStringLiteral("/settings.toml"));
+    const QJsonArray profiles{
+        QJsonObject{{QStringLiteral("id"), QStringLiteral("prof-a")},
+                    {QStringLiteral("kind"), QStringLiteral("jellyfin")},
+                    {QStringLiteral("url"), server.base().toString()},
+                    {QStringLiteral("user"), QStringLiteral("alice")},
+                    {QStringLiteral("userId"), QStringLiteral("user-1")},
+                    {QStringLiteral("account"), QStringLiteral("alice")},
+                    {QStringLiteral("authMode"), QStringLiteral("password")}},
+        QJsonObject{{QStringLiteral("id"), QStringLiteral("prof-b")},
+                    {QStringLiteral("kind"), QStringLiteral("emby")},
+                    {QStringLiteral("url"), QStringLiteral("http://127.0.0.1:18097")},
+                    {QStringLiteral("user"), QStringLiteral("bob")},
+                    {QStringLiteral("account"), QStringLiteral("bob")}},
+    };
+    settings.setValue(QStringLiteral("media.servers"), profilesToJson(profiles));
+    settings.setValue(QStringLiteral("media.server.id"), QStringLiteral("prof-a"));
+    settings.setValue(QStringLiteral("media.server.token"), QStringLiteral("tok-123"));
+    QVERIFY(settings.save());
+
+    MediaLibraryService service;
+    service.setSettings(&settings);
+    service.load();
+    QVERIFY(service.serverConnected());
+    QTRY_VERIFY_WITH_TIMEOUT(service.itemCount() == 2, 15000);
+    QCOMPARE(service.serverItems().size(), 2);
+    QCOMPARE(service.serverLibraries().size(), 1);
+    QCOMPARE(service.serverLibraries().at(0).toMap().value(QStringLiteral("id")).toString(),
+             QStringLiteral("lib-1"));
+
+    const QVariantList items = service.items();
+    QCOMPARE(items.at(0).toMap().value(QStringLiteral("id")).toString(),
+             QStringLiteral("prof-a:movie-1"));
+    QCOMPARE(items.at(0).toMap().value(QStringLiteral("title")).toString(),
+             QStringLiteral("迷宫"));
+    QCOMPARE(items.at(1).toMap().value(QStringLiteral("title")).toString(),
+             QStringLiteral("长剧 S02E03 — 第一集"));
+    const QString stream = items.at(0).toMap().value(QStringLiteral("path")).toString();
+    QVERIFY(stream.contains(QStringLiteral("api_key=tok-123")));
+    const QString persisted = service.canonicalPersistUrl(stream);
+    QVERIFY(persisted.contains(QStringLiteral("api_key=PALUNE_TOKEN")));
+    QVERIFY(service.resolvePlaybackUrl(persisted).contains(QStringLiteral("api_key=tok-123")));
+
+    const QVariantList profilesNow = service.serverProfiles();
+    QCOMPARE(profilesNow.size(), 2);
+    QVERIFY(profilesNow.at(0).toMap().value(QStringLiteral("online")).toBool());
+    QCOMPARE(profilesNow.at(0).toMap().value(QStringLiteral("itemCount")).toInt(), 2);
+    QVERIFY(!profilesNow.at(1).toMap().value(QStringLiteral("online")).toBool());
+    QVERIFY(profilesNow.at(1).toMap().value(QStringLiteral("failure")).toString()
+                .contains(QStringLiteral("缺少凭据")));
+    QVERIFY2(service.serverStatus().contains(QStringLiteral("已连接 1/2 台服务器 · 2 项")),
+             qPrintable(service.serverStatus()));
+
+    // 别名立即反映到服务器条目；播放模式落盘并触发重新拉库。
+    QVERIFY(service.setServerAlias(QStringLiteral("prof-a"), QStringLiteral("客厅")));
+    QCOMPARE(service.items().at(0).toMap().value(QStringLiteral("serverName")).toString(),
+             QStringLiteral("客厅"));
+    service.setServerPlaybackMode(QStringLiteral("direct"));
+    QCOMPARE(settings.value(QStringLiteral("media.server.playbackMode")).toString(),
+             QStringLiteral("direct"));
+    QTRY_VERIFY_WITH_TIMEOUT(!service.serverBusy(), 10000);
+    QTRY_VERIFY_WITH_TIMEOUT(service.itemCount() == 2, 10000);
+
+    service.removeServerProfile(QStringLiteral("prof-b"));
+    QCOMPARE(service.serverProfiles().size(), 1);
+    QVERIFY2(service.serverStatus().contains(QStringLiteral("已连接 1 台服务器 · 2 项")),
+             qPrintable(service.serverStatus()));
+}
+
+// Plex 作为主服务器：分区列表、条目映射、续播位置与进度回写都走服务层。
+void TestMediaServer::mediaServicePlexResumeAndProgress()
+{
+    const QString serviceName =
+        QStringLiteral("PalunePlexServiceTest-%1").arg(QCoreApplication::applicationPid());
+    CredentialServiceOverride credentials(serviceName);
+    CredentialCleanup cleanup(serviceName, QStringLiteral("media-server"));
+
+    MockServer server;
+    QVERIFY(server.start());
+    server.setHandler([](const MockServer::Record &record) {
+        const QString path = pathOf(record);
+        if (path == QStringLiteral("/library/sections"))
+            return okXml(plexSectionsXml());
+        if (path == QStringLiteral("/library/sections/1/all"))
+            return okXml(plexMoviesXml());
+        if (path == QStringLiteral("/:/timeline") || path == QStringLiteral("/:/scrobble"))
+            return okJson(QJsonObject{});
+        return failure(404);
+    });
+
+    QTemporaryDir config;
+    QVERIFY(config.isValid());
+    ConfigDirOverride guard(config.path());
+
+    Settings settings(config.path() + QStringLiteral("/settings.toml"));
+    const QJsonArray profiles{
+        QJsonObject{{QStringLiteral("id"), QStringLiteral("plex-a")},
+                    {QStringLiteral("kind"), QStringLiteral("plex")},
+                    {QStringLiteral("url"), server.base().toString()},
+                    {QStringLiteral("authMode"), QStringLiteral("apikey")}},
+        QJsonObject{{QStringLiteral("id"), QStringLiteral("jf-b")},
+                    {QStringLiteral("kind"), QStringLiteral("jellyfin")},
+                    {QStringLiteral("url"), QStringLiteral("http://127.0.0.1:18097")}},
+    };
+    settings.setValue(QStringLiteral("media.servers"), profilesToJson(profiles));
+    settings.setValue(QStringLiteral("media.server.id"), QStringLiteral("plex-a"));
+    settings.setValue(QStringLiteral("media.server.token"), QStringLiteral("tok"));
+    QVERIFY(settings.save());
+
+    MediaLibraryService service;
+    service.setSettings(&settings);
+    service.load();
+    QVERIFY(service.serverConnected());
+    QTRY_VERIFY_WITH_TIMEOUT(service.itemCount() == 2, 15000);
+    QCOMPARE(service.serverLibraries().size(), 2); // 音乐分区被过滤
+
+    const QVariantList items = service.items();
+    const QVariantMap movie = items.at(0).toMap();
+    QCOMPARE(movie.value(QStringLiteral("id")).toString(), QStringLiteral("plex-a:101"));
+    QCOMPARE(movie.value(QStringLiteral("title")).toString(), QStringLiteral("alien"));
+    QCOMPARE(movie.value(QStringLiteral("folder")).toString(),
+             QStringLiteral("127.0.0.1:%1").arg(server.base().port()));
+    QCOMPARE(movie.value(QStringLiteral("resumeSeconds")).toDouble(), 600.0);
+    QVERIFY(movie.value(QStringLiteral("played")).toBool());
+    const QString stream = movie.value(QStringLiteral("path")).toString();
+    QVERIFY(stream.contains(QStringLiteral("X-Plex-Token=tok")));
+    QCOMPARE(service.remoteResumePosition(stream), 600.0);
+    QCOMPARE(service.remoteResumePosition(QStringLiteral("http://unknown.invalid/x")), -1.0);
+    QVERIFY2(service.serverStatus().contains(QStringLiteral("已连接 1/2 台服务器 · 2 项")),
+             qPrintable(service.serverStatus()));
+
+    // 播放中回写 timeline，停止时走 scrobble；未匹配/零位置直接拒绝。
+    QVERIFY(service.reportRemoteProgress(stream, 120.5, false));
+    QCOMPARE(queryValue(server.requests.last(), QStringLiteral("time")), QStringLiteral("120500"));
+    QVERIFY(service.reportRemoteProgress(stream, 120.5, true));
+    QCOMPARE(pathOf(server.requests.last()), QStringLiteral("/:/scrobble"));
+    QVERIFY(!service.reportRemoteProgress(stream, 0.0, false));
+    QVERIFY(!service.reportRemoteProgress(QStringLiteral("http://unknown.invalid/x"), 10.0,
+                                          false));
+
+    QVERIFY(service.setServerAlias(QStringLiteral("plex-a"), QStringLiteral("客厅")));
+    QCOMPARE(service.items().at(0).toMap().value(QStringLiteral("serverName")).toString(),
+             QStringLiteral("客厅"));
+
+    service.removeServerProfile(QStringLiteral("jf-b"));
+    QVERIFY2(service.serverStatus().contains(QStringLiteral("已连接 1 台服务器 · 2 项")),
+             qPrintable(service.serverStatus()));
+    service.removeServerProfile(QStringLiteral("plex-a"));
+    QVERIFY(service.items().isEmpty());
+}
+
+// 持久化 URL 的 token 占位与还原，以及无会话时的进度/续播保护分支。
+void TestMediaServer::mediaServiceUrlPlaceholdersAndGuards()
+{
+    MediaLibraryService service;
+
+    QCOMPARE(service.remoteResumePosition(QString()), -1.0);
+    QCOMPARE(service.remoteResumePosition(QStringLiteral("/tmp/a.mkv")), -1.0);
+    QVERIFY(!service.reportRemoteProgress(QString(), 10.0, false));
+    QVERIFY(!service.reportRemoteProgress(QStringLiteral("/tmp/a.mkv"), 10.0, false));
+    QVERIFY(!service.reportRemoteProgress(QStringLiteral("/tmp/a.mkv"), 0.0, false));
+
+    const QString api = QStringLiteral("http://h:8096/Videos/1/stream?api_key=abc&static=true");
+    const QString persisted = service.canonicalPersistUrl(api);
+    QUrlQuery persistedQuery{QUrl(persisted)};
+    QCOMPARE(persistedQuery.queryItemValue(QStringLiteral("api_key")),
+             QStringLiteral("PALUNE_TOKEN"));
+    QCOMPARE(persistedQuery.queryItemValue(QStringLiteral("static")), QStringLiteral("true"));
+    QVERIFY(service.resolvePlaybackUrl(persisted).isEmpty()); // 没有服务器会话不能还原
+
+    const QString plex =
+        QStringLiteral("http://p:32400/library/parts/1/file.mkv?download=1&X-Plex-Token=abc");
+    QUrlQuery plexQuery{QUrl(service.canonicalPersistUrl(plex))};
+    QCOMPARE(plexQuery.queryItemValue(QStringLiteral("X-Plex-Token")),
+             QStringLiteral("PALUNE_TOKEN"));
+    QCOMPARE(plexQuery.queryItemValue(QStringLiteral("download")), QStringLiteral("1"));
+
+    QCOMPARE(service.canonicalPersistUrl(QStringLiteral("/local/file.mkv")),
+             QStringLiteral("/local/file.mkv"));
+    QCOMPARE(service.canonicalPersistUrl(QStringLiteral("file:///C:/v.mp4")),
+             QStringLiteral("file:///C:/v.mp4"));
+    QCOMPARE(service.canonicalPersistUrl(QString()), QString());
+    QCOMPARE(service.resolvePlaybackUrl(QStringLiteral("http://h/x?api_key=real")),
+             QStringLiteral("http://h/x?api_key=real"));
+}
+
+// 异步入口的同步拒绝分支：不支持的类型不启动工作线程。
+void TestMediaServer::mediaServiceAsyncRejectsUnsupported()
+{
+    MediaLibraryService service;
+    QSignalSpy busySpy(&service, &MediaLibraryService::serverBusyChanged);
+
+    service.testServerConnectionAsync(QStringLiteral("smb"), QStringLiteral("http://127.0.0.1:1"),
+                                      QStringLiteral("u"), QStringLiteral("s"),
+                                      QStringLiteral("password"));
+    QVERIFY(service.serverFailed());
+    QVERIFY(!service.serverBusy());
+    QVERIFY(service.serverStatus().contains(QStringLiteral("不支持的服务器类型")));
+
+    service.saveServerConnectionAsync(QStringLiteral("smb"), QStringLiteral("http://127.0.0.1:1"),
+                                      QStringLiteral("u"), QStringLiteral("s"),
+                                      QStringLiteral("password"));
+    QVERIFY(service.serverStatus().contains(QStringLiteral("不支持的服务器类型")));
+    QCOMPARE(busySpy.count(), 0);
 }
 
 // ---------------------------------------------------------------- CredentialStore

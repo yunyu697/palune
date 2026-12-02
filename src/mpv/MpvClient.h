@@ -79,6 +79,12 @@ public:
     Q_INVOKABLE void addSubtitleFile(const QString &path);
     // 章节：索引按 chapter-list 顺序，跳转按章节起始时间做精确 seek。
     Q_INVOKABLE void setChapter(int index);
+    // 章节归属容差（秒）：位置在章节起点前该阈值内仍算作该章，
+    // 播放器的位置更新与界面/跳章共用同一口径，避免边界抖动时前后章不一致。
+    static constexpr double kChapterTolerance = 0.5;
+    // 纯函数版本：首章起点之前返回 -1，没有章节也返回 -1。
+    static int chapterIndexAt(const QVariantList &chapters, double position);
+    Q_INVOKABLE int chapterIndexAt(double position) const;
     // 画面比例：auto / 16:9 / 4:3 / 21:9 / 1:1 / fill（fill 为拉伸铺满）。
     Q_INVOKABLE void setAspectRatio(const QString &mode);
     // 截图：保存到指定目录，返回实际写出的绝对路径（失败返回空）。

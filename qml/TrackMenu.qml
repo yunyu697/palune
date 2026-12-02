@@ -26,16 +26,22 @@ Popup {
                                    ? (typeof player !== "undefined" ? player.subtitleTracks : [])
                                    : (typeof player !== "undefined" ? player.chapters : [])
     // 当前章节由播放位置推导：mpv 的 chapter-list 本身不带 selected 标记。
+    // 归属阈值与 MpvClient::kChapterTolerance 共用，避免与「上一章/下一章」判断不一致。
     readonly property int currentChapter: {
         if (menuKind !== "chapters" || rows.length === 0 || typeof player === "undefined")
             return -1
-        const position = Number(player.position || 0)
-        let index = -1
-        for (let i = 0; i < rows.length; ++i) {
-            if (Number(rows[i].time || 0) <= position + 0.001)
-                index = i
-        }
-        return index
+        return player.chapterIndexAt(Number(player.position || 0))
+    }
+
+    // 打开章节列表时直接定位到当前章，长章节列表不再每次都从头开始。
+    onOpened: {
+        if (menuKind !== "chapters")
+            return
+        Qt.callLater(function () {
+            if (rowList.count > 0)
+                rowList.positionViewAtIndex(Math.max(0, trackMenu.currentChapter),
+                                            ListView.Center)
+        })
     }
 
     function openFor(kind) {
@@ -179,8 +185,8 @@ Popup {
             }
             PillButton {
                 label: qsTr("下一章")
-                enabled: trackMenu.currentChapter >= 0
-                         && trackMenu.currentChapter < trackMenu.rows.length - 1
+                // 首章起点之前（currentChapter == -1）仍可跳到第 1 章。
+                enabled: trackMenu.currentChapter < trackMenu.rows.length - 1
                 opacity: enabled ? 1 : 0.5
                 onClicked: win.action("chapterNext")
             }

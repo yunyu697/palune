@@ -72,11 +72,6 @@ Item {
                 onClicked: layoutB.inspectorTab = "media"
             }
             PillButton {
-                label: qsTr("章节")
-                highlighted: layoutB.inspectorTab === "chapters"
-                onClicked: layoutB.inspectorTab = "chapters"
-            }
-            PillButton {
                 label: qsTr("队列")
                 highlighted: layoutB.inspectorTab === "queue"
                 onClicked: layoutB.inspectorTab = "queue"
@@ -203,67 +198,6 @@ Item {
                     font.pixelSize: tokens.fontS
                 }
                 Item { Layout.fillHeight: true }
-            }
-
-            // 章节页：读 player.chapters，点击按章节起始时间跳转。
-            ColumnLayout {
-                visible: layoutB.inspectorTab === "chapters"
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                spacing: tokens.spaceS
-                Text {
-                    text: qsTr("章节")
-                    color: tokens.accent
-                    font.pixelSize: tokens.fontS
-                    font.letterSpacing: tokens.trackingS
-                }
-                Text {
-                    visible: player.chapters.length === 0
-                    text: qsTr("当前文件没有章节信息")
-                    color: tokens.textFaint
-                    font.pixelSize: tokens.fontS
-                }
-                Text {
-                    visible: player.chapters.length > 0
-                    text: qsTr("共 %1 个章节").arg(player.chapters.length)
-                    color: tokens.textFaint
-                    font.pixelSize: tokens.fontS
-                }
-                ListView {
-                    id: chapterList
-                    objectName: "chapterListB"
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
-                    model: player.chapters
-                    spacing: tokens.spaceHair
-                    delegate: Rectangle {
-                        id: chapterRow
-                        required property var modelData
-                        required property int index
-                        width: chapterList.width
-                        height: 34
-                        radius: tokens.radiusS
-                        color: chapterHover.containsMouse ? tokens.stateRow : "transparent"
-                        Text {
-                            anchors.fill: parent
-                            anchors.leftMargin: tokens.spaceM
-                            anchors.rightMargin: tokens.spaceM
-                            verticalAlignment: Text.AlignVCenter
-                            text: fmt(chapterRow.modelData.time) + "  " + chapterRow.modelData.title
-                            color: tokens.text
-                            font.pixelSize: tokens.fontS
-                            elide: Text.ElideRight
-                        }
-                        MouseArea {
-                            id: chapterHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: win.action("setChapter", chapterRow.index)
-                        }
-                    }
-                }
             }
 
             // 队列页：可编辑播放队列 + 独立的最近打开。

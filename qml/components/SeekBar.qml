@@ -129,22 +129,56 @@ Item {
         }
 
         // 命中区域比轨道高，方便点击；拖动时只更新预览，松手才 seek。
+        // 章节刻度同样可点：按在刻度附近且没拖动时直接跳章，否则仍按普通定位处理。
         MouseArea {
+            id: trackMouse
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
+            property int pressChapter: -1
+            property real pressX: 0
+
+            function chapterAt(x) {
+                if (!seek.chapters || seek.duration <= 0)
+                    return -1
+                let best = -1
+                let bestDistance = 6
+                for (let i = 1; i < seek.chapters.length; ++i) {
+                    const time = Number(seek.chapters[i].time || 0)
+                    const tickX = trackBg.width * Math.max(0, Math.min(1, time / seek.duration))
+                    const distance = Math.abs(tickX - x)
+                    if (distance <= bestDistance) {
+                        best = i
+                        bestDistance = distance
+                    }
+                }
+                return best
+            }
+
             onPressed: function (mouse) {
+                pressChapter = chapterAt(mouse.x)
+                pressX = mouse.x
                 seek.dragRatio = Math.max(0, Math.min(1, mouse.x / trackBg.width))
             }
             onPositionChanged: function (mouse) {
                 if (pressed)
                     seek.dragRatio = Math.max(0, Math.min(1, mouse.x / trackBg.width))
             }
-            onReleased: {
+            onReleased: function (mouse) {
+                const chapter = pressChapter
+                pressChapter = -1
                 const value = seek.dragRatio * seek.duration
                 seek.dragRatio = -1
+                if (chapter >= 0 && Math.abs(mouse.x - pressX) <= 5) {
+                    if (typeof win !== "undefined")
+                        win.action("setChapter", chapter)
+                    return
+                }
                 seek.seekRequested(value)
             }
-            onCanceled: seek.dragRatio = -1
+            onCanceled: {
+                pressChapter = -1
+                seek.dragRatio = -1
+            }
         }
     }
 

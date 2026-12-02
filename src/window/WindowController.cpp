@@ -1179,16 +1179,20 @@ void WindowController::jumpChapter(int delta)
     const QVariantList chapters = m_player->chapters();
     if (chapters.isEmpty())
         return;
-    const double position = m_player->position();
-    int current = -1;
-    for (int i = 0; i < chapters.size(); ++i) {
-        const double time = chapters.at(i).toMap().value(QStringLiteral("time")).toDouble();
-        if (time <= position + 0.25)
-            current = i;
-        else
-            break;
+    // 与 QML 章节菜单共用同一归属口径（MpvClient::kChapterTolerance）。
+    const int current = m_player->chapterIndexAt(m_player->position());
+    int target = -1;
+    if (delta < 0) {
+        // 首章起点之前没有「上一章」，保持原位而不是倒回第 1 章。
+        if (current < 0)
+            return;
+        target = current > 0 ? current - 1 : 0;
+    } else {
+        // 末章之后没有「下一章」，避免反复重跳最后一章。
+        if (current >= chapters.size() - 1)
+            return;
+        target = current < 0 ? 0 : current + 1;
     }
-    const int target = qBound(0, current < 0 ? 0 : current + delta, chapters.size() - 1);
     m_player->setChapter(target);
 }
 
@@ -1660,6 +1664,8 @@ void WindowController::action(const QString &name, const QVariant &value)
             openRecentFile(path);
         else
             emit uiActionRequested(QStringLiteral("openQueue"), QVariant());
+    } else if (name == QLatin1String("showChapterMenu")) {
+        emit uiActionRequested(QStringLiteral("showTrackMenu"), QStringLiteral("chapters"));
     } else if (name == QLatin1String("chapterPrev")) {
         jumpChapter(-1);
     } else if (name == QLatin1String("chapterNext")) {

@@ -636,6 +636,24 @@ void MpvClient::addSubtitleFile(const QString &path)
         Log::info(QStringLiteral("外挂字幕已加载：%1").arg(path));
 }
 
+int MpvClient::chapterIndexAt(const QVariantList &chapters, double position)
+{
+    int index = -1;
+    for (int i = 0; i < chapters.size(); ++i) {
+        const double time = chapters.at(i).toMap().value(QStringLiteral("time")).toDouble();
+        if (time <= position + kChapterTolerance)
+            index = i;
+        else
+            break;
+    }
+    return index;
+}
+
+int MpvClient::chapterIndexAt(double position) const
+{
+    return chapterIndexAt(m_chapters, position);
+}
+
 void MpvClient::setChapter(int index)
 {
     if (!m_initialized || index < 0 || index >= m_chapters.size())

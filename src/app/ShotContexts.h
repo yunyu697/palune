@@ -7,6 +7,8 @@
 #include <QVariant>
 #include <QVariantList>
 
+#include "mpv/MpvClient.h"
+
 namespace palune {
 
 // M2 截图基线用的轻量上下文：布局只读播放器属性，截图不需要真的解码。
@@ -74,6 +76,11 @@ public:
     QString aspectRatio() const { return m_aspectRatio; }
     Q_INVOKABLE void setAspectRatio(const QString &v) { if (m_aspectRatio != v) { m_aspectRatio = v; emit aspectRatioChanged(); } }
     Q_INVOKABLE void setChapter(int) {}
+    // 与真实播放器共用章节归属口径，截图模式也能正确定位当前章。
+    Q_INVOKABLE int chapterIndexAt(double position) const
+    {
+        return MpvClient::chapterIndexAt(m_chapters, position);
+    }
 
 signals:
     void positionChanged();

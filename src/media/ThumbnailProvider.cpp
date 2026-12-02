@@ -1,7 +1,12 @@
 #include "media/ThumbnailProvider.h"
 
+#include <QCoreApplication>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
+#include <QProcess>
+#include <QStandardPaths>
+#include <QTemporaryFile>
 
 #if defined(Q_OS_WIN)
 #include <windows.h>
@@ -38,9 +43,48 @@ QImage ThumbnailProvider::load(const QString &path, const QSize &size)
         CoUninitialize();
     return image;
 #else
-    Q_UNUSED(path)
-    Q_UNUSED(size)
-    return {};
+    if (!QFileInfo::exists(path))
+        return {};
+
+    // macOS/Linux 没有统一的 shell 缩略图接口：优先用 ffmpeg 抽一帧。
+    // ffmpeg 不在 PATH 时再找应用目录（发布包可自带），都没有就回退占位图。
+    QString ffmpeg = QStandardPaths::findExecutable(QStringLiteral("ffmpeg"));
+    if (ffmpeg.isEmpty()) {
+        const QString bundled = QCoreApplication::applicationDirPath()
+                              + QStringLiteral("/ffmpeg");
+        if (QFileInfo::exists(bundled))
+            ffmpeg = bundled;
+    }
+    if (ffmpeg.isEmpty())
+        return {};
+
+    QTemporaryFile temp(QDir::tempPath() + QStringLiteral("/palune-thumb-XXXXXX.jpg"));
+    temp.setAutoRemove(false);
+    if (!temp.open())
+        return {};
+    const QString target = temp.fileName();
+    temp.close();
+
+    auto extract = [&](const QString &seek) {
+        QProcess process;
+        process.start(ffmpeg, {QStringLiteral("-hide_banner"), QStringLiteral("-loglevel"),
+                               QStringLiteral("error"), QStringLiteral("-ss"), seek,
+                               QStringLiteral("-i"), path, QStringLiteral("-frames:v"),
+                               QStringLiteral("1"), QStringLiteral("-vf"),
+                               QStringLiteral("scale=%1:-2").arg(qMax(64, size.width())),
+                               QStringLiteral("-y"), target});
+        return process.waitForFinished(15000) && process.exitStatus() == QProcess::NormalExit
+            && process.exitCode() == 0;
+    };
+    bool ok = extract(QStringLiteral("1"));
+    if (!ok)
+        ok = extract(QStringLiteral("0"));
+
+    QImage image;
+    if (ok)
+        image.load(target);
+    QFile::remove(target);
+    return image;
 #endif
 }
 

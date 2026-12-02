@@ -282,5 +282,5 @@ stable 之前的轮转步骤（未开始）：
 | CI | run `46922994940` **7/7 全绿**：版本校验、Windows（含安装→启动→卸载验证）、macOS、Linux、清单签名、发布、匿名断言；匿名 GET `releases/download/1.0.0-RC4/latest.json` **200**，三个主产物匿名 HEAD 均 **200** |
 | 本机校验 | 8 项静态门禁全 0；`ctest` 15/15；`check_version.py` 0 |
 | 已知红（已修） | ① main CI run `46922979368` 的 Linux/覆盖率 job 中 `media_server` 两条用例失败：Ubuntu 无 Secret Service，`saveServerConnection` 写凭据返回 false。`f398cc1` 在两条用例前探测凭据写入，不可用则 `QSKIP`。② main CI run `46931409728` 的 macOS job：`file_associations::defaultIconPointsToMultiSizeIco` 断言 `DefaultIcon` 指向 `icons/<ext>.ico`，该键为 Windows 注册表专属；`5ee4e75` 加 `Q_OS_WIN` 保护 |
-| 未修（覆盖率） | main CI run `46933261784` **5/6 job 通过**（版本、分层与三平台构建/单测全绿），仅单测覆盖率 **65.0%** 低于 70% 门槛。主要缺口是 RC4 新增的 `MediaLibraryService.cpp`（1,494 行，覆盖 28%）；需补多服务器/连接状态相关单测，或先评估是否把网络编排层移出覆盖率范围。发布流水线不跑覆盖率，不影响 RC4 资产 |
+| 覆盖率（已补） | main CI run `46935036583` **6/6 job 全绿**：整体覆盖率 **77%**（3,731/4,821），高于 70% 门槛；`MediaLibraryService.cpp` 从 28%（430/1,494）提升到 66%（996/1,494）。`a22bd4f` 新增无凭据配置的别名/主服务器切换/删除回退、旧版明文 token 迁移后的并行聚合、Plex 分区与续播映射/进度回写、token 占位还原、异步入口拒绝分支等用例；本机 `ctest` 15/15 |
 | 未提供 | 生产签名（`palune-test` 测试密钥）、macOS 真机视觉验证、Plex 真机全链路、商标检索 |

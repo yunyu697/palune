@@ -170,7 +170,7 @@ macOS / Linux 依赖：`tools/ci/fetch_deps.sh`（brew / apt / dnf / pacman）�
 | 哈希核对 | 6 个安装包的 `SHA256SUMS`、签名清单 `payload.sha256`、GitHub 资产 `digest` 三方逐条一致（2026-12-03 独立脚本核对，6/6 PASS） |
 | 预发布 | `prerelease=true`、`isDraft=false`；`releases/latest` 仍为 **404**（不接管 Latest） |
 | CI（Release） | run [46922994940](https://github.com/yunyu697/palune/actions/runs/46922994940) **7/7 全绿**（版本校验、Windows 含安装→启动→卸载验证、macOS、Linux、清单签名、发布、匿名断言） |
-| CI（main） | run [46933261784](https://github.com/yunyu697/palune/actions/runs/46933261784) **5/6 job 通过**（版本、分层、Windows、macOS、Linux；三平台单测全绿），仅覆盖率红：**65.0%**（门槛 70%，`MediaLibraryService` 新增代码覆盖不足，待补测试） |
+| CI（main） | run [46935036583](https://github.com/yunyu697/palune/actions/runs/46935036583) **6/6 job 全绿**；单测覆盖率 **77%**（3,731/4,821，门槛 70%），`MediaLibraryService` 由 28% 提升到 66%，新增配置/别名/删除回退、旧 token 迁移聚合、Plex 续播与进度用例（`a22bd4f`） |
 | 本版内容 | 章节归属/跳章口径统一、章节刻度可点与 `Ctrl+Shift+C` 章节菜单；Plex PIN 登录、多服务器并行聚合与令牌按服务器隔离；媒体库来源页签/最近/剧集聚合/排序；播放队列来源与清空确认；托盘控制；更新下载可取消与手动代理。详见 `docs/release-notes/1.0.0-RC4.md` |
 | 本机校验 | 8 项静态门禁全 0；`ctest` 15/15；`check_version.py` 0；构建为 Qt 6.8.3（发布二进制以 CI 的 Qt 6.9.3 产物为准） |
 | 未提供 | 生产签名（`palune-test` 测试密钥）、macOS 真机视觉验证、Plex 真机全链路、商标检索 |

@@ -23,6 +23,7 @@
 #include <QPointer>
 #include <QRunnable>
 #include <QSaveFile>
+#include <QThread>
 #include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
@@ -303,6 +304,13 @@ QVariantList readIndexFile(const QString &path)
 MediaLibraryService::MediaLibraryService(QObject *parent)
     : QObject(parent)
 {
+}
+
+MediaLibraryService::~MediaLibraryService()
+{
+    // 让仍在轮询 PIN 的工作线程尽快退出；它只持有这个共享标志，不访问 this。
+    if (m_plexCancel)
+        m_plexCancel->store(true);
 }
 
 void MediaLibraryService::setSettings(Settings *settings)
@@ -761,6 +769,151 @@ void MediaLibraryService::removeServerConnection()
         removeServerProfile(m_serverProfileId);
     else
         disconnectServer();
+}
+
+void MediaLibraryService::startPlexPinLogin()
+{
+    if (m_plexAuthBusy)
+        return;
+    m_plexAuthBusy = true;
+    m_plexAuthStatus = QStringLiteral("正在创建 Plex PIN…");
+    m_plexAuthUrl.clear();
+    m_plexAuthServers.clear();
+    m_plexAuthTokens.clear();
+    emit plexAuthChanged();
+
+    auto cancel = std::make_shared<std::atomic_bool>(false);
+    m_plexCancel = cancel;
+    QPointer<MediaLibraryService> self(this);
+    QThreadPool::globalInstance()->start(new FunctionTask([self, cancel]() {
+        PlexAdapter plex;
+        const PlexAdapter::Pin pin = plex.createPin();
+        if (!self)
+            return;
+        QMetaObject::invokeMethod(
+            self.data(),
+            [self, pin]() {
+                if (!self)
+                    return;
+                if (!pin.ok) {
+                    self->m_plexAuthBusy = false;
+                    self->m_plexAuthStatus =
+                        QStringLiteral("Plex 登录失败：%1").arg(pin.error);
+                    self->m_plexCancel.reset();
+                    emit self->plexAuthChanged();
+                    return;
+                }
+                self->m_plexAuthUrl = pin.authUrl;
+                self->m_plexAuthStatus =
+                    QStringLiteral("已在浏览器打开授权页，请登录并允许（PIN %1）").arg(pin.code);
+                emit self->plexAuthChanged();
+                QDesktopServices::openUrl(QUrl(pin.authUrl));
+            },
+            Qt::QueuedConnection);
+
+        // 轮询约 5 分钟：每 2 秒一次，拿到 authToken 立即结束。
+        QString token;
+        QString error;
+        for (int attempt = 0; attempt < 150; ++attempt) {
+            if (cancel->load())
+                return;
+            QThread::msleep(2000);
+            if (cancel->load())
+                return;
+            token = plex.pollPin(pin.id, pin.code, &error);
+            if (!token.isEmpty())
+                break;
+        }
+        if (token.isEmpty()) {
+            if (cancel->load() || !self)
+                return;
+            QMetaObject::invokeMethod(
+                self.data(),
+                [self, error, cancel]() {
+                    if (!self || cancel->load())
+                        return;
+                    self->m_plexAuthBusy = false;
+                    self->m_plexAuthStatus =
+                        QStringLiteral("Plex 授权未完成：%1").arg(error);
+                    self->m_plexCancel.reset();
+                    emit self->plexAuthChanged();
+                },
+                Qt::QueuedConnection);
+            return;
+        }
+
+        QString serverError;
+        const QList<PlexAdapter::ServerResource> servers = plex.listServers(token, &serverError);
+        QVariantList entries;
+        QStringList tokens;
+        for (const PlexAdapter::ServerResource &server : servers) {
+            if (server.uris.isEmpty())
+                continue;
+            const QString url = server.uris.first();
+            entries.append(QVariantMap{
+                {QStringLiteral("name"),
+                 server.name.isEmpty() ? serverHostPort(url) : server.name},
+                {QStringLiteral("url"), url},
+                {QStringLiteral("remoteOnly"), server.remoteOnly},
+            });
+            tokens.append(server.accessToken);
+        }
+        if (!self)
+            return;
+        QMetaObject::invokeMethod(
+            self.data(),
+            [self, entries, tokens, serverError, cancel]() {
+                if (!self || cancel->load())
+                    return;
+                self->m_plexAuthBusy = false;
+                self->m_plexAuthServers = entries;
+                self->m_plexAuthTokens = tokens;
+                self->m_plexAuthStatus =
+                    entries.isEmpty()
+                        ? (serverError.isEmpty()
+                               ? QStringLiteral("未发现可用的 Plex 服务器")
+                               : QStringLiteral("发现服务器失败：%1").arg(serverError))
+                        : QStringLiteral("已发现 %1 台服务器，选择一台保存并连接").arg(entries.size());
+                self->m_plexCancel.reset();
+                emit self->plexAuthChanged();
+            },
+            Qt::QueuedConnection);
+    }));
+}
+
+void MediaLibraryService::cancelPlexPinLogin()
+{
+    if (!m_plexAuthBusy)
+        return;
+    if (m_plexCancel)
+        m_plexCancel->store(true);
+    m_plexCancel.reset();
+    m_plexAuthBusy = false;
+    m_plexAuthStatus = QStringLiteral("已取消 Plex 登录");
+    emit plexAuthChanged();
+}
+
+void MediaLibraryService::reopenPlexAuthPage()
+{
+    if (!m_plexAuthUrl.isEmpty())
+        QDesktopServices::openUrl(QUrl(m_plexAuthUrl));
+}
+
+void MediaLibraryService::savePlexServer(int index)
+{
+    if (index < 0 || index >= m_plexAuthServers.size() || index >= m_plexAuthTokens.size())
+        return;
+    const QVariantMap entry = m_plexAuthServers.at(index).toMap();
+    const QString url = entry.value(QStringLiteral("url")).toString();
+    const QString token = m_plexAuthTokens.at(index);
+    if (url.isEmpty() || token.isEmpty())
+        return;
+    m_plexAuthStatus =
+        QStringLiteral("正在保存 %1…").arg(entry.value(QStringLiteral("name")).toString());
+    emit plexAuthChanged();
+    // 令牌只从这里直接进入认证/凭据存储，不经过 QML。
+    saveServerConnectionAsync(QStringLiteral("plex"), url, QString(), token,
+                              QStringLiteral("apikey"));
 }
 
 void MediaLibraryService::disconnectServer()

@@ -9,6 +9,7 @@
 #include <QVariantList>
 
 #include <memory>
+#include <atomic>
 
 #include "media/MediaServerAdapter.h"
 
@@ -53,9 +54,14 @@ class MediaLibraryService : public QObject
     Q_PROPERTY(QVariantList serverProfiles READ serverProfiles NOTIFY serverStatusChanged)
     Q_PROPERTY(QString serverProfileId READ serverProfileId NOTIFY serverStatusChanged)
     Q_PROPERTY(bool serverBusy READ serverBusy NOTIFY serverBusyChanged)
+    // Plex PIN 登录：状态文案、忙碌态与已发现的服务器（令牌只留在 C++）。
+    Q_PROPERTY(QString plexAuthStatus READ plexAuthStatus NOTIFY plexAuthChanged)
+    Q_PROPERTY(bool plexAuthBusy READ plexAuthBusy NOTIFY plexAuthChanged)
+    Q_PROPERTY(QVariantList plexServers READ plexServers NOTIFY plexAuthChanged)
 
 public:
     explicit MediaLibraryService(QObject *parent = nullptr);
+    ~MediaLibraryService() override;
 
     void setSettings(Settings *settings);
     void load();
@@ -101,6 +107,9 @@ public:
     QString serverProfileId() const { return m_serverProfileId; }
     // 认证/拉库进行中：设置页据此禁用按钮并显示忙碌态。
     bool serverBusy() const { return m_serverBusy; }
+    QString plexAuthStatus() const { return m_plexAuthStatus; }
+    bool plexAuthBusy() const { return m_plexAuthBusy; }
+    QVariantList plexServers() const { return m_plexAuthServers; }
 
     // 媒体服务器（Jellyfin 协议族）：认证成功后保存会话并拉取媒体库。
     // kind 取 jellyfin / emby / jellyfin-compat（极空间、飞牛）的稳定 id；
@@ -124,6 +133,12 @@ public:
                                                const QString &user, const QString &secret,
                                                const QString &authMode);
     Q_INVOKABLE void removeServerConnection();
+    // Plex 登录（PIN 配对）：创建 PIN → 打开浏览器授权 → 轮询 token → 列出服务器。
+    // 轮询在工作线程执行，设置页可随时取消；令牌只留在 C++，由 savePlexServer 落盘。
+    Q_INVOKABLE void startPlexPinLogin();
+    Q_INVOKABLE void cancelPlexPinLogin();
+    Q_INVOKABLE void reopenPlexAuthPage();
+    Q_INVOKABLE void savePlexServer(int index);
     // 选择要展示的服务器库；空串表示全部库。
     Q_INVOKABLE void selectServerLibrary(const QString &libraryId);
     // auto / direct / transcode；切换后重新拉取，因为流地址在拉取时生成。
@@ -172,6 +187,7 @@ signals:
     void scanStatusChanged();
     void serverStatusChanged();
     void serverBusyChanged();
+    void plexAuthChanged();
 
 private:
     void scanInBackground();
@@ -244,6 +260,13 @@ private:
     QString m_serverProfileId;
     bool m_serverFailed = false;
     bool m_serverBusy = false;
+    // Plex PIN 登录的临时状态：授权页地址、状态文案、发现的服务器与对应令牌。
+    QString m_plexAuthStatus;
+    QString m_plexAuthUrl;
+    bool m_plexAuthBusy = false;
+    QVariantList m_plexAuthServers; // {name, url, remoteOnly}
+    QStringList m_plexAuthTokens;   // 与 m_plexAuthServers 同序，不暴露给 QML
+    std::shared_ptr<std::atomic_bool> m_plexCancel;
     // 会话代次：切换/断开服务器后，作废仍在后台跑的旧拉库结果。
     quint64 m_serverGeneration = 0;
     QVariantList m_libraries;

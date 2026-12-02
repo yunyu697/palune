@@ -30,6 +30,9 @@ Item {
     readonly property string appVersion: hasWindow ? win.version
                                                     : (typeof updater !== "undefined" ? updater.currentVersion : "")
     readonly property bool compact: typeof compactMode !== "undefined" && compactMode.compact
+    // Plex 适配器只走直连 Play（playbackUrl 固定 DirectPlay），播放方式对它无意义。
+    readonly property bool plexPrimary: typeof library !== "undefined"
+                                        && library.serverKind === "plex"
     // 设置形态跟随布局（设计稿 §1.3）：A 居中 1020×660 双栏、B 居中 1080×660 三栏、
     // C 右下 560×452 弹出卡（两栏：导航 + 表单）。
     readonly property string layoutMode: typeof themeRegistry !== "undefined"
@@ -1638,6 +1641,74 @@ Item {
                             }
                         }
 
+                        // Plex 登录：PIN 配对（创建 PIN → 浏览器授权 → 轮询 → 服务器列表），
+                        // 省去让用户手工查找 X-Plex-Token；令牌由 C++ 直接进凭据存储。
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            visible: serverForm.serverKindValue === "plex"
+                            spacing: tokens.spaceS
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: tokens.spaceM
+                                PillButton {
+                                    label: library.plexAuthBusy ? qsTr("等待授权…")
+                                                                : qsTr("Plex 登录")
+                                    highlighted: true
+                                    enabled: !library.plexAuthBusy && !library.serverBusy
+                                    opacity: enabled ? 1 : 0.5
+                                    onClicked: library.startPlexPinLogin()
+                                }
+                                PillButton {
+                                    visible: library.plexAuthBusy
+                                    label: qsTr("重新打开授权页")
+                                    onClicked: library.reopenPlexAuthPage()
+                                }
+                                PillButton {
+                                    visible: library.plexAuthBusy
+                                    label: qsTr("取消")
+                                    onClicked: library.cancelPlexPinLogin()
+                                }
+                                Item { Layout.fillWidth: true }
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                visible: library.plexAuthStatus !== ""
+                                text: library.plexAuthStatus
+                                color: panelRoot.mutedColor
+                                font.pixelSize: tokens.fontBody
+                                wrapMode: Text.WordWrap
+                            }
+
+                            // 发现多台服务器时逐个列出：直连地址优先，只有远程地址的会标出 Plex Pass。
+                            Repeater {
+                                model: library.plexServers
+                                delegate: RowLayout {
+                                    required property var modelData
+                                    required property int index
+                                    Layout.fillWidth: true
+                                    spacing: tokens.spaceM
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: String(modelData.name)
+                                              + (modelData.remoteOnly
+                                                 ? qsTr("（仅远程，需 Plex Pass）") : "")
+                                        color: panelRoot.textColor
+                                        font.pixelSize: tokens.fontBody
+                                        elide: Text.ElideRight
+                                    }
+                                    PillButton {
+                                        label: qsTr("保存并连接")
+                                        highlighted: true
+                                        enabled: !library.serverBusy
+                                        opacity: enabled ? 1 : 0.5
+                                        onClicked: library.savePlexServer(index)
+                                    }
+                                }
+                            }
+                        }
+
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: tokens.spaceM
@@ -1751,12 +1822,15 @@ Item {
                             spacing: tokens.spaceM
                             Text {
                                 text: qsTr("播放方式")
-                                color: panelRoot.mutedColor
+                                color: panelRoot.plexPrimary ? tokens.textFaint : panelRoot.mutedColor
                                 font.pixelSize: tokens.fontBody
                                 Layout.preferredWidth: 56
                             }
                             SettingCycle {
                                 current: library.serverPlaybackMode
+                                // Plex 只走直连 Play：置灰并禁用点击，避免用户以为能转码。
+                                enabled: !panelRoot.plexPrimary
+                                opacity: enabled ? 1 : 0.5
                                 options: [
                                     { label: qsTr("自动（优先直连）"), value: "auto" },
                                     { label: qsTr("强制直连"), value: "direct" },
@@ -1765,6 +1839,15 @@ Item {
                                 onPicked: function (value) { library.setServerPlaybackMode(value) }
                             }
                             Item { Layout.fillWidth: true }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            visible: panelRoot.plexPrimary
+                            text: qsTr("Plex 仅支持直连播放（Direct Play），不会转码；播放方式对 Plex 无效。")
+                            color: panelRoot.mutedColor
+                            font.pixelSize: tokens.fontSmall
+                            wrapMode: Text.WordWrap
                         }
 
                         // 状态单独占一行：与按钮同排时会被 RowLayout 压成 0 宽而不显示。

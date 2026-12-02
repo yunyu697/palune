@@ -562,6 +562,7 @@ Item {
                 Layout.fillWidth: true
                 position: player.position
                 duration: player.duration
+                chapters: player.chapters
                 onSeekRequested: function (value) { win.action("seekTo", value) }
             }
             PillButton {
@@ -583,8 +584,9 @@ Item {
                 actionId: "speedUp"
                 onClicked: win.action("speedUp")
             }
-            PillButton { visible: !layoutB.compact; label: qsTr("音轨"); actionId: "cycleAudio"; onClicked: win.action("cycleAudio") }
-            PillButton { visible: !layoutB.compact; label: qsTr("字幕"); actionId: "cycleSubtitle"; onClicked: win.action("cycleSubtitle") }
+            PillButton { visible: !layoutB.compact; label: qsTr("音轨"); actionId: "showAudioMenu"; onClicked: win.action("showTrackMenu", "audio") }
+            PillButton { visible: !layoutB.compact; label: qsTr("字幕"); actionId: "showSubtitleMenu"; onClicked: win.action("showTrackMenu", "subtitle") }
+            PillButton { visible: !layoutB.compact && player.chapters.length > 0; label: qsTr("章节"); actionId: "showChapterMenu"; onClicked: win.action("showTrackMenu", "chapters") }
             PillButton { label: qsTr("切换布局"); actionId: "cycleTheme"; onClicked: win.action("cycleTheme") }
         }
     }

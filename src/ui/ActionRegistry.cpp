@@ -92,6 +92,8 @@ const QVector<ActionRegistry::Action> &ActionRegistry::actionTable()
         {QStringLiteral("loadQueue"), QStringLiteral("载入队列"), QStringLiteral("Load queue"), QStringLiteral("queue"), QStringLiteral("ui"), QString()},
         {QStringLiteral("cycleAspect"), QStringLiteral("切换画面比例"), QStringLiteral("Cycle aspect ratio"), QStringLiteral("video"), QStringLiteral("global"), QStringLiteral("Shift+A")},
         {QStringLiteral("screenshot"), QStringLiteral("截图"), QStringLiteral("Screenshot"), QStringLiteral("video"), QStringLiteral("global"), QStringLiteral("Ctrl+S")},
+        {QStringLiteral("chapterPrev"), QStringLiteral("上一章"), QStringLiteral("Previous chapter"), QStringLiteral("chapter"), QStringLiteral("global"), QStringLiteral("PageUp")},
+        {QStringLiteral("chapterNext"), QStringLiteral("下一章"), QStringLiteral("Next chapter"), QStringLiteral("chapter"), QStringLiteral("global"), QStringLiteral("PageDown")},
         {QStringLiteral("openUrl"), QStringLiteral("打开网络地址"), QStringLiteral("Open URL"), QStringLiteral("file"), QStringLiteral("ui"), QStringLiteral("Ctrl+U")},
     };
     return table;

@@ -9,6 +9,8 @@ Item {
     id: seek
     property real position: 0
     property real duration: 0
+    // 章节列表（MpvClient.chapters），用于在轨道上画刻度。
+    property var chapters: []
     // <0 表示当前不在拖动；>=0 时显示拖动中的预览位置。
     property real dragRatio: -1
     // 截图/取证用：不按下鼠标也能强制显示预览气泡。
@@ -72,6 +74,23 @@ Item {
             height: tokens.trackThickness
             radius: height / 2
             color: tokens.accent
+        }
+
+        Repeater {
+            model: seek.chapters
+            delegate: Rectangle {
+                required property int index
+                required property var modelData
+                visible: index > 0 && seek.duration > 0
+                width: 1
+                height: tokens.trackThickness + 6
+                radius: 0.5
+                color: tokens.textFaint
+                anchors.verticalCenter: parent.verticalCenter
+                x: Math.round(trackBg.width
+                              * Math.max(0, Math.min(1,
+                                  Number(modelData.time || 0) / seek.duration)))
+            }
         }
 
         Rectangle {

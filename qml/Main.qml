@@ -117,7 +117,13 @@ Item {
             onTriggered: win.action("toggleAlwaysOnTop")
         }
         MenuItem { text: qsTr("打开文件…"); onTriggered: win.action("openFile") }
+        MenuItem { text: qsTr("打开文件夹…"); onTriggered: win.action("openFolder") }
         MenuItem { text: qsTr("打开网络地址…"); onTriggered: win.action("openUrl") }
+        MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
+        MenuItem { text: qsTr("音轨…"); onTriggered: win.action("showTrackMenu", "audio") }
+        MenuItem { text: qsTr("字幕…"); onTriggered: win.action("showTrackMenu", "subtitle") }
+        MenuItem { text: qsTr("章节…"); onTriggered: win.action("showTrackMenu", "chapters") }
+        MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
         MenuItem { text: qsTr("添加到队列…"); onTriggered: win.action("addToQueue") }
         MenuItem { text: qsTr("播放队列…"); onTriggered: win.action("openQueue") }
         MenuItem { text: qsTr("截图"); onTriggered: win.action("screenshot") }
@@ -380,6 +386,10 @@ Item {
             root.closePanel()
             win.openPath(path)
         }
+        function onSettingsRequested() {
+            root.closePanel()
+            win.action("openSettings")
+        }
     }
 
     // 播放队列：A/B/C 三个布局共用同一个覆盖面板。
@@ -429,6 +439,8 @@ Item {
                 root.showToast(String(value))
             } else if (name === "openUrlDialog") {
                 urlDialog.open()
+            } else if (name === "showTrackMenu") {
+                trackMenu.openFor(String(value))
             }
         }
         function onFullscreenChanged() {
@@ -471,6 +483,11 @@ Item {
     Connections {
         target: typeof win !== "undefined" ? win : null
         function onFirstFrameReady() { startupCover.fadeOut() }
+    }
+
+    // 播放内二级菜单：音轨 / 字幕 / 章节。布局按钮与右键菜单都走 showTrackMenu。
+    TrackMenu {
+        id: trackMenu
     }
 
     // 打开网络地址：Ctrl+U 或右键菜单进入，确认后交给 C++ 判定协议并入队播放。

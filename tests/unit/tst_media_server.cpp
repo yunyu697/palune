@@ -1725,6 +1725,13 @@ void TestMediaServer::mediaServiceAggregatesSavedServers()
     // 独立凭据 target：不读写真实的 Palune/media-server。
     const QString serviceName =
         QStringLiteral("PaluneAggregateTest-%1").arg(QCoreApplication::applicationPid());
+    // Linux CI 无 Secret Service（无桌面会话）时 libsecret 写入失败，聚合链路无法建立；
+    // 与 credentialStoreRoundTrip 一致，探测失败即跳过，避免把环境问题当成功能回归。
+    const QString probeAccount = QStringLiteral("credential-probe");
+    if (!credential::write(serviceName, probeAccount, QStringLiteral("1"))) {
+        QSKIP("本机系统凭据存储不可用，跳过多服务器聚合验证");
+    }
+    credential::remove(serviceName, probeAccount);
     qputenv("PALUNE_MEDIA_CREDENTIAL_SERVICE", serviceName.toUtf8());
     struct EnvRestore {
         ~EnvRestore() { qunsetenv("PALUNE_MEDIA_CREDENTIAL_SERVICE"); }
@@ -1872,6 +1879,11 @@ void TestMediaServer::mediaServiceResolvesOnlyMatchingServerToken()
 
     const QString serviceName =
         QStringLiteral("PaluneTokenScopeTest-%1").arg(QCoreApplication::applicationPid());
+    const QString probeAccount = QStringLiteral("credential-probe");
+    if (!credential::write(serviceName, probeAccount, QStringLiteral("1"))) {
+        QSKIP("本机系统凭据存储不可用，跳过多服务器令牌作用域验证");
+    }
+    credential::remove(serviceName, probeAccount);
     qputenv("PALUNE_MEDIA_CREDENTIAL_SERVICE", serviceName.toUtf8());
     struct EnvRestore {
         ~EnvRestore() { qunsetenv("PALUNE_MEDIA_CREDENTIAL_SERVICE"); }

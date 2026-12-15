@@ -178,7 +178,7 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 | B4 | **字幕字体样式 P0 残缺** | SETTINGS-GAP 标字幕字体族/字重/背景框/阴影/行距缺失 |
 | B5 | **MediaLibraryService 覆盖率到 80%** | 当前 66%，还差 PIN polling 成功保存、真实 URL resolvePlaybackUrl 还原、错误归因（网络/401/404/证书） |
 | B6 | **Qt 版本收敛** | 本机 6.8.3 / CI 6.9.3。要么装 6.9.3 收敛，要么 CI 加 6.8.3 job 形成矩阵 |
-| B7 | **更新清单版本解析只认 `1.0.0` 与 `-alphaN`（发 1.0.1 前必做）** | 2026-12-16 离线演练实测：`src/update/Version.cpp` 正则只允许 `MAJOR.MINOR.PATCH[-alphaN]`，且不带后缀时**硬性要求等于 `1.0.0`**。因此 `1.0.1` / `1.1.0` / `0.9.9` 清单一律 `UPD-003` 拒绝，`-RCn` 也解析不了。**后果：1.0.0 之后所有已装客户端都收不到补丁。** 1.0.0 本身正常（清单是裸 `1.0.0`）。修法：扩正则到 `alpha|beta|rc` + 放开"仅 1.0.0"限制 + 版本序比较纳入阶段权重，同步改 `tst_version` 里断言该限制的用例。证据 `docs/evidence/update-drill-2026-12-16/` |
+| B7 | **更新清单版本解析只认 `1.0.0` 与 `-alphaN`** —— **已于 2026-12-16 修复** | `src/update/Version.cpp` 原来只允许 `MAJOR.MINOR.PATCH[-alphaN]`，且不带后缀时硬性要求等于 `1.0.0`（M0 开发期遗留规则，非产品决策）。后果是 1.0.0 之后任何 `1.0.1` 清单都被 `UPD-003` 拒绝。已改为支持 `alpha\|beta\|RC`、正式版不限定 `1.0.0`、版本序按 alpha < beta < RC < 正式版比较；`tools/version/check_version.py` 同步去掉同一限制；`tst_version` 重写覆盖补丁版/次版本/RC 序号/阶段排序。复验：`python tools\qa\update_drill.py`，`1.0.1/1.1.0/RC6` → `available`、`0.9.9`/同号 → `uptodate`、篡改 → `UPD-004`。证据 `docs/evidence/update-drill-2026-12-16/after-fix/` |
 
 ### P2 — 技术债与清理
 
@@ -265,7 +265,9 @@ L1 组件（`qml/components/`）不得 import L2 布局；L2 布局（`qml/layou
 
 **坑二：客户端不认任何非 `1.0.0` 的正式版本号。** `src/update/Version.cpp` 的正则只有 `(?:-alpha(?<alpha>[1-9]\d*))?$`，且 `validate()` 里加了「不带 alpha 时必须是 `1.0.0`」。离线演练五场景结论：`1.0.0` → `available` ✅；`1.0.1` / `0.9.9` → `UPD-003` ❌；`1.0.0-RC5` → `UPD-003` ❌；篡改签名 → `UPD-004` ✅。
 
-含义：1.0.0 发布本身没问题（清单是裸 `1.0.0`，RC5 能识别），但**发完就锁死在 1.0.0——1.0.1 补丁发不出去**。发补丁版前必须先扩解析器（见 §4 B7）。演练证据与判定表在 `docs/evidence/update-drill-2026-12-16/`，复跑命令在 `docs/runbook-1.0.0.md` §9。
+含义：1.0.0 发布本身没问题（清单是裸 `1.0.0`，RC5 能识别），但**发完就锁死在 1.0.0——1.0.1 补丁发不出去**。
+
+**当日已修**（同日）：这条限制来自 M0 落地时写的开发期规则（`4a28649`），不是产品决策。现已扩成 `alpha|beta|RC` + 正式版不限定 `1.0.0` + 阶段权重排序，`check_version.py` 同步放开。复验后 `1.0.1` / `1.1.0` / `RC6` 清单均 `available`，`0.9.9` 与同号清单 `uptodate`，篡改签名仍 `UPD-004`。注意：**已发出的 RC5 及更早客户端仍只认 `1.0.0`**，所以 1.0.1 只能推给已升到 1.0.0 的用户。演练证据与判定表在 `docs/evidence/update-drill-2026-12-16/`，一条命令复跑：`python tools\qa\update_drill.py`。
 
 ### 6. 仓库资产速查
 

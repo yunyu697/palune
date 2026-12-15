@@ -5,28 +5,75 @@
 namespace palune {
 
 namespace {
+
+// MAJOR.MINOR.PATCH 之后可选阶段后缀：alphaN / betaN / RCn（大小写都接受，Rc 归一化为 RC）。
 const QRegularExpression kPattern(
     QStringLiteral("^(?<major>0|[1-9]\\d*)\\.(?<minor>0|[1-9]\\d*)\\.(?<patch>0|[1-9]\\d*)"
-                   "(?:-alpha(?<alpha>[1-9]\\d*))?$"));
+                   "(?:-(?<stage>alpha|beta|rc|RC)(?<num>[1-9]\\d*))?$"));
+
+int stageRank(VersionStage s)
+{
+    switch (s) {
+    case VersionStage::Release:
+        return 4;
+    case VersionStage::Rc:
+        return 3;
+    case VersionStage::Beta:
+        return 2;
+    case VersionStage::Alpha:
+        return 1;
+    }
+    return 0;
 }
+
+VersionStage stageFromTag(const QString &tag)
+{
+    const QString lower = tag.toLower();
+    if (lower == QStringLiteral("alpha"))
+        return VersionStage::Alpha;
+    if (lower == QStringLiteral("beta"))
+        return VersionStage::Beta;
+    return VersionStage::Rc;
+}
+
+QString stageTag(VersionStage s)
+{
+    switch (s) {
+    case VersionStage::Alpha:
+        return QStringLiteral("alpha");
+    case VersionStage::Beta:
+        return QStringLiteral("beta");
+    case VersionStage::Rc:
+        return QStringLiteral("RC");
+    case VersionStage::Release:
+        break;
+    }
+    return QString();
+}
+
+} // namespace
 
 Version Version::parse(const QString &text, QString *error)
 {
     Version v;
-    const auto m = kPattern.match(text.trimmed());
+    const QString trimmed = text.trimmed();
+    const auto m = kPattern.match(trimmed);
     if (!m.hasMatch()) {
         if (error)
-            *error = QStringLiteral("版本号格式不合法：%1（应为 MAJOR.MINOR.PATCH-alphaN）").arg(text);
+            *error = QStringLiteral("版本号格式不合法：%1（应为 MAJOR.MINOR.PATCH 或 "
+                                    "MAJOR.MINOR.PATCH-alphaN/betaN/RCn）")
+                         .arg(trimmed);
         return v;
     }
     v.major = m.captured("major").toInt();
     v.minor = m.captured("minor").toInt();
     v.patch = m.captured("patch").toInt();
-    if (m.captured("alpha").isEmpty()) {
-        v.hasAlpha = false;
+    if (m.captured("stage").isEmpty()) {
+        v.stage = VersionStage::Release;
+        v.stageNumber = 0;
     } else {
-        v.hasAlpha = true;
-        v.alpha = m.captured("alpha").toInt();
+        v.stage = stageFromTag(m.captured("stage"));
+        v.stageNumber = m.captured("num").toInt();
     }
     v.valid = true;
     if (error)
@@ -37,15 +84,15 @@ Version Version::parse(const QString &text, QString *error)
 QString Version::toString() const
 {
     QString s = QStringLiteral("%1.%2.%3").arg(major).arg(minor).arg(patch);
-    if (hasAlpha)
-        s += QStringLiteral("-alpha%1").arg(alpha);
+    if (isPrerelease())
+        s += QStringLiteral("-%1%2").arg(stageTag(stage)).arg(stageNumber);
     return s;
 }
 
 bool Version::operator==(const Version &o) const
 {
     return major == o.major && minor == o.minor && patch == o.patch
-        && hasAlpha == o.hasAlpha && alpha == o.alpha;
+        && stage == o.stage && stageNumber == o.stageNumber;
 }
 
 bool Version::operator>(const Version &o) const
@@ -53,10 +100,12 @@ bool Version::operator>(const Version &o) const
     if (major != o.major) return major > o.major;
     if (minor != o.minor) return minor > o.minor;
     if (patch != o.patch) return patch > o.patch;
-    // 正式版高于同号预发布版
-    if (!hasAlpha && o.hasAlpha) return true;
-    if (hasAlpha && !o.hasAlpha) return false;
-    return alpha > o.alpha;
+    // 同号版本按阶段推进：alpha < beta < RC < 正式版
+    if (stageRank(stage) != stageRank(o.stage))
+        return stageRank(stage) > stageRank(o.stage);
+    if (stage == VersionStage::Release)
+        return false;
+    return stageNumber > o.stageNumber;
 }
 
 bool validateVersionRule(const Version &v, QString *error)
@@ -71,10 +120,13 @@ bool validateVersionRule(const Version &v, QString *error)
         return fail(QStringLiteral("MINOR 段不得超过 10：%1").arg(v.minor));
     if (v.patch > 10)
         return fail(QStringLiteral("PATCH 段不得超过 10：%1").arg(v.patch));
-    if (v.hasAlpha && (v.alpha < 1 || v.alpha > 10))
-        return fail(QStringLiteral("alpha 编号必须在 1..10，且到 10 之后转为 1.0.0：%1").arg(v.alpha));
-    if (!v.hasAlpha && v.toString() != QStringLiteral("1.0.0"))
-        return fail(QStringLiteral("仅正式版 1.0.0 可以不带 alpha 后缀：%1").arg(v.toString()));
+    if (v.stage == VersionStage::Alpha || v.stage == VersionStage::Beta) {
+        if (v.stageNumber < 1 || v.stageNumber > 10)
+            return fail(QStringLiteral("%1 编号必须在 1..10：%2")
+                            .arg(stageTag(v.stage))
+                            .arg(v.stageNumber));
+    }
+    // RC 序号不设上限，正则已保证是 >= 1 的正整数。
     return true;
 }
 

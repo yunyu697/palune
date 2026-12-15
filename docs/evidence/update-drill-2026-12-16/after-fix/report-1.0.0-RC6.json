@@ -1,0 +1,35 @@
+{
+    "actualSha256": "",
+    "availableVersion": "1.0.0-RC6",
+    "currentVersion": "1.0.0-RC5",
+    "downloadDir": "C:\\Users\\Tyler Zhang\\AppData\\Local\\Temp\\upd_fix\\dl-1.0.0-RC6",
+    "downloadedPath": "",
+    "errorCode": "",
+    "errorMessage": "",
+    "expectedSha256": "916b144867c340614f515c7b0e5415c74832d899c05264ded2a277a6e81d81ff",
+    "feed": "http://127.0.0.1:61751/latest.json",
+    "generatedAt": "2026-12-16T05:02:18",
+    "logPath": "C:\\Users\\Tyler Zhang\\AppData\\Local\\Temp\\upd_fix\\cfg-1.0.0-RC6/logs/palune.log",
+    "manifestAttempts": [
+        {
+            "bytes": 960,
+            "detail": "签名校验通过",
+            "elapsedMs": 40,
+            "httpStatus": 200,
+            "index": 0,
+            "name": "直连（官方源）",
+            "outcome": "ok",
+            "sha256": "55796ca85060cc3d29884d65f307b0988e998052351067f54356481567fecb40",
+            "url": "http://127.0.0.1:61751/latest.json"
+        }
+    ],
+    "manifestSource": "直连（官方源）",
+    "manifestSourceUrl": "http://127.0.0.1:61751/latest.json",
+    "mirror": "直连",
+    "mirrorIndex": 0,
+    "mode": "update-check-only",
+    "restartMarker": "",
+    "state": "available",
+    "transitions": [
+    ]
+}

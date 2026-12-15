@@ -103,7 +103,7 @@ gh api repos/yunyu697/palune/releases/latest | ConvertFrom-Json | % { $_.tag_nam
 |---|---|
 | job 被 cancelled / 外部抖动，Release 未创建 | `gh run rerun <run-id>`，tag 不动 |
 | Release 已创建但清单 version 或资产错了 | 记下 tag 指向，`gh release delete 1.0.0`（保留 tag）→ 重跑同一 run |
-| 发出去后才发现有缺陷 | **走 `1.0.1` 补丁版**，不重指 `1.0.0`。重指 tag 会让已装用户的更新源指向不一致的产物。**注意：当前客户端的版本解析器只接受 `1.0.0` 或 `X.Y.Z-alphaN`，`1.0.1` 清单会被判 `UPD-003` 拒绝（见 §9）。发 1.0.1 之前必须先扩 `src/update/Version.cpp`，否则老用户收不到补丁。** |
+| 发出去后才发现有缺陷 | **走 `1.0.1` 补丁版**，不重指 `1.0.0`。重指 tag 会让已装用户的更新源指向不一致的产物。客户端版本解析器已支持 `1.0.1`（2026-12-16 修复并用 §9 演练回归），前提是用户装的是 1.0.0——**RC5 及更早的客户端仍只认 `1.0.0`**，所以补丁只能推给已升到 1.0.0 的用户 |
 
 ## 8. 发完别忘
 
@@ -126,15 +126,22 @@ python -m http.server 8766 --bind 127.0.0.1 --directory "$env:TEMP\upd_drill2"
     --download-dir "$env:TEMP\upd_drill2\dl"
 ```
 
-脚本版（自动签三份清单 + 篡改一份 + 逐个场景跑）见 `%TEMP%\upd_drill2.py` 的做法，归档证据在 `docs/evidence/update-drill-2026-12-16/`。
+脚本版见 `tools/qa/update_drill.py`（一条命令签清单、起源、跑全部场景）：
 
-**判定表**（2026-12-16 实测基线，客户端 `1.0.0-RC5`）：
+```powershell
+python tools\qa\update_drill.py --keep --workdir "$env:TEMP\upd_drill"
+```
+
+归档证据在 `docs/evidence/update-drill-2026-12-16/`。
+
+**判定表**（2026-12-16 修复后基线，客户端 `1.0.0-RC5`）：
 
 | 清单 `payload.version` | 期望 `state` | 期望 `errorCode` |
 |---|---|---|
 | `1.0.0`（签名正确） | `available` | — |
+| `1.0.1` / `1.1.0` | `available` | — |
+| `1.0.0-RC6` | `available` | — |
+| `0.9.9` / 与当前同号 | `uptodate` | — |
 | `1.0.0`（签名被改） | `error` | `UPD-004` |
-| `1.0.1` / `0.9.9` | **`error`** | **`UPD-003`（当前缺陷，扩解析器后才能 `available`）** |
-| `1.0.0-RC5` | `error` | `UPD-003`（只认 `-alphaN`） |
 
-结论：**1.0.0 → 用户升级这条路是通的**（S1 已证），但**1.0.0 之后发任何正式补丁都发不出去**，除非先扩 `Version.cpp` 的解析规则。
+**这几行就是回归基线**：任何一行不符，说明版本解析、比较或验签被改坏了，别发版。1.0.0 之前客户端只认 `1.0.0` 与 `-alphaN`（已修，`Version.cpp`），所以这条判定表同时守住"1.0.0 之后还能不能发补丁"。

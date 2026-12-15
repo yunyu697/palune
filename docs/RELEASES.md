@@ -209,15 +209,16 @@ stable 之前的轮转步骤（未开始）：
 | 开发期 | `MAJOR.MINOR.PATCH-alphaN` | N = 1..10 | **10** | 只递增 N；`alpha10` 之后转 `beta1` |
 | 测试期 | `MAJOR.MINOR.PATCH-betaN` | N = 1..10 | **10** | 只递增 N；`beta10` 之后转 `RC1` |
 | 候选期 | `MAJOR.MINOR.PATCH-RCn` | n = 1, 2, 3 … **无上限** | **无上限** | 每次迭代递增 n（RC10 之后可继续 RC11、RC12…），通过后直接发正式版 |
-| 正式版 | `MAJOR.MINOR.PATCH` | — | — | 当前只允许 `1.0.0` |
+| 正式版 | `MAJOR.MINOR.PATCH` | — | — | 修缺陷升 PATCH（`1.0.0` → `1.0.1`），加功能升 MINOR；不限 `1.0.0` |
 
 硬约束：
 
 - **预发布必须带序号**：`1.0.0-RC`、`1.0.0-alpha`、`1.0.0-beta` 这类裸后缀一律不合规，不能用同一个 tag 反复顶替新一轮 RC；每次 RC 迭代都必须新 tag（`-RC2`、`-RC3`…）。
 - **「除首位外每段 ≤ 10、不出现 11」只管 major.minor.patch**（`0.11.x` 这类越界段不允许）；这条**不约束 RC 计数**，RC 序号只要求是从 1 开始的正整数（无前导零）、无上限。
 - **alpha / beta 仍是 1..10**，不随 RC 放开。
-- semver 序：`1.0.0-RC1 < 1.0.0-RC2 < … < 1.0.0`。
+- semver 序：`1.0.0-alpha1 < … < 1.0.0-beta1 < … < 1.0.0-RC1 < … < 1.0.0 < 1.0.1`。
 - 预发布一律 `prerelease=true`，不接管 `releases/latest`；`-RCn` 不会被当成正式版。
+- **客户端解析端必须同步**（2026-12-16 教训）：`src/update/Version.cpp` 曾长期只认 `-alphaN` 且硬要求正式版等于 `1.0.0`，导致 `1.0.1` 清单被 `UPD-003` 拒绝。改版本号规则时，脚本（`check_version.py`）与客户端解析器必须一起改，并用 `python tools\qa\update_drill.py` 回归。
 
 执行点：
 

@@ -2,13 +2,14 @@
 """Palune 版本号规则校验（CI 与本地共用）。
 
 规则（硬约束）：
-- 正式版为 MAJOR.MINOR.PATCH；开发期与候选期必须带 `<stage><n>` 后缀：
-  `-alpha<n>`、`-beta<n>`、`-RC<n>`；
+- 正式版为 MAJOR.MINOR.PATCH（**不限定 1.0.0**：1.0.1、1.1.0、2.0.0 同样是合法正式版）；
+  开发期与候选期必须带 `<stage><n>` 后缀：`-alpha<n>`、`-beta<n>`、`-RC<n>`；
 - **裸后缀不合法**：`1.0.0-RC`、`1.0.0-alpha`、`1.0.0-beta` 一律判不合规，
   后缀必须跟从 1 开始的正整数序号（无前导零）；
 - 除第一段外任何版本段 <= 10，禁止出现 11（alpha11 / 0.11.x 都不允许）；
 - alpha / beta 编号上限为 10；RC 编号**不设上限**，可一直递增到 RC11、RC12…；
-- 阶段推进：alpha1..alpha10 → beta1..beta10 → RC1..RCn（n 无上限）→ 正式版 1.0.0；
+- 阶段推进：alpha1..alpha10 → beta1..beta10 → RC1..RCn（n 无上限）→ 正式版；
+  正式版之后修缺陷升 PATCH（1.0.0 → 1.0.1），加功能升 MINOR；
 - VERSION 文件是唯一来源，构建配置、安装包命名、关于页与更新清单必须与之一致；
 - CI 里 tag 必须与 VERSION 逐字一致（否则下载链接与清单 base-url 会指向错的 tag）。
 """
@@ -36,12 +37,12 @@ def fail(msg: str) -> None:
 
 def next_hint(stage: str | None, num: int | None) -> str:
     if stage is None:
-        return "当前为正式版；下一版本 cycle 从 alpha1 开始。"
+        return "当前为正式版；修缺陷升 PATCH（如 1.0.1），加功能升 MINOR。"
     if stage == "alpha":
         return f"下一版应为 alpha{num + 1}；" if num < 10 else "alpha10 之后进入 beta1。"
     if stage == "beta":
         return f"下一版应为 beta{num + 1}；" if num < 10 else "beta10 之后进入 RC1。"
-    return f"下一版应为 RC{num + 1}（RC 序号不设上限）；候选通过后直接发正式版 1.0.0。"
+    return f"下一版应为 RC{num + 1}（RC 序号不设上限）；候选通过后直接发正式版（1.0.0）。"
 
 
 def main() -> None:
@@ -73,8 +74,7 @@ def main() -> None:
     if stage in ("alpha", "beta") and not (1 <= num <= 10):
         fail(f"{stage} 编号必须在 1..10：{num}")
     # RC 序号不设上限：由正则保证是 >= 1 的正整数，这里不再限制。
-    if stage is None and version != "1.0.0":
-        fail(f"仅正式版 1.0.0 可不带后缀：{version}")
+    # 正式版不限定 1.0.0：任何 MAJOR.MINOR.PATCH 都是合法正式版。
 
     # CI 里 tag 与 VERSION 必须一致：否则 Release 资产 URL / 清单 base-url 会落到别的 tag。
     tag = os.environ.get("GITHUB_REF_NAME", "").strip()

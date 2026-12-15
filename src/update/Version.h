@@ -4,18 +4,28 @@
 
 namespace palune {
 
-// 开发期版本格式：MAJOR.MINOR.PATCH-alphaN
-// 硬约束：除 MAJOR 外任何数值段 <= 10；alpha 编号 <= 10。
+// 版本阶段：正式版 > RC > beta > alpha（预发布按阶段权重排序）。
+enum class VersionStage {
+    Release,
+    Alpha,
+    Beta,
+    Rc,
+};
+
+// 版本号：MAJOR.MINOR.PATCH[-alphaN|-betaN|-RCn]
+// 硬约束：MINOR / PATCH <= 10；alpha / beta 编号 <= 10，RC 编号不设上限。
+// 正式版不再限定于 1.0.0，任何 MAJOR.MINOR.PATCH 都是合法正式版（1.0.1、1.1.0……）。
 struct Version {
     int major = 0;
     int minor = 0;
     int patch = 0;
-    int alpha = 0;          // 仅 hasAlpha 时有效，1..10
-    bool hasAlpha = false;
+    VersionStage stage = VersionStage::Release;
+    int stageNumber = 0;    // 仅预发布时有效
     bool valid = false;
 
     static Version parse(const QString &text, QString *error = nullptr);
     QString toString() const;
+    bool isPrerelease() const { return stage != VersionStage::Release; }
     bool operator>(const Version &other) const;
     bool operator<(const Version &other) const { return other > *this; }
     bool operator==(const Version &other) const;

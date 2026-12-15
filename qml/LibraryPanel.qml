@@ -305,6 +305,58 @@ Item {
     }
     readonly property bool hasItems: displayItems.length > 0
     readonly property bool posterMode: typeof library === "undefined" || library.viewMode !== "list"
+    // 有没有可筛的东西：一个目录都没有、也一条素材都没有时，先别把 8 个筛选控件摆出来
+    // （体验走查 EX-04：空态下两排筛选 + 搜索 + 排序全是无效操作）。
+    readonly property bool hasRoots: typeof library !== "undefined" && library.roots.length > 0
+    readonly property bool filterRelevant: libraryPanel.hasItems || libraryPanel.hasRoots
+                                          || libraryPanel.sourceFilter === "server"
+                                          || libraryPanel.sourceFilter === "recent"
+    // 拖入目录后的即时反馈（本地面板内提示，不打断操作）。
+    property string dropNote: ""
+
+    function addDroppedFolders(urls) {
+        if (typeof library === "undefined")
+            return 0
+        let added = 0
+        let skipped = 0
+        for (let i = 0; i < urls.length; ++i) {
+            const text = String(urls[i] ? urls[i].toString() : "")
+            const path = text.indexOf("file:///") === 0 ? decodeURIComponent(text.substring(8))
+                                                        : text
+            const result = library.addRootPath(path)
+            if (result === 0)
+                ++added
+            else if (result === 1)
+                ++skipped
+        }
+        if (added > 0)
+            libraryPanel.dropNote = qsTr("已添加 %1 个目录，正在扫描").arg(added)
+        else if (skipped > 0)
+            libraryPanel.dropNote = qsTr("这些目录已经在媒体库里了")
+        dropNoteTimer.restart()
+        return added + skipped
+    }
+
+    Timer {
+        id: dropNoteTimer
+        interval: 2600
+        onTriggered: libraryPanel.dropNote = ""
+    }
+
+    // 目录拖进面板即加入媒体库：与「添加目录」对话框等价，省掉一层系统对话框。
+    DropArea {
+        anchors.fill: parent
+        onEntered: function (drag) {
+            drag.accepted = true
+        }
+        onDropped: function (drop) {
+            if (!drop.hasUrls)
+                return
+            // 全是文件（不是目录）时交回主窗口按播放处理，不在这里吞掉。
+            if (libraryPanel.addDroppedFolders(drop.urls) === 0)
+                win.handleDrop(drop.urls)
+        }
+    }
 
     // A 是滑出侧栏、不压暗画面；C 是覆盖式抽屉，压暗背景。
     Rectangle {
@@ -358,6 +410,8 @@ Item {
                 Item { Layout.fillWidth: true }
                 PillButton {
                     label: qsTr("关闭")
+                    // C 的抽屉顶到窗口右缘，关闭键会被右上角窗口按钮压住，向右让出按钮组宽度。
+                    Layout.rightMargin: libraryPanel.drawerMode ? tokens.windowButtonsReserve : 0
                     onClicked: libraryPanel.closeRequested()
                 }
             }
@@ -415,6 +469,7 @@ Item {
             // 类型筛选：本地按后缀、服务器统一按视频归类。
             RowLayout {
                 Layout.fillWidth: true
+                visible: libraryPanel.filterRelevant
                 spacing: tokens.spaceS
                 PillButton {
                     label: qsTr("全部")
@@ -473,6 +528,7 @@ Item {
             // 搜索 + 排序：按标题/文件名过滤，排序只影响当前页签。
             RowLayout {
                 Layout.fillWidth: true
+                visible: libraryPanel.filterRelevant
                 spacing: tokens.spaceS
                 Rectangle {
                     Layout.fillWidth: true
@@ -548,9 +604,11 @@ Item {
                 }
             }
 
-            // 目录 + 操作条
+            // 目录 + 操作条：空态时由空态卡里的「添加目录」承担，这里不再重复出现
+            // （体验走查 EX-03：同一个空态里出现两组「添加目录 / 重新扫描」）。
             RowLayout {
                 Layout.fillWidth: true
+                visible: libraryPanel.filterRelevant
                 spacing: tokens.spaceS
                 PillButton {
                     visible: libraryPanel.sourceFilter !== "recent"
@@ -678,6 +736,16 @@ Item {
                 visible: typeof library !== "undefined" && library.scanStatus !== ""
                 text: typeof library !== "undefined" ? library.scanStatus : ""
                 color: tokens.textFaint
+                font.pixelSize: tokens.fontS
+                elide: Text.ElideRight
+            }
+
+            // 拖入目录后的即时反馈：紧贴工具栏，2.6s 后自清。
+            Text {
+                Layout.fillWidth: true
+                visible: libraryPanel.dropNote !== ""
+                text: libraryPanel.dropNote
+                color: tokens.accent
                 font.pixelSize: tokens.fontS
                 elide: Text.ElideRight
             }

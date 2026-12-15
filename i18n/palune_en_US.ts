@@ -451,6 +451,14 @@
         <source>预览</source>
         <translation>Preview</translation>
     </message>
+    <message>
+        <source>已添加 %1 个目录，正在扫描</source>
+        <translation>Added %1 folder(s), scanning</translation>
+    </message>
+    <message>
+        <source>这些目录已经在媒体库里了</source>
+        <translation>Those folders are already in the library</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -556,6 +564,10 @@
     <message>
         <source>重新扫描</source>
         <translation>Rescan</translation>
+    </message>
+    <message>
+        <source>或把文件夹拖到这里</source>
+        <translation>Or drag a folder here</translation>
     </message>
 </context>
 <context>
@@ -1027,8 +1039,8 @@
         <translation>Lanczos</translation>
     </message>
     <message>
-        <source>Plex Token</source>
-        <translation>Plex Token</translation>
+        <source>令牌</source>
+        <translation>Token</translation>
     </message>
     <message>
         <source>Plex 仅支持直连播放（Direct Play），不会转码；播放方式对 Plex 无效。</source>
@@ -1047,8 +1059,8 @@
         <translation>Spline36</translation>
     </message>
     <message>
-        <source>X-Plex-Token</source>
-        <translation>X-Plex-Token</translation>
+        <source>可留空，改用下方「Plex 登录」授权</source>
+        <translation>Optional — use “Plex sign-in” below instead</translation>
     </message>
     <message>
         <source>[audio] channels = auto / stereo / 5.1，即时生效</source>
@@ -1225,8 +1237,12 @@
         <translation>Proxy address</translation>
     </message>
     <message>
+        <source>连接这台</source>
+        <translation>Connect this one</translation>
+    </message>
+    <message>
         <source>保存并连接</source>
-        <translation>Save and connect</translation>
+        <translation>Save &amp; connect</translation>
     </message>
     <message>
         <source>信息</source>
@@ -1477,8 +1493,8 @@
         <translation>Saved servers</translation>
     </message>
     <message>
-        <source>已保存的服务器会同时连接并聚合到媒体库；极空间、飞牛等兼容 Jellyfin 协议的设备请选「其他 Jellyfin」。Plex 使用 X-Plex-Token。密码与密钥保存在系统凭据存储（Windows 凭据管理器 / macOS 钥匙串 / libsecret），不写入配置文件。</source>
-        <translation>Saved servers connect in parallel and aggregate into the library. Choose "Other Jellyfin" for Jellyfin-compatible devices such as ZSpace or FeiNiu. Plex uses X-Plex-Token. Passwords and keys are stored in the system credential store (Windows Credential Manager / macOS Keychain / libsecret) and never written to the config file.</translation>
+        <source>已保存的服务器会同时连接并聚合到媒体库；极空间、飞牛等兼容 Jellyfin 协议的设备请选「其他 Jellyfin」。密码与密钥只保存在系统凭据存储（Windows 凭据管理器 / macOS 钥匙串 / libsecret），不写入配置文件。</source>
+        <translation>Saved servers connect and are merged into the library at the same time. Zspace, Feiniu and other Jellyfin-compatible devices: pick “Other Jellyfin”. Passwords and keys are stored only in the system credential store (Windows Credential Manager / macOS Keychain / libsecret), never in config files.</translation>
     </message>
     <message>
         <source>已关联</source>
@@ -1693,8 +1709,8 @@
         <translation>Not connected</translation>
     </message>
     <message>
-        <source>本地模式：不提供账户、登录与云端同步。账户体系无后端支撑，1.1 之后显式延后，不计入 1.0.0 范围。</source>
-        <translation>Local mode: no accounts, sign-in, or cloud sync. The account system has no backend and is explicitly deferred beyond 1.1; it is out of scope for 1.0.0.</translation>
+        <source>不需要账户也能用：播放、媒体库与设置都在本机完成，不上传任何数据。</source>
+        <translation>No account needed: playback, library and settings all stay on this machine. Nothing is uploaded.</translation>
     </message>
     <message>
         <source>条目 %1 · 根目录 %2 · 状态：%3</source>
@@ -2131,6 +2147,14 @@
     <message>
         <source>）：</source>
         <translation>): </translation>
+    </message>
+    <message>
+        <source>重试连接</source>
+        <translation>Retry</translation>
+    </message>
+    <message>
+        <source>「仅远程」表示这台服务器只能用 Plex 中继访问，需要 Plex Pass；在 Plex 服务端打开「远程访问」后可直接连接，不再需要中继。</source>
+        <translation>“Remote only” means this server is reachable only through the Plex Relay, which requires Plex Pass. Enable Remote Access on the Plex server to connect directly without the relay.</translation>
     </message>
 </context>
 <context>

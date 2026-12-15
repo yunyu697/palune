@@ -38,10 +38,12 @@ Item {
                 highlighted: true
                 onClicked: library.addRoot()
             }
-            PillButton {
-                label: qsTr("重新扫描")
-                enabled: typeof library !== "undefined" && !library.scanning
-                onClicked: library.rescan()
+            // 没有目录时「重新扫描」没有可扫的东西，改成告诉用户还能拖（体验走查 EX-02/EX-03）。
+            Text {
+                text: qsTr("或把文件夹拖到这里")
+                color: tokens.textFaint
+                font.pixelSize: tokens.fontSmall
+                Layout.alignment: Qt.AlignVCenter
             }
         }
         Text {

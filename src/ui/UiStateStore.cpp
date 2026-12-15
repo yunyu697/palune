@@ -56,6 +56,16 @@ void UiStateStore::setOverlayOpen(bool open)
     emit overlayOpenChanged();
 }
 
+void UiStateStore::setOverlayName(const QString &name)
+{
+    if (m_overlayName == name)
+        return;
+    m_overlayName = name;
+    emit overlayNameChanged();
+    // 面板名与「是否有面板打开」必须同步，避免布局拿到一半状态。
+    setOverlayOpen(!name.isEmpty());
+}
+
 int UiStateStore::panelWidth(const QString &themeId) const
 {
     const int width = m_panelWidths.value(themeId).toInt();

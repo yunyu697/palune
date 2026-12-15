@@ -88,6 +88,10 @@ $scenarios = @(
 )
 
 if ($Only) { $scenarios = $scenarios | Where-Object { $_.Id -match $Only -or $_.Chain -match $Only } }
+# OutDir 必须是绝对路径：Start-Process 的 WorkingDirectory 是 exe 目录，
+# 相对路径会被应用按自己的 CWD 解析，截图就写进了 build\Release\docs\... 而脚本永远等不到文件。
+$OutDir = [IO.Path]::GetFullPath($OutDir, (Get-Location).Path)
+if (-not (Test-Path -LiteralPath $OutDir)) { New-Item -ItemType Directory -Path $OutDir -Force | Out-Null }
 
 $results = @()
 foreach ($s in $scenarios) {

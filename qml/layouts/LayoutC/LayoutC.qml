@@ -11,11 +11,13 @@ Item {
 
     readonly property bool compact: typeof compactMode !== "undefined" && compactMode.compact
     readonly property bool hasFile: player.filePath !== ""
+    readonly property bool overlayAny: typeof uiState !== "undefined" && uiState.overlayOpen
 
     Tokens { id: tokens }
 
     EmptyState {
-        visible: !layoutC.hasFile
+        // 面板打开时不画空态卡：布局槽位 z 高于面板，否则卡片会盖在抽屉上。
+        visible: !layoutC.hasFile && !layoutC.overlayAny
         anchors.centerIn: parent
         onOpenRequested: win.action("openFile")
     }

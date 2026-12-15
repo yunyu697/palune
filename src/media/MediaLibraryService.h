@@ -166,6 +166,9 @@ public:
     // 只刷新服务器，不重新扫描本地目录。
     Q_INVOKABLE void refreshServerLibrary();
     Q_INVOKABLE void addRoot();
+    // 直接把一个已有目录加入媒体库（拖放 / 粘贴路径），不走系统选择框。
+    // 返回 0 = 已添加，1 = 已存在，2 = 路径无效。
+    Q_INVOKABLE int addRootPath(const QString &path);
     Q_INVOKABLE void removeRoot(const QString &path);
     Q_INVOKABLE void rescan();
     Q_INVOKABLE void setViewMode(const QString &mode);

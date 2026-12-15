@@ -1713,9 +1713,24 @@ void MediaLibraryService::addRoot()
         nullptr, QCoreApplication::translate("Palune", "选择视频目录"), start);
     if (dir.isEmpty())
         return;
-    const QString normalized = QDir::fromNativeSeparators(QFileInfo(dir).absoluteFilePath());
+    addRootPath(dir);
+}
+
+// 拖入/粘贴目录走这条路径：与对话框入口共用同一份去重与持久化逻辑。
+// 返回值：0 = 已添加，1 = 已存在，2 = 路径无效或不是目录。
+int MediaLibraryService::addRootPath(const QString &path)
+{
+    const QString trimmed = path.trimmed();
+    if (trimmed.isEmpty())
+        return 2;
+    const QFileInfo info(trimmed);
+    if (!info.exists() || !info.isDir())
+        return 2;
+    const QString normalized = QDir::fromNativeSeparators(info.absoluteFilePath());
+    if (normalized.isEmpty())
+        return 2;
     if (m_roots.contains(normalized))
-        return;
+        return 1;
     m_roots << normalized;
     emit rootsChanged();
     if (m_settings) {
@@ -1723,6 +1738,7 @@ void MediaLibraryService::addRoot()
         m_settings->save();
     }
     scanInBackground();
+    return 0;
 }
 
 void MediaLibraryService::removeRoot(const QString &path)

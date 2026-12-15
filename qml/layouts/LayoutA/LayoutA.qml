@@ -10,16 +10,24 @@ Item {
     id: layoutA
 
     readonly property bool compact: typeof compactMode !== "undefined" && compactMode.compact
-    readonly property bool showSecondary: width >= tokens.bpWide && !layoutA.compact
+    // 控制条容量按「控制条自身可用宽度」判断，不按窗口宽度：
+    // 媒体库侧栏打开时控制条要收 368px，用窗口宽度判断会把按钮挤到被裁掉（体验走查 EX-01）。
+    readonly property bool libraryOpen: typeof uiState !== "undefined" && uiState.overlayName === "library"
+    readonly property bool overlayAny: typeof uiState !== "undefined" && uiState.overlayOpen
+    readonly property real barWidth: width - tokens.spaceM * 2
+                                       - (layoutA.libraryOpen ? tokens.libraryDockReserve : 0)
+    readonly property bool showSecondary: layoutA.barWidth >= 820 && !layoutA.compact
+    // 轨道菜单先收，面板入口后收；设置与全屏永远保留。
+    readonly property bool showTrackButtons: layoutA.barWidth >= 960 && !layoutA.compact
+    readonly property bool showPanelButtons: layoutA.barWidth >= 860 && !layoutA.compact
     // 设计稿 §1.5：A 的空态隐藏标题条与控制条，只留空态卡。
     readonly property bool hasFile: player.filePath !== ""
-    // 媒体库以 352px 滑出侧栏打开时，底部控制条右边界收至 368px（设计稿 §3.A）。
-    readonly property bool libraryOpen: typeof uiState !== "undefined" && uiState.overlayOpen
 
     Tokens { id: tokens }
 
     EmptyState {
-        visible: !layoutA.hasFile
+        // 覆盖面板打开时不再画空态卡，否则它会浮在面板之上（布局槽位 z 高于面板）。
+        visible: !layoutA.hasFile && !layoutA.overlayAny
         anchors.centerIn: parent
         onOpenRequested: win.action("openFile")
     }
@@ -141,26 +149,27 @@ Item {
                 Item { Layout.fillWidth: true }
 
                 SpeedMenu {}
+                // 收起的入口仍可从右键菜单进入（音轨/字幕/章节/媒体库/播放队列）。
                 PillButton {
-                    visible: layoutA.showSecondary
+                    visible: layoutA.showTrackButtons
                     label: qsTr("音轨 ") + player.audioTracks.length
                     actionId: "showAudioMenu"
                     onClicked: win.action("showTrackMenu", "audio")
                 }
                 PillButton {
-                    visible: layoutA.showSecondary
+                    visible: layoutA.showTrackButtons
                     label: qsTr("字幕 ") + player.subtitleTracks.length
                     actionId: "showSubtitleMenu"
                     onClicked: win.action("showTrackMenu", "subtitle")
                 }
                 PillButton {
-                    visible: layoutA.showSecondary && player.chapters.length > 0
+                    visible: layoutA.showTrackButtons && player.chapters.length > 0
                     label: qsTr("章节")
                     actionId: "showChapterMenu"
                     onClicked: win.action("showTrackMenu", "chapters")
                 }
-                PillButton { visible: layoutA.showSecondary; label: qsTr("媒体库"); actionId: "openLibrary"; onClicked: win.action("openLibrary") }
-                PillButton { visible: layoutA.showSecondary; label: qsTr("队列"); actionId: "openQueue"; onClicked: win.action("openQueue") }
+                PillButton { visible: layoutA.showPanelButtons; label: qsTr("媒体库"); actionId: "openLibrary"; onClicked: win.action("openLibrary") }
+                PillButton { visible: layoutA.showPanelButtons; label: qsTr("队列"); actionId: "openQueue"; onClicked: win.action("openQueue") }
                 PillButton { label: qsTr("设置"); actionId: "openSettings"; onClicked: win.action("openSettings") }
                 PillButton {
                     label: win.fullscreen ? qsTr("退出全屏") : qsTr("全屏")

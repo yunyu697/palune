@@ -150,6 +150,43 @@ private slots:
         AppPaths::setConfigDirOverride(QString());
     }
 
+    // 拖放/粘贴目录入口（addRootPath）：只接目录，重复目录不重复加，无效路径不落盘。
+    void addRootPathAcceptsOnlyDirectories()
+    {
+        QTemporaryDir config;
+        QTemporaryDir media;
+        QVERIFY(config.isValid() && media.isValid());
+        AppPaths::setConfigDirOverride(config.path());
+
+        QFile file(media.path() + "/clip.mp4");
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("x");
+        file.close();
+
+        Settings settings(config.path() + "/settings.toml");
+        MediaLibraryService service;
+        service.setSettings(&settings);
+        service.load();
+
+        // 文件、空串、不存在的路径都不是目录：返回 2，且不写进 roots。
+        QCOMPARE(service.addRootPath(media.path() + "/clip.mp4"), 2);
+        QCOMPARE(service.addRootPath(QString()), 2);
+        QCOMPARE(service.addRootPath(media.path() + "/nope"), 2);
+        QCOMPARE(service.roots().size(), 0);
+
+        // 真实目录：0，落进 roots 并持久化；第二次同一条返回 1（已存在）。
+        QCOMPARE(service.addRootPath(media.path()), 0);
+        const QString normalized = QDir::fromNativeSeparators(QFileInfo(media.path()).absoluteFilePath());
+        QCOMPARE(service.roots(), QStringList{normalized});
+        QCOMPARE(service.addRootPath(media.path()), 1);
+        QCOMPARE(service.roots().size(), 1);
+        QCOMPARE(settings.value(QStringLiteral("library.roots")).toStringList(),
+                 QStringList{normalized});
+
+        QTRY_VERIFY_WITH_TIMEOUT(!service.scanning(), 30000);
+        AppPaths::setConfigDirOverride(QString());
+    }
+
     // 损坏索引：不清空用户库，靠一次重扫重建索引文件。
     void corruptedIndexRebuilds()
     {

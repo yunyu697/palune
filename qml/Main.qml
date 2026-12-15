@@ -45,12 +45,12 @@ Item {
             root.panelTimingStart = Date.now()
         }
         root.overlayPanel = name
-        uiState.overlayOpen = name !== ""
+        uiState.overlayName = name
     }
 
     function closePanel() {
         root.overlayPanel = ""
-        uiState.overlayOpen = false
+        uiState.overlayName = ""
     }
 
     function showToast(text) {
@@ -177,9 +177,13 @@ Item {
     }
 
     // 布局槽位（LayoutHost 只接管这里）
+    // z 高于覆盖面板：媒体库/队列/设置打开时，底部控制条与窗口按钮仍然可点，
+    // 不会再被面板压住（体验走查 EX-01：A 主题控制条右侧被截、C 主题整条被抽屉盖住）。
+    // 布局本身没有整屏 MouseArea，空白处的点击会落到下层面板，不影响「点空白关闭」。
     Item {
         objectName: "layoutSlot"
         anchors.fill: parent
+        z: 1
     }
 
     // 无边框窗口缩放：四条边 + 四角，交给系统缩放循环。
@@ -249,9 +253,10 @@ Item {
         }
     }
 
-    // 提示条
+    // 提示条（z 高于布局槽位，面板打开时的提示也要可见）
     Rectangle {
         id: toast
+        z: 2
         visible: root.toastText !== ""
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
@@ -280,6 +285,7 @@ Item {
     // 播放错误页：真实绑定 player.errorMessage（播放器门面），不让失败静默。
     Rectangle {
         id: errorCard
+        z: 3
         visible: root.errorMessage !== "" && !root.errorDismissed
         anchors.centerIn: parent
         width: 520

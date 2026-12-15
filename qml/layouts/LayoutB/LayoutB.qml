@@ -16,6 +16,7 @@ Item {
     readonly property int dockWidth: layoutB.compact ? 224 : (dragWidth > 0 ? dragWidth : storedWidth)
     readonly property bool shortHeight: layoutB.height < tokens.bpNarrow
     readonly property bool hasFile: player.filePath !== ""
+    readonly property bool overlayAny: typeof uiState !== "undefined" && uiState.overlayOpen
     property string inspectorTab: "media"
 
     readonly property int topBarHeight: 52
@@ -25,7 +26,8 @@ Item {
     Tokens { id: tokens }
 
     EmptyState {
-        visible: player.filePath === ""
+        // 面板打开时隐藏：布局槽位 z 高于覆盖面板，否则空态卡会浮在面板上。
+        visible: player.filePath === "" && !layoutB.overlayAny
         anchors.centerIn: parent
         onOpenRequested: win.action("openFile")
     }
@@ -36,7 +38,8 @@ Item {
     // 先在整个右列铺一层不透明底，宽度与 WindowController::setVideoInsets 的右内缩完全一致。
     Rectangle {
         id: sideBackdrop
-        visible: uiState.chromeVisible
+        // 与 dock 同步让位：这层是不透明底，留在面板之上会把面板右侧整块盖住。
+        visible: uiState.chromeVisible && !layoutB.overlayAny
         anchors { top: parent.top; right: parent.right; bottom: parent.bottom }
         width: layoutB.dockWidth + 12
         color: tokens.layerSolidAlt
@@ -117,7 +120,8 @@ Item {
     Rectangle {
         id: dock
         objectName: "dockB"
-        visible: uiState.chromeVisible
+        // 覆盖面板打开时让位：布局槽位 z 高于面板，检查器与它的不透明底会压住面板右侧。
+        visible: uiState.chromeVisible && !layoutB.overlayAny
         width: layoutB.dockWidth
         radius: tokens.radiusS
         anchors {
@@ -404,7 +408,9 @@ Item {
     // 底部技术信息条（设计稿 §4：字段来自播放器门面 player 暴露的技术属性；空态隐藏）
     Rectangle {
         id: techBar
-        visible: uiState.chromeVisible && !layoutB.compact && layoutB.hasFile
+        // 面板打开时收起：这层是纯信息条（解码/帧率/时长），留在面板上会糊住面板底部，
+        // 而底部控制条属于可操作控件，必须留着。
+        visible: uiState.chromeVisible && !layoutB.compact && layoutB.hasFile && !layoutB.overlayAny
         height: layoutB.techBarHeight
         anchors {
             left: parent.left

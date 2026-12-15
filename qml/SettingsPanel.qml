@@ -43,6 +43,10 @@ Item {
     readonly property bool threeColumn: (panelRoot.layoutMode === "A"
                                          || panelRoot.layoutMode === "B")
                                         && !panelRoot.narrow
+    // 第三栏是「字幕预览 + BT.2390」，只跟播放/字幕两页有关。
+    // 之前它对所有页面常驻，在「媒体库」这类页上既是无关内容又白占 1/3 宽（体验走查 EX-14）。
+    readonly property bool previewColumn: panelRoot.threeColumn
+                                          && (panelRoot.page === 1 || panelRoot.page === 2)
     readonly property int cardWidth: panelRoot.windowMode
                                      ? panelRoot.width
                                      : (panelRoot.capsulePopup
@@ -1340,8 +1344,10 @@ Item {
                         }
 
                         Text { text: qsTr("账户"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
+                        // 原实现这里直接把版本规划写进了界面（「1.1 之后显式延后，不计入 1.0.0 范围」），
+                        // 用户看到的是内部计划而不是自己能做什么。界面只讲本机行为。
                         Text {
-                            text: qsTr("本地模式：不提供账户、登录与云端同步。账户体系无后端支撑，1.1 之后显式延后，不计入 1.0.0 范围。")
+                            text: qsTr("不需要账户也能用：播放、媒体库与设置都在本机完成，不上传任何数据。")
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
@@ -1353,7 +1359,7 @@ Item {
                         // 媒体服务器连接表单：认证成功后立即拉库；token 只进系统凭据存储。
                         Text { text: qsTr("媒体服务器（Jellyfin / Emby / Plex）"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
                         Text {
-                            text: qsTr("已保存的服务器会同时连接并聚合到媒体库；极空间、飞牛等兼容 Jellyfin 协议的设备请选「其他 Jellyfin」。Plex 使用 X-Plex-Token。密码与密钥保存在系统凭据存储（Windows 凭据管理器 / macOS 钥匙串 / libsecret），不写入配置文件。")
+                            text: qsTr("已保存的服务器会同时连接并聚合到媒体库；极空间、飞牛等兼容 Jellyfin 协议的设备请选「其他 Jellyfin」。密码与密钥只保存在系统凭据存储（Windows 凭据管理器 / macOS 钥匙串 / libsecret），不写入配置文件。")
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
@@ -1472,8 +1478,22 @@ Item {
                                             wrapMode: Text.WordWrap
                                         }
 
+                                        // 连不上时给一个当场可用的出路：之前只有一行红字，没有任何重试入口。
+                                        PillButton {
+                                            visible: String(profileCard.modelData.failure || "") !== ""
+                                                     && !profileCard.confirmDelete
+                                            label: qsTr("重试连接")
+                                            highlighted: true
+                                            enabled: !library.serverBusy
+                                            opacity: enabled ? 1 : 0.5
+                                            onClicked: library.refreshServerLibrary()
+                                        }
+
+                                        // 别名输入只在「当前」这张卡上常驻：每台都摆一个输入框会把列表撑成表单
+                                        // （体验走查 EX-08）。
                                         RowLayout {
                                             Layout.fillWidth: true
+                                            visible: profileCard.modelData.active === true
                                             spacing: tokens.spaceS
                                             Text {
                                                 text: qsTr("别名")
@@ -1610,7 +1630,7 @@ Item {
                             spacing: tokens.spaceM
                             Text {
                                 text: serverForm.serverKindValue === "plex"
-                                      ? qsTr("Plex Token")
+                                      ? qsTr("令牌")
                                       : (serverForm.apiKeyMode ? qsTr("API Key") : qsTr("密码"))
                                 color: panelRoot.mutedColor
                                 font.pixelSize: tokens.fontBody
@@ -1621,7 +1641,7 @@ Item {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 30
                                 placeholderText: serverForm.serverKindValue === "plex"
-                                                 ? qsTr("X-Plex-Token")
+                                                 ? qsTr("可留空，改用下方「Plex 登录」授权")
                                                  : (serverForm.apiKeyMode
                                                     ? qsTr("控制台 → 高级 → API 密钥")
                                                     : qsTr("密码"))
@@ -1699,13 +1719,31 @@ Item {
                                         elide: Text.ElideRight
                                     }
                                     PillButton {
-                                        label: qsTr("保存并连接")
+                                        // 与表单底部的「保存并连接」区分：这颗只负责「用这一台发现的服务器」。
+                                        label: qsTr("连接这台")
                                         highlighted: true
                                         enabled: !library.serverBusy
                                         opacity: enabled ? 1 : 0.5
                                         onClicked: library.savePlexServer(index)
                                     }
                                 }
+                            }
+
+                            // 「仅远程 / 需 Plex Pass」原来只是一句括号话，没有原因也没有出路。
+                            Text {
+                                Layout.fillWidth: true
+                                visible: {
+                                    const list = library.plexServers
+                                    for (let i = 0; i < list.length; ++i) {
+                                        if (list[i] && list[i].remoteOnly)
+                                            return true
+                                    }
+                                    return false
+                                }
+                                text: qsTr("「仅远程」表示这台服务器只能用 Plex 中继访问，需要 Plex Pass；在 Plex 服务端打开「远程访问」后可直接连接，不再需要中继。")
+                                color: panelRoot.mutedColor
+                                font.pixelSize: tokens.fontSmall
+                                wrapMode: Text.WordWrap
                             }
                         }
 
@@ -2262,14 +2300,14 @@ Item {
 
                 // B 的第三栏：字幕预览（绑定真实设置）+ BT.2390 预览降级说明
                 Rectangle {
-                    visible: panelRoot.threeColumn
+                    visible: panelRoot.previewColumn
                     Layout.preferredWidth: 1
                     Layout.fillHeight: true
                     color: panelRoot.lineColor
                 }
 
                 ColumnLayout {
-                    visible: panelRoot.threeColumn
+                    visible: panelRoot.previewColumn
                     Layout.preferredWidth: 300
                     Layout.maximumWidth: 300
                     Layout.fillHeight: true

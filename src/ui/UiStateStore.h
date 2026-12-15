@@ -19,6 +19,9 @@ class UiStateStore : public QObject
     Q_PROPERTY(QVariantMap panelWidths READ panelWidths NOTIFY panelWidthsChanged)
     Q_PROPERTY(bool chromeVisible READ chromeVisible WRITE setChromeVisible NOTIFY chromeVisibleChanged)
     Q_PROPERTY(bool overlayOpen READ overlayOpen WRITE setOverlayOpen NOTIFY overlayOpenChanged)
+    // 当前打开的面板名（library / settings / queue，空串 = 无）。
+    // 布局靠它区分「媒体库侧栏需要让位」和「整窗设置/队列不需要让位」。
+    Q_PROPERTY(QString overlayName READ overlayName WRITE setOverlayName NOTIFY overlayNameChanged)
 
 public:
     explicit UiStateStore(Settings *settings, QObject *parent = nullptr);
@@ -38,6 +41,8 @@ public:
     void setChromeVisible(bool visible);
     bool overlayOpen() const { return m_overlayOpen; }
     void setOverlayOpen(bool open);
+    QString overlayName() const { return m_overlayName; }
+    void setOverlayName(const QString &name);
 
     Q_INVOKABLE int panelWidth(const QString &themeId) const;
     Q_INVOKABLE void setPanelWidth(const QString &themeId, int width);
@@ -49,6 +54,7 @@ signals:
     void panelWidthsChanged();
     void chromeVisibleChanged();
     void overlayOpenChanged();
+    void overlayNameChanged();
 
 private:
     Settings *m_settings = nullptr;
@@ -58,6 +64,7 @@ private:
     QVariantMap m_panelWidths;
     bool m_chromeVisible = true;
     bool m_overlayOpen = false;
+    QString m_overlayName;
 };
 
 } // namespace palune

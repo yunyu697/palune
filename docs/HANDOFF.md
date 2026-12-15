@@ -1,0 +1,329 @@
+# Palune 交接文件
+
+> **维护约定**：本文件是项目唯一的交接入口。每个 RC / 里程碑结束必须更新 §2（仓库状态）与 §3（待办），改名或新增文档时同步 §6.1 的索引；**改完先 `git add` 再提交**——它曾因长期未入库，从 RC2 起失同步到 RC4 才补齐。
+
+> 生成时间：2026-12-15（RC4 完成之后，1.0.0 正式版之前）
+> 仓库：https://github.com/yunyu697/palune （main）
+> 当前 HEAD：`4f256aa` — `docs(release): 更新 RC4 覆盖率为 77% 且 main CI 全绿`
+> 当前版本：`VERSION` = `1.0.0-RC4`
+> 上一 tag：`1.0.0-RC4` → `a7510f04f594df6b7c49107d8894ede1b157c02a`（HEAD 在它之后 3 个 commit，都是测试修复 + 文档，**不影响已发布的 RC4 产物**）
+
+---
+
+## 1. 这轮交接最重要的事（给接手人的 30 秒速览）
+
+1. **RC4 已发布且三平台全绿**。Release run `46922994940` 7/7 全过，六安装包（win NSIS + MSI、macOS dmg、Linux AppImage + deb + rpm）的 SHA256SUMS、签名清单 payload.sha256、GitHub digest 三方一致。`latest.json` 用 `resources/trust/update.pub` 独立验签 PASS。prerelease=true，不接管 releases/latest。
+2. **main CI 也全绿了**。最后一次 run `46935478151` 6/6 通过，**覆盖率 77%（门槛 70%）**，三平台单测全绿。之前红的 3 个问题（Ubuntu 无 Secret Service、macOS 无 DefaultIcon 键、覆盖率 65%）都修掉了。
+3. **1.0.0 正式版还差什么**：画面比例、在线字幕搜索、生产签名、Plex 真机全链路、macOS/Linux 真机视觉验证、CHANGELOG。商标检索文档里写了"未完成"但实际状态没跟进，得确认下。
+
+---
+
+## 2. 诚实自评（这轮会话做得差的地方，不要重蹈）
+
+| # | 问题 | 影响 | 根因 |
+|---|---|---|---|
+| 1 | **RC3 tag 重指两次** | tag `1.0.0-RC3` 先后从 `1ba49d1` → `4653327` → `05e042e`，前两次 run 都没触达 publish，Release 资产为零，最后一次才成功。历史看起来很乱 | 第一次 tag 后只等了 2 分钟就认定"CI 挂了"，没等够 run 完成；第二次 tag 后 release 工作流在 MSI 步骤挂了，我没耐心看 traceback 就又重打 tag。**正确做法是 tag 一次、完整跟踪 run、必要时删除 release 再重新触发工作流**，而不是重指 tag |
+| 2 | **RC4 推送因网络中断，没做完整校验** | 当时 push 中途 GitHub 重置连接，我以为 tag 没推上去就又重推，实际上 tag 和 main 都已经到位。等 agent inbox 告诉我"推成功了"才回头核对，多了一轮无意义的操作 | push 中断后先 `git ls-remote --tags origin` 确认远端实际状态，再决定要不要补推。不要假设"push 报连接错误 = 远端没有" |
+| 3 | **没在打 tag 之前先跑一遍本机完整 `ctest --output-on-failure`** | 发 RC4 前只跑了 `check_version.py` 和静态门禁，`ctest` 没完整跑。之后补测试时才发现环境问题和覆盖率不够，虽然修了但 tag 已经打了——修完后只能追加 commit，不能动 tag | 发版 checklist 应该是：ctest → 静态门禁 → 构建 → check_exe_deps → 打 tag → 推送 → 等 CI 产物出来 → 独立验签/哈希。**顺序不能乱** |
+| 4 | **覆盖率是 77% 而不是 100%，MediaLibraryService 只到 66%** | 补的 5 条用例（387 行）把整体从 65% 拉到 77%，但还有 Plex PIN 完整链路（polling + cancel + 成功保存服务器）、真实播放 URL 的 resolvePlaybackUrl 还原、错误归因（网络超时 vs 401 vs 404 vs 证书）这些分支没覆盖。**能过门槛不代表可以停**——66% 意味着三成多的 MediaLibraryService 代码没被单测触达 | 先冲 70% 过门槛是"交差"心态，应该直接冲到 80% 以上。补测试时只挑了容易的 MockServer JSON happy path，复杂分支（工作线程、取消标志、真实 URL 还原）没碰 |
+| 5 | **HANDOFF.md 从 RC2 就没更新过** | 旧 handoff 停在 `f1f82ef`（11-18），RC3/RC4 期间 50+ 个 commit 的进展、Plex PIN、多服务器、章节修复、托盘、更新取消这些重要变更全都没有沉淀到交接文档里。**接手人如果只看旧 handoff 会以为还卡在 RC2** | 每个 RC 结束都应该更新 handoff 的 §2（repo state）和 §3（todo），而不是只在会话最后一次性补 |
+| 6 | **CHANGELOG.md 还是没建** | README 里的版本号改了三次（RC3→RC4→RC4 覆盖率），docs/release-notes/1.0.0-RC4.md 已经写了完整发版说明，但根目录还是没有 CHANGELOG.md。新用户/外部协作者 clone 下来看不到变更历史 | 用户没提就没建，这是错的。release-notes/*.md 是给内部 QA/交接用的，CHANGELOG.md 是给用户看的。1.0.0 正式版之前必须有 |
+
+---
+
+## 3. 仓库当前状态快照（可直接接手）
+
+### 3.1 Git
+
+```
+HEAD:       4f256aa  docs(release): 更新 RC4 覆盖率为 77% 且 main CI 全绿
+origin/main 同 HEAD（同步）
+工作区：    干净（git status --short 无输出，docs/HANDOFF.md 例外）
+
+tag 历史（远端）:
+  1.0.0-alpha1, alpha4, alpha5, alpha7, alpha8, alpha9, alpha10
+  1.0.0-RC2 → e1eca14
+  1.0.0-RC3 → 05e042e（重指 3 次最终落点）
+  1.0.0-RC4 → a7510f0 ← 当前
+
+HEAD 在 RC4 tag 之后的 3 个 commit（仅测试修复 + 文档，不影响已发布产物）:
+  a22bd4f test(media): 补多服务器配置与 Plex 续播用例        ← 覆盖率 65% → 77%
+  f398cc1 test(media): 无系统凭据存储时跳过多服务器用例       ← Ubuntu CI 环境
+  5ee4e75 test(assoc): DefaultIcon 用例仅在 Windows 校验     ← macOS CI 环境
+```
+
+### 3.2 CI
+
+| run | 结论 | 说明 |
+|---|---|---|
+| `46935478151`（最新 main） | **6/6 全绿** | 版本校验、分层静态检查、**单测覆盖率 77%**、Windows/macOS/Linux 三平台构建与单测 |
+| `46922994940`（RC4 release） | **7/7 全绿** | 上述 + 清单签名 + 发布 + 匿名断言（`releases/download/1.0.0-RC4/latest.json` 匿名 GET 200，三个主产物匿名 HEAD 200） |
+| `46933261784`（覆盖率红那次） | 5/6 | 覆盖率 65%，后来 f398cc1/5ee4e75 先把单测环境红修了，a22bd4f 把覆盖率推过门槛 |
+
+CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。发布二进制以 CI 产物为准。
+
+### 3.3 远程 Release（RC4）
+
+- URL：https://github.com/yunyu697/palune/releases/tag/1.0.0-RC4
+- `prerelease=true`，`isDraft=false`，不接管 `releases/latest`
+- **6 安装包**：
+  - `Palune-1.0.0-RC4-win-x64.exe` 61,652,475 B `3ea9096ece34c329c910f7f47cb7677aae1dff9b19e40d8c833dd74c2f5a9650`
+  - `Palune-1.0.0-RC4-win-x64.msi` 82,314,235 B `0fa2eb705c4a2894a766d671e5b53745e24b7992fc18736b097a3dd724dce435`
+  - `Palune-1.0.0-RC4-macos-arm64.dmg` 69,520,169 B `bf51cb40ef4dcaa4ad64c24e65a20bf6d2daf663fa1d0139dd2cbb76acd66f40`
+  - `Palune-1.0.0-RC4-linux-x86_64.AppImage` 125,114,872 B `346bd3c07e9048562e532ccad39c838b8882d7722a95e51a9c93a0a746227bf9`
+  - `Palune-1.0.0-RC4-linux-x86_64.deb` 109,045,262 B
+  - `Palune-1.0.0-RC4-linux-x86_64.rpm` 133,092,272 B
+- **附带资产**：`latest.json`（签名清单，`keyId=palune-test`）、`SHA256SUMS`、`build-record.json`、`windows-install-evidence.json`、`install-launch.json`、`install-qml-check.json`、`qmllint.txt`
+- **独立验签 PASS**：`python tools/release/verify_manifest.py` 用 `resources/trust/update.pub` 验 `latest.json` 签名，6 个安装包的 SHA256SUMS / 清单 payload.sha256 / GitHub digest 三方逐条一致
+
+### 3.4 本版功能一览（RC3 → RC4 的主要增量）
+
+| 模块 | 变更 |
+|---|---|
+| 播放/章节 | 章节归属统一（MpvClient.chapterIndexAt 0.5s 容差）、章节刻度可点、Ctrl+Shift+C 章节菜单、倍速预设、关于页显示真实 mpv 版本 |
+| 媒体库 | 来源页签、最近条目、类型筛选、剧集聚合、Series 主图、表头排序；非 Windows 用 ffmpeg 生成缩略图 |
+| 播放队列 | 队列行来源信息、清空确认、最近区自适应 |
+| 媒体服务器 | **多服务器并行聚合**、**Plex PIN 登录**（创建→授权→轮询→列表→保存）、令牌按服务器隔离、播放方式对 Plex 置灰、别名、库筛选、删除回退 |
+| 桌面 | 托盘菜单（播放/暂停/上一首/下一首/最近/设置）、窗口圆角单一来源、退出语义、更新下载取消/手动代理 |
+| 自动化 | `--ui-actions name:value`、设置页截图桩数据、多平台静默安装自检脚本 |
+
+### 3.5 本地构建环境
+
+| 项 | 状态 |
+|---|---|
+| 本机构建 Qt | **6.8.3 MSVC**（有 dual Qt：6.8.3 本机 + CI 用 6.9.3） |
+| ctest | 完整路径：`"C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\ctest.exe"` |
+| 本机构建命令 | `cmake --build build --config Release --target Palune -- /m` |
+| 本地 ctest | 15/15 通过（version / manifest / settings / theme / media / core / actions / playqueue / adapter_live / preferences / media_server / single_instance / file_associations / subtitle_autoselect / qml_check） |
+| NSIS | 本机无 WiX/MSI 工具链，MSI 由 CI 产出；NSIS 脚本 `packaging/windows/` 可用，但本地没验证过 |
+| 依赖 | `third_party/libmpv/libmpv-2.dll`、`third_party/libsodium/libsodium.dll`（源码树里需放置，否则构建时跳过部署） |
+
+---
+
+## 4. 未完成 / 待办 / 已知问题
+
+### P0 — 影响 1.0.0 正式发布
+
+| # | 待办 | 现状 | 怎么做 |
+|---|---|---|---|
+| A1 | **画面比例（video-aspect）** | FEATURE-GAP 标"没有"，全仓未命中 video-aspect 写入 | MpvClient 加 setAspectRatio，WindowController 加 action 分发（已有 legacyIds 通路），设置页加 6 档（auto/16:9/4:3/21:9/1:1/fill）。小成本，可在 1.0.0 前做完 |
+| A2 | **在线字幕搜索** | FEATURE-GAP 标"没有"，全仓无字幕站点 API | 找 1-2 个开放字幕 API（OpenSubtitles / Shooter / SubHD），搜索→下载→落盘→自动加载链路。大成本，需独立发版 |
+| A3 | **生产签名** | 当前用 `palune-test` 测试密钥，CI Secret | 买 Authenticode 代码签名证书 + 考虑 macOS notarization；配置 CI Secret；第一次签名后要验证"从测试密钥切到生产密钥不影响已装用户的更新下载" |
+| A4 | **CHANGELOG.md** | 根目录不存在 | 从 alpha1 开始倒序列，每条"版本 + 日期 + 摘要 + 链接 → docs/release-notes/*.md" |
+| A5 | **商标检索状态确认** | 文档写"未完成"但没后续跟进记录 | CN / US / EU 第 9 类。确认是否真的没做，做了的话把结果存进 docs/ |
+| A6 | **macOS / Linux 真机验证** | 所有 CI 跑过但"实机双击能不能装、有没有圆角、托盘有没有图标"都没查 | 找 Mac 机器手动装 dmg、开一次关一次看圆角、退出看菜单图标；Linux 装一下 AppImage 看文件关联。2-3 小时能做完 |
+
+### P1 — 重要但不阻断 1.0.0
+
+| # | 待办 | 现状 |
+|---|---|---|
+| B1 | **Plex 真机全链路** | PIN 登录起点 CI Mock 测过，分区/续播/timeline/scrobble 也测过，但真实 Plex 账号+服务器没走一遍。特别是"Plex Pass Required" 那条分支（只返回远程地址的服务器标需 Plex Pass） |
+| B2 | **客户端多公钥支持** | 审计发现 update.pub 和 test-update.pub 内容相同，但客户端是否支持同时放两个公钥未验证。生产签名后这个变成必做 |
+| B3 | **截图功能** | FEATURE-GAP §5 标"没有" |
+| B4 | **字幕字体样式 P0 残缺** | SETTINGS-GAP 标字幕字体族/字重/背景框/阴影/行距缺失 |
+| B5 | **MediaLibraryService 覆盖率到 80%** | 当前 66%，还差 PIN polling 成功保存、真实 URL resolvePlaybackUrl 还原、错误归因（网络/401/404/证书） |
+| B6 | **Qt 版本收敛** | 本机 6.8.3 / CI 6.9.3。要么装 6.9.3 收敛，要么 CI 加 6.8.3 job 形成矩阵 |
+
+### P2 — 技术债与清理
+
+| # | 待办 | 现状 |
+|---|---|---|
+| C1 | `_scratch/` 临时文件清理 | 根目录和 palune/ 下有 170+ 个 |
+| C2 | 仓库里 `docs/HANDOFF.md` 的上一个版本 | 2026-11-18 的旧 HANDOFF 停在 RC2，现在这份是新版；旧版可以归档或保留 |
+
+---
+
+## 5. 关键技术笔记（踩过的坑 — 不要重蹈）
+
+### 5.1 发版流程的正确顺序
+
+**按这个来，别乱：**
+
+```
+1. VERSION 改版本号
+2. python tools/version/check_version.py          ← 版本校验
+3. python tools/ci/check_layers.py                ← 6 个静态门禁全 0
+4. python tools/ci/check_i18n.py
+5. python tools/ci/check_hardcoded_text.py
+6. python tools/ci/check_design_tokens.py
+7. python tools/ci/check_brand_terms.py
+8. python tools/ci/check_exe_deps.py --root build/Release
+9. cmake --build build --config Release --target tst_media_server -- /m
+10. ctest --test-dir build -C Release --output-on-failure   ← 15/15
+11. git tag -a "1.0.0-RCx" -m "..."
+12. git push origin main --tags
+13. gh run watch <release-run-id> --exit-status      ← 等 CI 产物出来
+14. python tools/release/verify_manifest.py          ← 独立验签
+15. SHA256SUMS / manifest payload / GitHub digest 三方核对
+16. 更新 docs/RELEASES.md、docs/release-notes/、README.md
+17. 再推一次 docs commit
+```
+
+### 5.2 Ubuntu CI 上 Secret Service 不可用
+
+`media_server` 用例走 CredentialStore（libsecret）时，Ubuntu CI 无桌面会话导致写凭据返回 false。正确做法：**先探测 `credential::write(service, probeAccount, "1")`，失败就 `QSKIP`**，而不是让测试红。`f398cc1` 已按这个模式处理两条聚合用例。
+
+macOS CI 同理：`file_associations::defaultIconPointsToMultiSizeIco` 断言的 `DefaultIcon` 注册表键是 Windows 专属，用 `#ifndef Q_OS_WIN QSKIP(...) #endif` 保护。`5ee4e75` 已处理。
+
+### 5.3 分层违规的正确修法（§4.5 保持有效）
+
+L1 组件（`qml/components/`）不得 import L2 布局；L2 布局（`qml/layouts/`）不得直连 player/mpv。违规一律改走 `win.action("xxx", args)` 在 WindowController.cpp 的 `kLegacyIds` 里加分发。不能加豁免、不能改 check 脚本绕过。
+
+### 5.4 QTEST_MAIN vs QTEST_GUILESS_MAIN（§4.6 保持有效）
+
+纯模型用例一律 `QTEST_GUILESS_MAIN`，否则 headless CI 缺 libxcb-cursor0 会报 "no Qt platform plugin could be initialized"。
+
+### 5.5 Windows 无边框窗口（§4.1 保持有效）
+
+`WS_THICKFRAME` + `SetWindowSubclass` 接管 NCCALCSIZE 系列消息。修复前症状：窗口正中空心矩形、边缘浅色圆角框、最大化时框变直角。修复文件 `src/window/OverlayWindow.cpp`。
+
+### 5.6 签名密钥
+
+| 项 | 值 |
+|---|---|
+| 私钥（本机） | `tools/update/test-key.pem`（.gitignore，不入库） |
+| 私钥（CI） | Secret `PALUNE_UPDATE_PRIVATE_KEY` + `PALUNE_UPDATE_KEY_ID` |
+| 公钥（仓库） | `resources/trust/update.pub` |
+| keyId | `palune-test` |
+| 客户端是否支持多公钥并存 | **未验证**，生产签名前必须确认 |
+
+### 5.7 更新清单里的 token 占位
+
+持久化 URL 用 `canonicalPersistUrl()` 把真实 token 换成 `PALUNE_TOKEN` 占位；播放前用 `resolvePlaybackUrl()` 从当前服务器 session 还原。跨服务器条目键也加服务器前缀（`prof-a:movie-1`），避免同名条目串用令牌。
+
+---
+
+## 6. 仓库资产速查
+
+### 6.1 必须熟悉的目录
+
+```
+palune/
+├── VERSION                      ← 唯一版本来源
+├── src/
+│   ├── window/                  ← OverlayWindow / WindowController / SettingsWindow
+│   ├── mpv/MpvClient.cpp        ← 播放后端，所有 mpv 属性写入都在这里
+│   ├── ui/ActionRegistry.cpp     ← 动作表 + legacyIds 分发
+│   ├── media/MediaLibraryService.cpp  ← 多服务器聚合 + Plex/Jellyfin 统一层（1494 行，覆盖率 66%）
+│   ├── media/PlexAdapter.cpp    ← Plex 原生 REST + PIN（99% 覆盖）
+│   ├── media/JellyfinAdapter.cpp ← Jellyfin（94% 覆盖）
+│   ├── update/                  ← UpdateManifest + UpdateCrypto + UpdateService（自动更新清单）
+│   └── settings/                ← Settings + Preferences
+├── qml/
+│   ├── tokens/Tokens.qml        ← 设计令牌，check_design_tokens.py 强制
+│   ├── components/              ← L1 组件（不得 import 布局）
+│   ├── layouts/LayoutA/B/C.qml  ← L2 布局（不得直连 player/mpv）
+│   └── UpdateSection.qml        ← 更新 UI
+├── tools/
+│   ├── ci/check_layers.py       ← 6 个静态门禁之一
+│   ├── ci/check_design_tokens.py
+│   ├── ci/check_hardcoded_text.py
+│   ├── ci/check_i18n.py
+│   ├── ci/check_brand_terms.py
+│   ├── ci/check_exe_deps.py     ← exe 运行时依赖完整性
+│   ├── version/check_version.py
+│   ├── release/
+│   │   ├── package_windows.ps1  ← NSIS 打包
+│   │   ├── gen_manifest.py      ← 签名 latest.json
+│   │   └── verify_manifest.py   ← 独立验签
+│   └── update/gen_test_key.py   ← Ed25519 签名工具
+├── packaging/windows/           ← NSIS 安装脚本
+├── resources/trust/             ← update.pub / test-update.pub
+├── i18n/palune_{zh_CN,en_US}.{ts,qm}  ← 中英翻译
+├── tests/unit/                  ← 15 个 ctest target
+├── docs/
+│   ├── HANDOFF.md               ← 本文件
+│   ├── RELEASES.md              ← 唯一发布记录（含 tag 流程）
+│   ├── STATE.md                 ← 状态快照
+│   ├── FEATURE-GAP.md           ← 功能缺口清单（含 P0 清单）
+│   ├── SETTINGS-GAP.md          ← 设置项缺口
+│   ├── ARCHITECTURE.md          ← 架构说明
+│   ├── DESIGN-SYSTEM.md         ← 令牌规范（不是原始设计稿）
+│   ├── release-notes/1.0.0-RC4.md  ← RC4 发版说明
+│   └── manual-acceptance.md     ← 人工验收清单
+└── qa/runtime/                  ← 运行时证据（可清理）
+```
+
+### 6.2 命令速查
+
+```powershell
+# 版本号 + 6 道静态门禁 + exe 依赖（出包前必须全过）
+python tools/version/check_version.py
+python tools/ci/check_layers.py
+python tools/ci/check_i18n.py
+python tools/ci/check_hardcoded_text.py
+python tools/ci/check_design_tokens.py
+python tools/ci/check_brand_terms.py
+python tools/ci/check_exe_deps.py --root build/Release
+
+# 构建
+cmake --build build --config Release --target Palune -- /m
+
+# 单测
+& "C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\ctest.exe" --test-dir build -C Release --output-on-failure
+
+# 打包 + 签名 + 独立验签
+powershell -File tools/release/package_windows.ps1
+python tools/release/gen_manifest.py
+python tools/release/verify_manifest.py
+
+# 翻译编译
+pyside6-lrelease i18n/palune_zh_CN.ts i18n/palune_zh_CN.qm
+pyside6-lrelease i18n/palune_en_US.ts i18n/palune_en_US.qm
+
+# 查远程
+gh run list --repo yunyu697/palune --limit 3
+gh run view <id> --repo yunyu697/palune --json status,conclusion,jobs
+gh release view 1.0.0-RC4 --repo yunyu697/palune
+
+# 清理
+Get-Process tst_media_server -ErrorAction SilentlyContinue | Stop-Process -Force
+```
+
+### 6.3 CI 工作流
+
+| 工作流 | 触发 | Job 列表 |
+|---|---|---|
+| `.github/workflows/ci.yml` | push / PR → main | 分层静态检查、版本号校验、单测覆盖率、Linux/macOS/Windows 三平台构建 + ctest |
+| `.github/workflows/release.yml` | tag `v*` 或 `1.0.0-RC*` | 版本校验、Windows 构建 + **静默安装→启动→卸载验证**、macOS 构建、Linux 构建、清单签名、发布上传、匿名断言（HEAD 三个主产物） |
+
+注意：Release 工作流的 Windows 步骤会跑静默安装自检，生成 `windows-install-evidence.json` 和 `install-launch.json` 作为随附资产，**不要把这个 job 当"可选"**——它是发布后第一条真实用户链路验证。
+
+### 6.4 测试里的 MockServer
+
+整个多服务器 + Plex 用例网络层用的是 `tests/unit/MockServer.h`（内置 HTTP handler 注册），不在真实外网请求。适配器层（JellyfinAdapter / PlexAdapter）的 `tst_adapter_live.cpp` 会走 mock handler，服务层聚合（`tst_media_server.cpp` 里的 `mediaServiceAggregatesFromSavedProfiles` / `mediaServicePlexResumeAndProgress`）也走同一套。
+
+### 6.5 凭据存储在测试里的隔离
+
+所有涉及 `PALUNE_MEDIA_CREDENTIAL_SERVICE` 的测试，都会先 override 到测试专用 service name（`PaluneProfilesTest-<pid>`），配合 `CredentialCleanup` 析构时清理，不会污染用户真实系统凭据存储。
+
+---
+
+## 7. 设计稿原始资产索引（不在仓库，需知路径）
+
+这些是 Palune 产品的**原始设计稿**，本仓库只有实现后的实机截图。
+
+| 资产 | 路径 | 数量 |
+|---|---|---|
+| 三套主题 × 12 状态 PNG | `D:\Users\Tyler Zhang\Documents\Trae-CN\temp_20261106_04\screenshots\` | 52 张 |
+| 可交互原型 HTML | `D:\Users\Tyler Zhang\Documents\Trae-CN\temp_20261106_04\prototype-*.html` | 9 个 |
+| 设计规范文档 | `D:\Users\Tyler Zhang\Documents\Trae-CN\temp_20261106_04\docs\DESIGN.md` | 1 份（48 KB） |
+
+仓库内 `docs/DESIGN-SYSTEM.md` 是实现阶段的令牌规范（间距/字号/圆角标尺 + 三主题实现约束），不是原始设计稿。
+
+---
+
+## 8. 接手人第一周建议（按顺序）
+
+1. **跑一遍完整发版 checklist**（§5.1）：改 VERSION 到 `1.0.0-RC4`（保持不变也行，但要走完整个门禁链）→ 6 个静态门禁 → ctest → check_exe_deps → 确认能 clean build。这是熟悉仓库最快的方式。
+2. **验证 Remote Release 确实全在**：`gh release view 1.0.0-RC4` → 数清楚 6 个安装包 + 7 个附带资产 → 下载 latest.json 跑 `python tools/release/verify_manifest.py` → SHA256SUMS 对一遍。
+3. **补 P0 功能缺口**：画面比例（工作量最小，1-2 天）→ CHANGELOG.md（半天）→ 确认商标检索状态（1 天查文档 + 决策）。在线字幕搜索是大成本，可以独立作为一个里程碑。
+4. **真机验证**：找 Mac 装 dmg、Linux 装 AppImage，拍 1-2 张真机截图补到 docs/release-notes/1.0.0-RC4.md。
+5. **决定生产签名时间表**：买证书 + 配置 CI Secret 是实质性外部采购，得早动手。客户端多公钥支持要先验证。
+6. **更新本 HANDOFF 的 §2（repo state）**：RC4 完成后到正式 1.0.0 之间应该每完成一个里程碑更新一次。
+
+---
+
+## 9. 一句话总结
+
+> Palune 在 2026-12-15 达到三平台 CI 全绿、覆盖率 77%、**RC4 已发布且六安装包三哈希一致**。距离 1.0.0 正式版还差：画面比例、在线字幕搜索、生产签名、macOS/Linux 真机视觉验证、CHANGELOG。发版流程、签名验签、6 道静态门禁、15 项 ctest 都已经跑通且文档完备。

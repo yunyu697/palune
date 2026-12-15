@@ -1,0 +1,99 @@
+{
+  "payload": {
+    "schemaVersion": 1,
+    "channel": "stable",
+    "version": "1.0.0-RC5",
+    "publishedAt": "2026-12-15T16:18:11Z",
+    "notes": {
+      "zh-CN": "chore(release): 1.0.0-RC5",
+      "en": "chore(release): 1.0.0-RC5"
+    },
+    "artifacts": [
+      {
+        "platform": "linux",
+        "arch": "x86_64",
+        "url": "https://github.com/yunyu697/palune/releases/download/1.0.0-RC5/Palune-1.0.0-RC5-linux-x86_64.AppImage",
+        "size": 125143544,
+        "sha256": "6e273d8f6a247def27d2952ec3e2cea5d90531f15ce1e08e66d0755305ac5128",
+        "installer": "appimage",
+        "minOsVersion": "glibc 2.31",
+        "signature": {
+          "type": "ed25519",
+          "value": "wSv59bJ8FJCxQo9ltctU9avSt1iQF9Fswcr9011+ErD4k6cvOTWSEYYeX248YvWub+MePM4pob6bHf9qGtApDg=="
+        }
+      },
+      {
+        "platform": "macos",
+        "arch": "aarch64",
+        "url": "https://github.com/yunyu697/palune/releases/download/1.0.0-RC5/Palune-1.0.0-RC5-macos-arm64.dmg",
+        "size": 69935954,
+        "sha256": "43a6b9320d3d974dd1a446409aaaaf3688348088bcc54acd8619a512392794f2",
+        "installer": "dmg",
+        "minOsVersion": "12.0",
+        "signature": {
+          "type": "ed25519",
+          "value": "pyqeFzJJJB2htOOWQYhOTdR+l+6heWe0nSxQ43/m5ogcLpIhFUn5dARrQqtAQjzcFNlCe+pQHkcNWrIGo9vzBA=="
+        }
+      },
+      {
+        "platform": "windows",
+        "arch": "x86_64",
+        "url": "https://github.com/yunyu697/palune/releases/download/1.0.0-RC5/Palune-1.0.0-RC5-win-x64.exe",
+        "size": 65582311,
+        "sha256": "8238f28c833194069736d3cfdf29d63b581eb35af32640b901f012b9293e541e",
+        "installer": "nsis",
+        "minOsVersion": "10.0",
+        "signature": {
+          "type": "ed25519",
+          "value": "JQjYtDsw4r2Xz+6XNZCw/O+bgX/8yZBp7lS9PpNvjVcxbK65BCLgBvb8oUQn8zGTJYU1HVneNJyO4dt/A59yBg=="
+        }
+      }
+    ],
+    "extraArtifacts": [
+      {
+        "platform": "linux",
+        "arch": "x86_64",
+        "url": "https://github.com/yunyu697/palune/releases/download/1.0.0-RC5/Palune-1.0.0-RC5-linux-x86_64.deb",
+        "size": 109070942,
+        "sha256": "8b54a331ff3cb14f74bef5c2fb7915457cacca48380d61b7136ed918cc8aa9e0",
+        "installer": "deb",
+        "minOsVersion": "glibc 2.31",
+        "signature": {
+          "type": "ed25519",
+          "value": "uuE8cy8+jVSoASjYYgk5M8G/HNic6wcf2ihH026nLo5qGlKqM9GUn1NG6hA8lpEceG/8eQKpTj0SczVE8sjdAQ=="
+        }
+      },
+      {
+        "platform": "linux",
+        "arch": "x86_64",
+        "url": "https://github.com/yunyu697/palune/releases/download/1.0.0-RC5/Palune-1.0.0-RC5-linux-x86_64.rpm",
+        "size": 133125666,
+        "sha256": "c965c2e7d97473834b985f6749d3be9d09ffed3a6858d914796313873ed2f4cd",
+        "installer": "rpm",
+        "minOsVersion": "glibc 2.31",
+        "signature": {
+          "type": "ed25519",
+          "value": "p1Bq6S+EBRdqND3UFBm0BsF5fSxRMiHgJpyMJwvZDPrOD7jlpPePY7Gl94KaMvLj+lxXy4Ku6WBFd3v4M2wfCA=="
+        }
+      },
+      {
+        "platform": "windows",
+        "arch": "x86_64",
+        "url": "https://github.com/yunyu697/palune/releases/download/1.0.0-RC5/Palune-1.0.0-RC5-win-x64.msi",
+        "size": 87707018,
+        "sha256": "96e8ea5d9447da48a5bd865b26cb1f8d8bd498ca5ffc53b8663de254d4789cea",
+        "installer": "msi",
+        "minOsVersion": "10.0",
+        "signature": {
+          "type": "ed25519",
+          "value": "va2S7GyZRtuXJ1j7ZHaJmNa6a5Zc8zNHuzHVxiO/MgrL96yb1XCkVg/jB4ETAR0zKAlKn3oWVL9mWC7RaE0kDw=="
+        }
+      }
+    ]
+  },
+  "signature": {
+    "type": "ed25519",
+    "keyId": "palune-test",
+    "value": "1DE8RExR1MjB4oi0rn6WDcJxqtBkEYx/pZKJqNPsOjd3GNLn+uEKp6lWA3N50sUvieeqLSh0Y8ESRUR4YLfZDA=="
+  }
+}

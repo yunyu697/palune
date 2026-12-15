@@ -178,6 +178,7 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 | B4 | **字幕字体样式 P0 残缺** | SETTINGS-GAP 标字幕字体族/字重/背景框/阴影/行距缺失 |
 | B5 | **MediaLibraryService 覆盖率到 80%** | 当前 66%，还差 PIN polling 成功保存、真实 URL resolvePlaybackUrl 还原、错误归因（网络/401/404/证书） |
 | B6 | **Qt 版本收敛** | 本机 6.8.3 / CI 6.9.3。要么装 6.9.3 收敛，要么 CI 加 6.8.3 job 形成矩阵 |
+| B7 | **更新清单版本解析只认 `1.0.0` 与 `-alphaN`（发 1.0.1 前必做）** | 2026-12-16 离线演练实测：`src/update/Version.cpp` 正则只允许 `MAJOR.MINOR.PATCH[-alphaN]`，且不带后缀时**硬性要求等于 `1.0.0`**。因此 `1.0.1` / `1.1.0` / `0.9.9` 清单一律 `UPD-003` 拒绝，`-RCn` 也解析不了。**后果：1.0.0 之后所有已装客户端都收不到补丁。** 1.0.0 本身正常（清单是裸 `1.0.0`）。修法：扩正则到 `alpha|beta|rc` + 放开"仅 1.0.0"限制 + 版本序比较纳入阶段权重，同步改 `tst_version` 里断言该限制的用例。证据 `docs/evidence/update-drill-2026-12-16/` |
 
 ### P2 — 技术债与清理
 
@@ -257,6 +258,14 @@ L1 组件（`qml/components/`）不得 import L2 布局；L2 布局（`qml/layou
 处置：**不要重指 tag**（RC3 的教训）。远端 Release 尚未创建、资产为零时，直接 `gh run rerun <run-id>` 重跑同一 run 是安全且干净的；第三次重跑 macOS 顺利拿到 runner，7/7 全绿。探测工作流用完立刻从 main 删掉。
 
 同一类外部抖动还有 Qt 下载失败：main CI run `49588386919`（`277fe66`，只改文档）的 Linux job 在 `jurplel/install-qt-action` 阶段 29 s 内 `outcome=failure`，其余 5 个 job 全绿——同样处理，`gh run rerun --failed` 重跑，不要改代码。判据是「失败点是第三方 action，且同提交的其它平台正常」。
+
+### 5.9 更新通道的两个坑（2026-12-16 离线演练实测）
+
+**坑一：`VERSION` 是 configure 期注入的。** `CMakeLists.txt` 第 6 行 `file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" PALUNE_VERSION)`，只在 cmake configure 时求值。改了 `VERSION` 但只跑 `cmake --build`，打出来的 `Palune.exe --version` 还是旧版本号（实测改到 RC5 后仍打印 RC4）。**改版本号后必须重新 `cmake -S . -B build`**，再用 `--version` 确认。
+
+**坑二：客户端不认任何非 `1.0.0` 的正式版本号。** `src/update/Version.cpp` 的正则只有 `(?:-alpha(?<alpha>[1-9]\d*))?$`，且 `validate()` 里加了「不带 alpha 时必须是 `1.0.0`」。离线演练五场景结论：`1.0.0` → `available` ✅；`1.0.1` / `0.9.9` → `UPD-003` ❌；`1.0.0-RC5` → `UPD-003` ❌；篡改签名 → `UPD-004` ✅。
+
+含义：1.0.0 发布本身没问题（清单是裸 `1.0.0`，RC5 能识别），但**发完就锁死在 1.0.0——1.0.1 补丁发不出去**。发补丁版前必须先扩解析器（见 §4 B7）。演练证据与判定表在 `docs/evidence/update-drill-2026-12-16/`，复跑命令在 `docs/runbook-1.0.0.md` §9。
 
 ### 6. 仓库资产速查
 

@@ -1726,7 +1726,9 @@ int MediaLibraryService::addRootPath(const QString &path)
     const QFileInfo info(trimmed);
     if (!info.exists() || !info.isDir())
         return 2;
-    const QString normalized = QDir::fromNativeSeparators(info.absoluteFilePath());
+    // 归一化：粘贴来的路径常带尾分隔符（`D:\Movies\`）或是正斜杠写法，
+    // 走 QDir::absolutePath 去掉尾分隔符，否则同一个目录会被当成两条。
+    const QString normalized = QDir::fromNativeSeparators(QDir(trimmed).absolutePath());
     if (normalized.isEmpty())
         return 2;
     if (m_roots.contains(normalized))

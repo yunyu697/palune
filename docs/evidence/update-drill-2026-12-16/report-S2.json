@@ -1,0 +1,35 @@
+{
+    "actualSha256": "",
+    "availableVersion": "1.0.1",
+    "currentVersion": "1.0.0-RC5",
+    "downloadDir": "C:\\Users\\TYLERZ~1\\AppData\\Local\\Temp\\upd_drill2\\dl-S2",
+    "downloadedPath": "",
+    "errorCode": "UPD-003",
+    "errorMessage": "更新清单无法解析（直连（官方源）：更新清单版本号不合规：仅正式版 1.0.0 可以不带 alpha 后缀：1.0.1）",
+    "expectedSha256": "",
+    "feed": "http://127.0.0.1:8766/latest.json",
+    "generatedAt": "2026-12-16T04:11:34",
+    "logPath": "C:\\Users\\TYLERZ~1\\AppData\\Local\\Temp\\upd_drill2\\cfg-S2/logs/palune.log",
+    "manifestAttempts": [
+        {
+            "bytes": 943,
+            "detail": "更新清单版本号不合规：仅正式版 1.0.0 可以不带 alpha 后缀：1.0.1",
+            "elapsedMs": 44,
+            "httpStatus": 200,
+            "index": 0,
+            "name": "直连（官方源）",
+            "outcome": "parse-error",
+            "sha256": "783a8f8092bccee24dc54cc8c1677b1464a64a24aa96fbfe45f2fb98d64d4cf6",
+            "url": "http://127.0.0.1:8766/latest.json"
+        }
+    ],
+    "manifestSource": "",
+    "manifestSourceUrl": "",
+    "mirror": "直连",
+    "mirrorIndex": 0,
+    "mode": "update-check-only",
+    "restartMarker": "",
+    "state": "error",
+    "transitions": [
+    ]
+}

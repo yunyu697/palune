@@ -1,0 +1,32 @@
+{
+  "payload": {
+    "schemaVersion": 1,
+    "channel": "stable",
+    "version": "0.9.9",
+    "publishedAt": "2026-12-15T20:11:30Z",
+    "notes": {
+      "zh-CN": "离线演练 0.9.9",
+      "en": "离线演练 0.9.9"
+    },
+    "artifacts": [
+      {
+        "platform": "windows",
+        "arch": "x86_64",
+        "url": "http://127.0.0.1:8766/Palune-0.9.9-win-x64.exe",
+        "size": 65536,
+        "sha256": "916b144867c340614f515c7b0e5415c74832d899c05264ded2a277a6e81d81ff",
+        "installer": "nsis",
+        "minOsVersion": "10.0",
+        "signature": {
+          "type": "ed25519",
+          "value": "Osp4JhY/XYO8sGM/cdm559W9d0r4kkGDJjw8cML8fwR2+s1weHeD4mkqLRp7xbZNp9l1nLNJD3RLa92nOUKjAA=="
+        }
+      }
+    ]
+  },
+  "signature": {
+    "type": "ed25519",
+    "keyId": "palune-test",
+    "value": "PVZu9SnvhVbCByfbngn/xsT0cR9A5njufwu2j8Y3cpsAxBtTM/N74CIJygzE9JNb41GtHgIS7JztpNelA+DZBQ=="
+  }
+}

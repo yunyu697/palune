@@ -35,6 +35,16 @@ foreach ($s in 'check_layers','check_brand_terms','check_hardcoded_text','check_
 4. `docs/release-notes/1.0.0.md`：从 RC5 说明改写，去掉"预发布"字样。
 5. 重跑 `python tools\version\check_version.py`，必须是 `[OK] 版本号合规：1.0.0`。
 
+改完 `VERSION` **必须重新 configure 一次**，否则打的包还是旧版本号——`VERSION` 是 cmake configure 阶段读进构建的（`CMakeLists.txt` 第 6 行 `file(STRINGS ...)`），只跑 `--build` 不会刷新：
+
+```powershell
+& $cmake -S . -B build
+& $cmake --build build --config Release
+& ".\build\Release\Palune.exe" --version    # 必须打印 Palune 1.0.0
+```
+
+（2026-12-16 实测：改 `VERSION` 为 RC5 后只跑增量构建，`--version` 仍打印 RC4；重新 configure 才对。）
+
 ## 3. 打 tag 前先清掉遗留 tag
 
 本机存在两个 2026-11-08 的遗留 tag，指向旧提交（`1.0.0` → `187bd8f`、`1.0.0-RC` → `bb90158`），**不删就会在 `git push --tags` 时把旧指向推上去，正式版 tag 被顶掉**：
@@ -83,7 +93,7 @@ gh api repos/yunyu697/palune/releases/latest | ConvertFrom-Json | % { $_.tag_nam
 | `latest.json` 的 `payload.version` | `1.0.0` |
 | `SHA256SUMS` vs GitHub `digest` | 6/6 一致 |
 | `releases/latest` | **200**，指向 `1.0.0`（RC 期间一直是 404，正式版必须接管） |
-| 更新通道 | 客户端「检查更新」能从 RC5 升到 1.0.0（在真机点一次，别只看接口） |
+| 更新通道 | `releases/latest` 返回的 `latest.json` 里 `payload.version=1.0.0`；没实机就用 §9 的 `--update-check` 跑一次 |
 
 核对完补文档：`docs/RELEASES.md` 新增 `### 11.6 1.0.0（2026-12-22）`、`docs/HANDOFF.md` 的 §1/§3 换成正式版口径。
 
@@ -93,10 +103,38 @@ gh api repos/yunyu697/palune/releases/latest | ConvertFrom-Json | % { $_.tag_nam
 |---|---|
 | job 被 cancelled / 外部抖动，Release 未创建 | `gh run rerun <run-id>`，tag 不动 |
 | Release 已创建但清单 version 或资产错了 | 记下 tag 指向，`gh release delete 1.0.0`（保留 tag）→ 重跑同一 run |
-| 发出去后才发现有缺陷 | **走 `1.0.1` 补丁版**，不重指 `1.0.0`。重指 tag 会让已装用户的更新源指向不一致的产物 |
+| 发出去后才发现有缺陷 | **走 `1.0.1` 补丁版**，不重指 `1.0.0`。重指 tag 会让已装用户的更新源指向不一致的产物。**注意：当前客户端的版本解析器只接受 `1.0.0` 或 `X.Y.Z-alphaN`，`1.0.1` 清单会被判 `UPD-003` 拒绝（见 §9）。发 1.0.1 之前必须先扩 `src/update/Version.cpp`，否则老用户收不到补丁。** |
 
 ## 8. 发完别忘
 
 - 更新通道已切到正式版，**这一步收不回**：发之前先在真机把 RC5 → 1.0.0 的升级路径点一遍。
 - 台账补一条（`project-pitfalls`），若有新的坑；没有就不写。
 - 打完版把 `docs/HANDOFF.md` 的"1.0.0 正式版目标日期"改成实际发布日期。
+
+## 9. 离线更新演练（没有实机时用这个）
+
+没有第二台机器、装不了包点界面时，用客户端自带的 headless 入口在**本机内部**把整条链跑通：本地 http server + 测试私钥签发清单 + `--update-check`。
+
+```powershell
+# 1) 起本地清单源（目录里放 latest.json）
+python -m http.server 8766 --bind 127.0.0.1 --directory "$env:TEMP\upd_drill2"
+
+# 2) 让客户端去读本地源，输出 report；profile 隔离到临时目录，不污染 %APPDATA%\Palune
+& ".\build\Release\Palune.exe" --update-check `
+    --update-url "http://127.0.0.1:8766/latest.json" `
+    --report "$env:TEMP\upd_drill2\report.json" `
+    --download-dir "$env:TEMP\upd_drill2\dl"
+```
+
+脚本版（自动签三份清单 + 篡改一份 + 逐个场景跑）见 `%TEMP%\upd_drill2.py` 的做法，归档证据在 `docs/evidence/update-drill-2026-12-16/`。
+
+**判定表**（2026-12-16 实测基线，客户端 `1.0.0-RC5`）：
+
+| 清单 `payload.version` | 期望 `state` | 期望 `errorCode` |
+|---|---|---|
+| `1.0.0`（签名正确） | `available` | — |
+| `1.0.0`（签名被改） | `error` | `UPD-004` |
+| `1.0.1` / `0.9.9` | **`error`** | **`UPD-003`（当前缺陷，扩解析器后才能 `available`）** |
+| `1.0.0-RC5` | `error` | `UPD-003`（只认 `-alphaN`） |
+
+结论：**1.0.0 → 用户升级这条路是通的**（S1 已证），但**1.0.0 之后发任何正式补丁都发不出去**，除非先扩 `Version.cpp` 的解析规则。

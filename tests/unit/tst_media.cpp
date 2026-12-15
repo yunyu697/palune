@@ -187,6 +187,41 @@ private slots:
         AppPaths::setConfigDirOverride(QString());
     }
 
+    // 粘贴路径入口的边界：空白串、不可达 UNC 一律 2；带尾分隔符/正斜杠的同一目录按"已存在"处理。
+    void addRootPathNormalizesPasteInput()
+    {
+        QTemporaryDir config;
+        QTemporaryDir media;
+        QVERIFY(config.isValid() && media.isValid());
+        AppPaths::setConfigDirOverride(config.path());
+
+        Settings settings(config.path() + "/settings.toml");
+        MediaLibraryService service;
+        service.setSettings(&settings);
+        service.load();
+
+        // 只有空白：trim 后为空，不算有效路径，也不落库。
+        QCOMPARE(service.addRootPath(QStringLiteral("   ")), 2);
+        QCOMPARE(service.addRootPath(QStringLiteral("\t\n")), 2);
+        // 不可达的 UNC：不存在就返回 2，别把网络路径当成本地目录塞进库。
+        QCOMPARE(service.addRootPath(QStringLiteral("\\\\127.0.0.1\\palune-no-such-share")), 2);
+        QCOMPARE(service.roots().size(), 0);
+
+        // 首次用带尾分隔符的原生写法加入，落库的是去掉尾分隔符的基准形式。
+        const QString base = QDir::fromNativeSeparators(QDir(media.path()).absolutePath());
+        QCOMPARE(service.addRootPath(media.path() + QDir::separator()), 0);
+        QCOMPARE(service.roots(), QStringList{base});
+
+        // 同一目录换成正斜杠、带尾斜杠、前后带空格，都应命中"已存在"（1），而不是再加一条。
+        QCOMPARE(service.addRootPath(QStringLiteral("  ") + QDir::fromNativeSeparators(media.path())
+                                     + QStringLiteral("/  ")),
+                 1);
+        QCOMPARE(service.roots().size(), 1);
+
+        QTRY_VERIFY_WITH_TIMEOUT(!service.scanning(), 30000);
+        AppPaths::setConfigDirOverride(QString());
+    }
+
     // 损坏索引：不清空用户库，靠一次重扫重建索引文件。
     void corruptedIndexRebuilds()
     {

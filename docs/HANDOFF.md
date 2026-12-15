@@ -256,6 +256,8 @@ L1 组件（`qml/components/`）不得 import L2 布局；L2 布局（`qml/layou
 
 处置：**不要重指 tag**（RC3 的教训）。远端 Release 尚未创建、资产为零时，直接 `gh run rerun <run-id>` 重跑同一 run 是安全且干净的；第三次重跑 macOS 顺利拿到 runner，7/7 全绿。探测工作流用完立刻从 main 删掉。
 
+同一类外部抖动还有 Qt 下载失败：main CI run `49588386919`（`277fe66`，只改文档）的 Linux job 在 `jurplel/install-qt-action` 阶段 29 s 内 `outcome=failure`，其余 5 个 job 全绿——同样处理，`gh run rerun --failed` 重跑，不要改代码。判据是「失败点是第三方 action，且同提交的其它平台正常」。
+
 ### 6. 仓库资产速查
 
 ### 6.1 必须熟悉的目录
@@ -297,6 +299,7 @@ palune/
 ├── docs/
 │   ├── HANDOFF.md               ← 本文件
 │   ├── RELEASES.md              ← 唯一发布记录（含 tag 流程）
+│   ├── runbook-1.0.0.md         ← 1.0.0 发布日操作单（逐条命令 + 回退表）
 │   ├── STATE.md                 ← 状态快照
 │   ├── FEATURE-GAP.md           ← 功能缺口清单（含 P0 清单）
 │   ├── SETTINGS-GAP.md          ← 设置项缺口

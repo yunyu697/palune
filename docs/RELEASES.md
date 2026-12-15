@@ -198,6 +198,7 @@ stable 之前的轮转步骤（未开始）：
 - **推送前必须先确认 tag 指向提交里的工作流版本**：GitHub 对 push 事件使用被推提交里的工作流文件。工作流修正只对之后的新提交生效。
 - 本轮迁移时 `gh workflow disable Release` → 创建 Release → 核对无新 run → `gh workflow enable Release`；未触发任何重建。
 - 2026-11-08 起 `publish` / `assert-public-feed` 均指向本仓，但仍**没有一次真实 tag 触发的端到端记录**；等 `1.0.0` 正式通道开启时一并验证。
+- **2026-12-16 清理本机遗留 tag**：`1.0.0`（annotated，tag object `fe05580` → 提交 `187bd8f`，2026-11-08 的 M4 提交）与 `1.0.0-RC`（裸后缀，提交 `bb90158`）均已从本地删除，二者**从未推送远端**（`git ls-remote --tags origin refs/tags/1.0.0` 无输出）。删除是为了避免正式版打 tag 时被旧指向顶掉、或被 `--tags` 顺带推上去；两个 sha 记录在此备查。正式版按 `docs/runbook-1.0.0.md` §3 重新打 tag。
 
 ## 11. 版本号规则（alpha / beta / RC）
 

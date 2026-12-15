@@ -1,0 +1,190 @@
+# Palune 体验走查（task-chain audit）
+#
+# 目的：把"体验不好"落成可核对的截图与数字——每条真实任务链按步骤抓图，记录
+#       从启动到可抓图耗时、是否产出、进程是否早退。
+#
+# 用法：
+#   pwsh -File tools/qa/run_experience_audit.ps1                      # 跑全部场景
+#   pwsh -File tools/qa/run_experience_audit.ps1 -Only '^A'           # 只跑 A 链
+#   pwsh -File tools/qa/run_experience_audit.ps1 -OutDir <dir>
+#
+# 两种抓图方式（见场景表 Mode）：
+#   qml —— 走应用内 --ui-capture，只截 QML 覆盖层：面板、设置窗、二级菜单可靠；
+#          视频画面由 mpv 独立子窗承载，因此播放态会是纯黑（这本身是取证边界）。
+#   os  —— 用系统级窗口截图，包含 mpv 视频子窗与控件条，用于播放态与控件自动隐藏。
+#
+# 依赖：build/Release/Palune.exe、qa/runtime/samples 里的样本。
+# 产物：<OutDir>/<场景>.png、results.json、summary.md。
+
+[CmdletBinding()]
+param(
+    [string]$RepoRoot = (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent),
+    [string]$Exe,
+    [string]$OutDir,
+    [string]$Only = ''
+)
+
+$ErrorActionPreference = 'Stop'
+
+if (-not $Exe) { $Exe = Join-Path $RepoRoot 'build\Release\Palune.exe' }
+if (-not $OutDir) { $OutDir = Join-Path $RepoRoot 'docs\evidence\experience-audit\2026-12-15' }
+if (-not (Test-Path -LiteralPath $Exe)) { throw "找不到可执行文件：$Exe" }
+New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+
+$sample1080 = Join-Path $RepoRoot 'qa\runtime\samples\01-h264-1080p-aac.mp4'
+$sampleSub = Join-Path $RepoRoot 'qa\runtime\samples\13-h264-1080p-subtitle.mkv'
+if (-not (Test-Path -LiteralPath $sample1080)) { throw "缺少样本：$sample1080（先跑 python tools/qa/gen_samples.py --out qa/runtime/samples）" }
+
+# ---- 系统级窗口截图 ----
+Add-Type -AssemblyName System.Drawing
+if (-not ('Win32Rect' -as [type])) {
+    Add-Type -Namespace QA -Name Win32Rect -MemberDefinition @'
+[StructLayout(LayoutKind.Sequential)]
+public struct RECT { public int Left, Top, Right, Bottom; }
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT r);
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+'@
+}
+
+function Save-WindowShot {
+    param([System.Diagnostics.Process]$Proc, [string]$Png, [int]$TimeoutMs = 8000)
+    $handle = [IntPtr]::Zero
+    $deadline = (Get-Date).AddMilliseconds($TimeoutMs)
+    while ((Get-Date) -lt $deadline) {
+        $Proc.Refresh()
+        if ($Proc.HasExited) { break }
+        if ($Proc.MainWindowHandle -ne [IntPtr]::Zero) { $handle = $Proc.MainWindowHandle; break }
+        Start-Sleep -Milliseconds 150
+    }
+    if ($handle -eq [IntPtr]::Zero) { return $false }
+    [QA.Win32Rect]::SetForegroundWindow($handle) | Out-Null
+    Start-Sleep -Milliseconds 500
+    $rect = New-Object QA.Win32Rect+RECT
+    if (-not [QA.Win32Rect]::GetWindowRect($handle, [ref]$rect)) { return $false }
+    $w = $rect.Right - $rect.Left; $h = $rect.Bottom - $rect.Top
+    if ($w -le 0 -or $h -le 0) { return $false }
+    $bmp = New-Object System.Drawing.Bitmap $w, $h
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bmp.Size)
+    $bmp.Save($Png, [System.Drawing.Imaging.ImageFormat]::Png)
+    $g.Dispose(); $bmp.Dispose()
+    return $true
+}
+
+# 场景表：Id / 链 / 说明 / 主题 / 面板 / 动作 / 打开文件 / 环境变量 / 抓图方式 / 等待毫秒
+$scenarios = @(
+    @{ Id = 'A1-空态启动';     Chain = 'A 本地播放';     Title = '冷启动空态（第一次打开看到什么）';        Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'A2-播放中';       Chain = 'A 本地播放';     Title = '打开 1080p 样本播放中（系统级截图）';      Theme = 'A'; Panel = ''; Actions = ''; Open = $sample1080; Env = @{}; Mode = 'os'; Wait = 5000 }
+    @{ Id = 'A3-字幕菜单';     Chain = 'A 本地播放';     Title = '播放中打开字幕轨二级菜单';                Theme = 'A'; Panel = ''; Actions = 'showTrackMenu:subtitle'; Open = $sampleSub; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'A4-媒体库面板';   Chain = 'A 本地播放';     Title = '播放中打开媒体库面板（无来源时的空态）';  Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'A5-设置字幕页';   Chain = 'A 本地播放';     Title = '设置 → 字幕页（字幕样式可调项）';         Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '2' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'B1-媒体库设置页'; Chain = 'B 本地媒体库';   Title = '设置 → 媒体库页（添加目录入口）';         Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '5' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'C1-服务器列表';   Chain = 'C NAS 连接';     Title = '设置 → 媒体库 → 媒体服务器（添加入口）';  Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '5'; PALUNE_SHOT_LIBRARY = 'servers'; PALUNE_SHOT_SETTINGS_HEIGHT = '820' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'C2-Plex登录态';   Chain = 'C NAS 连接';     Title = 'Plex 登录态与服务器信息展示';             Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '5'; PALUNE_SHOT_LIBRARY = 'plex'; PALUNE_SHOT_SETTINGS_HEIGHT = '820' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'D1-播放队列';     Chain = 'D 队列';         Title = '打开播放队列（空态）';                    Theme = 'A'; Panel = ''; Actions = 'openQueue'; Open = ''; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'E1-主题A同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 A）';           Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'E2-主题B同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 B）';           Theme = 'B'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'E3-主题C同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 C）';           Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
+)
+
+if ($Only) { $scenarios = $scenarios | Where-Object { $_.Id -match $Only -or $_.Chain -match $Only } }
+
+$results = @()
+foreach ($s in $scenarios) {
+    Get-Process -Name Palune -ErrorAction SilentlyContinue | Stop-Process -Force
+    Start-Sleep -Milliseconds 400
+
+    $png = Join-Path $OutDir ($s.Id + '.png')
+    if (Test-Path -LiteralPath $png) { [IO.File]::Delete($png) }   # 永久删除，不进回收站
+    $stdout = Join-Path $OutDir ($s.Id + '.out.txt')
+    $stderr = Join-Path $OutDir ($s.Id + '.err.txt')
+
+    # Start-Process 用空格拼接参数，含空格的路径必须显式加引号，
+    # 否则会被拆成多个参数（本机路径含 "Tyler Zhang"，曾因此全部抓图静默失败）。
+    $q = { param($v) if ($v -match '\s') { '"' + $v + '"' } else { $v } }
+    $argList = @()
+    if ($s.Theme) { $argList += @('--ui-theme', (& $q $s.Theme)) }
+    if ($s.Panel) { $argList += @('--ui-panel', (& $q $s.Panel)) }
+    if ($s.Actions) { $argList += @('--ui-actions', (& $q $s.Actions)) }
+    if ($s.Open) { $argList += @('--open', (& $q $s.Open)) }
+    if ($s.Mode -eq 'qml') { $argList += @('--ui-capture', (& $q $png)) }
+
+    $startParams = @{
+        FilePath = $Exe; ArgumentList = $argList
+        WorkingDirectory = (Split-Path $Exe -Parent)
+        PassThru = $true
+        RedirectStandardOutput = $stdout; RedirectStandardError = $stderr
+    }
+    if ($s.Env.Count -gt 0) { $startParams.Environment = $s.Env }
+
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $proc = Start-Process @startParams
+    $captured = $false
+
+    if ($s.Mode -eq 'os') {
+        if ($s.Wait -gt 0) { Start-Sleep -Milliseconds $s.Wait }
+        $captured = Save-WindowShot -Proc $proc -Png $png
+        $sw.Stop()
+    } else {
+        while ($sw.Elapsed.TotalSeconds -lt 20) {
+            if (Test-Path -LiteralPath $png) { $captured = $true; break }
+            if ($proc.HasExited) { break }
+            Start-Sleep -Milliseconds 150
+        }
+        $sw.Stop()
+        # 截图文件出现后仍可能在写入中：等大小稳定再杀进程，否则会拿到 0 字节。
+        if ($captured) {
+            $stable = 0; $last = -1
+            while ($stable -lt 1500) {
+                $len = (Get-Item -LiteralPath $png -ErrorAction SilentlyContinue).Length
+                if ($len -gt 0 -and $len -eq $last) { $stable += 200 } else { $stable = 0; $last = $len }
+                if ($stable -ge 400) { break }
+                Start-Sleep -Milliseconds 200
+            }
+        }
+    }
+
+    $earlyExit = $proc.HasExited
+    $exitCode = if ($earlyExit) { $proc.ExitCode } else { $null }
+    if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+    Start-Sleep -Milliseconds 300
+
+    $bytes = if ($captured -and (Test-Path -LiteralPath $png)) { (Get-Item -LiteralPath $png).Length } else { 0 }
+    if ($bytes -le 0) { $captured = $false }
+    $status = if ($captured) { 'OK' } elseif ($earlyExit) { '进程提前退出' } else { '未拿到截图' }
+    $errText = if (Test-Path -LiteralPath $stderr) { Get-Content -LiteralPath $stderr -Raw -ErrorAction SilentlyContinue } else { '' }
+    if ($errText -and $errText.Length -gt 400) { $errText = $errText.Substring(0, 400) }
+    $openName = if ($s.Open) { Split-Path $s.Open -Leaf } else { '' }
+
+    $results += [pscustomobject]@{
+        id = $s.Id; chain = $s.Chain; title = $s.Title; theme = $s.Theme; mode = $s.Mode
+        actions = $s.Actions; open = $openName
+        status = $status; elapsedMs = [int]$sw.ElapsedMilliseconds
+        png = if ($captured) { Split-Path $png -Leaf } else { '' }
+        pngBytes = $bytes; exitCode = $exitCode; stderr = $errText
+    }
+    Write-Host ("[{0}] {1} {2}ms {3} {4}B" -f $s.Id, $status, [int]$sw.ElapsedMilliseconds, $s.Mode, $bytes)
+}
+
+$results | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $OutDir 'results.json') -Encoding UTF8
+
+$md = @()
+$md += '# Palune 体验走查原始记录'
+$md += ''
+$md += ('- 生成时间：' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
+$md += ('- 可执行文件：`' + $Exe + '`')
+$md += '- `qml` = 应用内截图（只含 QML 覆盖层，播放态视频区为黑）；`os` = 系统级窗口截图（含视频子窗与控件条）。'
+$md += '- 判定：`OK` 产出截图；`进程提前退出` / `未拿到截图` 记为缺陷候选。'
+$md += ''
+$md += '| 场景 | 链 | 说明 | 主题 | 方式 | 结果 | 启动→抓图 | 截图 |'
+$md += '| --- | --- | --- | --- | --- | --- | --- | --- |'
+foreach ($r in $results) {
+    $md += ('| {0} | {1} | {2} | {3} | {4} | {5} | {6} ms | {7} |' -f $r.id, $r.chain, $r.title, $r.theme, $r.mode, $r.status, $r.elapsedMs, $(if ($r.png) { $r.png } else { '—' }))
+}
+$md | Set-Content -LiteralPath (Join-Path $OutDir 'summary.md') -Encoding UTF8
+
+$failed = @($results | Where-Object { $_.status -ne 'OK' })
+Write-Host ''
+Write-Host ("完成：{0} 个场景，{1} 个未拿到截图" -f $results.Count, $failed.Count)
+Write-Host ("产物目录：{0}" -f $OutDir)
+exit $(if ($failed.Count -gt 0) { 1 } else { 0 })

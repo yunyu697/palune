@@ -16,14 +16,22 @@ Item {
     readonly property bool hasItems: typeof queue !== "undefined" && queue.items.length > 0
     property bool confirmClear: false
 
+    // 只显示「所在文件夹」，不铺整条绝对路径：整条路径在条目里既读不完也读不懂，
+    // 真正有用的信息是"这条来自哪个目录"。根目录之外用「…/」开头表示省略。
     function sourceText(path) {
         const value = String(path || "")
         if (value.indexOf("://") >= 0)
             return qsTr("服务器")
         const normalized = value.replace(/\\/g, "/")
         const cut = normalized.lastIndexOf("/")
-        return cut > 0 ? normalized.substring(0, cut) : qsTr("本地文件")
+        if (cut <= 0)
+            return qsTr("本地文件")
+        const folder = normalized.substring(0, cut)
+        const name = folder.substring(folder.lastIndexOf("/") + 1)
+        return name === "" ? qsTr("本地文件") : qsTr("…/%1").arg(name)
     }
+
+
 
     Rectangle {
         anchors.fill: parent
@@ -36,11 +44,19 @@ Item {
 
     Rectangle {
         id: card
-        width: Math.min(760, parent.width - 96)
-        height: Math.min(620, parent.height - 96)
-        anchors.centerIn: parent
+        // 卡片只占「顶栏与控制条之间」那条可用带：窗口不高时（无头机 640x480 → 660x500）
+        // 按「整窗减 96」算出来的卡片上下都会被压住，标题行和最近打开那一栏直接看不见。
+        readonly property int topReserve: tokens.capsuleHeight + tokens.spaceM
+        readonly property int bottomReserve: tokens.controlBarB + tokens.spaceM
+        readonly property int usable: Math.max(0, parent.height - topReserve - bottomReserve)
+        width: Math.min(760, parent.width - tokens.space3XL * 3)
+        height: Math.min(620, usable)
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: topReserve + Math.max(0, (usable - height) / 2)
         radius: tokens.radiusL
-        color: tokens.layerCard
+        // 队列卡必须不透明：layerCard 带 95% 透明度，视频亮部会从下面透上来，
+        // 实机表现为条目文字后面有影子、长列表整体发花。
+        color: tokens.layerSolid
         border.width: tokens.stroke
         border.color: tokens.border
 
@@ -63,12 +79,19 @@ Item {
                     font.weight: Font.DemiBold
                 }
                 Item { Layout.fillWidth: true }
+                // 六个按钮平铺一排时读不出主次：按"往队列里放东西 / 存盘 / 危险操作"分三组，
+                // 组间用细竖线隔开，关闭单独贴右边。
                 PillButton {
                     label: qsTr("添加")
                     actionId: "addToQueue"
                     onClicked: win.action("addToQueue")
                 }
                 PillButton { label: qsTr("排序"); onClicked: queue.sortByName() }
+                Rectangle {
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: tokens.spaceM
+                    color: tokens.border
+                }
                 PillButton {
                     label: qsTr("保存")
                     actionId: "saveQueue"
@@ -78,6 +101,11 @@ Item {
                     label: qsTr("载入")
                     actionId: "loadQueue"
                     onClicked: win.action("loadQueue")
+                }
+                Rectangle {
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: tokens.spaceM
+                    color: tokens.border
                 }
                 PillButton { label: qsTr("清空"); onClicked: queuePanel.confirmClear = true }
                 PillButton { label: qsTr("关闭"); onClicked: queuePanel.closeRequested() }

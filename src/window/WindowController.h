@@ -135,6 +135,8 @@ public:
     // 把窗口钉到指定逻辑尺寸（截图取证用）：必须走 applyGeometry，只 resize 覆盖窗
     // 会与视频窗脱节，且会被原生窗约束拉回去（实测截图尺寸会变成 660x500 一类的怪值）。
     Q_INVOKABLE void setWindowSize(int width, int height);
+    // 轨道可读名：QML 的轨道菜单 / 设置页都调它，保证同一字幕在三处只有一种叫法。
+    Q_INVOKABLE QString trackLabel(const QVariantMap &track) const;
     // 窗口外框的边框色由主题（QML 令牌）下发，交给系统画；QML 不再自绘窗口级描边。
     Q_INVOKABLE void setWindowFrameColor(const QColor &color);
 

@@ -648,10 +648,22 @@ QVariantList WindowController::recentFiles() const
             QStringLiteral("opus"), QStringLiteral("wma"),  QStringLiteral("ape"),
             QStringLiteral("alac"),
         };
+        static const QStringList kVideoSuffixes = {
+            QStringLiteral("mp4"),  QStringLiteral("mkv"),  QStringLiteral("avi"),
+            QStringLiteral("mov"),  QStringLiteral("webm"), QStringLiteral("m4v"),
+            QStringLiteral("wmv"),  QStringLiteral("flv"),  QStringLiteral("ts"),
+            QStringLiteral("m2ts"), QStringLiteral("mts"),  QStringLiteral("mpg"),
+            QStringLiteral("mpeg"), QStringLiteral("vob"),  QStringLiteral("rmvb"),
+            QStringLiteral("rm"),   QStringLiteral("3gp"),  QStringLiteral("ogv"),
+        };
         const int dot = name.lastIndexOf(QLatin1Char('.'));
         const QString suffix = dot > 0 ? name.mid(dot + 1).toLower() : QString();
-        const QString type =
-            kAudioSuffixes.contains(suffix) ? QStringLiteral("audio") : QStringLiteral("video");
+        const bool audio = kAudioSuffixes.contains(suffix);
+        // 「最近打开」只收播放器能播的东西。抓图 / 字幕 / 文档混进来时会落到 else 分支被标成
+        // video（旧逻辑默认 video），实机表现是最近列表里躺着一串 png 还能点。
+        if (!audio && !kVideoSuffixes.contains(suffix))
+            continue;
+        const QString type = audio ? QStringLiteral("audio") : QStringLiteral("video");
         // 列表的「大小/修改日期」列：本地文件给真实值，服务器地址给占位说明。
         QString sizeText = QStringLiteral("—");
         QString modifiedText = QStringLiteral("—");
@@ -1061,8 +1073,18 @@ void WindowController::setWindowSize(int width, int height)
 {
     if (!m_overlay || width <= 0 || height <= 0)
         return;
+    // Qt Quick 会把窗口最大尺寸钉在屏幕尺寸上：无头机（屏幕 640x480）里抓 1440x900
+    // 只会得到 660x500，宽屏档位永远拍不到。抓图既然显式指定了尺寸，就先把上限放宽。
+    m_overlay->setMaximumSize(QSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX));
+    if (m_video)
+        m_video->setMaximumSize(QSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX));
     const QRect current = m_overlay->geometry();
     applyGeometry(QRect(current.topLeft(), QSize(width, height)));
+}
+
+QString WindowController::trackLabel(const QVariantMap &track) const
+{
+    return trackcycle::labelFor(track);
 }
 
 void WindowController::setWindowFrameColor(const QColor &color)

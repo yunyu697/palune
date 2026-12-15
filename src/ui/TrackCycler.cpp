@@ -1,6 +1,8 @@
 #include "ui/TrackCycler.h"
 
 #include <QCoreApplication>
+#include <QFileInfo>
+#include <QHash>
 #include <QStringList>
 
 namespace palune {
@@ -23,23 +25,124 @@ QString subtitleOff() { return QCoreApplication::translate("Palune", "字幕已�
 
 } // namespace
 
-QString describeTrack(const QVariantMap &track)
+QString languageName(const QString &lang)
 {
+    const QString code = lang.trimmed().toLower();
+    if (code.isEmpty())
+        return {};
+    // 语言名是给人看的，取值走 translate()，英文界面才不会出现「英语 · SRT」这种混排。
+    static const QHash<QString, const char *> names{
+        {QStringLiteral("zh"), "中文"},
+        {QStringLiteral("chi"), "中文"},
+        {QStringLiteral("zho"), "中文"},
+        {QStringLiteral("cmn"), "中文"},
+        {QStringLiteral("zh-cn"), "简体中文"},
+        {QStringLiteral("zh-tw"), "繁体中文"},
+        {QStringLiteral("zh-hk"), "繁体中文"},
+        {QStringLiteral("yue"), "粤语"},
+        {QStringLiteral("en"), "英语"},
+        {QStringLiteral("eng"), "英语"},
+        {QStringLiteral("ja"), "日语"},
+        {QStringLiteral("jpn"), "日语"},
+        {QStringLiteral("ko"), "韩语"},
+        {QStringLiteral("kor"), "韩语"},
+        {QStringLiteral("fr"), "法语"},
+        {QStringLiteral("fre"), "法语"},
+        {QStringLiteral("fra"), "法语"},
+        {QStringLiteral("de"), "德语"},
+        {QStringLiteral("ger"), "德语"},
+        {QStringLiteral("deu"), "德语"},
+        {QStringLiteral("es"), "西班牙语"},
+        {QStringLiteral("spa"), "西班牙语"},
+        {QStringLiteral("ru"), "俄语"},
+        {QStringLiteral("rus"), "俄语"},
+        {QStringLiteral("it"), "意大利语"},
+        {QStringLiteral("ita"), "意大利语"},
+        {QStringLiteral("pt"), "葡萄牙语"},
+        {QStringLiteral("por"), "葡萄牙语"},
+        {QStringLiteral("th"), "泰语"},
+        {QStringLiteral("tha"), "泰语"},
+        {QStringLiteral("vi"), "越南语"},
+        {QStringLiteral("vie"), "越南语"},
+    };
+    const auto it = names.constFind(code);
+    if (it == names.constEnd())
+        return code.toUpper(); // 未知语言码原样大写（und → UND），比留空更有辨识度。
+    return QCoreApplication::translate("Palune", it.value());
+}
+
+QString codecName(const QString &codec)
+{
+    const QString code = codec.trimmed().toLower();
+    if (code.isEmpty())
+        return {};
+    static const QHash<QString, QString> names{
+        {QStringLiteral("subrip"), QStringLiteral("SRT")},
+        {QStringLiteral("srt"), QStringLiteral("SRT")},
+        {QStringLiteral("ass"), QStringLiteral("ASS")},
+        {QStringLiteral("ssa"), QStringLiteral("ASS")},
+        {QStringLiteral("webvtt"), QStringLiteral("VTT")},
+        {QStringLiteral("mov_text"), QStringLiteral("TXT")},
+        {QStringLiteral("hdmv_pgs_subtitle"), QStringLiteral("PGS")},
+        {QStringLiteral("dvd_subtitle"), QStringLiteral("VOBSUB")},
+        {QStringLiteral("dvb_subtitle"), QStringLiteral("DVB")},
+        {QStringLiteral("aac"), QStringLiteral("AAC")},
+        {QStringLiteral("ac3"), QStringLiteral("AC3")},
+        {QStringLiteral("eac3"), QStringLiteral("EAC3")},
+        {QStringLiteral("dts"), QStringLiteral("DTS")},
+        {QStringLiteral("truehd"), QStringLiteral("TrueHD")},
+        {QStringLiteral("flac"), QStringLiteral("FLAC")},
+        {QStringLiteral("opus"), QStringLiteral("Opus")},
+        {QStringLiteral("mp3"), QStringLiteral("MP3")},
+        {QStringLiteral("vorbis"), QStringLiteral("Vorbis")},
+    };
+    return names.value(code, code);
+}
+
+QString labelFor(const QVariantMap &track)
+{
+    const bool isAudio = track.value(QStringLiteral("type")).toString() == QLatin1String("audio");
+    const bool external = track.value(QStringLiteral("external")).toBool();
+    const QString title = track.value(QStringLiteral("title")).toString().trimmed();
+    QString primary = title;
+    // 外挂字幕没有内嵌元数据，最有用的名字就是文件名（去掉目录）。
+    if (primary.isEmpty() && external) {
+        const QString file = track.value(QStringLiteral("externalFile")).toString();
+        if (!file.isEmpty()) {
+            const QString name = QFileInfo(file).completeBaseName();
+            if (!name.isEmpty())
+                primary = name;
+        }
+    }
+    const QString lang = languageName(track.value(QStringLiteral("lang")).toString());
+    const QString codec = codecName(track.value(QStringLiteral("codec")).toString());
+
     QStringList parts;
-    const QString title = track.value(QStringLiteral("title")).toString();
-    const QString lang = track.value(QStringLiteral("lang")).toString();
-    const QString codec = track.value(QStringLiteral("codec")).toString();
-    if (!title.isEmpty())
-        parts << title;
-    if (!lang.isEmpty())
+    if (!primary.isEmpty())
+        parts << primary;
+    if (!lang.isEmpty() && !primary.contains(lang, Qt::CaseInsensitive))
         parts << lang;
     if (!codec.isEmpty())
         parts << codec;
     if (parts.isEmpty()) {
-        return QCoreApplication::translate("Palune", "轨道 %1")
-            .arg(track.value(QStringLiteral("id")).toInt());
+        // 什么元数据都没有（常见于自己压的样片）：至少说清是内嵌还是外挂。
+        if (isAudio)
+            parts << QCoreApplication::translate("Palune", "内嵌音轨");
+        else if (external)
+            parts << QCoreApplication::translate("Palune", "外挂字幕");
+        else
+            parts << QCoreApplication::translate("Palune", "内嵌字幕");
+        parts << QCoreApplication::translate("Palune", "第 %1 条")
+                     .arg(track.value(QStringLiteral("id")).toInt());
     }
+    if (track.value(QStringLiteral("forced")).toBool())
+        parts << QCoreApplication::translate("Palune", "强制");
     return parts.join(QStringLiteral(" · "));
+}
+
+QString describeTrack(const QVariantMap &track)
+{
+    return labelFor(track);
 }
 
 TrackSwitch cycleAudio(const QVariantList &tracks)

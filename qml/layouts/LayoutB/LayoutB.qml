@@ -23,6 +23,11 @@ Item {
     readonly property int techBarHeight: layoutB.compact ? 0 : 34
     readonly property int controlBarHeight: layoutB.compact ? 64 : 82
 
+    // 技术条按宽度分档：字段全摆出来时窗口一窄就互相挤，最后两个字直接被截掉
+    // （实机表现为「时长 00:0…」「工作台」贴边）。宁可少显示两栏，也不要显示半截。
+    readonly property bool techMid: layoutB.width >= tokens.bpWide
+    readonly property bool techFull: layoutB.width >= tokens.bpRoomy
+
     Tokens { id: tokens }
 
     EmptyState {
@@ -87,15 +92,21 @@ Item {
                 onClicked: layoutB.inspectorTab = "queue"
             }
 
+            Item { Layout.fillWidth: true }
+
+            // 当前文件名单独占中段并居中：之前它和「媒体/队列」并排贴在一起，
+            // 看起来像第四个导航页签，长文件名还会把两侧按钮挤走。
             Text {
-                Layout.fillWidth: true
-                Layout.leftMargin: tokens.spaceM
-                horizontalAlignment: Text.AlignLeft
-                text: player.title === "" ? qsTr("未打开文件") : player.title
-                color: tokens.text
-                font.pixelSize: tokens.fontM
+                Layout.maximumWidth: layoutB.width * tokens.filenameMaxRatio
+                visible: !layoutB.compact && layoutB.hasFile
+                horizontalAlignment: Text.AlignHCenter
+                text: player.title
+                color: tokens.textMuted
+                font.pixelSize: tokens.fontS
                 elide: Text.ElideMiddle
             }
+
+            Item { Layout.fillWidth: true }
 
             PillButton {
                 visible: !layoutB.compact
@@ -441,28 +452,34 @@ Item {
                 font.family: "Consolas"
             }
             Text {
+                visible: layoutB.techMid
                 text: player.videoFps > 0 ? player.videoFps.toFixed(3) + " fps" : "—"
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS
                 font.family: "Consolas"
             }
             Text {
+                visible: layoutB.techMid
                 text: layoutB.bitrateText(player.videoBitrate)
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS
                 font.family: "Consolas"
             }
+            // 宽屏才摆 HDR / 音轨数 / 字幕数：这三栏是补充信息，挤掉时长与状态更不划算。
             Text {
+                visible: layoutB.techFull
                 text: qsTr("HDR ") + layoutB.techValue(player.hdrMode)
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS
             }
             Text {
+                visible: layoutB.techFull
                 text: qsTr("音轨 ") + player.audioTracks.length
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS
             }
             Text {
+                visible: layoutB.techFull
                 text: qsTr("字幕 ") + player.subtitleTracks.length
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS

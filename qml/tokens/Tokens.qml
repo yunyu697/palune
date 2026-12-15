@@ -178,5 +178,11 @@ QtObject {
     readonly property int bpShort: 520
     readonly property int bpCompact: 720
     readonly property int bpWide: 900
+    readonly property int bpRoomy: 1100
     readonly property int bpTiny: 320
+
+    // ---------- 排版比例 ----------
+    // 窗口标题（B 主题顶栏的文件名）最多占顶栏宽度的比例：超出的部分省略号截断，
+    // 不能让它把两侧按钮挤走。比例放令牌里，避免布局里散落 0.42 这类魔法数。
+    readonly property real filenameMaxRatio: 0.42
 }

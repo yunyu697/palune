@@ -17,8 +17,16 @@ struct TrackSwitch {
     QString notice;     // 用户可见提示（走既有 toast 通道）
 };
 
-// 「标题 · 语言 · 编码」，字段都缺省时退回「轨道 N」。
+// 「标题 · 语言 · 编码」，字段都缺省时退回「内嵌字幕 · 第 N 条」。
+// 轨道列表、切轨提示、设置页都用它，避免同一个字幕在三个地方有三种叫法。
 QString describeTrack(const QVariantMap &track);
+
+// 语言代码 → 中文名（zh/chi/zho→中文、en→英语…），认不出时原样大写返回。
+QString languageName(const QString &lang);
+// 编解码器 → 人话（subrip→SRT、hdmv_pgs_subtitle→PGS…），认不出时原样返回。
+QString codecName(const QString &codec);
+// 一条轨道的可读名：标题 / 外挂文件名 / 语言名 / 编码，最后补「强制」标记。
+QString labelFor(const QVariantMap &track);
 
 TrackSwitch cycleAudio(const QVariantList &tracks);
 TrackSwitch cycleSubtitle(const QVariantList &tracks);

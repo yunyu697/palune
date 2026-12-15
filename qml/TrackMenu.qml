@@ -120,7 +120,7 @@ Popup {
                     anchors.verticalCenter: parent.verticalCenter
                     text: trackMenu.menuKind === "chapters"
                           ? (modelData.title || qsTr("章节"))
-                          : (modelData.title || modelData.lang || qsTr("轨道 %1").arg(modelData.id))
+                          : win.trackLabel(modelData)
                     color: tokens.text
                     font.pixelSize: tokens.fontS
                     elide: Text.ElideRight
@@ -134,7 +134,8 @@ Popup {
                     width: Math.min(implicitWidth, 110)
                     text: trackMenu.menuKind === "chapters"
                           ? trackMenu.timeText(modelData.time)
-                          : [modelData.lang, modelData.codec].filter(function (v) { return v }).join(" · ")
+                          : [modelData.default === true ? qsTr("默认") : "",
+                             modelData.external === true ? qsTr("外挂") : ""].filter(function (v) { return v }).join(" · ")
                     color: tokens.textFaint
                     font.pixelSize: tokens.fontCaption
                     elide: Text.ElideRight

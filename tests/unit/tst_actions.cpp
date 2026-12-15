@@ -276,11 +276,44 @@ private slots:
         QCOMPARE(closed.trackId, -1);
         QVERIFY(closed.notice.contains(QStringLiteral("关闭")));
 
-        // 没有标题/语言/编码时，描述要有兜底，不能是空串。
+        // 没有标题/语言/编码时，描述要有兜底：说清是内嵌字幕并带上轨道号，不能是空串。
         const auto bare = toggleSubtitle({makeTrack(QStringLiteral("sub"), 7, false)});
         QVERIFY(bare.changed);
         QCOMPARE(bare.trackId, 7);
-        QVERIFY(bare.notice.contains(QStringLiteral("轨道 7")));
+        QVERIFY(bare.notice.contains(QStringLiteral("内嵌字幕")));
+        QVERIFY(bare.notice.contains(QStringLiteral("第 7 条")));
+    }
+
+    // EX-12：轨道行不能只有「轨道 1 subrip」这种内部口径，要给人读得懂的名字。
+    void trackLabelsAreReadable()
+    {
+        using namespace trackcycle;
+
+        QCOMPARE(languageName(QStringLiteral("zh")), QStringLiteral("中文"));
+        QCOMPARE(languageName(QStringLiteral("ZH-CN")), QStringLiteral("简体中文"));
+        QCOMPARE(languageName(QStringLiteral("eng")), QStringLiteral("英语"));
+        QCOMPARE(languageName(QStringLiteral("und")), QStringLiteral("UND"));
+        QVERIFY(languageName(QString()).isEmpty());
+        QCOMPARE(codecName(QStringLiteral("subrip")), QStringLiteral("SRT"));
+        QCOMPARE(codecName(QStringLiteral("hdmv_pgs_subtitle")), QStringLiteral("PGS"));
+        QVERIFY(codecName(QString()).isEmpty());
+
+        // 有标题：标题优先，语言与编码作补充。
+        QCOMPARE(labelFor(makeTrack(QStringLiteral("sub"), 1, true, QStringLiteral("导演评论"),
+                                    QStringLiteral("zh"), QStringLiteral("ass"))),
+                 QStringLiteral("导演评论 · 中文 · ASS"));
+
+        // 外挂字幕没元数据：用文件名（去掉目录与扩展名）当主名。
+        QVariantMap external = makeTrack(QStringLiteral("sub"), 2, false);
+        external.insert(QStringLiteral("external"), true);
+        external.insert(QStringLiteral("externalFile"),
+                        QStringLiteral("D:/Media/Movies/Interstellar.zh.ass"));
+        QCOMPARE(labelFor(external), QStringLiteral("Interstellar.zh"));
+
+        // 强制标记要显式说出来，否则用户看不出这条字幕为什么只翻外语。
+        QVariantMap forced = makeTrack(QStringLiteral("sub"), 3, false, QString(), QStringLiteral("en"));
+        forced.insert(QStringLiteral("forced"), true);
+        QVERIFY(labelFor(forced).endsWith(QStringLiteral("强制")));
     }
 };
 

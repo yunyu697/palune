@@ -916,7 +916,64 @@
         <source>镜像地址无效</source>
         <translation>Invalid mirror URL</translation>
     </message>
-</context>
+    <message>
+        <source>内嵌音轨</source>
+        <translation>Embedded audio</translation>
+    </message>    <message>
+        <source>外挂字幕</source>
+        <translation>External subtitle</translation>
+    </message>    <message>
+        <source>内嵌字幕</source>
+        <translation>Embedded subtitle</translation>
+    </message>    <message>
+        <source>第 %1 条</source>
+        <translation>track %1</translation>
+    </message>    <message>
+        <source>强制</source>
+        <translation>Forced</translation>
+    </message>    <message>
+        <source>中文</source>
+        <translation>Chinese</translation>
+    </message>    <message>
+        <source>繁体中文</source>
+        <translation>Traditional Chinese</translation>
+    </message>    <message>
+        <source>粤语</source>
+        <translation>Cantonese</translation>
+    </message>    <message>
+        <source>英语</source>
+        <translation>English</translation>
+    </message>    <message>
+        <source>日语</source>
+        <translation>Japanese</translation>
+    </message>    <message>
+        <source>韩语</source>
+        <translation>Korean</translation>
+    </message>    <message>
+        <source>法语</source>
+        <translation>French</translation>
+    </message>    <message>
+        <source>德语</source>
+        <translation>German</translation>
+    </message>    <message>
+        <source>西班牙语</source>
+        <translation>Spanish</translation>
+    </message>    <message>
+        <source>俄语</source>
+        <translation>Russian</translation>
+    </message>    <message>
+        <source>意大利语</source>
+        <translation>Italian</translation>
+    </message>    <message>
+        <source>葡萄牙语</source>
+        <translation>Portuguese</translation>
+    </message>    <message>
+        <source>泰语</source>
+        <translation>Thai</translation>
+    </message>    <message>
+        <source>越南语</source>
+        <translation>Vietnamese</translation>
+    </message></context>
 <context>
     <name>QueuePanel</name>
     <message>
@@ -983,7 +1040,10 @@
         <source>队列为空：打开文件、拖入多个文件，或点「添加」</source>
         <translation>Queue is empty: open a file, drop multiple files, or click "Add"</translation>
     </message>
-</context>
+    <message>
+        <source>…/%1</source>
+        <translation>…/%1</translation>
+    </message></context>
 <context>
     <name>SettingsPanel</name>
     <message>
@@ -2223,7 +2283,13 @@
         <source>音轨</source>
         <translation>Audio</translation>
     </message>
-</context>
+    <message>
+        <source>默认</source>
+        <translation>Default</translation>
+    </message>    <message>
+        <source>外挂</source>
+        <translation>External</translation>
+    </message></context>
 <context>
     <name>UpdateSection</name>
     <message>

@@ -847,7 +847,7 @@ Item {
                                         anchors.fill: parent
                                         anchors.leftMargin: tokens.spaceM
                                         verticalAlignment: Text.AlignVCenter
-                                        text: (modelData.selected ? "● " : "○ ") + (modelData.title || (qsTr("轨道 ") + modelData.id))
+                                        text: (modelData.selected ? "● " : "○ ") + win.trackLabel(modelData)
                                         color: modelData.selected ? panelRoot.accent : panelRoot.mutedColor
                                         font.pixelSize: tokens.fontSmall
                                     }
@@ -1109,7 +1109,7 @@ Item {
                                         anchors.fill: parent
                                         anchors.leftMargin: tokens.spaceM
                                         verticalAlignment: Text.AlignVCenter
-                                        text: (modelData.selected ? "● " : "○ ") + (modelData.title || (qsTr("轨道 ") + modelData.id))
+                                        text: (modelData.selected ? "● " : "○ ") + win.trackLabel(modelData)
                                         color: modelData.selected ? panelRoot.accent : panelRoot.mutedColor
                                         font.pixelSize: tokens.fontSmall
                                     }

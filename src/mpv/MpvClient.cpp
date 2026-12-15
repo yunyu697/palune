@@ -1156,6 +1156,8 @@ void MpvClient::refreshTrackList()
                 track.insert(QStringLiteral("forced"), value.u.flag != 0);
             else if (key == QLatin1String("external") && value.format == MPV_FORMAT_FLAG)
                 track.insert(QStringLiteral("external"), value.u.flag != 0);
+            else if (key == QLatin1String("external-filename") && value.format == MPV_FORMAT_STRING)
+                track.insert(QStringLiteral("externalFile"), QString::fromUtf8(value.u.string));
         }
         if (track.contains(QStringLiteral("id"))) {
             track.insert(QStringLiteral("type"), type);

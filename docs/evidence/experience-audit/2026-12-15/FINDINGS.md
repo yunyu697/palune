@@ -103,3 +103,16 @@
 新增/补测试：`tst_actions::trackLabelsAreReadable`（语言名、编码名、外挂文件名回落、强制标记）、`trackCyclerNotices` 的兜底断言改为"内嵌字幕 + 第 7 条"。本地 `ctest` 15/15、`check_i18n`（584 条 0 缺失）、`check_design_tokens`、`check_action_parity` 全绿。
 
 **取证与环境**：`--ui-size` 之前无效——Qt Quick 把顶层窗口上限钉在屏幕尺寸上，本机屏幕 640x480 时永远只拍到 660x500。已在 `WindowController::setWindowSize` 里先放开 `setMaximumSize`；但本机显示适配器当前只报 640x480，`EnumDisplaySettings` 返回 0 个可用模式（显示器未接入），宽屏档位几何仍无法出图。本轮归档证据 `2026-12-15-fix/D1-队列面板-窄窗.png`（660x500，紧凑档）：标题行、分组按钮、"…/samples"、"最近打开"四件事同时可见。宽屏（`bpWide` / `bpRoomy`）待显示器接回后按 `-Only 'E2|D1' -ShotWidth 1440 -ShotHeight 900` 补拍。
+
+## 修复进展（2026-12-15 第五轮：EX-02 / EX-08 收口 + 走查隔离 → RC5）
+
+| 编号 | 状态 | 结论 |
+| --- | --- | --- |
+| EX-02 | 已修 | 空态与媒体库面板都加了「粘贴路径」：粘一条 `D:\Movies` / `\\NAS\Media` 回车即提交，`MediaLibraryService::addRootPath` 的 0/1/2 分别给「已添加，正在扫描 / 这个目录已经在媒体库里了 / 这个路径不是一个存在的文件夹」；失败就地红字提示，3.2 秒自动消退。拖入文件夹与系统对话框两条老入口保留 |
+| EX-08 | 已修 | 服务器卡片名称行补文字状态（在线 / 连接失败 / 未连接），不再只靠一个圆点；失败报错默认折成一行摘要（超长省略），点「详情」展开整段、再点「收起」，`重试连接` 常驻可见 |
+
+**走查隔离（工具侧）**：`tools/qa/run_experience_audit.ps1` 新增 `-ConfigDir`（默认 `qa\cfg-audit`）与 `-KeepConfig`，通过 `PALUNE_CONFIG_DIR` 把每次走查关进独立 profile，抓图不再改写本机真实 `settings.toml`（实测跑前后用户配置 SHA256 一致）。`qa/cfg-audit/` 已进 `.gitignore`。
+
+**证据**：`2026-12-15-rc5/A4-媒体库面板-粘贴路径.png`（空态三入口并排）、`2026-12-15-rc5/C1-服务器状态与失败详情.png`（在线/连接失败文字状态 + 一行摘要 + 详情 + 重试连接）。
+
+**至此 17 条清单全部收口**：P0 5 条、P1 12 条均已落地；剩余只有环境限制项（宽屏机侧截图待显示器接回）与不在 RC5 范围的功能项（A 组在线字幕、画面比例写入、macOS/Linux 真机、商标检索；签名按产品决策不做）。

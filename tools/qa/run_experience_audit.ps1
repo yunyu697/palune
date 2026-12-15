@@ -23,7 +23,9 @@ param(
     [string]$OutDir,
     [string]$Only = '',
     [int]$ShotWidth = 1440,
-    [int]$ShotHeight = 900
+    [int]$ShotHeight = 900,
+    [string]$ConfigDir,
+    [switch]$KeepConfig
 )
 
 $ErrorActionPreference = 'Stop'
@@ -32,6 +34,20 @@ if (-not $Exe) { $Exe = Join-Path $RepoRoot 'build\Release\Palune.exe' }
 if (-not $OutDir) { $OutDir = Join-Path $RepoRoot 'docs\evidence\experience-audit\2026-12-15' }
 if (-not (Test-Path -LiteralPath $Exe)) { throw "找不到可执行文件：$Exe" }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+
+# 走查必须跑在独立 profile 里：默认配置目录是 %APPDATA%\Palune，抓图会改主题、写 recent、
+# 动窗口记忆——等于拿用户的真实配置当测试夹具，每轮都要人工回滚。这里用
+# PALUNE_CONFIG_DIR 指到仓库内的 qa\cfg-audit，跑完删掉重建即可，不碰用户目录。
+if (-not $ConfigDir) { $ConfigDir = Join-Path $RepoRoot 'qa\cfg-audit' }
+$ConfigDir = [IO.Path]::GetFullPath($ConfigDir, (Get-Location).Path)
+if (-not $KeepConfig -and (Test-Path -LiteralPath $ConfigDir)) {
+    # 永久删除，不进回收站（目录内只有走查期间生成的配置与日志）。
+    cmd /c rd /s /q "$ConfigDir"
+}
+New-Item -ItemType Directory -Force -Path $ConfigDir | Out-Null
+# 进程级也设一份，保证未被 -Environment 覆盖到的子进程同样走隔离目录。
+$env:PALUNE_CONFIG_DIR = $ConfigDir
+Write-Host ("配置目录（隔离）：{0}" -f $ConfigDir)
 
 $sample1080 = Join-Path $RepoRoot 'qa\runtime\samples\01-h264-1080p-aac.mp4'
 $sampleSub = Join-Path $RepoRoot 'qa\runtime\samples\13-h264-1080p-subtitle.mkv'
@@ -123,7 +139,10 @@ foreach ($s in $scenarios) {
         PassThru = $true
         RedirectStandardOutput = $stdout; RedirectStandardError = $stderr
     }
-    if ($s.Env.Count -gt 0) { $startParams.Environment = $s.Env }
+    # 每个场景都带上隔离配置目录，与场景自带的变量合并（后者可覆盖）。
+    $runEnv = @{ PALUNE_CONFIG_DIR = $ConfigDir }
+    foreach ($k in $s.Env.Keys) { $runEnv[$k] = $s.Env[$k] }
+    $startParams.Environment = $runEnv
 
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $proc = Start-Process @startParams

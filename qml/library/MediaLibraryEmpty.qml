@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import "../tokens"
 import "../components"
@@ -8,6 +9,37 @@ Item {
     id: emptyLibrary
 
     Tokens { id: tokens }
+
+    // 「粘贴路径」是给已经知道目录在哪的用户准备的第三条路：
+    // 系统对话框要一层层点进去，拖拽又得先找到窗口，复制一条路径最快。
+    property bool pasteOpen: false
+    property string pasteNote: ""
+    property bool pasteFailed: false
+
+    function submitPath() {
+        if (typeof library === "undefined")
+            return
+        const result = library.addRootPath(pasteField.text)
+        if (result === 0) {
+            emptyLibrary.pasteNote = qsTr("已添加，正在扫描")
+            emptyLibrary.pasteFailed = false
+            emptyLibrary.pasteOpen = false
+            pasteField.text = ""
+        } else if (result === 1) {
+            emptyLibrary.pasteNote = qsTr("这个目录已经在媒体库里了")
+            emptyLibrary.pasteFailed = true
+        } else {
+            emptyLibrary.pasteNote = qsTr("这个路径不是一个存在的文件夹")
+            emptyLibrary.pasteFailed = true
+        }
+        pasteNoteTimer.restart()
+    }
+
+    Timer {
+        id: pasteNoteTimer
+        interval: 3200
+        onTriggered: emptyLibrary.pasteNote = ""
+    }
 
     ColumnLayout {
         anchors.centerIn: parent
@@ -38,6 +70,15 @@ Item {
                 highlighted: true
                 onClicked: library.addRoot()
             }
+            PillButton {
+                label: qsTr("粘贴路径")
+                highlighted: emptyLibrary.pasteOpen
+                onClicked: {
+                    emptyLibrary.pasteOpen = !emptyLibrary.pasteOpen
+                    if (emptyLibrary.pasteOpen)
+                        pasteField.forceActiveFocus()
+                }
+            }
             // 没有目录时「重新扫描」没有可扫的东西，改成告诉用户还能拖（体验走查 EX-02/EX-03）。
             Text {
                 text: qsTr("或把文件夹拖到这里")
@@ -45,6 +86,47 @@ Item {
                 font.pixelSize: tokens.fontSmall
                 Layout.alignment: Qt.AlignVCenter
             }
+        }
+
+        // 粘路径行：回车即提交，错误就地说明，不弹对话框。
+        RowLayout {
+            Layout.fillWidth: true
+            visible: emptyLibrary.pasteOpen
+            spacing: tokens.spaceS
+            TextField {
+                id: pasteField
+                Layout.fillWidth: true
+                Layout.preferredHeight: tokens.ctrlH
+                placeholderText: qsTr("把文件夹路径粘贴到这里，例如 D:\\Movies 或 \\\\NAS\\Media")
+                placeholderTextColor: tokens.textFaint
+                color: tokens.text
+                font.pixelSize: tokens.fontS
+                selectByMouse: true
+                leftPadding: tokens.spaceS
+                rightPadding: tokens.spaceS
+                onAccepted: emptyLibrary.submitPath()
+                background: Rectangle {
+                    radius: tokens.radiusS
+                    color: tokens.stateRest
+                    border.width: tokens.stroke
+                    border.color: pasteField.activeFocus ? tokens.accent : tokens.border
+                }
+            }
+            PillButton {
+                label: qsTr("加入")
+                highlighted: true
+                onClicked: emptyLibrary.submitPath()
+            }
+        }
+        Text {
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignHCenter
+            visible: emptyLibrary.pasteNote !== ""
+            text: emptyLibrary.pasteNote
+            color: emptyLibrary.pasteFailed ? tokens.dangerDim : tokens.textMuted
+            font.pixelSize: tokens.fontS
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
         }
         Text {
             Layout.alignment: Qt.AlignHCenter

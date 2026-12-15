@@ -1392,6 +1392,9 @@ Item {
                                     border.color: modelData.active ? tokens.accentBorder
                                                                    : panelRoot.lineColor
                                     property bool confirmDelete: false
+                                    // 失败详情默认折叠：Plex/网络错误常常一次吐三四行，
+                                    // 摊开会把「重试连接」挤到卡片外（体验走查 EX-08）。
+                                    property bool failureOpen: false
 
                                     ColumnLayout {
                                         id: profileColumn
@@ -1426,6 +1429,18 @@ Item {
                                                 visible: profileCard.modelData.active
                                                 text: qsTr("当前")
                                                 color: tokens.accent
+                                                font.pixelSize: tokens.fontCaption
+                                            }
+                                            // 圆点只有颜色，没说是"在线"还是"失败"；补一句文字说明。
+                                            Text {
+                                                text: profileCard.modelData.online === true
+                                                      ? qsTr("在线")
+                                                      : (String(profileCard.modelData.failure || "") !== ""
+                                                         ? qsTr("连接失败") : qsTr("未连接"))
+                                                color: profileCard.modelData.online === true
+                                                       ? tokens.accent
+                                                       : (String(profileCard.modelData.failure || "") !== ""
+                                                          ? tokens.dangerDim : tokens.textFaint)
                                                 font.pixelSize: tokens.fontCaption
                                             }
                                             PillButton {
@@ -1469,13 +1484,27 @@ Item {
                                             font.pixelSize: tokens.fontSmall
                                             elide: Text.ElideRight
                                         }
-                                        Text {
+                                        // 失败详情：默认只留一行摘要，需要时再展开整段报错。
+                                        RowLayout {
                                             Layout.fillWidth: true
                                             visible: String(profileCard.modelData.failure || "") !== ""
-                                            text: String(profileCard.modelData.failure || "")
-                                            color: tokens.dangerDim
-                                            font.pixelSize: tokens.fontSmall
-                                            wrapMode: Text.WordWrap
+                                            spacing: tokens.spaceS
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: profileCard.failureOpen
+                                                      ? String(profileCard.modelData.failure || "")
+                                                      : qsTr("连接失败：%1").arg(
+                                                            String(profileCard.modelData.failure || "")
+                                                                .split("\n")[0])
+                                                color: tokens.dangerDim
+                                                font.pixelSize: tokens.fontSmall
+                                                wrapMode: profileCard.failureOpen ? Text.WordWrap : Text.NoWrap
+                                                elide: profileCard.failureOpen ? Text.ElideNone : Text.ElideRight
+                                            }
+                                            PillButton {
+                                                label: profileCard.failureOpen ? qsTr("收起") : qsTr("详情")
+                                                onClicked: profileCard.failureOpen = !profileCard.failureOpen
+                                            }
                                         }
 
                                         // 连不上时给一个当场可用的出路：之前只有一行红字，没有任何重试入口。

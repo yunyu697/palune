@@ -475,7 +475,25 @@
         <source>这些目录已经在媒体库里了</source>
         <translation>Those folders are already in the library</translation>
     </message>
-</context>
+    <message>
+        <source>粘贴路径</source>
+        <translation>Paste path</translation>
+    </message>    <message>
+        <source>把文件夹路径粘贴到这里，例如 D:\Movies 或 \\NAS\Media</source>
+        <translation>Paste a folder path here, e.g. D:\Movies or \\NAS\Media</translation>
+    </message>    <message>
+        <source>加入</source>
+        <translation>Add</translation>
+    </message>    <message>
+        <source>已添加，正在扫描</source>
+        <translation>Added, scanning</translation>
+    </message>    <message>
+        <source>这个目录已经在媒体库里了</source>
+        <translation>That folder is already in the library</translation>
+    </message>    <message>
+        <source>这个路径不是一个存在的文件夹</source>
+        <translation>That path is not an existing folder</translation>
+    </message></context>
 <context>
     <name>Main</name>
     <message>
@@ -588,6 +606,30 @@
     <message>
         <source>或把文件夹拖到这里</source>
         <translation>Or drag a folder here</translation>
+    </message>
+    <message>
+        <source>粘贴路径</source>
+        <translation>Paste path</translation>
+    </message>
+    <message>
+        <source>把文件夹路径粘贴到这里，例如 D:\Movies 或 \\NAS\Media</source>
+        <translation>Paste a folder path here, e.g. D:\Movies or \\NAS\Media</translation>
+    </message>
+    <message>
+        <source>加入</source>
+        <translation>Add</translation>
+    </message>
+    <message>
+        <source>已添加，正在扫描</source>
+        <translation>Added, scanning</translation>
+    </message>
+    <message>
+        <source>这个目录已经在媒体库里了</source>
+        <translation>That folder is already in the library</translation>
+    </message>
+    <message>
+        <source>这个路径不是一个存在的文件夹</source>
+        <translation>That path is not an existing folder</translation>
     </message>
 </context>
 <context>
@@ -2235,6 +2277,26 @@
     <message>
         <source>「仅远程」表示这台服务器只能用 Plex 中继访问，需要 Plex Pass；在 Plex 服务端打开「远程访问」后可直接连接，不再需要中继。</source>
         <translation>“Remote only” means this server is reachable only through the Plex Relay, which requires Plex Pass. Enable Remote Access on the Plex server to connect directly without the relay.</translation>
+    </message>
+    <message>
+        <source>在线</source>
+        <translation>Online</translation>
+    </message>
+    <message>
+        <source>连接失败</source>
+        <translation>Connection failed</translation>
+    </message>
+    <message>
+        <source>连接失败：%1</source>
+        <translation>Connection failed: %1</translation>
+    </message>
+    <message>
+        <source>收起</source>
+        <translation>Collapse</translation>
+    </message>
+    <message>
+        <source>详情</source>
+        <translation>Details</translation>
     </message>
 </context>
 <context>

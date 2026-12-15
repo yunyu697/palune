@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import "tokens"
 import "components"
@@ -313,6 +314,25 @@ Item {
                                           || libraryPanel.sourceFilter === "recent"
     // 拖入目录后的即时反馈（本地面板内提示，不打断操作）。
     property string dropNote: ""
+    // 「粘贴路径」入口：面板里也有一个，空态卡里另有一个（两处共用同一套返回码语义）。
+    property bool pasteOpen: false
+
+    // 返回码同 MediaLibraryService::addRootPath：0 已添加 / 1 重复 / 2 路径无效。
+    function submitPastedPath(path) {
+        if (typeof library === "undefined")
+            return 2
+        const result = library.addRootPath(path)
+        if (result === 0)
+            libraryPanel.dropNote = qsTr("已添加，正在扫描")
+        else if (result === 1)
+            libraryPanel.dropNote = qsTr("这个目录已经在媒体库里了")
+        else
+            libraryPanel.dropNote = qsTr("这个路径不是一个存在的文件夹")
+        dropNoteTimer.restart()
+        if (result === 0)
+            libraryPanel.pasteOpen = false
+        return result
+    }
 
     function addDroppedFolders(urls) {
         if (typeof library === "undefined")
@@ -618,6 +638,16 @@ Item {
                 }
                 PillButton {
                     visible: libraryPanel.sourceFilter !== "recent"
+                    label: qsTr("粘贴路径")
+                    highlighted: libraryPanel.pasteOpen
+                    onClicked: {
+                        libraryPanel.pasteOpen = !libraryPanel.pasteOpen
+                        if (libraryPanel.pasteOpen)
+                            panelPasteField.forceActiveFocus()
+                    }
+                }
+                PillButton {
+                    visible: libraryPanel.sourceFilter !== "recent"
                     label: typeof library !== "undefined" && library.scanning ? qsTr("扫描中…") : qsTr("重新扫描")
                     enabled: typeof library !== "undefined" && !library.scanning
                     onClicked: library.rescan()
@@ -671,6 +701,37 @@ Item {
                             onClicked: library.setViewMode("list")
                         }
                     }
+                }
+            }
+
+            // 粘路径行：回车即加入；失败就地说明，不弹对话框。
+            RowLayout {
+                Layout.fillWidth: true
+                visible: libraryPanel.pasteOpen
+                spacing: tokens.spaceS
+                TextField {
+                    id: panelPasteField
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: tokens.ctrlH
+                    placeholderText: qsTr("把文件夹路径粘贴到这里，例如 D:\\Movies 或 \\\\NAS\\Media")
+                    placeholderTextColor: tokens.textFaint
+                    color: tokens.text
+                    font.pixelSize: tokens.fontS
+                    selectByMouse: true
+                    leftPadding: tokens.spaceS
+                    rightPadding: tokens.spaceS
+                    onAccepted: libraryPanel.submitPastedPath(text)
+                    background: Rectangle {
+                        radius: tokens.radiusS
+                        color: tokens.stateRest
+                        border.width: tokens.stroke
+                        border.color: panelPasteField.activeFocus ? tokens.accent : tokens.border
+                    }
+                }
+                PillButton {
+                    label: qsTr("加入")
+                    highlighted: true
+                    onClicked: libraryPanel.submitPastedPath(panelPasteField.text)
                 }
             }
 

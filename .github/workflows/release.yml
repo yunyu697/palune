@@ -100,6 +100,10 @@ jobs:
         shell: pwsh
         run: python tools/ci/check_design_tokens.py
 
+      - name: 三主题动作一致性检查
+        shell: pwsh
+        run: python tools/ci/check_action_parity.py
+
       - name: 校验许可 RTF 与源文本一致
         shell: pwsh
         run: |

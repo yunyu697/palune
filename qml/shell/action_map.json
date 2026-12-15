@@ -1,0 +1,27 @@
+{
+  "_note": "三主题「动作 -> 位置」唯一来源。transport = 播放控制类，必须出现在控制条/胶囊里；session = 窗口与面板入口，A/C 在控制条右端、B 在顶栏与检查器页签；optional = 已登记但允许只在共享位置出现（右键菜单 / 设置页）的动作。改这里就要同步改 qml/layouts/LayoutA|B|C，门禁 tools/ci/check_action_parity.py 会逐主题核对，缺项即失败。",
+  "_zones": {
+    "transport": "播放控制：三主题都必须有，顺序即本数组顺序",
+    "session": "窗口/面板入口：位置随主题骨架，但三个主题都必须存在",
+    "optional": "共享入口：只在右键菜单（qml/Main.qml）/ 设置页出现，不要求每个布局都画按钮"
+  },
+  "transport": [
+    "playPause",
+    "seekBack10",
+    "seekForward10",
+    "toggleMute",
+    "showAudioMenu",
+    "showSubtitleMenu",
+    "showChapterMenu"
+  ],
+  "session": [
+    "openLibrary",
+    "openQueue",
+    "openSettings",
+    "toggleFullscreen"
+  ],
+  "optional": [
+    "openFile",
+    "cycleTheme"
+  ]
+}

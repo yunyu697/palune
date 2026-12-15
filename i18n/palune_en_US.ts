@@ -225,6 +225,14 @@
         <source>音轨 — · 字幕 —</source>
         <translation>Audio — · subtitles —</translation>
     </message>
+    <message>
+        <source>取消静音</source>
+        <translation>Unmute</translation>
+    </message>
+    <message>
+        <source>静音</source>
+        <translation>Mute</translation>
+    </message>
 </context>
 <context>
     <name>LayoutC</name>
@@ -267,6 +275,14 @@
     <message>
         <source>音轨</source>
         <translation>Audio</translation>
+    </message>
+    <message>
+        <source>取消静音</source>
+        <translation>Unmute</translation>
+    </message>
+    <message>
+        <source>静音</source>
+        <translation>Mute</translation>
     </message>
 </context>
 <context>
@@ -549,6 +565,10 @@
     <message>
         <source>音轨…</source>
         <translation>Audio track…</translation>
+    </message>
+    <message>
+        <source>切换布局</source>
+        <translation>Cycle layout</translation>
     </message>
 </context>
 <context>

@@ -418,6 +418,10 @@ void AppController::startNormal()
     if (!m_options.uiTheme.isEmpty() || !m_options.uiPanel.isEmpty()
         || !m_options.uiCapture.isEmpty() || !m_options.uiActions.isEmpty()) {
         QTimer::singleShot(600, this, [this]() {
+            // 抓图前把窗口钉到固定尺寸：否则截图会跟着上次记忆的窗口大小（或 DPI）
+            // 忽大忽小，同一批证据里三张图尺寸都不一样，比对失效。
+            if (m_options.uiSize.isValid() && m_windows)
+                m_windows->setWindowSize(m_options.uiSize.width(), m_options.uiSize.height());
             if (m_windows && !m_options.uiTheme.isEmpty())
                 m_windows->action(QStringLiteral("setTheme"), m_options.uiTheme);
             if (!m_options.uiPanel.isEmpty()) {
@@ -450,6 +454,15 @@ void AppController::startNormal()
                 QTimer::singleShot(delay, this, [this]() {
                     if (!m_windows)
                         return;
+                    // 取证时强制显示控件：播放中控制条 2.5s 自动隐藏，否则抓到的图里
+                    // 三主题都没有控制条，根本比不了动作项（第一版证据就是这样被"拍空"的）。
+                    if (m_windows->uiState()) {
+                        m_windows->uiState()->setChromeVisible(true);
+                        QElapsedTimer chromeSettle;
+                        chromeSettle.start();
+                        while (chromeSettle.elapsed() < 60)
+                            QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+                    }
                     QImage image;
                     if (m_options.uiPanel == QLatin1String("settings")
                         && m_windows->settingsWindow()) {

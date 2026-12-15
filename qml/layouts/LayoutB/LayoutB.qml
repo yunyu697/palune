@@ -75,15 +75,16 @@ Item {
                 onClicked: layoutB.inspectorTab = "media"
             }
             PillButton {
-                label: qsTr("队列")
-                highlighted: layoutB.inspectorTab === "queue"
-                onClicked: layoutB.inspectorTab = "queue"
-            }
-            PillButton {
                 visible: !layoutB.compact
                 label: qsTr("媒体库")
                 actionId: "openLibrary"
                 onClicked: win.action("openLibrary")
+            }
+            PillButton {
+                label: qsTr("队列")
+                highlighted: layoutB.inspectorTab === "queue"
+                actionId: "openQueue"
+                onClicked: layoutB.inspectorTab = "queue"
             }
 
             Text {
@@ -519,11 +520,15 @@ Item {
                 value: player.muted ? 0 : player.volume
                 onVolumeSet: function (v) { win.action("volumeSet", v) }
             }
+            PillButton {
+                label: player.muted ? qsTr("取消静音") : qsTr("静音")
+                actionId: "toggleMute"
+                onClicked: win.action("toggleMute")
+            }
             SpeedMenu {}
             PillButton { visible: !layoutB.compact; label: qsTr("音轨"); actionId: "showAudioMenu"; onClicked: win.action("showTrackMenu", "audio") }
             PillButton { visible: !layoutB.compact; label: qsTr("字幕"); actionId: "showSubtitleMenu"; onClicked: win.action("showTrackMenu", "subtitle") }
             PillButton { visible: !layoutB.compact && player.chapters.length > 0; label: qsTr("章节"); actionId: "showChapterMenu"; onClicked: win.action("showTrackMenu", "chapters") }
-            PillButton { label: qsTr("切换布局"); actionId: "cycleTheme"; onClicked: win.action("cycleTheme") }
         }
     }
 

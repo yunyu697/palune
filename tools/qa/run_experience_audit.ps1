@@ -21,7 +21,9 @@ param(
     [string]$RepoRoot = (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent),
     [string]$Exe,
     [string]$OutDir,
-    [string]$Only = ''
+    [string]$Only = '',
+    [int]$ShotWidth = 1440,
+    [int]$ShotHeight = 900
 )
 
 $ErrorActionPreference = 'Stop'
@@ -111,6 +113,8 @@ foreach ($s in $scenarios) {
     if ($s.Panel) { $argList += @('--ui-panel', (& $q $s.Panel)) }
     if ($s.Actions) { $argList += @('--ui-actions', (& $q $s.Actions)) }
     if ($s.Open) { $argList += @('--open', (& $q $s.Open)) }
+    # 固定抓图窗口尺寸：靠窗口记忆会随上次运行/DPI 变化，同一批证据尺寸不一致就无法精读比对。
+    if ($s.Mode -eq 'qml') { $argList += @('--ui-size', (& $q "$ShotWidth`x$ShotHeight")) }
     if ($s.Mode -eq 'qml') { $argList += @('--ui-capture', (& $q $png)) }
 
     $startParams = @{

@@ -377,6 +377,19 @@ int main(int argc, char *argv[])
     options.uiPanel = valueArg(argc, argv, "--ui-panel");
     options.uiCapture = valueArg(argc, argv, "--ui-capture");
     options.uiActions = valueArg(argc, argv, "--ui-actions");
+    options.uiSize = [&]() {
+        const QString raw = valueArg(argc, argv, "--ui-size");
+        const QStringList parts = raw.split(QLatin1Char('x'), Qt::SkipEmptyParts);
+        if (parts.size() != 2)
+            return QSize();
+        bool okW = false;
+        bool okH = false;
+        const int w = parts.at(0).toInt(&okW);
+        const int h = parts.at(1).toInt(&okH);
+        if (!okW || !okH || w < 480 || h < 270)
+            return QSize();
+        return QSize(w, h);
+    }();
     options.panelTiming = hasArg(argc, argv, "--panel-timing");
     options.seekPreviewShot = valueArg(argc, argv, "--seek-preview-shot");
     options.qmlCheck = hasArg(argc, argv, "--qml-check");
@@ -412,7 +425,7 @@ int main(int argc, char *argv[])
                                 "--download-dir", "--e2e-mode", "--e2e-marker", "--open",
                                 "--media", "--switch-count", "--soak-minute",
                                 "--state-switch-count", "--shot-backdrop", "--shot-size",
-                                "--ui-theme", "--ui-panel", "--ui-capture", "--ui-actions", "--lang",
+                                "--ui-theme", "--ui-panel", "--ui-capture", "--ui-actions", "--ui-size", "--lang",
                                 "--seek-preview-shot",
                                 "--assoc-root", "--pq-seconds", "--pq-shot"};
     for (int i = 1; i < argc; ++i) {

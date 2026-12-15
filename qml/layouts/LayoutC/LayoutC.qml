@@ -108,6 +108,12 @@ Item {
                 value: player.muted ? 0 : player.volume
                 onVolumeSet: function (v) { win.action("volumeSet", v) }
             }
+            PillButton {
+                visible: !layoutC.compact
+                label: player.muted ? qsTr("取消静音") : qsTr("静音")
+                actionId: "toggleMute"
+                onClicked: win.action("toggleMute")
+            }
             SpeedMenu {
                 visible: !layoutC.compact
             }

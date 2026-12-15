@@ -40,6 +40,8 @@ jobs:
         run: python tools/ci/check_i18n.py
       - name: 设计令牌检查（禁裸数值/状态色/断点，控件命中区达标）
         run: python tools/ci/check_design_tokens.py
+      - name: 三主题动作一致性检查（动作映射表 vs 布局实现）
+        run: python tools/ci/check_action_parity.py
 
   coverage:
     name: 单测覆盖率

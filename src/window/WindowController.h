@@ -132,6 +132,9 @@ public:
     // 布局 B 等需要给侧栏让位时，由布局下发视频区在窗口内的逻辑像素内缩。
     // 布局切换时新布局会在 onCompleted 里重新下发，A/C 下发 0 即恢复满窗。
     Q_INVOKABLE void setVideoInsets(double left, double top, double right, double bottom);
+    // 把窗口钉到指定逻辑尺寸（截图取证用）：必须走 applyGeometry，只 resize 覆盖窗
+    // 会与视频窗脱节，且会被原生窗约束拉回去（实测截图尺寸会变成 660x500 一类的怪值）。
+    Q_INVOKABLE void setWindowSize(int width, int height);
     // 窗口外框的边框色由主题（QML 令牌）下发，交给系统画；QML 不再自绘窗口级描边。
     Q_INVOKABLE void setWindowFrameColor(const QColor &color);
 

@@ -1057,6 +1057,14 @@ void WindowController::setVideoInsets(double left, double top, double right, dou
     syncVideoToOverlay();
 }
 
+void WindowController::setWindowSize(int width, int height)
+{
+    if (!m_overlay || width <= 0 || height <= 0)
+        return;
+    const QRect current = m_overlay->geometry();
+    applyGeometry(QRect(current.topLeft(), QSize(width, height)));
+}
+
 void WindowController::setWindowFrameColor(const QColor &color)
 {
     if (!color.isValid() || color == m_frameColor)
@@ -1666,6 +1674,10 @@ void WindowController::action(const QString &name, const QVariant &value)
             emit uiActionRequested(QStringLiteral("openQueue"), QVariant());
     } else if (name == QLatin1String("showChapterMenu")) {
         emit uiActionRequested(QStringLiteral("showTrackMenu"), QStringLiteral("chapters"));
+    } else if (name == QLatin1String("showAudioMenu")) {
+        emit uiActionRequested(QStringLiteral("showTrackMenu"), QStringLiteral("audio"));
+    } else if (name == QLatin1String("showSubtitleMenu")) {
+        emit uiActionRequested(QStringLiteral("showTrackMenu"), QStringLiteral("subtitle"));
     } else if (name == QLatin1String("chapterPrev")) {
         jumpChapter(-1);
     } else if (name == QLatin1String("chapterNext")) {

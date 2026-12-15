@@ -129,6 +129,8 @@ Item {
         MenuItem { text: qsTr("截图"); onTriggered: win.action("screenshot") }
         MenuItem { text: qsTr("媒体库"); onTriggered: win.action("openLibrary") }
         MenuItem { text: qsTr("设置"); onTriggered: win.action("openSettings") }
+        // 三主题共用一个「切换布局」入口：不在控制条上随主题增减，避免同一动作在某些主题里找不到。
+        MenuItem { text: qsTr("切换布局"); onTriggered: win.action("cycleTheme") }
         MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
         MenuItem { text: qsTr("退出"); onTriggered: win.action("exit") }
     }

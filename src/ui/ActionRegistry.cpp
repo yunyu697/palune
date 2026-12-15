@@ -95,6 +95,10 @@ const QVector<ActionRegistry::Action> &ActionRegistry::actionTable()
         {QStringLiteral("chapterPrev"), QStringLiteral("上一章"), QStringLiteral("Previous chapter"), QStringLiteral("chapter"), QStringLiteral("global"), QStringLiteral("PageUp")},
         {QStringLiteral("chapterNext"), QStringLiteral("下一章"), QStringLiteral("Next chapter"), QStringLiteral("chapter"), QStringLiteral("global"), QStringLiteral("PageDown")},
         {QStringLiteral("showChapterMenu"), QStringLiteral("打开章节菜单"), QStringLiteral("Open chapter menu"), QStringLiteral("chapter"), QStringLiteral("global"), QStringLiteral("Ctrl+Shift+C")},
+        // 音轨/字幕菜单：三个主题的控制条都用 actionId 指它们，必须登记，
+        // 否则布局上的"音轨/字幕"按钮只是长得像按钮，跨主题焦点恢复与快捷键都找不到动作。
+        {QStringLiteral("showAudioMenu"), QStringLiteral("打开音轨菜单"), QStringLiteral("Open audio menu"), QStringLiteral("audio"), QStringLiteral("global"), QString()},
+        {QStringLiteral("showSubtitleMenu"), QStringLiteral("打开字幕菜单"), QStringLiteral("Open subtitle menu"), QStringLiteral("subtitle"), QStringLiteral("global"), QString()},
         {QStringLiteral("openUrl"), QStringLiteral("打开网络地址"), QStringLiteral("Open URL"), QStringLiteral("file"), QStringLiteral("ui"), QStringLiteral("Ctrl+U")},
     };
     return table;

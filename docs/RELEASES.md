@@ -284,3 +284,21 @@ stable 之前的轮转步骤（未开始）：
 | 已知红（已修） | ① main CI run `46922979368` 的 Linux/覆盖率 job 中 `media_server` 两条用例失败：Ubuntu 无 Secret Service，`saveServerConnection` 写凭据返回 false。`f398cc1` 在两条用例前探测凭据写入，不可用则 `QSKIP`。② main CI run `46931409728` 的 macOS job：`file_associations::defaultIconPointsToMultiSizeIco` 断言 `DefaultIcon` 指向 `icons/<ext>.ico`，该键为 Windows 注册表专属；`5ee4e75` 加 `Q_OS_WIN` 保护 |
 | 覆盖率（已补） | main CI run `46935036583` **6/6 job 全绿**：整体覆盖率 **77%**（3,731/4,821），高于 70% 门槛；`MediaLibraryService.cpp` 从 28%（430/1,494）提升到 66%（996/1,494）。`a22bd4f` 新增无凭据配置的别名/主服务器切换/删除回退、旧版明文 token 迁移后的并行聚合、Plex 分区与续播映射/进度回写、token 占位还原、异步入口拒绝分支等用例；本机 `ctest` 15/15 |
 | 未提供 | 生产签名（`palune-test` 测试密钥）、macOS 真机视觉验证、Plex 真机全链路、商标检索 |
+
+### 11.5 `1.0.0-RC5`（2026-12-15）
+
+| 项 | 实测值 |
+| --- | --- |
+| tag / commit | `1.0.0-RC5` → `749769d590a67454502c086be6f24c6041e9dc5f`（annotated tag object `460f4e8`，type=commit） |
+| 基线 | RC4（`a7510f0`）之后 14 个提交：12 场景体验走查与 17 条摩擦清单、P0 修复、动作位置单一来源 `qml/shell/action_map.json` + `check_action_parity.py`、轨道可读名、B 技术条分档、队列分组与最近列表后缀过滤、媒体库粘贴路径、服务器卡片文字状态与失败详情折叠、走查改跑隔离 profile；最后两个提交 `8f05068`、`749769d` 升版本 |
+| 产物（6 个安装包） | `Palune-1.0.0-RC5-win-x64.exe` 65,582,311 B `8238f28c…293e541e`；`.msi` 87,707,018 B `96e8ea5d…d4789cea`；`macos-arm64.dmg` 69,935,954 B `43a6b932…12392794f2`；`linux-x86_64.AppImage` 125,143,544 B `6e273d8f…05305ac5128`；`.deb` 109,070,942 B `8b54a331…918cc8aa9e0`；`.rpm` 133,125,666 B `c965c2e7…7313873ed2f4cd` |
+| 附带资产 | `latest.json`（3,691 B，`publishedAt` **2026-12-15T16:18:11Z**，`payload.version` = `1.0.0-RC5`）、`SHA256SUMS`（1,027 B）、`build-record.json`（3,383 B）、`windows-install-evidence.json`（2,126 B）、`install-launch.json`（426 B）、`install-qml-check.json`（2,419 B）、`qmllint.txt`（344,488 B） |
+| 清单 | `--channel stable`、`version 1.0.0-RC5`；三平台 `artifacts` + msi/deb/rpm 进 `extraArtifacts`；清单签名 job 在 CI 内用 `resources/trust/update.pub` 验签通过 |
+| 哈希核对 | 本机下载 `SHA256SUMS` 与 GitHub 资产 `digest` 逐条比对 **6/6 一致**（2026-12-15） |
+| 预发布 | `prerelease=true`、`isDraft=false`；`releases/latest` 仍为 **404**（不接管 Latest） |
+| CI | run `49575076851` **7/7 全绿**：版本校验、Windows（含安装→启动→卸载验证）、macOS、Linux、清单签名、发布、匿名断言（`releases/download/1.0.0-RC5/latest.json` 与三个主产物匿名访问均 200） |
+| 本机校验 | 6 项静态门禁全 0；`check_version.py` 0；`ctest` 15/15；本机构建 Qt 6.8.3（产物以 CI 的 Qt 6.9.3 为准） |
+| 流程偏差（记录在案） | 该 run 前两次触发的 `macOS 打包` job 在 `macos-latest` 排队 15 分钟未获 runner 被 `cancelled`（Windows/Linux 正常，同期 main CI 的 macOS job 正常）。**未重指 tag**，改为 `gh run rerun` 重跑同一 run，第三次 7/7 全绿；远端 Release 在成功前不存在，无资产覆盖或残留。排查过程见 `docs/HANDOFF.md` §5.8 |
+| 本版定位 | **体验收口**：EX-01…EX-17 全清零，无新增功能；走查脚本默认写 `qa/cfg-audit` 隔离 profile，抓图不再动本机真实设置 |
+| 正式版计划 | **`1.0.0` 定于 2026-12-22**；期间只做缺陷修复。生产签名按产品决策**不做**，正式版继续使用 `palune-test` 测试密钥 |
+| 未提供 | 生产签名（决策不做）、macOS / Linux 真机视觉验证、Plex 真机全链路、商标检索、宽屏（≥1100）机侧截图 |

@@ -160,7 +160,22 @@ macOS / Linux 依赖：`tools/ci/fetch_deps.sh`（brew / apt / dnf / pacman）�
 - 预发布（alpha / beta / RC）按 **tag 后缀** 判定：`-alphaN` / `-betaN` / `-RCn` 一律 `prerelease=true`，**不接管** `releases/latest`；裸后缀 tag 直接失败；只有正式版 tag（如 `1.0.0`）才发普通 Release
 - 最新发布页：https://github.com/yunyu697/palune/releases
 
-### 1.0.0-RC4 当前发布状态（2026-12-03 核对）
+### 1.0.0-RC5 当前发布状态（2026-12-15 核对）
+
+| 项 | 值 |
+| --- | --- |
+| Release | [1.0.0-RC5](https://github.com/yunyu697/palune/releases/tag/1.0.0-RC5)，`prerelease=true`，tag `1.0.0-RC5` → `749769d590a67454502c086be6f24c6041e9dc5f` |
+| 资产（6 安装包 + 7 附带） | `Palune-1.0.0-RC5-win-x64.exe`（**65,582,311 B**，`8238f28c833194069736d3cfdf29d63b581eb35af32640b901f012b9293e541e`）、`win-x64.msi`（87,707,018 B，`96e8ea5d…789cea`）、`macos-arm64.dmg`（69,935,954 B，`43a6b932…2794f2`）、`linux-x86_64.AppImage`（125,143,544 B，`6e273d8f…05ac5128`）、`.deb`（109,070,942 B）、`.rpm`（133,125,666 B）；另有 `latest.json`（3,691 B）、`SHA256SUMS`（1,027 B）、`build-record.json`、`windows-install-evidence.json`、`install-launch.json`、`install-qml-check.json`、`qmllint.txt` |
+| 清单 | `--channel stable`、`version 1.0.0-RC5`、`keyId palune-test`、`--base-url .../releases/download/1.0.0-RC5`；`artifacts` 三条（windows/nsis、macos/dmg、linux/appimage），msi/deb/rpm 进 `extraArtifacts`；清单签名 job 在 CI 内验签通过 |
+| 哈希核对 | 本机下载 `SHA256SUMS` 与 GitHub 资产 `digest` 逐条比对 6/6 一致（2026-12-15） |
+| 预发布 | `prerelease=true`、`isDraft=false`；`releases/latest` 仍为 **404**（不接管 Latest） |
+| CI（Release） | run [49575076851](https://github.com/yunyu697/palune/actions/runs/49575076851) **7/7 全绿**（版本校验、Windows 含安装→启动→卸载验证、macOS、Linux、清单签名、发布、匿名断言）；前两次 macOS job 因 runner 排队 15 分钟被取消，未重指 tag，重跑同一 run 后全绿 |
+| 本版内容 | **只做体验收口，不加功能**：面板不再遮挡控制条、添加目录支持拖入与粘贴路径、三主题动作位置由 `qml/shell/action_map.json` 单源约束并进 CI、字幕/音轨行给可读名、队列分组与最近列表按后缀过滤、媒体服务器卡片写文字状态并把失败详情折叠。详见 `docs/release-notes/1.0.0-RC5.md` |
+| 本机校验 | 6 项静态门禁全 0；`ctest` 15/15；`check_version.py` 0；构建为 Qt 6.8.3（发布二进制以 CI 的 Qt 6.9.3 产物为准） |
+| 正式版 | **`1.0.0` 定于 2026-12-22**，期间只做缺陷修复；生产签名按产品决策不做 |
+| 未提供 | 生产签名（决策不做）、macOS 真机视觉验证、Plex 真机全链路、商标检索、宽屏机侧截图 |
+
+### 1.0.0-RC4 发布状态（2026-12-03 核对，历史）
 
 | 项 | 值 |
 | --- | --- |
@@ -306,7 +321,7 @@ docs/evidence/  实测报告与截图
 - **跨屏 DPI**：单显示器环境，跨屏拖动与运行时 DPI 切换只能模拟
 - **冷启动**：安装包实测 1878ms，高于 800ms 基线（P3，未修）
 - **更新链（504 出口限制）**：`releases/latest/download/*` 在本机与独立出口均返回 GitHub 边缘 504（alpha6 历史资产同样如此），**受影响出口上直连更新链不可用，只能依赖第三方镜像 `ghfast.top`**。客户端已加清单与安装包多源回退（直连 → `ghfast.top`）；但该镜像对 tag 定点 RC 清单同样 504，镜像不可达时更新链仍不可用。是否全球影响 **NOT_VERIFIED**：GitHub 状态页显示 All Systems Operational 且无相关事故，未提供旁证（见 `docs/evidence/release-1.0.0-rc/feed-504-diagnosis.json`）
-- **源码仓 tag**：alpha1/4/5/7/8/9/10 与 RC1–RC4 均已在远端（`1.0.0-RC4` → `a7510f0`）；`1.0.0` 暂留本地，等 RC 收口后按正式通道处理
+- **源码仓 tag**：alpha1/4/5/7/8/9/10 与 RC1–RC5 均已在远端（`1.0.0-RC5` → `749769d`）；`1.0.0` 暂留本地，计划 2026-12-22 按正式通道处理
 
 ## 明确不做（M0 与文档排除项）
 

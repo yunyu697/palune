@@ -2,19 +2,20 @@
 
 > **维护约定**：本文件是项目唯一的交接入口。每个 RC / 里程碑结束必须更新 §2（仓库状态）与 §3（待办），改名或新增文档时同步 §6.1 的索引；**改完先 `git add` 再提交**——它曾因长期未入库，从 RC2 起失同步到 RC4 才补齐。
 
-> 生成时间：2026-12-15（RC4 完成之后，1.0.0 正式版之前）
+> 生成时间：2026-12-15（RC5 已发布；1.0.0 正式版计划 2026-12-22）
 > 仓库：https://github.com/yunyu697/palune （main）
-> 当前 HEAD：`4f256aa` — `docs(release): 更新 RC4 覆盖率为 77% 且 main CI 全绿`
-> 当前版本：`VERSION` = `1.0.0-RC4`
-> 上一 tag：`1.0.0-RC4` → `a7510f04f594df6b7c49107d8894ede1b157c02a`（HEAD 在它之后 3 个 commit，都是测试修复 + 文档，**不影响已发布的 RC4 产物**）
+> 当前版本：`VERSION` = `1.0.0-RC5`
+> 最新 tag：`1.0.0-RC5` → `749769d590a67454502c086be6f24c6041e9dc5f`（annotated tag object `460f4e8`）；tag 之后只有文档与清理提交，**不影响已发布的 RC5 产物**
+> 上一 tag：`1.0.0-RC4` → `a7510f04f594df6b7c49107d8894ede1b157c02a`
+> 1.0.0 正式版目标日期：**2026-12-22**（RC5 观察一周，期间只做缺陷修复，不再加功能）
 
 ---
 
 ## 1. 这轮交接最重要的事（给接手人的 30 秒速览）
 
-1. **RC4 已发布且三平台全绿**。Release run `46922994940` 7/7 全过，六安装包（win NSIS + MSI、macOS dmg、Linux AppImage + deb + rpm）的 SHA256SUMS、签名清单 payload.sha256、GitHub digest 三方一致。`latest.json` 用 `resources/trust/update.pub` 独立验签 PASS。prerelease=true，不接管 releases/latest。
-2. **main CI 也全绿了**。最后一次 run `46935478151` 6/6 通过，**覆盖率 77%（门槛 70%）**，三平台单测全绿。之前红的 3 个问题（Ubuntu 无 Secret Service、macOS 无 DefaultIcon 键、覆盖率 65%）都修掉了。
-3. **1.0.0 正式版还差什么**：画面比例、在线字幕搜索、生产签名、Plex 真机全链路、macOS/Linux 真机视觉验证、CHANGELOG。商标检索文档里写了"未完成"但实际状态没跟进，得确认下。
+1. **RC5 已发布且 7/7 全绿**。Release run `49575076851` 的六安装包（win NSIS + MSI、macOS dmg、Linux AppImage + deb + rpm）与七个附带资产共 13 个；本机下载 `SHA256SUMS` 与 GitHub 资产 digest 逐条比对 **6/6 一致**，`latest.json` 的 `payload.version` = `1.0.0-RC5`。prerelease=true、isDraft=false，`releases/latest` 仍为 404。**第三方触发过程有偏差**：前两次 macOS job 在 `macos-latest` 排队 15 分钟未获 runner 被取消（同 run 的 Windows/Linux 正常），**没有重指 tag**，只重跑同一 run，第三次全绿——详见 §5.8。
+2. **体验收口做完了**。12 场景走查挖出的 17 条摩擦（P0 5 条 + P1 12 条）全部落地：面板不再盖控制条、添加目录支持拖入与粘贴路径、三主题动作位置由 `qml/shell/action_map.json` 单源约束并进 CI、轨道行给可读名、队列分组与最近列表按后缀过滤、服务器卡片用文字写状态并把失败详情折叠。证据链在 `docs/evidence/experience-audit/2026-12-15*/`。
+3. **1.0.0 正式版还差什么**：只剩不影响发版判断的项——画面比例写入、在线字幕搜索、商标检索、macOS/Linux 真机视觉验证、宽屏机侧截图（本机显示器未接入，分辨率提不上去）。**生产签名按产品决策不做**（A3 已关闭），1.0.0 以测试密钥形态发布。
 
 ---
 
@@ -36,33 +37,57 @@
 ### 3.1 Git
 
 ```
-HEAD:       4f256aa  docs(release): 更新 RC4 覆盖率为 77% 且 main CI 全绿
+HEAD:       RC5 之后的文档/清理提交（`git log --oneline -3`）
 origin/main 同 HEAD（同步）
-工作区：    干净（git status --short 无输出，docs/HANDOFF.md 例外）
+工作区：    干净
 
 tag 历史（远端）:
   1.0.0-alpha1, alpha4, alpha5, alpha7, alpha8, alpha9, alpha10
   1.0.0-RC2 → e1eca14
   1.0.0-RC3 → 05e042e（重指 3 次最终落点）
-  1.0.0-RC4 → a7510f0 ← 当前
+  1.0.0-RC4 → a7510f0
+  1.0.0-RC5 → 749769d ← 当前（annotated tag object 460f4e8）
 
-HEAD 在 RC4 tag 之后的 3 个 commit（仅测试修复 + 文档，不影响已发布产物）:
-  a22bd4f test(media): 补多服务器配置与 Plex 续播用例        ← 覆盖率 65% → 77%
-  f398cc1 test(media): 无系统凭据存储时跳过多服务器用例       ← Ubuntu CI 环境
-  5ee4e75 test(assoc): DefaultIcon 用例仅在 Windows 校验     ← macOS CI 环境
+RC5 基线 = RC4 之后 14 个提交:
+  f398cc1 test(media): 无系统凭据存储时跳过多服务器用例
+  654e23a docs(release): 记录 1.0.0-RC4 三平台资产、哈希核对与发布说明
+  5ee4e75 test(assoc): DefaultIcon 用例仅在 Windows 校验
+  1c0cbfc docs(release): 记录 RC4 发布后 main CI 现状与待补覆盖率
+  d4288b3 docs(release): 以最新 main CI 结果更新 RC4 状态
+  a22bd4f test(media): 补多服务器配置与 Plex 续播用例
+  4f256aa docs(release): 更新 RC4 覆盖率为 77% 且 main CI 全绿
+  ab079f1 docs: 纳入交接文件并新增 CHANGELOG（alpha1 至 RC4）
+  d386986 test(qa): 新增体验走查脚本与首轮摩擦清单（17 条，5 条 P0）
+  f62b72e fix(ui): 收口首轮体验走查的 P0（面板遮挡控制条、目录拖入、Plex 保存歧义、界面暴露内部口径）
+  4efa7c1 体验收口第三轮：三主题动作一致（EX-09 / EX-10）
+  6d3bc31 fix(ui): 收口第二轮体验走查的 P1（轨道可读名、B 技术条分档、队列分组与最近列表）
+  8f05068 feat(lib): 媒体库支持粘贴路径，服务器卡片状态与失败详情可读，走查改用独立 profile
+  749769d chore(release): 1.0.0-RC5
 ```
 
 ### 3.2 CI
 
 | run | 结论 | 说明 |
 |---|---|---|
+| `49575076851`（RC5 release） | **7/7 全绿** | 第三次触发成功；前两次 macOS job 15 分钟未获 runner 被取消，tag 未重指（§5.8） |
+| `49575036447`（RC5 前 main） | **6/6 全绿** | 与 release 同期，同一个 `macos-latest` 标签正常拿到 runner |
 | `46935478151`（最新 main） | **6/6 全绿** | 版本校验、分层静态检查、**单测覆盖率 77%**、Windows/macOS/Linux 三平台构建与单测 |
 | `46922994940`（RC4 release） | **7/7 全绿** | 上述 + 清单签名 + 发布 + 匿名断言（`releases/download/1.0.0-RC4/latest.json` 匿名 GET 200，三个主产物匿名 HEAD 200） |
 | `46933261784`（覆盖率红那次） | 5/6 | 覆盖率 65%，后来 f398cc1/5ee4e75 先把单测环境红修了，a22bd4f 把覆盖率推过门槛 |
 
 CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。发布二进制以 CI 产物为准。
 
-### 3.3 远程 Release（RC4）
+### 3.3 远程 Release（RC5，最新）
+
+- URL：https://github.com/yunyu697/palune/releases/tag/1.0.0-RC5
+- `prerelease=true`，`isDraft=false`，`releases/latest` 仍为 **404**
+- **6 安装包**：`win-x64.exe` 65,582,311 B `8238f28c…e541e`；`win-x64.msi` 87,707,018 B `96e8ea5d…789cea`；`macos-arm64.dmg` 69,935,954 B `43a6b932…2794f2`；`linux-x86_64.AppImage` 125,143,544 B `6e273d8f…05ac5128`；`.deb` 109,070,942 B `8b54a331…8aa9e0`；`.rpm` 133,125,666 B `c965c2e7…ed2f4cd`
+- **7 附带资产**：`latest.json`（3,691 B，`publishedAt` 2026-12-15T16:18:11Z）、`SHA256SUMS`（1,027 B）、`build-record.json`（3,383 B）、`windows-install-evidence.json`（2,126 B）、`install-launch.json`（426 B）、`install-qml-check.json`（2,419 B）、`qmllint.txt`（344,488 B）
+- 本机核对：`SHA256SUMS` 六条与 GitHub 资产 `digest` 逐条一致 6/6；`payload.version` = `1.0.0-RC5`
+- 本版主题：**体验收口**（17 条走查清单全清零 + 走查脚本改跑隔离 profile），无新增功能
+- 发布说明：`docs/release-notes/1.0.0-RC5.md`
+
+### 3.3b 远程 Release（RC4，历史）
 
 - URL：https://github.com/yunyu697/palune/releases/tag/1.0.0-RC4
 - `prerelease=true`，`isDraft=false`，不接管 `releases/latest`
@@ -128,7 +153,9 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 - EX-16：队列卡底色从 `layerCard`（95% 不透明）换成 `layerSolid`，视频亮部不再从卡片下面透上来；卡片改为只占"顶栏与控制条之间"的可用带，窗口不高时标题行与"最近打开"不再被压住。
 - 抓图工具修正：`--ui-size` 之前形同虚设——Qt Quick 把顶层窗口上限钉在屏幕尺寸上，无头机（屏幕 640x480）永远只拍到 660x500。现在指定尺寸前先放开 `setMaximumSize`；实测该机显卡适配器报 640x480 且 `EnumDisplaySettings` 返回 0 个模式（显示器未接入），**宽屏形态仍拍不出来**，只能拍到 660x500 的紧凑档。宽屏档位（`bpWide` / `bpRoomy`）目前只有代码与门禁保障，等显示器接回后按 `run_experience_audit.ps1 -Only 'E2|D1' -ShotWidth 1440 -ShotHeight 900` 补拍。
 
-**未修**：EX-02 的路径粘贴、EX-08 的编辑入口重排。**视觉复核待补**：宽屏机侧图（同上）。
+**2026-12-15 第五轮已收口，清单清零**：EX-02（媒体库空态与面板都加「粘贴路径」，按 `addRootPath` 的 0/1/2 给三种就地提示）、EX-08（服务器卡片名称行写文字状态"在线/连接失败/未连接"，失败详情默认折成一行摘要、可展开收起，重试按钮常驻）。证据 `docs/evidence/experience-audit/2026-12-15-rc5/`。同轮把走查脚本改成默认跑隔离 profile（`qa/cfg-audit`，`-ConfigDir`/`-KeepConfig` 可调），抓图不再改写本机真实设置。
+
+**视觉复核待补**：宽屏（≥`bpWide` / ≥`bpRoomy`）机侧图——本机显示适配器只报 640x480 且 `EnumDisplaySettings` 返回 0 个模式（显示器未接入），所有宽屏档位目前只有代码与门禁保障。显示器接回后按 `run_experience_audit.ps1 -Only 'E2|D1' -ShotWidth 1440 -ShotHeight 900` 补拍。
 
 ### P0 — 影响 1.0.0 正式发布
 
@@ -136,8 +163,8 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 |---|---|---|---|
 | A1 | **画面比例（video-aspect）** | FEATURE-GAP 标"没有"，全仓未命中 video-aspect 写入 | MpvClient 加 setAspectRatio，WindowController 加 action 分发（已有 legacyIds 通路），设置页加 6 档（auto/16:9/4:3/21:9/1:1/fill）。小成本，可在 1.0.0 前做完 |
 | A2 | **在线字幕搜索** | FEATURE-GAP 标"没有"，全仓无字幕站点 API | 找 1-2 个开放字幕 API（OpenSubtitles / Shooter / SubHD），搜索→下载→落盘→自动加载链路。大成本，需独立发版 |
-| A3 | **生产签名** | 当前用 `palune-test` 测试密钥，CI Secret | 买 Authenticode 代码签名证书 + 考虑 macOS notarization；配置 CI Secret；第一次签名后要验证"从测试密钥切到生产密钥不影响已装用户的更新下载" |
-| A4 | **CHANGELOG.md** | 根目录不存在 | 从 alpha1 开始倒序列，每条"版本 + 日期 + 摘要 + 链接 → docs/release-notes/*.md" |
+| A3 | **生产签名** | **已关闭：不做（2026-12-15 产品决策）**。1.0.0 继续用 `palune-test` 测试密钥发布，不购买代码签名证书 | 若将来要进商店或被杀软误报逼到墙角，再单独启动：买 Authenticode + macOS notarization，并验证切密钥不影响已装用户的更新下载 |
+| A4 | **CHANGELOG.md** | **已完成**（`ab079f1` 建立，RC5 补到 `[1.0.0-RC5]`），按版本倒序写到 RC5，早期 alpha 只标 tag 无 Release 的口径也写清了 | 每次发版前补当轮条目，别的不用动 |
 | A5 | **商标检索状态确认** | 文档写"未完成"但没后续跟进记录 | CN / US / EU 第 9 类。确认是否真的没做，做了的话把结果存进 docs/ |
 | A6 | **macOS / Linux 真机验证** | 所有 CI 跑过但"实机双击能不能装、有没有圆角、托盘有没有图标"都没查 | 找 Mac 机器手动装 dmg、开一次关一次看圆角、退出看菜单图标；Linux 装一下 AppImage 看文件关联。2-3 小时能做完 |
 
@@ -221,7 +248,15 @@ L1 组件（`qml/components/`）不得 import L2 布局；L2 布局（`qml/layou
 
 ---
 
-## 6. 仓库资产速查
+### 5.8 macOS runner 排队饥饿（2026-12-15 RC5 发布实测）
+
+现象：Release run 的 `macOS 打包` job 在 `macos-latest` 上排队，`runner_name` 一直是空，**整 15 分钟后被 GitHub 标记 `cancelled`**（不是 failure，也没有任何 step 被执行），同 run 的 Windows/Linux 正常跑完，下游 manifest/publish 全 skipped。两次重跑都是同一症状；而同期 main CI 的 `macOS` job（同一个 `macos-latest` 标签）拿到了 runner 并成功。
+
+定位手段：临时加一个 `workflow_dispatch` 探测工作流，同时申请 `macos-latest` / `macos-14` / `macos-15` 三个标签 —— `macos-latest` 秒级调度成功、`macos-14` 同样 15 分钟被取消、`macos-15` 一直排队。说明是**镜像池按标签饥饿**，不是仓库配置或工作流写法问题。
+
+处置：**不要重指 tag**（RC3 的教训）。远端 Release 尚未创建、资产为零时，直接 `gh run rerun <run-id>` 重跑同一 run 是安全且干净的；第三次重跑 macOS 顺利拿到 runner，7/7 全绿。探测工作流用完立刻从 main 删掉。
+
+### 6. 仓库资产速查
 
 ### 6.1 必须熟悉的目录
 
@@ -343,10 +378,10 @@ Get-Process tst_media_server -ErrorAction SilentlyContinue | Stop-Process -Force
 
 ## 8. 接手人第一周建议（按顺序）
 
-1. **跑一遍完整发版 checklist**（§5.1）：改 VERSION 到 `1.0.0-RC4`（保持不变也行，但要走完整个门禁链）→ 6 个静态门禁 → ctest → check_exe_deps → 确认能 clean build。这是熟悉仓库最快的方式。
-2. **验证 Remote Release 确实全在**：`gh release view 1.0.0-RC4` → 数清楚 6 个安装包 + 7 个附带资产 → 下载 latest.json 跑 `python tools/release/verify_manifest.py` → SHA256SUMS 对一遍。
+1. **跑一遍完整发版 checklist**（§5.1）：改 VERSION 到 `1.0.0-RC6` 或直接走 `1.0.0`（走完整条门禁链）→ 6 个静态门禁 → ctest → check_exe_deps → 确认能 clean build。这是熟悉仓库最快的方式。
+2. **验证 Remote Release 确实全在**：`gh release view 1.0.0-RC5` → 数清楚 6 个安装包 + 7 个附带资产 → 下载 latest.json 跑 `python tools/release/verify_manifest.py` → SHA256SUMS 对一遍。
 3. **补 P0 功能缺口**：画面比例（工作量最小，1-2 天）→ CHANGELOG.md（半天）→ 确认商标检索状态（1 天查文档 + 决策）。在线字幕搜索是大成本，可以独立作为一个里程碑。
-4. **真机验证**：找 Mac 装 dmg、Linux 装 AppImage，拍 1-2 张真机截图补到 docs/release-notes/1.0.0-RC4.md。
+4. **真机验证**：找 Mac 装 dmg、Linux 装 AppImage，拍 1-2 张真机截图补到 docs/release-notes/1.0.0-RC5.md。
 5. **决定生产签名时间表**：买证书 + 配置 CI Secret 是实质性外部采购，得早动手。客户端多公钥支持要先验证。
 6. **更新本 HANDOFF 的 §2（repo state）**：RC4 完成后到正式 1.0.0 之间应该每完成一个里程碑更新一次。
 
@@ -354,4 +389,4 @@ Get-Process tst_media_server -ErrorAction SilentlyContinue | Stop-Process -Force
 
 ## 9. 一句话总结
 
-> Palune 在 2026-12-15 达到三平台 CI 全绿、覆盖率 77%、**RC4 已发布且六安装包三哈希一致**。距离 1.0.0 正式版还差：画面比例、在线字幕搜索、生产签名、macOS/Linux 真机视觉验证、CHANGELOG。发版流程、签名验签、6 道静态门禁、15 项 ctest 都已经跑通且文档完备。
+> Palune 在 2026-12-15 发布 **1.0.0-RC5**：17 条体验走查问题全部清零，三平台 7/7 全绿，六安装包与 `SHA256SUMS`、GitHub digest 逐条一致，prerelease 不接管 latest。**1.0.0 正式版定在 2026-12-22**，期间只做缺陷修复；剩余未做的是画面比例、在线字幕搜索、商标检索、macOS/Linux 真机视觉验证与宽屏截图（生产签名按决策不做）。发版流程、验签、6 道静态门禁、15 项 ctest 均已跑通。

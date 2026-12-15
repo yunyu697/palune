@@ -1,0 +1,20 @@
+name: Runner probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe-latest:
+    runs-on: macos-latest
+    steps:
+      - run: sw_vers; uname -m
+  probe-14:
+    runs-on: macos-14
+    continue-on-error: true
+    steps:
+      - run: sw_vers; uname -m
+  probe-15:
+    runs-on: macos-15
+    continue-on-error: true
+    steps:
+      - run: sw_vers; uname -m

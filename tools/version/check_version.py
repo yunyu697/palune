@@ -106,6 +106,10 @@ def main() -> None:
             continue
         # 先屏蔽 IPv4 地址（如 192.168.1.10）：否则会被下面的三段版本号正则误判成越界版本。
         scan_text = re.sub(r"(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])", " ", text)
+        # 再屏蔽外部标准条款号（如 WCAG 1.4.11、WCAG 2.1 SC 1.4.11）：那是规范条目编号，不是版本号。
+        scan_text = re.sub(
+            r"WCAG\s*(?:\d+(?:\.\d+)?\s*)?(?:SC\s*)?\d+\.\d+\.\d+", " ", scan_text
+        )
         for stage_name in ("alpha", "beta"):
             for m2 in re.finditer(rf"{stage_name}(\d+)", scan_text):
                 if int(m2.group(1)) > 10:

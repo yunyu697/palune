@@ -2,11 +2,11 @@
 
 > **维护约定**：本文件是项目唯一的交接入口。每个 RC / 里程碑结束必须更新 §2（仓库状态）与 §3（待办），改名或新增文档时同步 §6.1 的索引；**改完先 `git add` 再提交**——它曾因长期未入库，从 RC2 起失同步到 RC4 才补齐。
 
-> 生成时间：2026-12-16（RC6 已在本机出 Windows 包并完成安装验证，tag/Release 待走 CI）
+> 生成时间：2026-12-16（RC6 已在本机出 Windows 包、完成安装验证，并发 GitHub prerelease；自动更新已能在 RC 期发现新版本）
 > 仓库：https://github.com/yunyu697/palune （main）
 > 当前版本：`VERSION` = `1.0.0-RC6`
-> 最新 tag：`1.0.0-RC5` → `749769d590a67454502c086be6f24c6041e9dc5f`（annotated tag object `460f4e8`）；RC6 尚未打 tag，见 `docs/release-notes/1.0.0-RC6.md §六`
-> 上一 tag：`1.0.0-RC4` → `a7510f04f594df6b7c49107d8894ede1b157c02a`
+> 最新 tag：`1.0.0-RC6`（prerelease，含 Windows 安装包 + 签名 `latest.json`）；更新指针 release `update-rc`（prerelease，资产只有 `latest.json`）
+> 上一 tag：`1.0.0-RC5` → `749769d590a67454502c086be6f24c6041e9dc5f`（annotated tag object `460f4e8`）
 > 1.0.0 正式版目标日期：**2026-12-22**（RC5 观察一周，期间只做缺陷修复，不再加功能）
 
 ---

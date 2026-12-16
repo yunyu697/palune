@@ -50,6 +50,13 @@ bool isGithubFeed(const QUrl &url)
     return url.host().compare(QLatin1String("github.com"), Qt::CaseInsensitive) == 0;
 }
 
+// GitHub 的 /releases/latest 只指向“最新正式版”，预发布（alpha / beta / RC）期间这个
+// 地址固定 404，客户端在 RC 期就永远检查不到新版本——只能靠手动下载安装包。
+// 预发布改走固定 tag 的指针 release（`update-rc`）：发版时把签名清单挂到该 tag 的
+// 资产上，客户端在正式通道拿不到清单时自动落这里，签名与版本比较的规则完全不变。
+const char kPrereleaseFeedUrl[] =
+    "https://github.com/yunyu697/palune/releases/download/update-rc/latest.json";
+
 
 #if defined(Q_OS_WIN)
 // 用自带引号规则的命令行启动进程，避免 QProcess 对 cmd.exe 参数二次转义。
@@ -269,6 +276,17 @@ QList<UpdateService::ManifestSource> UpdateService::buildManifestSources() const
     QList<ManifestSource> sources;
     sources << ManifestSource{QCoreApplication::translate("Palune", "直连（官方源）"), m_feedUrl};
 
+    // 正式通道（releases/latest）在预发布期必然 404，紧接着试固定指针 release。
+    // 只有 feed 仍是官方地址时才追加；自定义 feed（测试、自建镜像）不掺进来。
+    if (isGithubFeed(m_feedUrl)
+        && m_feedUrl.toString().contains(QLatin1String("/releases/latest/download/"))) {
+        const QUrl prerelease(QString::fromLatin1(kPrereleaseFeedUrl));
+        if (prerelease != m_feedUrl) {
+            sources << ManifestSource{
+                QCoreApplication::translate("Palune", "预发布通道"), prerelease};
+        }
+    }
+
     // 测试/自建镜像：完整清单 URL，分号或逗号分隔，设置后完全替代内置镜像列表。
     const QString env = qEnvironmentVariable("PALUNE_UPDATE_MANIFEST_MIRRORS").trimmed();
     if (!env.isEmpty()) {
@@ -404,6 +422,19 @@ void UpdateService::tryNextManifestSource(const ManifestSource &source, const QS
     }
     m_manifestAttemptTimer->stop();
     m_timeoutTimer->stop();
+    // 走到这里说明所有来源都没有可解析清单。全是 404 时按“该通道暂无清单”处理，
+    // 不能报成网络错误，否则预发布期用户会看到一条本来就存在的故障。
+    if (outcome == QLatin1String("not-found")) {
+        m_hasUpdate = false;
+        m_manifestSource = source.name;
+        m_manifestSourceUrl = source.url.toString();
+        emit manifestSourceChanged();
+        recordLastCheck();
+        setState(State::NoManifest);
+        Log::info(QStringLiteral("更新清单 404（%1）：通道 %2 暂无可用清单")
+                      .arg(source.name, channel()));
+        return;
+    }
     QString code = QStringLiteral("UPD-001");
     if (outcome == QLatin1String("signature-error"))
         code = QStringLiteral("UPD-004");
@@ -450,17 +481,11 @@ void UpdateService::handleManifestReply(QNetworkReply *reply, const ManifestSour
     if (status == 404) {
         reply->deleteLater();
         m_manifestAttemptTimer->stop();
-        m_timeoutTimer->stop();
-        recordManifestAttempt(source, QStringLiteral("not-found"),
+        // 404 只代表“这条通道没有清单”，不代表没有下一条：正式通道在预发布期必然
+        // 404，后面还有预发布指针与镜像。全部来源都 404 时才由
+        // tryNextManifestSource 落到 NoManifest 状态。
+        tryNextManifestSource(source, QStringLiteral("not-found"),
                               QStringLiteral("HTTP 404（无可用清单）"), elapsedMs, status, {});
-        m_hasUpdate = false;
-        m_manifestSource = source.name;
-        m_manifestSourceUrl = source.url.toString();
-        emit manifestSourceChanged();
-        recordLastCheck();
-        setState(State::NoManifest);
-        Log::info(QStringLiteral("更新清单 404（%1）：通道 %2 暂无可用清单")
-                      .arg(source.name, channel()));
         return;
     }
     if (status != 200) {

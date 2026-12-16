@@ -22,7 +22,7 @@ Row {
         width: row.size
         height: row.size
         radius: width / 2
-        color: minHover.containsMouse ? tokens.statePressed : tokens.stateRest
+        color: minHover.containsMouse ? tokens.floatPlateHover : tokens.floatPlate
         border.width: tokens.stroke
         border.color: tokens.border
         Rectangle {
@@ -45,7 +45,7 @@ Row {
         width: row.size
         height: row.size
         radius: width / 2
-        color: maxHover.containsMouse ? tokens.statePressed : tokens.stateRest
+        color: maxHover.containsMouse ? tokens.floatPlateHover : tokens.floatPlate
         border.width: tokens.stroke
         border.color: tokens.border
         Item {
@@ -98,7 +98,7 @@ Row {
         width: row.size
         height: row.size
         radius: width / 2
-        color: closeHover.containsMouse ? tokens.dangerHover : tokens.stateRest
+        color: closeHover.containsMouse ? tokens.dangerHover : tokens.floatPlate
         border.width: tokens.stroke
         border.color: closeHover.containsMouse ? tokens.dangerHover : tokens.border
         Item {

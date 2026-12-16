@@ -10,7 +10,9 @@ Popup {
     id: trackMenu
     parent: Overlay.overlay
     width: Math.min(440, (parent ? parent.width : 440) - 48)
-    x: parent ? Math.round((parent.width - width) / 2) : 0
+    // 音轨/字幕/章节三个触发器都挤在控制条右端，菜单跟到同侧右下角；
+    // 原来按窗口水平居中，菜单中心离按钮差出约三分之一屏宽（UI-09）。
+    x: parent ? Math.round(Math.max(tokens.spaceXL, parent.width - width - tokens.spaceXL * 2)) : 0
     y: parent ? Math.max(24, parent.height - height - 110) : 24
     padding: tokens.spaceL
     modal: true

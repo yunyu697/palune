@@ -94,6 +94,8 @@ $scenarios = @(
     @{ Id = 'A1-空态启动';     Chain = 'A 本地播放';     Title = '冷启动空态（第一次打开看到什么）';        Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'A2-播放中';       Chain = 'A 本地播放';     Title = '打开 1080p 样本播放中（系统级截图）';      Theme = 'A'; Panel = ''; Actions = ''; Open = $sample1080; Env = @{}; Mode = 'os'; Wait = 5000 }
     @{ Id = 'A3-字幕菜单';     Chain = 'A 本地播放';     Title = '播放中打开字幕轨二级菜单';                Theme = 'A'; Panel = ''; Actions = 'showTrackMenu:subtitle'; Open = $sampleSub; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'A3b-字幕菜单B';   Chain = 'E 三主题一致';   Title = '播放中打开字幕轨二级菜单（主题 B）';      Theme = 'B'; Panel = ''; Actions = 'showTrackMenu:subtitle'; Open = $sampleSub; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'A3c-字幕菜单C';   Chain = 'E 三主题一致';   Title = '播放中打开字幕轨二级菜单（主题 C）';      Theme = 'C'; Panel = ''; Actions = 'showTrackMenu:subtitle'; Open = $sampleSub; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'A4-媒体库面板';   Chain = 'A 本地播放';     Title = '播放中打开媒体库面板（无来源时的空态）';  Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'A5-设置字幕页';   Chain = 'A 本地播放';     Title = '设置 → 字幕页（字幕样式可调项）';         Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '2' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'B1-媒体库设置页'; Chain = 'B 本地媒体库';   Title = '设置 → 媒体库页（添加目录入口）';         Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '5' }; Mode = 'qml'; Wait = 0 }

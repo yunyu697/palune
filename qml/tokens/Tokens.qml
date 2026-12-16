@@ -41,6 +41,13 @@ QtObject {
     readonly property color stateZebra: "#08ffffff"
     readonly property color stateHeader: "#0affffff"
 
+    // ---------- 颜色：浮在画面上的控件底板 ----------
+    // stateRest 这类“白色低透明度”在深色画面上够用，一旦画面是白底（文档、幻灯、
+    // 高调素材）就会和背景融成一片：白底上图标对比度只有 1.2:1，连按钮边界都看不见。
+    // 浮层控件（窗控三键、悬浮播放按钮）改用深色底板，白底上仍有 3.9:1。
+    readonly property color floatPlate: "#8c000000"
+    readonly property color floatPlateHover: "#a6000000"
+
     // ---------- 描边/分隔线颜色与网格 ----------
     readonly property color accentBorder: "#66e7b27c"
     readonly property color accentHover: "#f0c394"

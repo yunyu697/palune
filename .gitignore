@@ -43,3 +43,7 @@ Thumbs.db
 # 本地取证用的临时配置/feed/旧包，不入库
 _scratch/
 
+
+# 走查运行时产生的隔离 profile 与临时截图，不入库
+qa/cfg-*/
+qa/shots-*/

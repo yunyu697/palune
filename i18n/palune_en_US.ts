@@ -8,12 +8,20 @@
         <translation>Library</translation>
     </message>
     <message>
-        <source>将视频拖到这里，或点击下方按钮</source>
-        <translation>Drop a video here, or use the button below</translation>
+        <source>将视频拖到这里，或选择一种打开方式</source>
+        <translation>Drop a video here, or pick how to open one</translation>
     </message>
     <message>
         <source>打开文件</source>
         <translation>Open file</translation>
+    </message>
+    <message>
+        <source>打开文件夹</source>
+        <translation>Open folder</translation>
+    </message>
+    <message>
+        <source>继续上次</source>
+        <translation>Resume</translation>
     </message>
     <message>
         <source>设置</source>

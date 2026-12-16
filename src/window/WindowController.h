@@ -108,6 +108,10 @@ public:
     // 「设为默认播放器」：写 ProgID/RegisteredApplications 后打开系统默认应用设置，
     // 不伪造 UserChoice，最终由用户确认。
     Q_INVOKABLE void useAsDefaultPlayer();
+    // 启动底色（startupCover）淡出完成。走查抓图必须等这一下，否则会拍到半透明黑幕，
+    // 整张证据图蒙灰、被误读成配色问题（实测 1800ms 抓，最亮像素只有 95/255）。
+    Q_INVOKABLE void markStartupFaded();
+    bool startupFaded() const { return m_startupFaded; }
     // 关联格式勾选：返回 {suffix, category, selected, handler} 列表；空 category 表示全部。
     Q_INVOKABLE QVariantList associationFormatRows(const QString &category = QString());
     // 只对传入的格式写「打开方式」关联；取消勾选的会撤销已写键。
@@ -195,6 +199,7 @@ signals:
 
 private:
     bool loadQml();
+    bool m_startupFaded = false;
     // 布局重建后按 UiStateStore 记录的动作 ID 恢复焦点（跨主题等价控件）。
     void restoreFocus();
     void updateTitle();

@@ -147,6 +147,20 @@ WindowController::WindowController(MpvClient *player,
             }
             m_library->setEnabled(on);
         }
+        // 走查钩子：空态「继续上次」这一行只在有最近记录时出现，隔离配置目录里天然是空的。
+        // 用 <路径>[;<秒>] 形式种一条，取证才拍得到这一行；只影响带隔离配置目录的 QA 运行。
+        const QString shotRecent = qEnvironmentVariable("PALUNE_SHOT_SEED_RECENT");
+        if (!shotRecent.isEmpty() && m_settings) {
+            const QStringList parts = shotRecent.split(QLatin1Char(';'));
+            const QString seedPath = parts.value(0).trimmed();
+            if (!seedPath.isEmpty()) {
+                m_settings->addRecentFile(seedPath);
+                const double seedResume = parts.value(1).trimmed().toDouble();
+                if (seedResume > 0.0)
+                    m_settings->setResumePosition(seedPath, seedResume);
+                m_settings->save();
+            }
+        }
     }
     // 历史版本可能已经把带 api_key 的服务器 URL 写进最近列表；启动时统一脱敏。
     if (m_library && m_settings) {
@@ -288,6 +302,11 @@ void WindowController::setAssociationFormats(const QStringList &formats)
 QString WindowController::defaultHandlerFor(const QString &suffix) const
 {
     return currentDefaultHandler(suffix);
+}
+
+void WindowController::markStartupFaded()
+{
+    m_startupFaded = true;
 }
 
 void WindowController::useAsDefaultPlayer()
@@ -1230,6 +1249,9 @@ void WindowController::openFolderDialog()
         urls.append(QUrl::fromLocalFile(file));
     m_queue->setUrls(urls, 0);
     beginQueuePlayback(media.first());
+    // 主链路 A3：「打开文件夹」到底是入队还是直接播，界面上要有一句话交代。
+    emit uiActionRequested(QStringLiteral("notice"),
+                           QStringLiteral("已加入 %1 项，正在播放第一个").arg(media.size()));
 }
 
 void WindowController::openRecentFile(const QString &path)

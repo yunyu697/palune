@@ -39,6 +39,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QImage>
+#include <QPainter>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QKeyEvent>
@@ -433,7 +434,12 @@ void AppController::startNormal()
             }
             const QStringList steps = m_options.uiActions.split(QLatin1Char(','),
                                                                Qt::SkipEmptyParts);
-            int delay = 1800;
+            // 抓图延迟默认 2600ms。1800ms 会拍到启动底色（startupCover）淡出的尾巴：
+            // 实测同一屏 max 亮度 1800ms 只有 95、2400ms 才到 235，图整体蒙一层灰，
+            // 「照片很暗」曾被误当成配色问题。PALUNE_SHOT_DELAY 可覆盖。
+            int delay = qEnvironmentVariableIntValue("PALUNE_SHOT_DELAY");
+            if (delay <= 0)
+                delay = 2600;
             for (const QString &step : steps) {
                 const QString a = step.trimmed();
                 if (a.isEmpty())
@@ -464,6 +470,12 @@ void AppController::startNormal()
                             QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
                     }
                     QImage image;
+                    // 等启动底色淡出完成再抓：冷启动时首屏要多花几百毫秒，靠固定延迟
+                    // 必然有一次拍到半透明黑幕（同一屏第一张灰、后面几张正常，最容易被当成配色问题）。
+                    QElapsedTimer fadeWait;
+                    fadeWait.start();
+                    while (fadeWait.elapsed() < 6000 && m_windows && !m_windows->startupFaded())
+                        QCoreApplication::processEvents(QEventLoop::AllEvents, 30);
                     if (m_options.uiPanel == QLatin1String("settings")
                         && m_windows->settingsWindow()) {
                         // 截图分页：PALUNE_SETTINGS_PAGE=0..7（通用/播放/字幕/音频/快捷键/媒体库/存储/关于）
@@ -485,6 +497,21 @@ void AppController::startNormal()
                         image = m_windows->settingsWindow()->grabWindow();
                     } else if (m_windows->overlay())
                         image = m_windows->overlay()->grabWindow();
+                    // 主窗口是透明的（画面由 VideoHost 后面的原生窗口画黑），grabWindow 拿到的
+                    // 画面背景是 alpha=0，存成 PNG 后在任何看图器里都变成白底：玻璃卡片被白底
+                    // 冲成灰片，取证等于没证。这里按生产观感垫一层黑再存。
+                    if (!image.isNull() && image.hasAlphaChannel()) {
+                        QImage flattened(image.size(), QImage::Format_RGB32);
+                        flattened.fill(Qt::black);
+                        QPainter painter(&flattened);
+                        // grabWindow 给的图带 devicePixelRatio（本机 200% 时是 2.0）。QPainter 会按
+                        // 这个比例缩放，直接 drawImage 会把整屏缩成左上角四分之一、字全糊掉。
+                        QImage source = image;
+                        source.setDevicePixelRatio(1.0);
+                        painter.drawImage(0, 0, source);
+                        painter.end();
+                        image = flattened;
+                    }
                     if (!image.isNull() && image.save(m_options.uiCapture))
                         Log::info(QStringLiteral("真实窗口截图：%1 %2x%3")
                                       .arg(m_options.uiCapture).arg(image.width()).arg(image.height()));

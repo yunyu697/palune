@@ -132,6 +132,10 @@ $scenarios = @(
     @{ Id = 'G3-关库-存储页不错位'; Chain = 'G 媒体库可关闭'; Title = '媒体库关闭 → 点「存储」打开的是存储页（页签索引不漂移）'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '6'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470'; PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'G4-关库-入口被拒'; Chain = 'G 媒体库可关闭'; Title = '媒体库关闭 → 触发 openLibrary 只给提示，不弹面板'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = ''; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'G5-开库-对照';     Chain = 'G 媒体库可关闭'; Title = '媒体库开启（对照）→ 设置通用页，开关为开、页签 8 项'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '820'; PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
+    # H 链：本地播放器的第一屏（主链路 A2/A10）。空态要说清「能怎么打开」，有历史时给「继续上次」。
+    @{ Id = 'H1-空态-三入口';   Chain = 'H 主链路·首屏'; Title = '空态第一屏（库开）：打开文件 / 打开文件夹 / 拖入提示 + 设置、媒体库'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'H2-空态-续播行';   Chain = 'H 主链路·首屏'; Title = '空态第一屏（库关 + 有最近记录）：出现「继续上次 · 文件名 · 看到 mm:ss」'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; SeedRecent = 'build\qa\p0-media\base.mkv'; SeedResume = '754'; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'H3-空态-小窗';     Chain = 'H 主链路·首屏'; Title = '空态第一屏（560 窄窗，库关）：四个按钮不换行、卡片不越界'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Size = '560x470'; SeedRecent = 'build\qa\p0-media\base.mkv'; SeedResume = '754'; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 }
 )
 
 # 覆盖断言（先查「这屏有没有场景」，再谈判据）：对场景表本身做静态检查，与 -Only 无关。
@@ -192,6 +196,19 @@ foreach ($f in $openLibraryFiles) {
     }
 }
 
+# H 链断言：空态是「关掉媒体库之后」的唯一第一屏（主链路 A2/A10），必须同时覆盖
+# 「干净空态」「有最近记录（继续上次）」「窄窗不破版」三种形态，缺一项直接抛错。
+$idleScenes = $scenarios | Where-Object { $_.Chain -match 'H 主链路' }
+if (-not $idleScenes) {
+    throw "缺少「空态第一屏」场景（H 链）：纯本地播放器最常看到的一屏没有任何覆盖。"
+}
+if (-not ($idleScenes | Where-Object { $_.SeedRecent })) {
+    throw "缺少「空态 + 有最近记录」场景：「继续上次」这一行永远不会出现在证据里。"
+}
+if (-not ($idleScenes | Where-Object { $_.Size -match '^560' })) {
+    throw "缺少「空态 + 560 窄窗」场景：四个按钮挤在一行会不会越界查不出来。"
+}
+
 if ($Only) { $scenarios = $scenarios | Where-Object { $_.Id -match $Only -or $_.Chain -match $Only } }
 # OutDir 必须是绝对路径：Start-Process 的 WorkingDirectory 是 exe 目录，
 # 相对路径会被应用按自己的 CWD 解析，截图就写进了 build\Release\docs\... 而脚本永远等不到文件。
@@ -217,7 +234,7 @@ foreach ($s in $scenarios) {
     if ($s.Actions) { $argList += @('--ui-actions', (& $q $s.Actions)) }
     if ($s.Open) { $argList += @('--open', (& $q $s.Open)) }
     # 固定抓图窗口尺寸：靠窗口记忆会随上次运行/DPI 变化，同一批证据尺寸不一致就无法精读比对。
-    if ($s.Mode -eq 'qml') { $argList += @('--ui-size', (& $q "$ShotWidth`x$ShotHeight")) }
+    if ($s.Mode -eq 'qml') { $argList += @('--ui-size', (& $q $(if ($s.Size) { $s.Size } else { "$ShotWidth`x$ShotHeight" }))) }
     if ($s.Mode -eq 'qml') { $argList += @('--ui-capture', (& $q $png)) }
 
     $startParams = @{
@@ -231,6 +248,11 @@ foreach ($s in $scenarios) {
     # 全新安装默认关闭这件事由 G 链显式覆盖（'off'），两边不能混。
     $runEnv = @{ PALUNE_CONFIG_DIR = $ConfigDir; PALUNE_SHOT_LIBRARY_STATE = 'on' }
     foreach ($k in $s.Env.Keys) { $runEnv[$k] = $s.Env[$k] }
+    # 空态「继续上次」只在有最近记录时出现：给场景种一条（路径;续播秒）。
+    if ($s.SeedRecent) {
+        $seedPath = [IO.Path]::GetFullPath($s.SeedRecent, $RepoRoot)
+        $runEnv['PALUNE_SHOT_SEED_RECENT'] = $seedPath + ';' + $s.SeedResume
+    }
     $startParams.Environment = $runEnv
 
     $sw = [Diagnostics.Stopwatch]::StartNew()

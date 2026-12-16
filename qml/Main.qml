@@ -509,7 +509,17 @@ Item {
             target: startupCover
             property: "opacity"
             from: 1; to: 0; duration: 180
-            onFinished: startupCover.visible = false
+            onFinished: {
+                startupCover.visible = false
+                // 走查抓图要等这一下：半透明黑幕在的时候拍，整张图会蒙灰。
+                if (typeof win !== "undefined")
+                    win.markStartupFaded()
+            }
+        }
+        // 截图基线（backdrop 非空）不启用覆盖层，直接标记就绪。
+        Component.onCompleted: {
+            if (root.backdrop.toString() !== "" && typeof win !== "undefined")
+                win.markStartupFaded()
         }
     }
     Timer {

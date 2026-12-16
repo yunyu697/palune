@@ -363,3 +363,28 @@ stable 之前的轮转步骤（未开始）：
 流程偏差（记录在案）：① `git push origin main` 首两次被连接重置，第三次成功（tag 已先行推上）；② `notes.md` 与台账编辑时在 PowerShell 双引号串里用了单反引号，`reposition` 被吃成 `eposition`、`` ``` `` 被截断，改为整文件重写并回读；③ `append_entry.ps1` 要求首行为 `## TAG-NN`，写成 `###` 直接抛错。
 
 已知偏差同 RC7：本机 CPack 无 WiX，MSI 由 CI 出；本机 zip 与 CI exe 体积差异属打包目标不同（CI 带 MSI 安装树附加文件），功能同源同提交。
+
+## 11.9 1.0.0-RC9（2026-12-16）
+
+字幕与章节收口版。表层是字幕样式就地可调、章节按钮两态，实际挖出「启动期所有播放器设置从未下发」的启动缺陷（`Preferences::applyAll()` 早于 mpv 实例 2 ms，写入静默丢弃）。
+
+| 项 | 结果 |
+| --- | --- |
+| 版本 | `VERSION` = `1.0.0-RC9`；提交 `8691395`，tag `1.0.0-RC9`（annotated） |
+| 代码 | `3c82e83 fix(player): 字幕样式就地可调，并修掉启动期设置全体落空 (A6/A7)`、`8691395 chore(release): 1.0.0-RC9` |
+| CI | Release 工作流 7/7 全绿，run `49836593872`（版本号校验 / macOS / Linux / Windows / 清单与校验和 / 发布 / 匿名可访问断言）；main CI run `49836554692` 成功 |
+| CI 资产 | win exe 65,601,344 · win msi 87,727,498 · macos dmg 69,983,341 · AppImage 125,164,024 · deb 109,091,362 · rpm 133,162,082 · `latest.json` 3,691 B |
+| 本机包 | `dist\Palune-1.0.0-RC9-win-x64.zip` 69,245,373 B，sha256 `f72f0556a1fc510959b32b9ce37cefaec5cfbd015f477e3b833fb3a61a30dcf8`；内含 exe 69,676,982 B，sha256 `be15dbab0da3f71d10b205777c61fbc30d9158160ab6c4eb4c2b5b61c7492041` |
+| 本机包上传 | `https://aka.doubaocdn.com/s/TXHWC5CMKR`，回拉 200、字节 69,245,373 与 sha256 双核对一致 |
+| 验装 | `verify_windows_install.ps1` verdict PASS：安装 → 首窗 542 ms → qml-check 24 文件退出码 0 → 卸载三处清除 |
+| 清单 | CI 生成并签名（keyId `palune-test`）；`update-rc` 指针已覆盖为 3,691 B（sha256 `6e75b0107dbca0460a5afd6c7d21b9f81819dc4c09b822c94859167d92d7875a`），公开回拉一致 |
+| 更新链路实测 | 官方源首个尝试 HTTP 404 → 预发布通道 200、签名校验通过（3,691 B，sha256 同上）→ 本版 `state=uptodate`；`availableVersion=1.0.0-RC9` |
+| 门禁 | 静态 6/6 全 0，`ctest` 15/15 |
+| 证据 | `docs/evidence/mainpath-a6a7-2026-12-16/chain-L/`（6 张应用内截图）、`.../substyle/`（默认 / 放大两帧原图） |
+
+流程偏差与说明：
+
+- `git push origin main` 前三次连接被重置（第三次报 `Failed to connect after 21086 ms`），第四次成功；tag 在 main 推送成功后才创建并推送。
+- **本机包比 RC8 大 5.26 MB 已查实原因**：本次本机 `windeployqt`（Qt 6.8.3）额外部署 `bin\dxil.dll` 与 `bin\dxcompiler.dll`（D3D12 RHI 编译器）；用 7z 逐项比对 RC8/RC9 两包，文件清单仅新增这两项、同名文件体积零变化。默认渲染后端仍是 D3D11，D3D12 未启用；CI（Qt 6.9.3）产物未带这两个文件，故 CI exe 只比 RC8 大 16,830 B。
+- 已知偏差同 RC7/RC8：本机 CPack 无 WiX，MSI 由 CI 出；本机 zip 与 CI exe 体积差异属打包目标不同，功能同源同提交。
+- 无实机测试条件：验证为静默安装 + 命令行 `--update-check` 探针 + 应用内抓图，未做真机点击走查。

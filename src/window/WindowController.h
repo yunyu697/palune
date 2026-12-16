@@ -48,6 +48,8 @@ class WindowController : public QObject
     Q_PROPERTY(QVariantList recentFiles READ recentFiles NOTIFY recentFilesChanged)
     Q_PROPERTY(PlayQueue *playQueue READ playQueue CONSTANT)
     Q_PROPERTY(QString version READ version CONSTANT)
+    // Qt 运行时版本（qVersion()）：别把应用版本当 Qt 版本显示，关于页曾经显示成 "Qt 1.0.0-RC7"。
+    Q_PROPERTY(QString qtVersion READ qtVersion CONSTANT)
     Q_PROPERTY(QString configDir READ configDir CONSTANT)
     Q_PROPERTY(QString crashDir READ crashDir CONSTANT)
     Q_PROPERTY(QString logFile READ logFile CONSTANT)
@@ -75,6 +77,7 @@ public:
     QVariantList recentFiles() const;
     PlayQueue *playQueue() const { return m_queue; }
     QString version() const;
+    QString qtVersion() const;
     QString configDir() const;
     QString crashDir() const;
     QString logFile() const;

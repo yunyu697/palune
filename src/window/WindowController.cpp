@@ -735,6 +735,11 @@ QString WindowController::version() const
     return QStringLiteral(PALUNE_VERSION);
 }
 
+QString WindowController::qtVersion() const
+{
+    return QString::fromLatin1(qVersion());
+}
+
 QString WindowController::configDir() const
 {
     return AppPaths::configDir();

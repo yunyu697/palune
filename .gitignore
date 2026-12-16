@@ -47,3 +47,4 @@ _scratch/
 # 走查运行时产生的隔离 profile 与临时截图，不入库
 qa/cfg-*/
 qa/shots-*/
+qa/w*.png

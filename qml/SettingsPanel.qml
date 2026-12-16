@@ -182,7 +182,9 @@ Item {
                 id: compactTabs
                 visible: panelRoot.narrow && !panelRoot.capsulePopup
                 Layout.fillWidth: true
-                Layout.preferredHeight: 26
+                // 用内容自身高度：8 个页签在 560 宽窗口里会换到第二行，
+                // 写死 26 会把第二行裁在下面、压到内容区标题上（2026-12-16 实机截图）。
+                Layout.preferredHeight: Math.max(26, implicitHeight)
                 spacing: tokens.spaceXS
 
                 Repeater {
@@ -190,7 +192,11 @@ Item {
                     delegate: Rectangle {
                         required property int index
                         required property string modelData
-                        width: 64
+                        // 均分可用宽度：优先一行排满，窄到排不下时自然换行（高度已按内容算）
+                        readonly property real evenWidth:
+                            (compactTabs.width - (panelRoot.pageTitles.length - 1) * compactTabs.spacing)
+                            / panelRoot.pageTitles.length
+                        width: Math.max(52, Math.min(64, evenWidth))
                         height: 26
                         radius: tokens.radiusS
                         color: panelRoot.page === index ? tokens.accentSoft
@@ -2266,7 +2272,7 @@ Item {
                             smooth: true
                         }
                         Text { text: "Palune " + panelRoot.appVersion; color: panelRoot.textColor; font.pixelSize: tokens.fontTitle; font.weight: Font.DemiBold }
-                        Text { text: "Qt " + Qt.application.version
+                        Text { text: "Qt " + (typeof win !== "undefined" && win.qtVersion ? win.qtVersion : Qt.application.version)
                                      + (typeof player !== "undefined" ? " · " + player.backendVersion : "")
                                      + qsTr(" · 渲染路径：") + Qt.platform.os
                                color: panelRoot.mutedColor; font.pixelSize: tokens.fontBody

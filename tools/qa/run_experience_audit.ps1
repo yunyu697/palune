@@ -113,7 +113,52 @@ $scenarios = @(
     @{ Id = 'F4-设置通用页-小窗B';  Chain = 'F 设置排版'; Title = '设置 → 通用页（560 窄窗，主题 B）';         Theme = 'B'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'F5-设置通用页-小窗C';  Chain = 'F 设置排版'; Title = '设置 → 通用页（560 窄窗，主题 C）';         Theme = 'C'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'F6-设置存储页-滚后切页'; Chain = 'F 设置排版'; Title = '设置 → 存储页（先滚到底再切页，验证回顶）'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '6'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470'; PALUNE_SHOT_SETTINGS_SCROLL = '1' }; Mode = 'qml'; Wait = 0 }
+    # 其余设置页此前也没有场景，按「一页一行场景」补齐（标准窗 + 560 窄窗各一张）
+    @{ Id = 'F7-设置播放页-标准';   Chain = 'F 设置排版'; Title = '设置 → 播放页（标准窗，主题 A）';           Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '1'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '660' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'F8-设置播放页-小窗';   Chain = 'F 设置排版'; Title = '设置 → 播放页（560 窄窗，主题 A）';         Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '1'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'F9-设置字幕页-小窗';   Chain = 'F 设置排版'; Title = '设置 → 字幕页（560 窄窗，主题 A）';         Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '2'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'F10-设置音频页-标准';  Chain = 'F 设置排版'; Title = '设置 → 音频页（标准窗，主题 A）';           Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '3'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '660' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'F11-设置音频页-小窗';  Chain = 'F 设置排版'; Title = '设置 → 音频页（560 窄窗，主题 A）';         Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '3'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'F12-设置快捷键页-标准'; Chain = 'F 设置排版'; Title = '设置 → 快捷键页（标准窗，主题 A）';         Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '4'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '660' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'F13-设置快捷键页-小窗'; Chain = 'F 设置排版'; Title = '设置 → 快捷键页（560 窄窗，主题 A）';       Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '4'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'F14-设置媒体库页-小窗'; Chain = 'F 设置排版'; Title = '设置 → 媒体库页（560 窄窗，主题 A）';       Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '5'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'F15-设置关于页-标准';  Chain = 'F 设置排版'; Title = '设置 → 关于页（标准窗，主题 A）';           Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '7'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '660' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'F16-设置关于页-小窗';  Chain = 'F 设置排版'; Title = '设置 → 关于页（560 窄窗，主题 A）';         Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '7'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'F17-设置媒体库页-滚后切页'; Chain = 'F 设置排版'; Title = '设置 → 媒体库页（先滚到底再切页，验证回顶）'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '5'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470'; PALUNE_SHOT_SETTINGS_SCROLL = '1' }; Mode = 'qml'; Wait = 0 }
 )
+
+# 覆盖断言（先查「这屏有没有场景」，再谈判据）：对场景表本身做静态检查，与 -Only 无关。
+# 起因 2026-12-16：设置 → 通用页压根没有场景，用户小屏截图一眼三处硬伤，走查却报通过。
+$settingPages = 0..7   # SettingsPanel 的 8 个页面：通用/播放/字幕/音频/快捷键/媒体库/存储/关于
+$settingScenarios = $scenarios | Where-Object { $_.Panel -eq 'settings' }
+$missingPages = $settingPages | Where-Object {
+    $p = $_
+    -not ($settingScenarios | Where-Object { $_.Env.PALUNE_SETTINGS_PAGE -eq "$p" })
+}
+if ($missingPages) {
+    throw ("设置页覆盖不足：页号 " + ($missingPages -join ',') + " 没有任何抓图场景。设置类面板必须一页一行场景。")
+}
+$noNarrow = $settingPages | Where-Object {
+    $p = $_
+    -not ($settingScenarios | Where-Object {
+        $_.Env.PALUNE_SETTINGS_PAGE -eq "$p" -and
+        $_.Env.PALUNE_SHOT_SETTINGS_WIDTH -and [int]$_.Env.PALUNE_SHOT_SETTINGS_WIDTH -lt 720
+    })
+}
+if ($noNarrow) {
+    throw ("设置页窄窗覆盖不足：页号 " + ($noNarrow -join ',') + " 没有宽度 < 720 的场景。小屏压窄窗口是独立工况。")
+}
+# 可滚页必须有「先滚到底再切页」的场景，否则换页是否回顶永远查不出来
+$scrollPages = @('0', '5', '6')   # 通用 / 媒体库 / 存储：内容高于窗口
+$noScroll = $scrollPages | Where-Object {
+    $p = $_
+    -not ($settingScenarios | Where-Object {
+        $_.Env.PALUNE_SETTINGS_PAGE -eq "$p" -and $_.Env.PALUNE_SHOT_SETTINGS_SCROLL
+    })
+}
+if ($noScroll) {
+    throw ("可滚设置页缺少「滚后切页」场景：页号 " + ($noScroll -join ',') + "。")
+}
 
 if ($Only) { $scenarios = $scenarios | Where-Object { $_.Id -match $Only -or $_.Chain -match $Only } }
 # OutDir 必须是绝对路径：Start-Process 的 WorkingDirectory 是 exe 目录，

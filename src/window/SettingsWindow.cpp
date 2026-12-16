@@ -131,6 +131,12 @@ void SettingsWindow::reposition(const QRect &ownerLogical)
         shotHeight > 0) {
         target.setHeight(shotHeight);
     }
+    // 宽度覆盖必须一起带进来：setGeometry 会覆盖前面 resize 的结果，
+    // 只补高度会让 PALUNE_SHOT_SETTINGS_WIDTH 静默失效，抓出来的"窄窗"其实是 1020 宽。
+    if (const int shotWidth = qEnvironmentVariableIntValue("PALUNE_SHOT_SETTINGS_WIDTH");
+        shotWidth > 0) {
+        target.setWidth(shotWidth);
+    }
     QScreen *scr = m_owner ? m_owner->screen() : screen();
     // 独立窗口：只按当前屏幕居中一次，不再贴着主窗右下角或随主窗移动。
     QRect rect = scr ? scr->availableGeometry() : QRect(0, 0, target.width(), target.height());

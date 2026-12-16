@@ -342,3 +342,24 @@ stable 之前的轮转步骤（未开始）：
 | 门禁 | 静态 6 项全 0，`ctest` 15/15 |
 
 已知偏差：本机 CPack 未找到 WiX `candle.exe`，未出 MSI（CI 的 Windows 任务有 WiX，MSI 由 CI 补齐）；本机 zip 与 CI exe 大小不同属打包目标差异（CI 带 MSI 安装树附加文件），功能同源同提交。
+## 11.8 1.0.0-RC8（2026-12-16）
+
+设置页窄窗排版收口 + 走查覆盖断言。触发点：RC7 的「560 窄窗」证据宽度是假的（`PALUNE_SHOT_SETTINGS_WIDTH` 在 `reposition()` 被 `setGeometry()` 覆盖，实际拍的是 1020 宽），按真实 560 重拍后暴露页签叠字与关于页版本串两处新缺陷，同版本无法送达已装用户，故出 RC8。
+
+| 项 | 结果 |
+| --- | --- |
+| 版本 | `VERSION` = `1.0.0-RC8`；提交 `ab94707`，tag `1.0.0-RC8`（annotated） |
+| 代码 | `ab94707 fix(settings): 窄窗页签不再压内容，抓图宽度覆盖生效，关于页显示真实 Qt 版本` |
+| CI | Release 工作流 7/7 全绿（版本号校验 / macOS / Linux / Windows / 清单与校验和 / 发布 / 匿名可访问断言），run `49744799161` |
+| CI 资产 | win exe 65,584,514 · win msi 87,707,018 · macos dmg 69,969,335 · AppImage 125,147,640 · deb 109,064,684 · rpm 133,139,461 · `latest.json` 3,847 B |
+| 本机包 | `dist\Palune-1.0.0-RC8-win-x64.zip` 63,987,334 B，sha256 `503ecf570ffbd7c14dd0f7089a1a089c5146d2c9ef5260827352f0fb29e66633`；内含 exe 64,418,413 B，sha256 `64aeb7ef60b91dca67237264279971c3010357cbae73fa0c66032aa53460ddca` |
+| 本机包上传 | `https://aka.doubaocdn.com/s/UgVbWs71wY`，回拉字节与 sha256 双核对一致 |
+| 验装 | `verify_windows_install.ps1` verdict PASS（安装 → 启动 → qml-check → 卸载三处清除） |
+| 清单 | CI 生成并签名；`update-rc` 指针已覆盖为 3,847 B（sha256 `549b7f83f4431da3b17041b150217ee7c64b845df3fceda69217a1430f55c4b6`） |
+| 更新链路实测 | 官方源 404 → 预发布通道 200（3,847 B）→ 签名通过 → `availableVersion=1.0.0-RC8`、本版 `uptodate`；已装 RC7 在同一链路上会判 `available` |
+| 门禁 | 静态 6/6 全 0，`ctest` 15/15 |
+| 证据 | `docs/evidence/ui-narrow-2026-12-16/chain-F/` 17 张（RC8 构建；标准 2040×1320、窄窗 1120×940 @200%） |
+
+流程偏差（记录在案）：① `git push origin main` 首两次被连接重置，第三次成功（tag 已先行推上）；② `notes.md` 与台账编辑时在 PowerShell 双引号串里用了单反引号，`reposition` 被吃成 `eposition`、`` ``` `` 被截断，改为整文件重写并回读；③ `append_entry.ps1` 要求首行为 `## TAG-NN`，写成 `###` 直接抛错。
+
+已知偏差同 RC7：本机 CPack 无 WiX，MSI 由 CI 出；本机 zip 与 CI exe 体积差异属打包目标不同（CI 带 MSI 安装树附加文件），功能同源同提交。

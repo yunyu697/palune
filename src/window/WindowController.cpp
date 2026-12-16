@@ -132,6 +132,22 @@ WindowController::WindowController(MpvClient *player,
     // 避免大索引在启动关键路径上抢 I/O。
     if (m_library)
         m_library->setSettings(m_settings);
+    // 库开关的唯一数据源在 MediaLibraryService；QML 只认 window 的这个属性。
+    if (m_library) {
+        connect(m_library, &MediaLibraryService::enabledChanged, this,
+                &WindowController::libraryEnabledChanged);
+        // 走查钩子：抓「媒体库关闭/开启」两种形态的本机证据。只影响带隔离配置目录的 QA 运行。
+        // 直接落配置再同步内存：setEnabled 对「值没变」是空转，单靠它压不住上一张图写下的 false。
+        const QString shotLibraryState = qEnvironmentVariable("PALUNE_SHOT_LIBRARY_STATE");
+        if (shotLibraryState == QLatin1String("off") || shotLibraryState == QLatin1String("on")) {
+            const bool on = shotLibraryState == QLatin1String("on");
+            if (m_settings) {
+                m_settings->setValue(QStringLiteral("library.enabled"), on);
+                m_settings->save();
+            }
+            m_library->setEnabled(on);
+        }
+    }
     // 历史版本可能已经把带 api_key 的服务器 URL 写进最近列表；启动时统一脱敏。
     if (m_library && m_settings) {
         const QStringList recent = m_settings->recentFiles();
@@ -648,6 +664,22 @@ void WindowController::rememberFile(const QString &path)
     if (!m_settings->save(&error))
         Log::warn(QStringLiteral("最近文件保存失败：%1").arg(error));
     emit recentFilesChanged();
+}
+
+bool WindowController::libraryEnabled() const
+{
+    return m_library && m_library->enabled();
+}
+
+void WindowController::setLibraryEnabled(bool enabled)
+{
+    if (!m_library)
+        return;
+    m_library->setEnabled(enabled);
+    // 关闭时若库面板正开着，先收回播放器，不留一个点不动的面板。
+    if (!enabled && m_library->enabled() == false)
+        emit uiActionRequested(QStringLiteral("closeLibrary"), QVariant());
+    emit libraryEnabledChanged();
 }
 
 QVariantList WindowController::recentFiles() const
@@ -1486,6 +1518,12 @@ void WindowController::action(const QString &name)
 
 void WindowController::action(const QString &name, const QVariant &value)
 {
+    // 关掉的模块不能被快捷键/菜单/命令行唤起：给一句明确的话，而不是静默不动。
+    if (name == QLatin1String("openLibrary") && !libraryEnabled()) {
+        emit uiActionRequested(QStringLiteral("notice"),
+                               QStringLiteral("媒体库未启用：可在 设置 → 通用 中打开"));
+        return;
+    }
     // 布局里的旧动作 ID（seekBy/seekForward/volumeSet…）继续走 C++；
     // 只有纯 UI 动作（设置、媒体库、提示）交给 QML shell。
     static const QStringList kLegacyIds = {

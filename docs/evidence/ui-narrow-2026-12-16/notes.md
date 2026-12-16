@@ -35,3 +35,8 @@ pwsh -NoProfile -File .\tools\qa\run_experience_audit.ps1 -Only '^F' -OutDir "do
 - 抓图路径含空格（本机 `Tyler Zhang`）时，`Start-Process` 必须给 `--ui-capture` 的参数加引号，否则路径被拆开、后半段被当成待打开文件，抓图静默失败。
 - 抓图偶发超时（主题切换重建布局时更容易复现），脚本对每个场景最多重试 3 次。
 - 这批图是 **QML 场景图**（`--ui-capture`），不含视频帧，用于设置窗排版判定足够。
+---
+
+## 2026-12-16 追记：全部 17 张已按现行代码重拍
+
+设置 → 通用页新增「媒体库（可选）」组（`[library] enabled`），`F1`/`F2`/`F3` 的画面因此变化；其余 14 张逐张重跑、内容未变。走查脚本现在默认以 `PALUNE_SHOT_LIBRARY_STATE=on` 运行——本链的取证对象就是「媒体库存在时」的设置页，全新安装默认关闭这件事由 `docs/evidence/lib-off-2026-12-16/chain-G/` 单独覆盖，两条链不混。

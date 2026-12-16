@@ -80,7 +80,7 @@ Item {
                 onClicked: layoutB.inspectorTab = "media"
             }
             PillButton {
-                visible: !layoutB.compact
+                visible: !layoutB.compact && win.libraryEnabled
                 label: qsTr("媒体库")
                 actionId: "openLibrary"
                 onClicked: win.action("openLibrary")

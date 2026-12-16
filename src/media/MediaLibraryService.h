@@ -25,6 +25,9 @@ class MediaLibraryService : public QObject
     Q_OBJECT
     Q_PROPERTY(bool available READ available NOTIFY libraryChanged)
     Q_PROPERTY(bool paired READ paired NOTIFY libraryChanged)
+    // 媒体库总开关：关掉后不再扫描目录、不再连服务器，配置与凭据原样保留。
+    // 纯本地播放器用户不需要为一份用不到的索引付启动 I/O。
+    Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY enabledChanged)
     Q_PROPERTY(QString emptyTitle READ emptyTitle CONSTANT)
     Q_PROPERTY(QString emptyHint READ emptyHint CONSTANT)
     Q_PROPERTY(QVariantList libraries READ libraries NOTIFY libraryChanged)
@@ -86,6 +89,9 @@ public:
     QVariantList serverItems() const { return m_remoteItems; }
     int itemCount() const { return static_cast<int>(m_items.size()); }
     bool scanning() const { return m_scanning; }
+    bool enabled() const { return m_enabled; }
+    // 关闭：中止在跑的扫描与服务器拉取，清掉进行中状态；开启：按原配置立即恢复。
+    void setEnabled(bool enabled);
     QStringList roots() const { return m_roots; }
     QString viewMode() const { return m_viewMode; }
     QString indexFile() const;
@@ -182,6 +188,7 @@ public:
 
 signals:
     void libraryChanged();
+    void enabledChanged();
     void adaptersChanged();
     void itemsChanged();
     void scanningChanged();
@@ -278,6 +285,11 @@ private:
     QString m_viewMode = QStringLiteral("poster");
     bool m_paired = false;
     bool m_scanning = false;
+    // 默认开：缺键时由 load() 按「是否已有目录/服务器配置」判定（老用户保持开，全新安装关）。
+    bool m_enabled = true;
+    // 扫描中止标志：工作线程每个目录/每 kAbortCheckEvery 个文件检查一次，
+    // 只读原子量，不触碰 this 的其它成员。
+    std::shared_ptr<std::atomic_bool> m_scanAbort = std::make_shared<std::atomic_bool>(false);
     QString m_scanStatus;
     Settings *m_settings = nullptr;
 };

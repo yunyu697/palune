@@ -119,6 +119,35 @@ Item {
         MenuItem { text: qsTr("打开文件…"); onTriggered: win.action("openFile") }
         MenuItem { text: qsTr("打开文件夹…"); onTriggered: win.action("openFolder") }
         MenuItem { text: qsTr("打开网络地址…"); onTriggered: win.action("openUrl") }
+        // 「打开最近」留在播放器这一层：它曾经只挂在媒体库的页签里，
+        // 关掉媒体库后本地用户就失去了唯一的「上次看到哪儿」。
+        Menu {
+            id: recentMenu
+            title: qsTr("打开最近")
+            enabled: win.recentFiles.length > 0
+            palette.text: tokens.text
+            palette.windowText: tokens.text
+            palette.window: "#0d0e11"
+            background: Rectangle {
+                color: tokens.layerCard
+                radius: tokens.radiusM
+                border.width: tokens.stroke
+                border.color: tokens.borderStrong
+            }
+            MenuItem {
+                text: qsTr("（暂无最近记录）")
+                visible: win.recentFiles.length === 0
+                enabled: false
+            }
+            Repeater {
+                model: win.recentFiles
+                delegate: MenuItem {
+                    required property var modelData
+                    text: modelData.name
+                    onTriggered: win.openRecentFile(modelData.path)
+                }
+            }
+        }
         MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
         MenuItem { text: qsTr("音轨…"); onTriggered: win.action("showTrackMenu", "audio") }
         MenuItem { text: qsTr("字幕…"); onTriggered: win.action("showTrackMenu", "subtitle") }
@@ -127,7 +156,7 @@ Item {
         MenuItem { text: qsTr("添加到队列…"); onTriggered: win.action("addToQueue") }
         MenuItem { text: qsTr("播放队列…"); onTriggered: win.action("openQueue") }
         MenuItem { text: qsTr("截图"); onTriggered: win.action("screenshot") }
-        MenuItem { text: qsTr("媒体库"); onTriggered: win.action("openLibrary") }
+        MenuItem { text: qsTr("媒体库"); visible: win.libraryEnabled; onTriggered: win.action("openLibrary") }
         MenuItem { text: qsTr("设置"); onTriggered: win.action("openSettings") }
         // 三主题共用一个「切换布局」入口：不在控制条上随主题增减，避免同一动作在某些主题里找不到。
         MenuItem { text: qsTr("切换布局"); onTriggered: win.action("cycleTheme") }
@@ -441,6 +470,10 @@ Item {
                 root.openPanel("settings")
             } else if (name === "openLibrary") {
                 root.openPanel("library")
+            } else if (name === "closeLibrary") {
+                // 媒体库被关闭时收回面板：留一个关掉的面板比不给入口更糟。
+                if (root.overlayPanel === "library")
+                    root.closePanel()
             } else if (name === "openQueue") {
                 root.openPanel("queue")
             } else if (name === "notice") {

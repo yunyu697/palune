@@ -77,7 +77,29 @@ Item {
     // 否则从长页（存储/关于）滚下来再切到短页，新页的第一个标题就贴在裁切边上。
     property alias contentScrollY: contentFlick.contentY
 
-    readonly property var pageTitles: [qsTr("通用"), qsTr("播放"), qsTr("字幕"), qsTr("音频"), qsTr("快捷键"), qsTr("媒体库"), qsTr("存储"), qsTr("关于")]
+    // 页签 = 稳定 key + 内部页号。页签索引不等于内部页号：媒体库关掉时整项从
+    // 页签里摘掉，但内容页仍按原页号（visible: page === 5）判断，所以每项自带 page。
+    // 按 index 直接切页的老写法在「动态少一页」时必然错位（点存储会开媒体库）。
+    readonly property var pageKeys: ["general", "playback", "subtitle", "audio",
+                                     "shortcuts", "library", "storage", "about"]
+    readonly property var pageTitles: [qsTr("通用"), qsTr("播放"), qsTr("字幕"), qsTr("音频"),
+                                       qsTr("快捷键"), qsTr("媒体库"), qsTr("存储"), qsTr("关于")]
+    // 媒体库总开关：关掉时页签与内容页一起消失，不留「点进去是空页」的页签。
+    readonly property bool libraryEnabled: typeof win !== "undefined" ? win.libraryEnabled : true
+    readonly property var tabModel: {
+        const out = []
+        for (let i = 0; i < pageKeys.length; ++i) {
+            if (pageKeys[i] === "library" && !panelRoot.libraryEnabled)
+                continue
+            out.push({ "key": pageKeys[i], "title": pageTitles[i], "page": i })
+        }
+        return out
+    }
+    // 停在媒体库页时被关掉：退回首页，否则内容区整片空白。
+    onLibraryEnabledChanged: {
+        if (!panelRoot.libraryEnabled && panelRoot.page === 5)
+            panelRoot.page = 0
+    }
 
     // 服务器类型展示名（配置里存的是稳定 id）。
     function serverKindLabel(kind) {
@@ -188,26 +210,26 @@ Item {
                 spacing: tokens.spaceXS
 
                 Repeater {
-                    model: panelRoot.pageTitles
+                    model: panelRoot.tabModel
                     delegate: Rectangle {
                         required property int index
-                        required property string modelData
+                        required property var modelData
                         // 均分可用宽度：优先一行排满，窄到排不下时自然换行（高度已按内容算）
                         readonly property real evenWidth:
-                            (compactTabs.width - (panelRoot.pageTitles.length - 1) * compactTabs.spacing)
-                            / panelRoot.pageTitles.length
+                            (compactTabs.width - (panelRoot.tabModel.length - 1) * compactTabs.spacing)
+                            / panelRoot.tabModel.length
                         width: Math.max(52, Math.min(64, evenWidth))
                         height: 26
                         radius: tokens.radiusS
-                        color: panelRoot.page === index ? tokens.accentSoft
+                        color: panelRoot.page === modelData.page ? tokens.accentSoft
                                                         : (compactTabHover.containsMouse ? tokens.stateHover : "transparent")
                         border.width: tokens.stroke
-                        border.color: panelRoot.page === index ? panelRoot.accent : "transparent"
+                        border.color: panelRoot.page === modelData.page ? panelRoot.accent : "transparent"
 
                         Text {
                             anchors.centerIn: parent
-                            text: modelData
-                            color: panelRoot.page === index ? panelRoot.accent : panelRoot.textColor
+                            text: modelData.title
+                            color: panelRoot.page === modelData.page ? panelRoot.accent : panelRoot.textColor
                             font.pixelSize: tokens.fontSmall
                         }
                         MouseArea {
@@ -215,7 +237,7 @@ Item {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: panelRoot.page = index
+                            onClicked: panelRoot.page = modelData.page
                         }
                     }
                 }
@@ -231,24 +253,24 @@ Item {
                     visible: !panelRoot.narrow || panelRoot.capsulePopup
                     spacing: tokens.spaceS
                     Repeater {
-                        model: panelRoot.pageTitles
+                        model: panelRoot.tabModel
                         delegate: Rectangle {
                             required property int index
-                            required property string modelData
+                            required property var modelData
                             width: 118
                             height: 34
                             radius: tokens.radiusS
-                            color: panelRoot.page === index ? tokens.accentSoft
+                            color: panelRoot.page === modelData.page ? tokens.accentSoft
                                                             : (tabHover.containsMouse ? tokens.stateHover : "transparent")
                             border.width: tokens.stroke
-                            border.color: panelRoot.page === index ? panelRoot.accent : "transparent"
+                            border.color: panelRoot.page === modelData.page ? panelRoot.accent : "transparent"
 
                             Text {
                                 anchors.fill: parent
                                 anchors.leftMargin: tokens.spaceL
                                 verticalAlignment: Text.AlignVCenter
-                                text: modelData
-                                color: panelRoot.page === index ? panelRoot.accent : panelRoot.textColor
+                                text: modelData.title
+                                color: panelRoot.page === modelData.page ? panelRoot.accent : panelRoot.textColor
                                 font.pixelSize: tokens.fontBodyL
                             }
                             MouseArea {
@@ -256,7 +278,7 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: panelRoot.page = index
+                                onClicked: panelRoot.page = modelData.page
                             }
                         }
                     }
@@ -446,6 +468,31 @@ Item {
                             text: qsTr("只提供 A / B / C 三套布局，不设皮肤或主题包入口。")
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
+                        }
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
+
+                        Text {
+                            text: qsTr("媒体库（可选）")
+                            color: panelRoot.textColor
+                            font.pixelSize: tokens.fontSubtitle
+                            font.weight: Font.DemiBold
+                        }
+                        SettingRow {
+                            label: qsTr("启用媒体库")
+                            hint: qsTr("关掉后不再扫描本地目录、不再连接服务器，界面里也不再出现媒体库入口；已保存的服务器与凭据保留，随时可以再打开")
+                            tech: "[library] enabled"
+                            SettingSwitch {
+                                checked: win.libraryEnabled
+                                onToggled: function (v) { win.libraryEnabled = v }
+                            }
+                        }
+                        Text {
+                            // 只当本地播放器也要好用：这句话是给「我不用 NAS」的人看的，不是免责声明。
+                            text: qsTr("只想要一个本地播放器时，可以一直关着它：打开文件、拖放、最近记录、字幕与音轨都不受影响。")
+                            color: panelRoot.mutedColor
+                            font.pixelSize: tokens.fontSmall
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
                         }
 
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
@@ -2187,6 +2234,8 @@ Item {
                                 onClicked: { library.trimThumbCache(); storagePage.refreshUsage() }
                             }
                             PillButton {
+                                // 索引是媒体库的东西：库关着时这个按钮点了只会重建一份用不到的索引。
+                                visible: panelRoot.libraryEnabled
                                 label: qsTr("重建媒体库索引")
                                 onClicked: { library.rebuildLibraryIndex(); storagePage.refreshUsage() }
                             }

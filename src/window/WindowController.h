@@ -46,6 +46,10 @@ class WindowController : public QObject
     Q_PROPERTY(QString windowTitle READ windowTitle NOTIFY windowTitleChanged)
     Q_PROPERTY(bool ready READ ready CONSTANT)
     Q_PROPERTY(QVariantList recentFiles READ recentFiles NOTIFY recentFilesChanged)
+    // 媒体库总开关：三套布局的入口、右键菜单、设置页签都绑这一个属性，
+    // 门控只写一处——三处各写一套条件就是「A 主题修好、C 主题被盖住」的来源。
+    Q_PROPERTY(bool libraryEnabled READ libraryEnabled WRITE setLibraryEnabled
+                   NOTIFY libraryEnabledChanged)
     Q_PROPERTY(PlayQueue *playQueue READ playQueue CONSTANT)
     Q_PROPERTY(QString version READ version CONSTANT)
     // Qt 运行时版本（qVersion()）：别把应用版本当 Qt 版本显示，关于页曾经显示成 "Qt 1.0.0-RC7"。
@@ -75,6 +79,9 @@ public:
     int windowRadius() const { return m_cornerRadius; }
     QString windowTitle() const { return m_windowTitle; }
     QVariantList recentFiles() const;
+    bool libraryEnabled() const;
+    // 设置页开关直接写这里；落盘与后台停止都在 MediaLibraryService 内部完成。
+    void setLibraryEnabled(bool enabled);
     PlayQueue *playQueue() const { return m_queue; }
     QString version() const;
     QString qtVersion() const;
@@ -181,6 +188,7 @@ signals:
     void windowRadiusChanged();
     void windowTitleChanged();
     void recentFilesChanged();
+    void libraryEnabledChanged();
     void uiActionRequested(const QString &name, const QVariant &value);
     // 首帧覆盖层可淡出的时机：视频已加载/渲染或启动超时后发一次（只发一次）。
     void firstFrameReady();

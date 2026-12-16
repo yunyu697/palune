@@ -168,7 +168,7 @@ Item {
                     actionId: "showChapterMenu"
                     onClicked: win.action("showTrackMenu", "chapters")
                 }
-                PillButton { visible: layoutA.showPanelButtons; label: qsTr("媒体库"); actionId: "openLibrary"; onClicked: win.action("openLibrary") }
+                PillButton { visible: layoutA.showPanelButtons && win.libraryEnabled; label: qsTr("媒体库"); actionId: "openLibrary"; onClicked: win.action("openLibrary") }
                 PillButton { visible: layoutA.showPanelButtons; label: qsTr("队列"); actionId: "openQueue"; onClicked: win.action("openQueue") }
                 PillButton { label: qsTr("设置"); actionId: "openSettings"; onClicked: win.action("openSettings") }
                 PillButton {

@@ -125,6 +125,13 @@ $scenarios = @(
     @{ Id = 'F15-设置关于页-标准';  Chain = 'F 设置排版'; Title = '设置 → 关于页（标准窗，主题 A）';           Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '7'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '660' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'F16-设置关于页-小窗';  Chain = 'F 设置排版'; Title = '设置 → 关于页（560 窄窗，主题 A）';         Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '7'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'F17-设置媒体库页-滚后切页'; Chain = 'F 设置排版'; Title = '设置 → 媒体库页（先滚到底再切页，验证回顶）'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '5'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470'; PALUNE_SHOT_SETTINGS_SCROLL = '1' }; Mode = 'qml'; Wait = 0 }
+    # G 链：媒体库关闭形态（产品默认值）。关掉后必须是「一台干净播放器」，
+    # 而不是「少了几块东西的播放器」——入口消失、页签消失、页号不漂移。
+    @{ Id = 'G1-关库-通用页';    Chain = 'G 媒体库可关闭'; Title = '媒体库关闭 → 设置通用页（开关在「媒体库（可选）」组，默认关）'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '820'; PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'G2-关库-页签只有七项'; Chain = 'G 媒体库可关闭'; Title = '媒体库关闭 → 设置页签只剩 7 项（无「媒体库」），560 窄窗'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470'; PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'G3-关库-存储页不错位'; Chain = 'G 媒体库可关闭'; Title = '媒体库关闭 → 点「存储」打开的是存储页（页签索引不漂移）'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '6'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470'; PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'G4-关库-入口被拒'; Chain = 'G 媒体库可关闭'; Title = '媒体库关闭 → 触发 openLibrary 只给提示，不弹面板'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = ''; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'G5-开库-对照';     Chain = 'G 媒体库可关闭'; Title = '媒体库开启（对照）→ 设置通用页，开关为开、页签 8 项'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '820'; PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
 )
 
 # 覆盖断言（先查「这屏有没有场景」，再谈判据）：对场景表本身做静态检查，与 -Only 无关。
@@ -158,6 +165,31 @@ $noScroll = $scrollPages | Where-Object {
 }
 if ($noScroll) {
     throw ("可滚设置页缺少「滚后切页」场景：页号 " + ($noScroll -join ',') + "。")
+}
+
+# G 链断言：媒体库关闭是产品默认形态（新装即关）。没有任何关库场景 = 用户最常看到的
+# 那台机器没人查过。三类缺一不可：关库页面、关库下的页号映射、关库下的入口被拒。
+$libOff = $scenarios | Where-Object { $_.Env.PALUNE_SHOT_LIBRARY_STATE -eq 'off' }
+if (-not $libOff) {
+    throw "缺少「媒体库关闭」形态的场景（G 链）：关掉媒体库后的界面没有任何覆盖。"
+}
+if (-not ($libOff | Where-Object { $_.Env.PALUNE_SETTINGS_PAGE -eq '6' })) {
+    throw "缺少「媒体库关闭 + 存储页（页号 6）」场景：页签少一项后页号是否偏移查不出来。"
+}
+if (-not ($libOff | Where-Object { $_.Actions -match 'openLibrary' })) {
+    throw "缺少「媒体库关闭 + 触发 openLibrary」场景：入口被拒时的提示没人查。"
+}
+# 入口清单断言：每个出现 openLibrary 的 QML 文件，同文件必须有 libraryEnabled 门控。
+# 起因 2026-12-16：空态卡的「媒体库」按钮是第 4 个入口，前三处都加了门控、它漏了，
+# 抓图里一眼能看见，纯靠人记「一共几处入口」迟早再漏。
+$qmlRoot = Join-Path $RepoRoot 'qml'
+$openLibraryFiles = Get-ChildItem -Path $qmlRoot -Recurse -Filter *.qml |
+    Select-String -Pattern 'openLibrary' | Select-Object -ExpandProperty Path -Unique
+foreach ($f in $openLibraryFiles) {
+    $text = [IO.File]::ReadAllText($f)
+    if ($text -notmatch 'libraryEnabled') {
+        throw ("媒体库入口没有开关门控：" + $f + "（关掉媒体库后这里仍能点进库）")
+    }
 }
 
 if ($Only) { $scenarios = $scenarios | Where-Object { $_.Id -match $Only -or $_.Chain -match $Only } }
@@ -195,7 +227,9 @@ foreach ($s in $scenarios) {
         RedirectStandardOutput = $stdout; RedirectStandardError = $stderr
     }
     # 每个场景都带上隔离配置目录，与场景自带的变量合并（后者可覆盖）。
-    $runEnv = @{ PALUNE_CONFIG_DIR = $ConfigDir }
+    # 媒体库默认按「开启」跑：A/B/C/E/F 各链的取证对象就是库存在时的界面，
+    # 全新安装默认关闭这件事由 G 链显式覆盖（'off'），两边不能混。
+    $runEnv = @{ PALUNE_CONFIG_DIR = $ConfigDir; PALUNE_SHOT_LIBRARY_STATE = 'on' }
     foreach ($k in $s.Env.Keys) { $runEnv[$k] = $s.Env[$k] }
     $startParams.Environment = $runEnv
 

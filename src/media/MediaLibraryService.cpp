@@ -321,6 +321,19 @@ void MediaLibraryService::setSettings(Settings *settings)
 void MediaLibraryService::load()
 {
     if (m_settings) {
+        // 总开关：缺键时按「已有目录或服务器配置」推断——已配过库的老用户保持开启，
+        // 全新安装默认关闭（只想要一个本地播放器的人，不该在启动后台背一份索引扫描）。
+        const QVariant storedEnabled = m_settings->value(QStringLiteral("library.enabled"));
+        if (storedEnabled.isValid()) {
+            m_enabled = storedEnabled.toBool();
+        } else {
+            const bool hasRoots =
+                !m_settings->value(QStringLiteral("library.roots")).toStringList().isEmpty();
+            const bool hasServer =
+                !readServerProfiles(m_settings).isEmpty()
+                || !m_settings->value(QStringLiteral("media.server.url")).toString().isEmpty();
+            m_enabled = hasRoots || hasServer;
+        }
         m_roots = m_settings->value(QStringLiteral("library.roots")).toStringList();
         const QString mode = m_settings->value(QStringLiteral("library.viewMode")).toString();
         if (mode == QLatin1String("list") || mode == QLatin1String("poster"))
@@ -439,8 +452,13 @@ void MediaLibraryService::load()
                 primary->libraryId = m_serverLibraryId;
             syncPrimaryLegacyKeys();
             recomputeServerState();
-            // 延后一拍统一拉取，不抢窗口创建与首帧的 I/O。
-            QTimer::singleShot(800, this, [this]() { refreshAllServers(); });
+            // 延后一拍统一拉取，不抢窗口创建与首帧的 I/O；库已关闭时直接不发。
+            if (m_enabled) {
+                QTimer::singleShot(800, this, [this]() {
+                    if (m_enabled)
+                        refreshAllServers();
+                });
+            }
         } else {
             m_serverFailed = false;
             setServerStatus(QString());
@@ -448,10 +466,50 @@ void MediaLibraryService::load()
         emit serverStatusChanged();
     }
 
-    if (!m_roots.isEmpty()) {
+    if (m_enabled && !m_roots.isEmpty()) {
         // 启动后的首轮扫描延后一拍，不抢窗口创建与首帧的 I/O。
-        QTimer::singleShot(600, this, [this]() { scanInBackground(); });
+        QTimer::singleShot(600, this, [this]() {
+            if (m_enabled)
+                scanInBackground();
+        });
     }
+
+    emit enabledChanged();
+}
+
+void MediaLibraryService::setEnabled(bool enabled)
+{
+    if (m_enabled == enabled)
+        return;
+    m_enabled = enabled;
+    if (m_settings) {
+        m_settings->setValue(QStringLiteral("library.enabled"), enabled);
+        m_settings->save();
+    }
+    if (!enabled) {
+        // 中止在跑的扫描：工作线程看这个原子量提前退出，回来时不发布结果。
+        m_scanAbort->store(true);
+        // 服务器侧：代次 +1 让在途回包作废，不再往已关闭的库里写数据。
+        ++m_serverGeneration;
+        setServerBusy(false);
+        setServerStatus(QString());
+        if (m_scanning)
+            setScanning(false);
+        setScanStatus(QString());
+        Log::info(QStringLiteral("媒体库已关闭：停止扫描与服务器拉取，配置与凭据保留"));
+    } else {
+        m_scanAbort->store(false);
+        Log::info(QStringLiteral("媒体库已开启：恢复本地扫描与服务器连接"));
+        if (!m_sessions.isEmpty())
+            refreshAllServers();
+        if (!m_roots.isEmpty()) {
+            QTimer::singleShot(0, this, [this]() {
+                if (m_enabled)
+                    scanInBackground();
+            });
+        }
+    }
+    emit enabledChanged();
 }
 
 void MediaLibraryService::rebuildItems()
@@ -1202,6 +1260,9 @@ QString MediaLibraryService::serverName() const
 
 void MediaLibraryService::refreshAllServers()
 {
+    // 这里不按总开关拦：走到这里的都是「有人明确要求连一下」的路径（保存配置、重试某台），
+    // 启动时的自动拉取由 load() 里的定时器把关就够了。拦在这里会让
+    // 「刚保存的服务器明明配置对了却一直不出片」变成难查的哑失败。
     if (m_sessions.isEmpty()) {
         m_serverFailed = false;
         setServerStatus(QStringLiteral("未连接媒体服务器"));
@@ -1836,6 +1897,8 @@ QString MediaLibraryService::thumbDir() const
 
 void MediaLibraryService::scanInBackground()
 {
+    if (!m_enabled)
+        return;
     if (m_scanning || m_roots.isEmpty())
         return;
 
@@ -1848,17 +1911,23 @@ void MediaLibraryService::scanInBackground()
         ? qBound(100, m_settings->value(QStringLiteral("storage.thumbCacheLimitMb"), 2000).toInt(), 20000)
         : 2000;
     const qint64 limitBytes = static_cast<qint64>(limitMb) * 1024 * 1024;
+    // 中止标志：关闭媒体库时工作线程提前退出，不再空跑整个目录树。
+    const auto abort = m_scanAbort;
 
-    auto task = new FunctionTask([this, roots, thumbs, limitBytes]() {
+    auto task = new FunctionTask([this, roots, thumbs, limitBytes, abort]() {
         QVariantList scanned;
         int skipped = 0;
         for (const QString &root : roots) {
+            if (abort->load())
+                return;
             if (!QFileInfo(root).isDir())
                 continue;
             QDirIterator it(root, mediaPatterns(), QDir::Files | QDir::Readable | QDir::NoSymLinks,
                             QDirIterator::Subdirectories);
             while (it.hasNext()) {
                 it.next();
+                if (abort->load())
+                    return;
                 if (scanned.size() >= kMaxItems) {
                     ++skipped;
                     continue;
@@ -1910,6 +1979,9 @@ void MediaLibraryService::scanInBackground()
         QMetaObject::invokeMethod(
             this,
             [this, scanned, indexedStatus]() {
+                // 关闭媒体库后回来的扫描结果不再写入，避免「已经关掉了还在长索引」。
+                if (!m_enabled)
+                    return;
                 m_localItems = scanned;
                 persistIndex(scanned);
                 rebuildItems();
@@ -1970,6 +2042,8 @@ void MediaLibraryService::scanInBackground()
         QMetaObject::invokeMethod(
             this,
             [this, status]() {
+                if (!m_enabled)
+                    return;
                 persistIndex(m_localItems);
                 setScanStatus(status);
                 setScanning(false);

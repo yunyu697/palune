@@ -495,6 +495,14 @@
 <context>
     <name>Main</name>
     <message>
+        <source>打开最近</source>
+        <translation>Open recent</translation>
+    </message>
+    <message>
+        <source>（暂无最近记录）</source>
+        <translation>(No recent items)</translation>
+    </message>
+    <message>
         <source>https://、rtsp://、rtmp:// …</source>
         <translation>https://, rtsp://, rtmp:// …</translation>
     </message>
@@ -1045,6 +1053,22 @@
 </context>
 <context>
     <name>SettingsPanel</name>
+    <message>
+        <source>媒体库（可选）</source>
+        <translation>Library (optional)</translation>
+    </message>
+    <message>
+        <source>启用媒体库</source>
+        <translation>Enable media library</translation>
+    </message>
+    <message>
+        <source>关掉后不再扫描本地目录、不再连接服务器，界面里也不再出现媒体库入口；已保存的服务器与凭据保留，随时可以再打开</source>
+        <translation>When off, Palune stops scanning local folders and stops connecting to servers, and no library entry is shown anywhere. Saved servers and credentials are kept, so you can turn it back on at any time.</translation>
+    </message>
+    <message>
+        <source>只想要一个本地播放器时，可以一直关着它：打开文件、拖放、最近记录、字幕与音轨都不受影响。</source>
+        <translation>If you only want a local player, you can leave it off for good: opening files, drag and drop, recent items, subtitles and audio tracks are unaffected.</translation>
+    </message>
     <message>
         <source> / </source>
         <translation> / </translation>

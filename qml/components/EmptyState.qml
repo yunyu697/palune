@@ -55,6 +55,8 @@ Rectangle {
                 onClicked: win.action("openSettings")
             }
             PillButton {
+                // 空态是「媒体库关闭」时最常看到的一屏：关掉后这里也不许留入口。
+                visible: typeof win === "undefined" || win.libraryEnabled
                 label: qsTr("媒体库")
                 actionId: "openLibrary"
                 onClicked: win.action("openLibrary")

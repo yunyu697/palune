@@ -105,6 +105,14 @@ $scenarios = @(
     @{ Id = 'E1-主题A同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 A）';           Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E2-主题B同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 B）';           Theme = 'B'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E3-主题C同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 C）';           Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
+    # 设置页排版专项（2026-12-16 补）：小屏把设置窗压到 560 逻辑宽是缺陷高发区，
+    # 通用页此前根本没有抓图场景，导致「标题被裁 + 卡片钻到滚动条下面」漏检。
+    @{ Id = 'F1-设置通用页-标准';   Chain = 'F 设置排版'; Title = '设置 → 通用页（标准窗，主题 A）';           Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '660' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'F2-设置通用页-小窗';   Chain = 'F 设置排版'; Title = '设置 → 通用页（560 窄窗，主题 A）';         Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'F3-设置通用页-滚后切页'; Chain = 'F 设置排版'; Title = '设置 → 通用页（先滚到底再切页，验证回顶）'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470'; PALUNE_SHOT_SETTINGS_SCROLL = '1' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'F4-设置通用页-小窗B';  Chain = 'F 设置排版'; Title = '设置 → 通用页（560 窄窗，主题 B）';         Theme = 'B'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'F5-设置通用页-小窗C';  Chain = 'F 设置排版'; Title = '设置 → 通用页（560 窄窗，主题 C）';         Theme = 'C'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'F6-设置存储页-滚后切页'; Chain = 'F 设置排版'; Title = '设置 → 存储页（先滚到底再切页，验证回顶）'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '6'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470'; PALUNE_SHOT_SETTINGS_SCROLL = '1' }; Mode = 'qml'; Wait = 0 }
 )
 
 if ($Only) { $scenarios = $scenarios | Where-Object { $_.Id -match $Only -or $_.Chain -match $Only } }

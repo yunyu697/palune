@@ -209,6 +209,26 @@ WindowController::WindowController(MpvClient *player,
     }
 }
 
+namespace {
+
+// 注册表里的 UserChoice ProgID 对用户没有意义：AppX 是一长串包标识
+// （AppXqj98qxeaynz6dv4459ayz6bnqx…），第三方播放器是「exe 名.后缀」（mpc-be64.mp4）。
+// 设置页只显示可读名，原始值留给 tooltip 与日志。
+QString friendlyHandlerName(const QString &progId)
+{
+    if (progId.isEmpty())
+        return QString();
+    if (progId.startsWith(QLatin1String("AppX"), Qt::CaseInsensitive))
+        return QCoreApplication::translate("Palune", "系统默认应用");
+    const int dot = progId.indexOf(QLatin1Char('.'));
+    const QString app = dot > 0 ? progId.left(dot) : progId;
+    if (app.compare(QLatin1String("Palune"), Qt::CaseInsensitive) == 0)
+        return QStringLiteral("Palune");
+    return app;
+}
+
+} // namespace
+
 QVariantList WindowController::associationFormatRows(const QString &category)
 {
     // 视频容器与音频格式分开列，QML 端按 category 分组渲染。
@@ -230,6 +250,7 @@ QVariantList WindowController::associationFormatRows(const QString &category)
         row.insert(QStringLiteral("category"), kind);
         row.insert(QStringLiteral("selected"), selected.contains(suffix));
         row.insert(QStringLiteral("handler"), currentDefaultHandler(suffix));
+        row.insert(QStringLiteral("handlerLabel"), friendlyHandlerName(row.value(QStringLiteral("handler")).toString()));
         rows << row;
     }
     return rows;

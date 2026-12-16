@@ -84,6 +84,11 @@ SettingsWindow::SettingsWindow(WindowController *controller,
         shotHeight > 0) {
         windowSize.setHeight(shotHeight);
     }
+    // 同时允许指定逻辑宽度：小屏把窗口压窄是窄窗缺陷的复现条件，走查要能在本机降尺寸。
+    if (const int shotWidth = qEnvironmentVariableIntValue("PALUNE_SHOT_SETTINGS_WIDTH");
+        shotWidth > 0) {
+        windowSize.setWidth(shotWidth);
+    }
     resize(windowSize);
 }
 
@@ -162,6 +167,12 @@ void SettingsWindow::refreshForTheme(const QRect &ownerLogical)
         shotHeight > 0) {
         windowSize.setHeight(shotHeight);
     }
+    // 同样允许指定逻辑宽度：小屏（1020×660 被屏幕压到 560 左右）是窄窗缺陷的高发区，
+    // 走查必须能在不换机器的前提下降到这里复现。
+    if (const int shotWidth = qEnvironmentVariableIntValue("PALUNE_SHOT_SETTINGS_WIDTH");
+        shotWidth > 0) {
+        windowSize.setWidth(shotWidth);
+    }
     resize(windowSize);
     applyNativeRegion();
     reposition(ownerLogical);
@@ -182,6 +193,14 @@ void SettingsWindow::setPage(int page)
 {
     if (QQuickItem *item = rootObject())
         item->setProperty("page", qBound(0, page, 7));
+}
+
+void SettingsWindow::scrollContentTo(double y)
+{
+    // 走查专用：把内容区滚到指定位置（传很大值即滚到底）。
+    // 用来复现「长页滚到底再切到短页，新页首标题被裁」——换页是否回顶有图可查。
+    if (QQuickItem *item = rootObject())
+        item->setProperty("contentScrollY", qMax(0.0, y));
 }
 
 void SettingsWindow::showEvent(QShowEvent *event)

@@ -26,6 +26,9 @@ Item {
     readonly property color mutedColor: tokens.textMuted
     readonly property color lineColor: tokens.border
 
+    // 换页即回顶：各页共用同一个 Flickable，contentY 不复位就会把新页首标题裁在视口外。
+    onPageChanged: contentScrollY = 0
+
     readonly property bool hasWindow: typeof win !== "undefined"
     readonly property string appVersion: hasWindow ? win.version
                                                     : (typeof updater !== "undefined" ? updater.currentVersion : "")
@@ -64,7 +67,15 @@ Item {
                                                                                       : tokens.settingsGutter)))
     // 窄/矮窗口（480×270 及紧凑断点附近）：页签改横向、内容区可滚动，
     // 避免设置卡片超出窗口造成截断（M2 缩放基线判据）。
-    readonly property bool narrow: !panelRoot.windowMode && (panelRoot.width < tokens.bpCompact || panelRoot.height < tokens.bpShort)
+    // 独立窗口（windowMode）同样要判：小屏上 Windows 会把 1020×660 压到屏幕尺寸，
+    // 这时仍按「宽栏 + 固定宽度卡片」排版，就会出现标题被裁、卡片钻到滚动条下面的问题。
+    readonly property bool narrow: !panelRoot.capsulePopup
+                                   && (panelRoot.width < tokens.bpCompact
+                                       || panelRoot.height < tokens.bpShort)
+
+    // 滚动位置：截图/走查通过 alias 读写，页签切换时必须回到顶部，
+    // 否则从长页（存储/关于）滚下来再切到短页，新页的第一个标题就贴在裁切边上。
+    property alias contentScrollY: contentFlick.contentY
 
     readonly property var pageTitles: [qsTr("通用"), qsTr("播放"), qsTr("字幕"), qsTr("音频"), qsTr("快捷键"), qsTr("媒体库"), qsTr("存储"), qsTr("关于")]
 
@@ -274,8 +285,8 @@ Item {
                         id: contentColumn
                         // 滚动条是浮在右边缘的 overlay（不参与 Flickable 布局），
                         // 内容若铺满 width 会被它压住最右侧 8px（下拉框/开关/说明文字尾部）。
-                        // 这里主动让出 12px，滚动条出现与否都不遮挡内容。
-                        width: contentFlick.width - 12
+                        // 让出「滚动条 8 + 间隙 8」，滚动条出现与否都不遮挡内容。
+                        width: contentFlick.width - 16
                         spacing: 0
 
                     // 0 通用
@@ -296,16 +307,18 @@ Item {
                             font.pixelSize: tokens.fontBody
                         }
                         Item {
-                            // 标签「布局 X」比 108px 卡片宽，首卡标签会越过内容区左边界被 Flickable 裁掉
-                            // （实机显示为「局 A」）。外层留 16px 内边距，保证三张标签完整可见。
-                            Layout.preferredWidth: 364
+                            // 三张布局卡片按设计尺寸 108 排；可用宽度不足时等比收窄，
+                            // 早先写死 364 px，窄内容区（小屏把设置窗压到 560 左右）时右侧
+                            // 卡片会溢出到滚动条下面并被裁掉。
+                            Layout.fillWidth: true
                             Layout.preferredHeight: 88
                             Row {
-                            x: 16
+                            id: themeRow
+                            readonly property int cardW: Math.min(108,
+                                                                 Math.max(72, (parent.width - 2 * tokens.spaceM - 2 * spacing) / 3))
+                            x: tokens.spaceM
                             spacing: tokens.spaceL
-                            // ColumnLayout 不会为 Repeater 生成的子项推导高度，显式给 Row 尺寸，
-                            // 否则后续分组会叠在预览卡上（实机出现过标签被「紧凑模式」覆盖）。
-                            width: 348
+                            width: 3 * cardW + 2 * spacing
                             height: 88
                             Repeater {
                                 model: typeof themeRegistry !== "undefined" ? themeRegistry.themes : []
@@ -316,7 +329,7 @@ Item {
                                 delegate: Item {
                                     id: themeCardItem
                                     required property string modelData
-                                    width: 108
+                                    width: themeRow.cardW
                                     height: 88
                                     readonly property bool selected: typeof themeRegistry !== "undefined"
                                                                   && themeRegistry.currentTheme === modelData
@@ -325,7 +338,7 @@ Item {
                                         spacing: tokens.spaceXS
                                     // 布局示意图：必须与实际布局一致（控制条位置、侧栏形态、信息密度）。
                                     Rectangle {
-                                        width: 108
+                                        width: parent.width
                                         height: 66
                                         radius: tokens.radiusS
                                         color: tokens.bg
@@ -473,12 +486,25 @@ Item {
                                     }
                                     Text {
                                         text: modelData.handler !== ""
-                                              ? qsTr("当前默认：") + modelData.handler
+                                              ? qsTr("当前默认：") + (modelData.handlerLabel !== ""
+                                                                      ? modelData.handlerLabel
+                                                                      : modelData.handler)
                                               : qsTr("当前默认：未设置")
                                         color: panelRoot.mutedColor
                                         font.pixelSize: tokens.fontCaption
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
+                                        // 原始 ProgID 只放进 tooltip：长串 AppX 标识直接铺在行里
+                                        // 会把按钮挤走，看起来也像坏数据。
+                                        ToolTip.visible: handlerHover.containsMouse && modelData.handler !== ""
+                                        ToolTip.delay: 600
+                                        ToolTip.text: modelData.handler
+                                        MouseArea {
+                                            id: handlerHover
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            acceptedButtons: Qt.NoButton
+                                        }
                                     }
                                     PillButton {
                                         label: prefs.associationFormats.indexOf(modelData.suffix) >= 0
@@ -513,12 +539,25 @@ Item {
                                     }
                                     Text {
                                         text: modelData.handler !== ""
-                                              ? qsTr("当前默认：") + modelData.handler
+                                              ? qsTr("当前默认：") + (modelData.handlerLabel !== ""
+                                                                      ? modelData.handlerLabel
+                                                                      : modelData.handler)
                                               : qsTr("当前默认：未设置")
                                         color: panelRoot.mutedColor
                                         font.pixelSize: tokens.fontCaption
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
+                                        // 原始 ProgID 只放进 tooltip：长串 AppX 标识直接铺在行里
+                                        // 会把按钮挤走，看起来也像坏数据。
+                                        ToolTip.visible: handlerHover.containsMouse && modelData.handler !== ""
+                                        ToolTip.delay: 600
+                                        ToolTip.text: modelData.handler
+                                        MouseArea {
+                                            id: handlerHover
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            acceptedButtons: Qt.NoButton
+                                        }
                                     }
                                     PillButton {
                                         label: prefs.associationFormats.indexOf(modelData.suffix) >= 0

@@ -467,6 +467,15 @@ void AppController::startNormal()
                     if (m_options.uiPanel == QLatin1String("settings")
                         && m_windows->settingsWindow()) {
                         // 截图分页：PALUNE_SETTINGS_PAGE=0..7（通用/播放/字幕/音频/快捷键/媒体库/存储/关于）
+                        // 先按 PALUNE_SHOT_SETTINGS_SCROLL 把内容滚到底，再切页：
+                        // 这样抓到的图能直接证明「换页是否回顶」，而不是只证明静态排版。
+                        if (qEnvironmentVariableIsSet("PALUNE_SHOT_SETTINGS_SCROLL")) {
+                            m_windows->settingsWindow()->scrollContentTo(1e6);
+                            QElapsedTimer scrollSettle;
+                            scrollSettle.start();
+                            while (scrollSettle.elapsed() < 120)
+                                QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+                        }
                         m_windows->settingsWindow()->setPage(
                             qEnvironmentVariableIntValue("PALUNE_SETTINGS_PAGE"));
                         QElapsedTimer settle;

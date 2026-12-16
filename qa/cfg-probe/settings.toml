@@ -1,0 +1,6 @@
+# Palune 配置文件（M1 起格式冻结，未知键会保留）
+[files]
+recent = ["Zhang/Documents/Trae-CN/temp_20261106_08/palune/qa/shots-probe/gen0-A-980x720.png", "Zhang/Documents/Trae-CN/temp_20261106_08/palune/qa/shots-probe/gen0-A-900x700.png"]
+
+[ui]
+theme = "A"

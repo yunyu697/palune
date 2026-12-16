@@ -147,7 +147,12 @@ $scenarios = @(
     # 逐帧：同一暂停位置连按一次 / 三次，三张图的画面必须互不相同（位置秒数不会变，只能比像素）。
     @{ Id = 'I5-逐帧-一帧';     Chain = 'I 主链路·A8A9'; Title = '暂停后逐帧 +1 再截图：落盘帧 A'; Theme = 'A'; Panel = ''; Actions = 'seekTo:8,playPause,frameStepForward,screenshot'; Open = $sampleLong; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'I6-逐帧-三帧';     Chain = 'I 主链路·A8A9'; Title = '暂停后逐帧 +3 再截图：落盘帧 B'; Theme = 'A'; Panel = ''; Actions = 'seekTo:8,playPause,frameStepForward,frameStepForward,frameStepForward,screenshot'; Open = $sampleLong; Env = @{}; Mode = 'qml'; Wait = 0 }
-)
+    # A1/A10：冷启动的确定态、启动即海报墙、续播提示与「从头播放」出口。
+    @{ Id = 'J1-冷启动-确定态';      Chain = 'J 冷启动·续播'; Title = '冷启动首帧前：品牌 + 「正在准备…」确定态（遮罩冻结取证）'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Env = @{ PALUNE_SHOT_HOLD_COVER = '1' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'J2-续播-提示';          Chain = 'J 冷启动·续播'; Title = '打开上次看过的文件：从 00:12 继续并给「从头播放」'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; SeedRecent = $sampleLong; SeedResume = 12; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'J3-续播-从头播放';      Chain = 'J 冷启动·续播'; Title = '点「从头播放」后提示收起、位置回 00:00'; Theme = 'A'; Panel = ''; Actions = 'seekToStart'; Open = $sampleLong; SeedRecent = $sampleLong; SeedResume = 12; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'J4-启动即海报墙';       Chain = 'J 冷启动·续播'; Title = '「启动时显示媒体库」打开：开机直接进媒体库面板'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Env = @{ PALUNE_SHOT_STARTUP_LIBRARY = '1'; PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'J5-启动即海报墙-关库';  Chain = 'J 冷启动·续播'; Title = '媒体库关闭时该开关无效：开机仍是空态，不进面板'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Env = @{ PALUNE_SHOT_STARTUP_LIBRARY = '1'; PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 })
 
 # 覆盖断言（先查「这屏有没有场景」，再谈判据）：对场景表本身做静态检查，与 -Only 无关。
 # 起因 2026-12-16：设置 → 通用页压根没有场景，用户小屏截图一眼三处硬伤，走查却报通过。
@@ -237,6 +242,27 @@ if (-not ($proScenes | Where-Object { $_.Actions -match 'seekTo:12,abLoopCycle$'
     throw "缺少「只设起点」场景：三段式第一步的提示没人查，设完 B 之后的行为就算对了也不算数。"
 }
 
+# J 链断言：A1（首帧前确定态 / 启动即海报墙）与 A10（续播提示 + 撤销出口）必须各有场景。
+# 起因 2026-12-16：A8/A9 已经「实现完但没人拍过」，同一个错误不要在 A1/A10 上重犯。
+$coldScenes = $scenarios | Where-Object { $_.Chain -match 'J 冷启动' }
+if (-not $coldScenes) {
+    throw "缺少「冷启动与续播」场景（J 链）：A1/A10 的行为没有任何覆盖。"
+}
+if (-not ($coldScenes | Where-Object { $_.Env.PALUNE_SHOT_HOLD_COVER })) {
+    throw "缺少「首帧前确定态」场景：启动遮罩上到底写了什么没人查。"
+}
+if (-not ($coldScenes | Where-Object { $_.SeedResume -and $_.Actions -notmatch 'seekToStart' })) {
+    throw "缺少「续播提示」场景：从上次位置继续时没有任何提示。"
+}
+if (-not ($coldScenes | Where-Object { $_.SeedResume -and $_.Actions -match 'seekToStart' })) {
+    throw "缺少「续播后从头播放」场景：提示给了，撤销出口没人查。"
+}
+if (-not ($coldScenes | Where-Object { $_.Env.PALUNE_SHOT_STARTUP_LIBRARY -eq '1' -and $_.Env.PALUNE_SHOT_LIBRARY_STATE -eq 'on' })) {
+    throw "缺少「启动即海报墙」场景：开关是否真的生效没查。"
+}
+if (-not ($coldScenes | Where-Object { $_.Env.PALUNE_SHOT_STARTUP_LIBRARY -eq '1' -and $_.Env.PALUNE_SHOT_LIBRARY_STATE -eq 'off' })) {
+    throw "缺少「媒体库关闭时该开关无效」反证场景：门控有没有漏就看这一条。"
+}
 if ($Only) { $scenarios = $scenarios | Where-Object { $_.Id -match $Only -or $_.Chain -match $Only } }
 # OutDir 必须是绝对路径：Start-Process 的 WorkingDirectory 是 exe 目录，
 # 相对路径会被应用按自己的 CWD 解析，截图就写进了 build\Release\docs\... 而脚本永远等不到文件。
@@ -332,7 +358,7 @@ foreach ($s in $scenarios) {
 
     $results += [pscustomobject]@{
         id = $s.Id; chain = $s.Chain; title = $s.Title; theme = $s.Theme; mode = $s.Mode
-        actions = $s.Actions; open = $openName
+        actions = $s.Actions; open = $openName; startupLibrary = [bool]$s.Env.PALUNE_SHOT_STARTUP_LIBRARY
         status = $status; elapsedMs = [int]$sw.ElapsedMilliseconds
         png = if ($captured) { Split-Path $png -Leaf } else { '' }
         pngBytes = $bytes; exitCode = $exitCode; stderr = $errText
@@ -395,6 +421,45 @@ if ($f1 -and $f3 -and (Test-Path -LiteralPath $f1) -and (Test-Path -LiteralPath 
         throw ("逐帧没有改变画面：+1 帧与 +3 帧落盘帧差异只有 {0:P2}，frame-step 没有生效" -f $ratio)
     } else {
         Write-Host ("逐帧核对通过：+1 帧与 +3 帧落盘帧差异 {0:P2}" -f $ratio)
+    }
+}
+# 冷启动判据（A1）：日志里的 interactive 打点＝覆盖层开始淡出、界面可点的时刻。
+# 阈值 1500ms 写在 MAINPATH §3，只对「无文件冷启动」成立——有文件时遮罩要等首帧，
+# 那是 A4 的指标，混在一起会把两个阶段的问题算成一个。
+# 1500 = 本机 200% DPI 连跑实测上限 1277ms + 约 18% 余量（原按 1200 钉，连跑会偶发超阈，
+# 那是机器抖动不是回归，判据要能区分「慢了」和「抖了」）。
+# 日志每次启动写一组「启动时间轴」（以 qtReady 开头），按出现顺序与本轮场景一一对应。
+if (@($results | Where-Object { $_.chain -match 'J 冷启动' }).Count -gt 0) {
+    $logFiles = @(Get-ChildItem -LiteralPath $ConfigDir -Recurse -Filter 'palune.log' -ErrorAction SilentlyContinue)
+    if ($logFiles.Count -eq 0) {
+        throw "找不到 palune.log：冷启动时长无法判定（A1）"
+    }
+    $marks = @(Select-String -Path $logFiles[-1].FullName -Pattern '启动时间轴：(\w+) = (-?\d+)ms' |
+        ForEach-Object { [pscustomobject]@{ Name = $_.Matches[0].Groups[1].Value; Ms = [int]$_.Matches[0].Groups[2].Value } })
+    $groups = @()
+    $cur = @{}
+    foreach ($m in $marks) {
+        if ($m.Name -eq 'qtReady' -and $cur.Count -gt 0) { $groups += ,$cur; $cur = @{} }
+        $cur[$m.Name] = $m.Ms
+    }
+    if ($cur.Count -gt 0) { $groups += ,$cur }
+    $n = @($results).Count
+    if ($groups.Count -lt $n) {
+        throw ("日志启动分组不足：{0} 组 < 本轮 {1} 次启动（每次启动都应写一组启动时间轴）" -f $groups.Count, $n)
+    }
+    $tail = $groups[($groups.Count - $n)..($groups.Count - 1)]
+    for ($i = 0; $i -lt $n; $i++) {
+        $scene = $results[$i]
+        $group = $tail[$i]
+        if (-not $group.ContainsKey('interactive')) {
+            throw ("场景 {0} 没有 interactive 打点：覆盖层没淡出过，冷启动判据不成立" -f $scene.id)
+        }
+        # 有文件时遮罩要等首帧，那段时长归 A4；空态与「启动即海报墙」都算冷启动，一并判。
+        if ($scene.open -eq '' -and $group['interactive'] -gt 1500) {
+            throw ("冷启动到可交互超过阈值：{0} = {1}ms（阈 1500ms）" -f $scene.id, $group['interactive'])
+        }
+        Write-Host ("冷启动时间轴：{0} → interactive {1}ms（firstFrame {2}ms）" -f $scene.id, $group['interactive'],
+            $(if ($group.ContainsKey('firstFrame')) { $group['firstFrame'] } else { '-' }))
     }
 }
 $results | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $OutDir 'results.json') -Encoding UTF8

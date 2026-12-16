@@ -26,6 +26,7 @@ class Preferences : public QObject
     Q_PROPERTY(bool restoreLastSession READ restoreLastSession WRITE setRestoreLastSession
                    NOTIFY preferencesChanged)
     Q_PROPERTY(bool autoPlay READ autoPlay WRITE setAutoPlay NOTIFY preferencesChanged)
+    Q_PROPERTY(bool startupShowLibrary READ startupShowLibrary WRITE setStartupShowLibrary NOTIFY preferencesChanged)
     Q_PROPERTY(bool startMaximized READ startMaximized WRITE setStartMaximized
                    NOTIFY preferencesChanged)
     Q_PROPERTY(bool closeToTray READ closeToTray WRITE setCloseToTray NOTIFY preferencesChanged)
@@ -120,6 +121,8 @@ public:
     void setRestoreLastSession(bool value);
     bool autoPlay() const { return m_autoPlay; }
     void setAutoPlay(bool value);
+    bool startupShowLibrary() const { return m_startupShowLibrary; }
+    void setStartupShowLibrary(bool value);
     bool startMaximized() const { return m_startMaximized; }
     void setStartMaximized(bool value);
     bool closeToTray() const { return m_closeToTray; }
@@ -262,6 +265,7 @@ private:
     int m_compactBreakpoint = 560;
     bool m_restoreLastSession = false;
     bool m_autoPlay = true;
+    bool m_startupShowLibrary = false;
     bool m_startMaximized = false;
     bool m_closeToTray = false;
     bool m_minimizeToTray = false;

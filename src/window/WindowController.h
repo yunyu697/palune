@@ -45,6 +45,12 @@ class WindowController : public QObject
     Q_PROPERTY(int windowRadius READ windowRadius NOTIFY windowRadiusChanged)
     Q_PROPERTY(QString windowTitle READ windowTitle NOTIFY windowTitleChanged)
     Q_PROPERTY(bool ready READ ready CONSTANT)
+    // 走查钩子：把启动覆盖层冻住，截图才拍得到「首帧前用户看到什么」（默认关）。
+    Q_PROPERTY(bool holdStartupCover READ holdStartupCover CONSTANT)
+    // 续播提示：打开文件时若真的从上次位置继续，给一条带「从头播放」出口的提示。
+    // position <= 0 表示当前没有提示；文案在 C++ 里按 mm:ss 拼好，QML 只负责显示。
+    Q_PROPERTY(double resumeNoticePosition READ resumeNoticePosition NOTIFY resumeNoticeChanged)
+    Q_PROPERTY(QString resumeNoticeText READ resumeNoticeText NOTIFY resumeNoticeChanged)
     Q_PROPERTY(QVariantList recentFiles READ recentFiles NOTIFY recentFilesChanged)
     // 媒体库总开关：三套布局的入口、右键菜单、设置页签都绑这一个属性，
     // 门控只写一处——三处各写一套条件就是「A 主题修好、C 主题被盖住」的来源。
@@ -80,6 +86,9 @@ public:
     QString windowTitle() const { return m_windowTitle; }
     QVariantList recentFiles() const;
     bool libraryEnabled() const;
+    bool holdStartupCover() const { return qEnvironmentVariableIsSet("PALUNE_SHOT_HOLD_COVER"); }
+    double resumeNoticePosition() const { return m_resumeNoticePos; }
+    QString resumeNoticeText() const { return m_resumeNoticeText; }
     // 设置页开关直接写这里；落盘与后台停止都在 MediaLibraryService 内部完成。
     void setLibraryEnabled(bool enabled);
     PlayQueue *playQueue() const { return m_queue; }
@@ -111,6 +120,8 @@ public:
     // 启动底色（startupCover）淡出完成。走查抓图必须等这一下，否则会拍到半透明黑幕，
     // 整张证据图蒙灰、被误读成配色问题（实测 1800ms 抓，最亮像素只有 95/255）。
     Q_INVOKABLE void markStartupFaded();
+    Q_INVOKABLE void startupRevealStarted();
+    Q_INVOKABLE void dismissResumeNotice();
     bool startupFaded() const { return m_startupFaded; }
     // 关联格式勾选：返回 {suffix, category, selected, handler} 列表；空 category 表示全部。
     Q_INVOKABLE QVariantList associationFormatRows(const QString &category = QString());
@@ -196,10 +207,12 @@ signals:
     void uiActionRequested(const QString &name, const QVariant &value);
     // 首帧覆盖层可淡出的时机：视频已加载/渲染或启动超时后发一次（只发一次）。
     void firstFrameReady();
+    void resumeNoticeChanged();
 
 private:
     bool loadQml();
     bool m_startupFaded = false;
+    bool m_revealReported = false;
     // 布局重建后按 UiStateStore 记录的动作 ID 恢复焦点（跨主题等价控件）。
     void restoreFocus();
     void updateTitle();
@@ -210,6 +223,13 @@ private:
     // 给两窗应用与主题一致的圆角 Region（Windows 无边框窗默认没有圆角）。
     void applyWindowRegion();
     void showWindows();
+    // 设置窗 QML 预热：必须等首屏可交互之后再跑，否则阻塞 GUI 线程把 interactive 顶到 3s+。
+    void prewarmSettingsWindow();
+    // 预热只在用户闲下来（≥1200ms 无输入）时动手：编译阻塞落在第一下点击上比不预热更难受。
+    void tryPrewarmWhenIdle();
+    qint64 m_lastInputAt = 0;
+    int m_idlePrewarmTries = 0;
+    bool eventFilter(QObject *watched, QEvent *event) override;
     void saveWindowState();
     void rememberFile(const QString &path);
     void playSibling(int delta);
@@ -248,6 +268,8 @@ private:
     // 系统窗框边框色：由 QML 按主题下发，默认取深色底层色，避免首帧出现系统亮边。
     QColor m_frameColor = QColor(0x0d, 0x0e, 0x11);
     double m_pendingResume = -1.0;
+    double m_resumeNoticePos = -1.0;
+    QString m_resumeNoticeText;
     qint64 m_lastResumeSaveMs = 0;
     qint64 m_lastRemoteReportMs = 0;
     bool m_fullscreen = false;

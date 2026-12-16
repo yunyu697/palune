@@ -680,6 +680,18 @@ Item {
                             }
                         }
                         SettingRow {
+                            label: qsTr("启动时显示媒体库")
+                            hint: win.libraryEnabled
+                                  ? qsTr("默认关；打开软件直接进海报墙（需已连接服务器或有目录）")
+                                  : qsTr("默认关；媒体库当前已关闭，先在「通用 → 媒体库（可选）」里启用")
+                            tech: "[ui] startupShowLibrary"
+                            SettingSwitch {
+                                checked: prefs.startupShowLibrary
+                                enabled: win.libraryEnabled
+                                onToggled: function (v) { prefs.startupShowLibrary = v }
+                            }
+                        }
+                        SettingRow {
                             label: qsTr("打开文件后自动播放")
                             hint: qsTr("默认开")
                             tech: "[ui] autoPlay"

@@ -269,6 +269,16 @@ void AppController::startNormal()
         }
     }
 
+    // 「启动时显示媒体库」：启用媒体库时把海报墙当第一屏；媒体库关闭时这个开关没有意义，直接跳过。
+    // 放在恢复会话之后：有文件要续播时，先让播放起来再开面板，避免面板把首帧盖住。
+    // 走查注入的动作优先：注入动作时不再自动开面板，否则截图会拍到意料之外的面板。
+    if (m_options.uiActions.isEmpty() && m_windows->preferences()
+        && m_windows->preferences()->startupShowLibrary() && m_windows->libraryEnabled()) {
+        QTimer::singleShot(0, m_windows, [this]() {
+            m_windows->action(QStringLiteral("openLibrary"));
+        });
+    }
+    
     // 「自动检查更新」：启动后延迟一次静默检查，不抢占窗口激活；自动化截图/取证时跳过。
     const bool automationMode = !m_options.uiTheme.isEmpty() || !m_options.uiPanel.isEmpty()
         || !m_options.uiCapture.isEmpty() || !m_options.uiActions.isEmpty();

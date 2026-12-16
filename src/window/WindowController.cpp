@@ -123,6 +123,11 @@ WindowController::WindowController(MpvClient *player,
     , m_settings(settings)
     , m_library(library)
 {
+    // 用户输入时刻：设置窗 QML 预热会在 GUI 线程上阻塞 1–2s，什么时候预热得看用户是否
+    // 正在操作（见 tryPrewarmWhenIdle）。这里只记录时间戳，不拦任何事件。
+    m_lastInputAt = QDateTime::currentMSecsSinceEpoch();
+    if (QCoreApplication *coreApp = QCoreApplication::instance())
+        coreApp->installEventFilter(this);
     m_themeRegistry = new ThemeRegistry(m_settings, {}, this);
     m_cornerRadius = ThemeRegistry::windowRadius(m_themeRegistry->currentTheme());
     m_uiState = new UiStateStore(m_settings, this);
@@ -173,6 +178,9 @@ WindowController::WindowController(MpvClient *player,
                 m_settings->save();
             }
         }
+        // 走查钩子：让「启动时显示媒体库」在隔离配置里打开，取证才能拍到开机即海报墙。
+        if (qEnvironmentVariableIsSet("PALUNE_SHOT_STARTUP_LIBRARY") && m_preferences)
+            m_preferences->setStartupShowLibrary(true);
     }
     // 历史版本可能已经把带 api_key 的服务器 URL 写进最近列表；启动时统一脱敏。
     if (m_library && m_settings) {
@@ -214,6 +222,10 @@ WindowController::WindowController(MpvClient *player,
             if (m_pendingResume > 3.0 && m_player) {
                 m_player->seek(m_pendingResume);
                 Log::info(QStringLiteral("续播到 %1s").arg(m_pendingResume, 0, 'f', 1));
+                // 真的从上次位置接着放了：给一条可撤销的提示，避免用户以为播放器「跳片」。
+                m_resumeNoticePos = m_pendingResume;
+                m_resumeNoticeText = clockText(m_pendingResume);
+                emit resumeNoticeChanged();
             }
             m_pendingResume = -1.0;
             // 「启动时自动播放」关闭时，文件加载完成后停在暂停态。
@@ -318,7 +330,72 @@ QString WindowController::defaultHandlerFor(const QString &suffix) const
 
 void WindowController::markStartupFaded()
 {
+    if (m_startupFaded)
+        return;
     m_startupFaded = true;
+
+}
+
+void WindowController::startupRevealStarted()
+{
+    if (m_revealReported)
+        return;
+    m_revealReported = true;
+    // 冷启动判据的终点：遮罩开始淡出，用户马上能看到界面（阈值 1200ms，见 MAINPATH §3 A1）。
+    StartupClock::checkpoint(QStringLiteral("interactive"));
+    // 首屏可点之后才能开始编设置窗 QML；但**不能立刻编**：编译会在 GUI 线程阻塞 1–2s，
+    // 正好落在用户第一下点击上。改成「等用户闲下来（≥1200ms 无输入）再预热」。
+    m_idlePrewarmTries = 0;
+    QTimer::singleShot(600, this, [this]() { tryPrewarmWhenIdle(); });
+}
+
+void WindowController::prewarmSettingsWindow()
+{
+    if (m_settingsWindow || !m_ready)
+        return;
+    ensureSettingsWindow();
+    StartupClock::checkpoint(QStringLiteral("settingsPrewarmed"));
+    Log::info(QStringLiteral("设置窗口已空闲预热（不显示）"));
+}
+
+// 设置窗 QML 编译在 GUI 线程上要 1–2s（实测 1410–2204ms，200% DPI）。预热本身是好事，
+// 时机选错就变成「首屏刚出来就卡一下」，比不预热更难受。判据：最近 1200ms 内没有鼠标 /
+// 键盘 / 滚轮输入才动手；用户一直在操作就 300ms 后再看，最多试 40 次（12s）。
+void WindowController::tryPrewarmWhenIdle()
+{
+    if (m_settingsWindow || !m_ready)
+        return;
+    const qint64 idleMs = QDateTime::currentMSecsSinceEpoch() - m_lastInputAt;
+    if (idleMs < 1200 && m_idlePrewarmTries < 40) {
+        ++m_idlePrewarmTries;
+        QTimer::singleShot(300, this, [this]() { tryPrewarmWhenIdle(); });
+        return;
+    }
+    prewarmSettingsWindow();
+}
+
+bool WindowController::eventFilter(QObject *watched, QEvent *event)
+{
+    switch (event->type()) {
+    case QEvent::MouseButtonPress:
+    case QEvent::KeyPress:
+    case QEvent::Wheel:
+    case QEvent::TouchBegin:
+        m_lastInputAt = QDateTime::currentMSecsSinceEpoch();
+        break;
+    default:
+        break;
+    }
+    return QObject::eventFilter(watched, event);
+}
+
+void WindowController::dismissResumeNotice()
+{
+    if (m_resumeNoticePos < 0.0 && m_resumeNoticeText.isEmpty())
+        return;
+    m_resumeNoticePos = -1.0;
+    m_resumeNoticeText.clear();
+    emit resumeNoticeChanged();
 }
 
 void WindowController::useAsDefaultPlayer()
@@ -529,15 +606,13 @@ bool WindowController::start(int width, int height)
                               .arg(assoc.errors.join(QStringLiteral("; "))));
             }
         }
-        // 设置窗口首开要编译 1500+ 行 QML（实测约 1s）。空闲时先建好但不显示，
-        // 首次点击只做 show/定位；不把启动省下的时间变成第一次点开的卡顿。
-        QTimer::singleShot(800, this, [this]() {
-            if (m_settingsWindow)
-                return;
-            ensureSettingsWindow();
-            StartupClock::checkpoint(QStringLiteral("settingsPrewarmed"));
-            Log::info(QStringLiteral("设置窗口已空闲预热（不显示）"));
-        });
+        // 设置窗口首开要编译 1500+ 行 QML（实测 1410–2204ms，且**在 GUI 线程上阻塞**）。
+        // 原来固定在启动后 800ms 预热，正好撞上首屏淡出那一刻：日志里 interactive 被
+        // 顶到 3.2s，用户第一下点击也是卡的。预热时机交给 startupRevealStarted →
+        // tryPrewarmWhenIdle（等用户闲下来）。这里只留兜底：覆盖层因为别的原因一直没淡出
+        // （极端情况）时也要预热；原先兜底 2.5s 在有文件启动时会抢在首帧之前，反而把
+        // firstFrame 拖到 2.8s，所以挪到 8s。
+        QTimer::singleShot(8000, this, [this]() { tryPrewarmWhenIdle(); });
     });
     // 播放器属性（硬解/缓存/字幕/音频/通道）在 mpv 建好之后统一作用一次。
     if (m_preferences)
@@ -1612,6 +1687,8 @@ void WindowController::action(const QString &name, const QVariant &value)
     } else if (name == QLatin1String("seekToStart")) {
         if (m_player)
             m_player->seek(0.0);
+        if (m_resumeNoticePos >= 0.0)
+            dismissResumeNotice();
     } else if (name == QLatin1String("seekToEnd")) {
         if (m_player && m_player->duration() > 0.0)
             m_player->seek(m_player->duration() - 0.5);
@@ -1949,6 +2026,7 @@ void WindowController::openFile(const QUrl &url)
         if (m_library && !previous.isEmpty() && previous.contains(QStringLiteral("://")))
             m_library->reportRemoteProgress(previous, m_player->position(), true);
     }
+    dismissResumeNotice();
     m_pendingResume = m_settings ? m_settings->resumePosition(persistPath) : -1.0;
     if (m_library && persistPath.contains(QStringLiteral("://"))) {
         const double remote = m_library->remoteResumePosition(playablePath);

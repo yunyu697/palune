@@ -109,6 +109,12 @@ Item {
             border.color: tokens.borderStrong
         }
         MenuItem { text: qsTr("播放 / 暂停"); onTriggered: win.action("playPause") }
+        // 续播之后的「反悔」出口：从上次位置接着放时，用户第一个想找的就是「从头开始」。
+        MenuItem {
+            text: qsTr("从头播放")
+            visible: root.hasFile
+            onTriggered: win.action("seekToStart")
+        }
         MenuItem { text: qsTr("全屏 / 还原"); onTriggered: win.action("toggleFullscreen") }
         MenuItem {
             text: qsTr("窗口置顶")
@@ -324,6 +330,62 @@ Item {
         onTriggered: root.toastText = ""
     }
 
+    // 续播提示：打开文件时若真的从上次位置接着放，给一条能撤销的提示。
+    // 位置放在提示条上方一格，避免和 toast 撞在一起；10 秒后自动收起。
+    Rectangle {
+        id: resumeChip
+        z: 2
+        visible: win.resumeNoticePosition > 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: tokens.toastInset + tokens.space3XL
+        height: tokens.minHit
+        width: resumeRow.implicitWidth + tokens.spaceXXL * 2
+        radius: height / 2
+        color: tokens.layerPopover
+        border.width: tokens.stroke
+        border.color: tokens.accentBorder
+
+        Row {
+            id: resumeRow
+            anchors.centerIn: parent
+            spacing: tokens.spaceM
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: qsTr("已从 %1 继续").arg(win.resumeNoticeText)
+                color: tokens.text
+                font.pixelSize: tokens.fontSmall
+            }
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: resumeActionLabel.implicitWidth + tokens.spaceL * 2
+                height: tokens.ctrlHS
+                radius: height / 2
+                color: resumeHover.hovered ? tokens.stateHover : "transparent"
+                border.width: tokens.stroke
+                border.color: tokens.accentBorder
+                Text {
+                    id: resumeActionLabel
+                    anchors.centerIn: parent
+                    text: qsTr("从头播放")
+                    color: tokens.accent
+                    font.pixelSize: tokens.fontSmall
+                }
+                HoverHandler { id: resumeHover }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: win.action("seekToStart")
+                }
+            }
+        }
+        Timer {
+            interval: 10000
+            running: resumeChip.visible
+            onTriggered: win.dismissResumeNotice()
+        }
+    }
+
     // 播放错误页：真实绑定 player.errorMessage（播放器门面），不让失败静默。
     Rectangle {
         id: errorCard
@@ -503,23 +565,64 @@ Item {
 
     // 首帧前的不透明底色覆盖层：视频首帧就绪前，透明叠加层不会透出下层窗口（瞬态闪烁）。
     // 有文件时等 C++ 的 firstFrameReady（fileLoaded 后短延迟，或 1.5s 超时）再淡出；
-    // 无文件时 350ms 后直接淡出露出界面。截图基线（backdrop 非空）不启用，避免影响取图。
+    // 无文件时 150ms 后直接淡出露出界面（短到不会先闪一下空窗，又不会把冷启动拖长）。截图基线（backdrop 非空）不启用，避免影响取图。
     Rectangle {
         id: startupCover
         anchors.fill: parent
         color: tokens.layerSolid
         z: 1000000
         visible: root.backdrop.toString() === ""
+        // 启动确定态：纯色遮罩本身让人不知道在等什么，120ms 后补一行状态文案。
+        // 启动很快时这行还没来得及出现就已经淡出了，不会造成「闪一下字」。
+        property bool showStatus: false
+        // 走查钩子（PALUNE_SHOT_HOLD_COVER）：冻住覆盖层，取证才拍得到首帧前那一屏。
+        readonly property bool hold: typeof win !== "undefined" && win.holdStartupCover
         function fadeOut() {
+            // 一进这里就报告「界面要露出来了」：冷启动时长以这一下为准。
+            if (typeof win !== "undefined")
+                win.startupRevealStarted()
+            if (hold) {
+                // 取证时冻住遮罩，但仍标记「可抓图」，否则脚本会一直等下去。
+                if (typeof win !== "undefined")
+                    win.markStartupFaded()
+                return
+            }
             if (!visible || opacity <= 0)
                 return
             fadeAnim.start()
+        }
+        Column {
+            anchors.centerIn: parent
+            spacing: tokens.spaceM
+            opacity: startupCover.showStatus ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 120 } }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "PALUNE"
+                color: tokens.accent
+                font.pixelSize: tokens.fontBodyL
+                font.letterSpacing: tokens.trackingL
+                font.weight: Font.DemiBold
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: root.hasFile ? qsTr("正在打开视频…") : qsTr("正在准备…")
+                color: tokens.textMuted
+                font.pixelSize: tokens.fontSmall
+            }
+        }
+        Timer {
+            interval: 120
+            repeat: false
+            running: startupCover.visible
+            onTriggered: startupCover.showStatus = true
         }
         NumberAnimation {
             id: fadeAnim
             target: startupCover
             property: "opacity"
-            from: 1; to: 0; duration: 180
+            from: 1; to: 0; duration: 130
             onFinished: {
                 startupCover.visible = false
                 // 走查抓图要等这一下：半透明黑幕在的时候拍，整张图会蒙灰。
@@ -534,7 +637,7 @@ Item {
         }
     }
     Timer {
-        interval: 350
+        interval: 60
         repeat: false
         running: root.backdrop.toString() === ""
         onTriggered: {

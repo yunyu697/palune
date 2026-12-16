@@ -27,6 +27,7 @@ namespace {
 const QString kCompactBelow = QStringLiteral("ui.layout.%1.compactBelow");
 const QString kRestoreSession = QStringLiteral("ui.restoreLastSession");
 const QString kAutoPlay = QStringLiteral("ui.autoPlay");
+const QString kStartupShowLibrary = QStringLiteral("ui.startupShowLibrary");
 const QString kStartMax = QStringLiteral("ui.startMaximized");
 const QString kCloseToTray = QStringLiteral("ui.closeToTray");
 const QString kMinimizeToTray = QStringLiteral("ui.minimizeToTray");
@@ -179,6 +180,7 @@ void Preferences::reload()
 
     m_restoreLastSession = boolValue(kRestoreSession, false);
     m_autoPlay = boolValue(kAutoPlay, true);
+    m_startupShowLibrary = boolValue(kStartupShowLibrary, false);
     m_startMaximized = boolValue(kStartMax, false);
     m_closeToTray = boolValue(kCloseToTray, false);
     m_minimizeToTray = boolValue(kMinimizeToTray, false);
@@ -269,6 +271,14 @@ void Preferences::setAutoPlay(bool value)
     if (value == m_autoPlay) return;
     m_autoPlay = value;
     store(kAutoPlay, value);
+    emit preferencesChanged();
+}
+
+void Preferences::setStartupShowLibrary(bool value)
+{
+    if (value == m_startupShowLibrary) return;
+    m_startupShowLibrary = value;
+    store(kStartupShowLibrary, value);
     emit preferencesChanged();
 }
 

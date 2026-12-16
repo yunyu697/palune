@@ -626,6 +626,22 @@
         <source>打开截图目录</source>
         <translation>Open screenshot folder</translation>
     </message>
+    <message>
+        <source>从头播放</source>
+        <translation>Play from start</translation>
+    </message>
+    <message>
+        <source>已从 %1 继续</source>
+        <translation>Resumed from %1</translation>
+    </message>
+    <message>
+        <source>正在打开视频…</source>
+        <translation>Opening video…</translation>
+    </message>
+    <message>
+        <source>正在准备…</source>
+        <translation>Getting ready…</translation>
+    </message>
 </context>
 <context>
     <name>MediaLibraryEmpty</name>
@@ -2302,6 +2318,18 @@
     <message>
         <source>打开</source>
         <translation>Open</translation>
+    </message>
+    <message>
+        <source>启动时显示媒体库</source>
+        <translation>Show media library on startup</translation>
+    </message>
+    <message>
+        <source>默认关；打开软件直接进海报墙（需已连接服务器或有目录）</source>
+        <translation>Off by default; open straight into the poster wall (needs a server or a folder)</translation>
+    </message>
+    <message>
+        <source>默认关；媒体库当前已关闭，先在「通用 → 媒体库（可选）」里启用</source>
+        <translation>Off by default; the media library is disabled right now — enable it under General → Media library (optional) first</translation>
     </message>
 </context>
 <context>

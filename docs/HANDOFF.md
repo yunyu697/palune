@@ -4,12 +4,14 @@
 
 > 生成时间：2026-12-16（RC6 已由 CI run `49708363140` 7/7 全绿发布为 prerelease，三平台资产齐全；自动更新已能在 RC 期发现新版本）
 > 仓库：https://github.com/yunyu697/palune （main）
-> 当前版本：`VERSION` = `1.0.0-RC6`
-> 最新 tag：`1.0.0-RC6`（prerelease，含 Windows 安装包 + 签名 `latest.json`）；更新指针 release `update-rc`（prerelease，资产只有 `latest.json`）
+> 当前版本：`VERSION` = `1.0.0-RC8`
+> 最新 tag：`1.0.0-RC8`（prerelease，含 Windows 安装包 + 签名 `latest.json`）；更新指针 release `update-rc`（prerelease，资产只有 `latest.json`）
 > 上一 tag：`1.0.0-RC5` → `749769d590a67454502c086be6f24c6041e9dc5f`（annotated tag object `460f4e8`）
 > 1.0.0 正式版目标日期：**2026-12-22**（RC5 观察一周，期间只做缺陷修复，不再加功能）
 
 ---
+
+> **1.0 排期依据**：功能面看 `docs/FEATURE-GAP.md`，**体验面与「媒体库可关闭」规格看 `docs/MAINPATH-1.0.md`**；1.0 收口判定以后者 §8 的四条为准。
 
 ## 1. 这轮交接最重要的事（给接手人的 30 秒速览）
 

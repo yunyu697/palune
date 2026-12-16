@@ -1,0 +1,34 @@
+[
+  {
+    "id": "K1-慢启动-文件名进度",
+    "chain": "K 主链路·A4 首帧与缓冲",
+    "title": "有文件且首帧超过 1.5s：遮罩报出文件名 + 不确定进度条",
+    "theme": "A",
+    "mode": "qml",
+    "actions": "",
+    "open": "21-h264-480p-long60s.mp4",
+    "startupLibrary": false,
+    "status": "OK",
+    "elapsedMs": 6056,
+    "png": "K1-慢启动-文件名进度.png",
+    "pngBytes": 34804,
+    "exitCode": null,
+    "stderr": null
+  },
+  {
+    "id": "K2-远程缓冲-百分比",
+    "chain": "K 主链路·A4 首帧与缓冲",
+    "title": "限速远程地址播放中：出现「正在缓冲 N%」，不挡控制条",
+    "theme": "A",
+    "mode": "qml",
+    "actions": "",
+    "open": "",
+    "startupLibrary": false,
+    "status": "OK",
+    "elapsedMs": 5398,
+    "png": "K2-远程缓冲-百分比.png",
+    "pngBytes": 67114,
+    "exitCode": null,
+    "stderr": null
+  }
+]

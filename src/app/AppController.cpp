@@ -1083,6 +1083,8 @@ void AppController::runM1Perf()
     report.insert(QStringLiteral("idleRssMb"), idleRss);
     report.insert(QStringLiteral("playingRssMb"), playingRss);
     report.insert(QStringLiteral("reachedSeconds"), reached);
+    // 掉帧/音频时钟不再随 5ms 轮询同步读，取值前刷一次。
+    m_player->refreshRuntimeStats();
     report.insert(QStringLiteral("frameDrops"), double(m_player->frameDropCount()));
     report.insert(QStringLiteral("mistimedFrames"), double(m_player->mistimedFrameCount()));
     // 启动时间轴：每个节点是「进程启动 → 该节点」的绝对毫秒；segments 是相邻差值。
@@ -1159,6 +1161,7 @@ void AppController::runM1ThemeSwitch()
     double maxAudioGapMs = 0.0;
 
     for (int i = 0; i < switchCount; ++i) {
+        m_player->refreshRuntimeStats();
         const QString theme = themes.at(i % themes.size());
         const double posBefore = m_player->position();
         const double audioBefore = m_player->audioPts();
@@ -1180,6 +1183,7 @@ void AppController::runM1ThemeSwitch()
         m_player->sampleVideoLuminance(&lumaImmediate, nullptr, nullptr, nullptr);
         sleepMs(120);
         m_player->sampleVideoLuminance(&lumaStable, nullptr, nullptr, nullptr);
+        m_player->refreshRuntimeStats();
         sleepMs(300);
         const double posAfter = m_player->position();
         const double audioAfter = m_player->audioPts();
@@ -1296,6 +1300,7 @@ void AppController::runM1Soak()
         sample.insert(QStringLiteral("elapsedMs"), static_cast<double>(soakClock.elapsed()));
         sample.insert(QStringLiteral("rssMb"), rss);
         sample.insert(QStringLiteral("position"), m_player->position());
+        m_player->refreshRuntimeStats();
         sample.insert(QStringLiteral("startFileCount"), m_player->startFileCount());
         sample.insert(QStringLiteral("endFileCount"), m_player->endFileCount());
         sample.insert(QStringLiteral("frameDrop"), static_cast<double>(m_player->frameDropCount()));
@@ -1404,6 +1409,7 @@ void AppController::runPqProbe()
 
         QJsonObject sample;
         sample.insert(QStringLiteral("t"), static_cast<double>(clock.elapsed()));
+        m_player->refreshRuntimeStats();
         sample.insert(QStringLiteral("position"), m_player->position());
         sample.insert(QStringLiteral("duration"), m_player->duration());
         sample.insert(QStringLiteral("frameDrop"), static_cast<double>(m_player->frameDropCount()));
@@ -1419,6 +1425,7 @@ void AppController::runPqProbe()
         sample.insert(QStringLiteral("pixfmt"), m_player->propertyString(QStringLiteral("video-params/pixelformat")));
         sample.insert(QStringLiteral("primaries"), m_player->propertyString(QStringLiteral("video-params/primaries")));
         sample.insert(QStringLiteral("gamma"), m_player->propertyString(QStringLiteral("video-params/gamma")));
+        m_player->refreshRuntimeStats();
         sample.insert(QStringLiteral("avsync"),
                       m_player->propertyString(QStringLiteral("total-avsync-change")).toDouble());
         sample.insert(QStringLiteral("audioPts"), m_player->audioPts());

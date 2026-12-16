@@ -639,6 +639,14 @@
         <translation>Opening video…</translation>
     </message>
     <message>
+        <source>正在缓冲…</source>
+        <translation>Buffering…</translation>
+    </message>
+    <message>
+        <source>正在缓冲 %1%</source>
+        <translation>Buffering %1%</translation>
+    </message>
+    <message>
         <source>正在准备…</source>
         <translation>Getting ready…</translation>
     </message>

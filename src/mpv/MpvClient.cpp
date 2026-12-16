@@ -37,6 +37,11 @@ struct MpvClient::Api {
     void (*freeString)(void *) = nullptr;
     void (*freeNodeContents)(mpv_node *) = nullptr;
     int (*requestLogMessages)(mpv_handle *, const char *) = nullptr;
+    int (*observeProperty)(mpv_handle *, uint64_t, const char *, mpv_format) = nullptr;
+    // 异步读：请求入队、结果走 MPV_EVENT_GET_PROPERTY_REPLY，GUI 线程不等核心锁。
+    int (*getPropertyAsync)(mpv_handle *, uint64_t, const char *, mpv_format) = nullptr;
+    // 异步写：写请求入队就返回，不等 mpv 核心锁（同步 set 在打开文件时能等 1.6s）。
+    int (*setPropertyAsync)(mpv_handle *, uint64_t, const char *, mpv_format, void *) = nullptr;
 };
 
 template <typename T>
@@ -115,6 +120,9 @@ bool MpvClient::resolveSymbols()
     ok &= resolve(m_api->freeString, "mpv_free");
     ok &= resolve(m_api->freeNodeContents, "mpv_free_node_contents");
     ok &= resolve(m_api->requestLogMessages, "mpv_request_log_messages");
+    ok &= resolve(m_api->observeProperty, "mpv_observe_property");
+    ok &= resolve(m_api->getPropertyAsync, "mpv_get_property_async");
+    ok &= resolve(m_api->setPropertyAsync, "mpv_set_property_async");
     return ok;
 }
 
@@ -159,6 +167,7 @@ bool MpvClient::setVideoWindow(qintptr wid)
         }
         m_api->requestLogMessages(m_mpv, qEnvironmentVariableIsSet("PALUNE_MPV_VERBOSE") ? "v" : "warn");
         m_initialized = true;
+        setupPropertyObservers();
         m_timer.start();
         Log::info(QStringLiteral("mpv 已初始化，wid=%1").arg(wid));
     }
@@ -414,7 +423,9 @@ void MpvClient::clearAbLoop()
     const bool had = m_abLoopA >= 0.0 || m_abLoopB >= 0.0;
     m_abLoopA = -1.0;
     m_abLoopB = -1.0;
-    if (m_initialized) {
+    // 没有端点时不要发写命令：每次打开文件都会走这里，而 mpv 正在建视频输出时
+    // 一条同步 set 要等核心锁（实测 234ms），纯属白等。
+    if (m_initialized && had) {
         setStringProperty("ab-loop-a", "no");
         setStringProperty("ab-loop-b", "no");
     }
@@ -456,6 +467,9 @@ void MpvClient::setAudioTrack(int id)
         // 导致 cycleAudio 反复选中同一条。强制下一轮重读。
         m_trackCount = -1;
         m_trackRefreshUntilMs = QDateTime::currentMSecsSinceEpoch() + 300;
+        // 不依赖 mpv 是否发 track-list 变更通知：换轨后自己补两次异步读（60/240ms）。
+        for (const int delay : {60, 240})
+            QTimer::singleShot(delay, this, [this]() { refreshTrackList(); });
         Log::info(QStringLiteral("音轨切换为 %1").arg(id));
     }
 }
@@ -464,6 +478,8 @@ bool MpvClient::setSubtitleTrack(int id)
 {
     if (!m_initialized)
         return false;
+    // 用户自己动过字幕（包括关掉）：本文件不再自动选。
+    m_subtitleAutoSelectDone = true;
     const QByteArray value = id < 0 ? QByteArray("no") : QByteArray::number(id);
     const char *args[] = {"set", "sid", value.constData(), nullptr};
     if (m_api->command(m_mpv, args) < 0) {
@@ -471,9 +487,21 @@ bool MpvClient::setSubtitleTrack(int id)
         return false;
     }
     m_trackCount = -1;
+    // 「用户关字幕」的真实故障：自动选轨用的是异步写，命令排队期间用户按了关闭，
+    // 排队中的 sid=1 会在 set sid no 之后落地，把字幕又打开一次（轨表 selected 回弹成 1）。
+    // 因此关闭后开一个 2.5s 的守护窗口：只要轨表里还有字幕被选中就再写一次 no（最多 3 次）。
+    if (id < 0) {
+        m_noSubtitleUntilMs = QDateTime::currentMSecsSinceEpoch() + 2500;
+        m_noSubtitleRetries = 0;
+    } else {
+        m_noSubtitleUntilMs = 0;
+        m_noSubtitleRetries = 0;
+    }
     // sid 应用是异步的：下一次轮询可能仍读到旧的 selected=0。留 300ms 强制重读窗口，
-    // 让界面/自动选择校验拿到 mpv 的真实状态。
+    // 让界面/自动选择校验拿到 mpv 的真实状态；并自己补两次异步读，不指望变更通知。
     m_trackRefreshUntilMs = QDateTime::currentMSecsSinceEpoch() + 300;
+    for (const int delay : {60, 240})
+        QTimer::singleShot(delay, this, [this]() { refreshTrackList(); });
     Log::info(QStringLiteral("字幕轨切换为 %1").arg(id < 0 ? QStringLiteral("关闭") : QString::number(id)));
     return true;
 }
@@ -936,16 +964,15 @@ void MpvClient::poll()
 {
     if (!m_initialized)
         return;
+    // 5ms 节拍只做两件低成本的事：收事件（非阻塞）、A-B 循环的本地兜底。
+    // 属性与轨表都由 mpv 事件推送，详见 setupPropertyObservers()。
+    // 这里的看门狗只在真出问题时说话：>120ms 说明又有人在 GUI 线程上同步等 mpv 了。
+    QElapsedTimer probe;
+    probe.start();
     handleEvents();
     updateProperties();
-    // 技术信息按时间节流（0.5s），而不是按 poll 次数：高码率 4K 解码时 poll 频率
-    // 会明显下降，按次数计数会让编码/解码/HDR 信息 5–10 秒才刷新一次，短片一直空白。
-    const qint64 nowMs = QDateTime::currentMSecsSinceEpoch();
-    if (nowMs - m_lastVideoInfoMs >= 500) {
-        m_lastVideoInfoMs = nowMs;
-        updateVideoInfo();
-    }
-    refreshTrackList();
+    if (probe.elapsed() > 120)
+        Log::warn(QStringLiteral("mpv 轮询阻塞 %1ms（GUI 线程在等 mpv 核心锁）").arg(probe.elapsed()));
 }
 
 void MpvClient::clearVideoInfo()
@@ -959,24 +986,61 @@ void MpvClient::clearVideoInfo()
     m_hdrMode.clear();
     m_videoFps = 0.0;
     m_videoBitrate = 0.0;
-    emit videoInfoChanged();
+    m_videoWidth = 0;
+    m_videoHeight = 0;
+    scheduleUiSignal(false);
 }
+
+namespace {
+
+// 异步读的 reply_userdata 编号：一条轨表请求 + 一组视频信息字段。
+constexpr uint64_t AsyncTrackList = 0x2000;
+constexpr uint64_t AsyncChapters = 0x2001;
+constexpr uint64_t AsyncVideoInfoBase = 0x2100;
+const char *const kVideoInfoFields[] = {
+    "video-codec", "hwdec-current", "video-params/primaries",
+    "video-params/gamma", "container-fps", "estimated-vf-fps",
+    "video-bitrate", "file-size", "duration",
+    // 贴合视频比例要的显示尺寸：一起异步取，省掉加载瞬间那几次同步读。
+    "video-params/dw", "video-params/dh",
+    "video-params/w", "video-params/h",
+};
+constexpr int kVideoInfoFieldCount =
+    static_cast<int>(sizeof(kVideoInfoFields) / sizeof(kVideoInfoFields[0]));
+
+} // namespace
 
 void MpvClient::updateVideoInfo()
 {
-    auto stringProperty = [this](const char *name) {
-        char *raw = m_api->getPropertyString(m_mpv, name);
-        if (!raw)
-            return QString();
-        const QString value = QString::fromUtf8(raw);
-        m_api->freeString(raw);
-        return value;
+    // 9 个字段一次性异步请求，回齐后统一结算。同步读在这里曾经一次卡 398ms。
+    if (m_videoInfoPending > 0)
+        return;
+    m_videoInfoRaw = QStringList();
+    for (int i = 0; i < kVideoInfoFieldCount; ++i)
+        m_videoInfoRaw << QString();
+    m_videoInfoPending = kVideoInfoFieldCount;
+    for (int i = 0; i < kVideoInfoFieldCount; ++i) {
+        const int rc = m_api->getPropertyAsync(m_mpv, AsyncVideoInfoBase + static_cast<uint64_t>(i),
+                                               kVideoInfoFields[i], MPV_FORMAT_STRING);
+        if (rc < 0)
+            --m_videoInfoPending;
+    }
+    if (m_videoInfoPending <= 0) {
+        m_videoInfoPending = 0;
+        applyVideoInfo();
+    }
+}
+
+void MpvClient::applyVideoInfo()
+{
+    auto field = [this](int index) {
+        return index < m_videoInfoRaw.size() ? m_videoInfoRaw.at(index) : QString();
     };
 
-    const QString codec = stringProperty("video-codec");
-    const QString hwdecCurrent = stringProperty("hwdec-current");
-    const QString primaries = stringProperty("video-params/primaries");
-    const QString gamma = stringProperty("video-params/gamma");
+    const QString codec = field(0);
+    const QString hwdecCurrent = field(1);
+    const QString primaries = field(2);
+    const QString gamma = field(3);
 
     QString hdr;
     if (!primaries.isEmpty() || !gamma.isEmpty()) {
@@ -990,28 +1054,29 @@ void MpvClient::updateVideoInfo()
             hdr = QStringLiteral("SDR");
     }
 
-    double fps = 0.0;
-    if (m_api->getProperty(m_mpv, "container-fps", MPV_FORMAT_DOUBLE, &fps) < 0
-        && m_api->getProperty(m_mpv, "estimated-vf-fps", MPV_FORMAT_DOUBLE, &fps) < 0) {
-        fps = 0.0;
-    }
-    double bitrate = 0.0;
-    if (m_api->getProperty(m_mpv, "video-bitrate", MPV_FORMAT_DOUBLE, &bitrate) < 0)
-        bitrate = 0.0;
+    double fps = field(4).toDouble();
+    if (fps <= 0.0)
+        fps = field(5).toDouble();
+    double bitrate = field(6).toDouble();
     if (bitrate <= 0.0) {
         // 部分容器不提供 video-bitrate：用文件大小 / 时长折算整体码率（含音轨）。
-        int64_t fileSize = 0;
-        double duration = 0.0;
-        if (m_api->getProperty(m_mpv, "file-size", MPV_FORMAT_INT64, &fileSize) >= 0
-            && m_api->getProperty(m_mpv, "duration", MPV_FORMAT_DOUBLE, &duration) >= 0
-            && duration > 0.0) {
-            bitrate = static_cast<double>(fileSize) * 8.0 / duration;
-        }
+        const double fileSize = field(7).toDouble();
+        const double duration = field(8).toDouble();
+        if (fileSize > 0.0 && duration > 0.0)
+            bitrate = fileSize * 8.0 / duration;
+    }
+
+    int videoW = field(9).toInt();
+    int videoH = field(10).toInt();
+    if (videoW <= 0 || videoH <= 0) {
+        videoW = field(11).toInt();
+        videoH = field(12).toInt();
     }
 
     if (codec == m_videoCodec && hwdecCurrent == m_hwdec && hdr == m_hdrMode
         && qFuzzyCompare(fps + 1.0, m_videoFps + 1.0)
-        && qFuzzyCompare(bitrate + 1.0, m_videoBitrate + 1.0)) {
+        && qFuzzyCompare(bitrate + 1.0, m_videoBitrate + 1.0)
+        && m_videoWidth == videoW && m_videoHeight == videoH) {
         return;
     }
     m_videoCodec = codec;
@@ -1019,7 +1084,61 @@ void MpvClient::updateVideoInfo()
     m_hdrMode = hdr;
     m_videoFps = fps;
     m_videoBitrate = bitrate;
-    emit videoInfoChanged();
+    m_videoWidth = videoW;
+    m_videoHeight = videoH;
+    scheduleUiSignal(false);
+}
+
+void MpvClient::releaseUiQuietWindow(int extraMs)
+{
+    const qint64 target = QDateTime::currentMSecsSinceEpoch() + qMax(0, extraMs);
+    if (m_uiQuietUntilMs > target)
+        m_uiQuietUntilMs = target;
+    if (m_uiEmitTimer && !m_uiEmitTimer->isActive()
+        && (m_tracksEmitPending || m_videoInfoEmitPending)) {
+        m_uiEmitTimer->start(qMax(0, extraMs) + 20);
+    }
+}
+
+void MpvClient::scheduleUiSignal(bool tracks)
+{
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    if (now >= m_uiQuietUntilMs) {
+        if (tracks) {
+            m_tracksEmitPending = false;
+            emit tracksChanged();
+        } else {
+            m_videoInfoEmitPending = false;
+            emit videoInfoChanged();
+        }
+        return;
+    }
+    // 打开文件/建视频输出期间：先记账，等安静窗口结束再发一次（重复触发只发一次）。
+    if (tracks)
+        m_tracksEmitPending = true;
+    else
+        m_videoInfoEmitPending = true;
+    if (!m_uiEmitTimer) {
+        m_uiEmitTimer = new QTimer(this);
+        m_uiEmitTimer->setSingleShot(true);
+        connect(m_uiEmitTimer, &QTimer::timeout, this, [this]() {
+            const qint64 t = QDateTime::currentMSecsSinceEpoch();
+            if (t < m_uiQuietUntilMs) {
+                m_uiEmitTimer->start(int(qMin<qint64>(m_uiQuietUntilMs - t, 1000)) + 20);
+                return;
+            }
+            if (m_tracksEmitPending) {
+                m_tracksEmitPending = false;
+                emit tracksChanged();
+            }
+            if (m_videoInfoEmitPending) {
+                m_videoInfoEmitPending = false;
+                emit videoInfoChanged();
+            }
+        });
+    }
+    if (!m_uiEmitTimer->isActive())
+        m_uiEmitTimer->start(int(qMin<qint64>(m_uiQuietUntilMs - now, 1000)) + 20);
 }
 
 void MpvClient::handleEvents()
@@ -1036,8 +1155,13 @@ void MpvClient::handleEvents()
             m_trackCount = -1;
             m_subtitleAutoSelectDone = false;
             m_subtitleAutoSelectAttempts = 0;
+            m_noSubtitleUntilMs = 0;
+            m_noSubtitleRetries = 0;
             m_trackRefreshUntilMs = 0;
             m_pendingFile = true;
+            // 打开文件到首帧这段时间 GUI 不要去碰 QML：mpv 正在建视频输出，一次界面刷新
+            // 实测能被顶成 1.1s（见 scheduleUiSignal 注释）。
+            m_uiQuietUntilMs = QDateTime::currentMSecsSinceEpoch() + 2500;
             // 换片必须收掉上一部片的 A-B：mpv 的端点跨文件保留，留着会静默循环到别的片子上。
             clearAbLoop();
             Log::info(QStringLiteral("mpv START_FILE（第 %1 次）").arg(m_startFileCount));
@@ -1049,8 +1173,49 @@ void MpvClient::handleEvents()
             // 加载完成时轨道/sid 才最终确定：强制重读轨表，自动选择在本轮之后执行。
             m_trackCount = -1;
             Log::info(QStringLiteral("mpv FILE_LOADED"));
+            // 轨表与视频信息改成「事件驱动 + 定点补读」：自动选字幕靠有限次重试，这里给三次机会。
+            refreshTrackList();
+            for (const int delay : {150, 450, 900})
+                QTimer::singleShot(delay, this, [this]() { refreshTrackList(); });
+            updateVideoInfo();
             emit fileLoaded();
             break;
+        case MPV_EVENT_PROPERTY_CHANGE:
+            handlePropertyChange(event->reply_userdata,
+                                 static_cast<mpv_event_property *>(event->data));
+            break;
+        case MPV_EVENT_GET_PROPERTY_REPLY: {
+            // 注意：GET_PROPERTY_REPLY 的 data 由 mpv 自己回收，我们只读不释放。
+            // 一开始按「调用方负责释放」写了 mpv_free / mpv_free_node_contents，
+            // 结果是每次打开文件后堆破坏崩溃（ntdll 0xc0000374），别再加。
+            auto *prop = static_cast<mpv_event_property *>(event->data);
+            const uint64_t id = event->reply_userdata;
+            if (id == AsyncTrackList) {
+                if (event->error >= 0 && prop && prop->data)
+                    parseTrackList(static_cast<mpv_node *>(prop->data));
+                break;
+            }
+            if (id == AsyncChapters) {
+                if (event->error >= 0 && prop && prop->data)
+                    parseChapterList(static_cast<mpv_node *>(prop->data));
+                break;
+            }
+            if (id >= AsyncVideoInfoBase && id < AsyncVideoInfoBase + kVideoInfoFieldCount) {
+                const int index = static_cast<int>(id - AsyncVideoInfoBase);
+                QString value;
+                if (prop && prop->data && prop->format == MPV_FORMAT_STRING) {
+                    const char *raw = *static_cast<char **>(prop->data);
+                    if (event->error >= 0 && raw)
+                        value = QString::fromUtf8(raw);
+                }
+                if (index < m_videoInfoRaw.size())
+                    m_videoInfoRaw[index] = value;
+                if (m_videoInfoPending > 0 && --m_videoInfoPending == 0)
+                    applyVideoInfo();
+                break;
+            }
+            break;
+        }
         case MPV_EVENT_END_FILE: {
             ++m_endFileCount;
             m_pendingFile = false;
@@ -1073,6 +1238,8 @@ void MpvClient::handleEvents()
         }
         case MPV_EVENT_VIDEO_RECONFIG:
             ++m_videoReconfigCount;
+            // 解码器/输出重建后技术信息才会变；延迟 120ms 读一次，避开 mpv 正在重建窗口那一刻。
+            QTimer::singleShot(120, this, [this]() { updateVideoInfo(); });
             break;
         case MPV_EVENT_LOG_MESSAGE: {
             auto *log = static_cast<mpv_event_log_message *>(event->data);
@@ -1094,107 +1261,202 @@ void MpvClient::handleEvents()
     }
 }
 
-void MpvClient::updateProperties()
+// 属性一律改成观察：mpv 在打开文件、初始化视频输出的那 1–2 秒里占着核心锁，
+// GUI 线程上任何 mpv_get_property 都会一直等到锁放出来（实测单次 388ms、整段 1.7s），
+// 表现就是「打开文件后界面冻住、遮罩迟迟不淡」。观察只走事件队列，非阻塞。
+void MpvClient::setupPropertyObservers()
 {
-    double d = 0;
-    if (m_api->getProperty(m_mpv, "time-pos", MPV_FORMAT_DOUBLE, &d) >= 0) {
-        if (!qFuzzyCompare(d + 1.0, m_position + 1.0)) {
-            m_position = d;
+    if (!m_api || !m_mpv)
+        return;
+    auto observe = [this](ObservedProperty id, const char *name, mpv_format format) {
+        const int rc = m_api->observeProperty(m_mpv, id, name, format);
+        if (rc < 0)
+            Log::warn(QStringLiteral("mpv 属性观察失败：%1（%2）").arg(name, m_api->errorString(rc)));
+    };
+    observe(ObsTimePos, "time-pos", MPV_FORMAT_DOUBLE);
+    observe(ObsDuration, "duration", MPV_FORMAT_DOUBLE);
+    observe(ObsPause, "pause", MPV_FORMAT_FLAG);
+    observe(ObsVolume, "volume", MPV_FORMAT_DOUBLE);
+    observe(ObsMute, "mute", MPV_FORMAT_FLAG);
+    observe(ObsEofReached, "eof-reached", MPV_FORMAT_FLAG);
+    observe(ObsSpeed, "speed", MPV_FORMAT_DOUBLE);
+    observe(ObsTitle, "media-title", MPV_FORMAT_STRING);
+    observe(ObsCacheBuffering, "paused-for-cache", MPV_FORMAT_FLAG);
+    observe(ObsBufferingPercent, "cache-buffering-state", MPV_FORMAT_INT64);
+    // 轨表/视频参数只用「变了」这一条低层通知（MPV_FORMAT_NONE，不带数据），
+// 真值随后用 get_property_async 去取：既不用每 5ms 同步拉，也不用管节点内存归属。
+    observe(ObsTrackList, "track-list", MPV_FORMAT_NONE);
+    observe(ObsVideoParams, "video-params", MPV_FORMAT_NONE);
+}
+
+void MpvClient::handlePropertyChange(uint64_t id, mpv_event_property *prop)
+{
+    if (!prop)
+        return;
+    // 低层通知（MPV_FORMAT_NONE）不带数据，必须在「data 为空」这条早退之前处理。
+    if (id == ObsTrackList) {
+        refreshTrackList();
+        return;
+    }
+    if (id == ObsVideoParams) {
+        updateVideoInfo();
+        return;
+    }
+    // data 为空＝该属性当前不可用（例如还没打开文件时的 time-pos），按「忽略」处理，
+    // 不要当成 0 写回成员变量。
+    if (!prop->data)
+        return;
+    switch (id) {
+    case ObsTimePos: {
+        if (prop->format != MPV_FORMAT_DOUBLE)
+            break;
+        const double value = *static_cast<double *>(prop->data);
+        if (!qFuzzyCompare(value + 1.0, m_position + 1.0)) {
+            m_position = value;
             emit positionChanged();
         }
+        break;
     }
+    case ObsDuration: {
+        if (prop->format != MPV_FORMAT_DOUBLE)
+            break;
+        const double value = *static_cast<double *>(prop->data);
+        if (!qFuzzyCompare(value + 1.0, m_duration + 1.0)) {
+            m_duration = value;
+            emit durationChanged();
+        }
+        break;
+    }
+    case ObsPause: {
+        if (prop->format != MPV_FORMAT_FLAG)
+            break;
+        const bool value = *static_cast<int *>(prop->data) != 0;
+        if (value != m_paused) {
+            m_paused = value;
+            emit pausedChanged();
+        }
+        break;
+    }
+    case ObsVolume: {
+        if (prop->format != MPV_FORMAT_DOUBLE)
+            break;
+        const double value = *static_cast<double *>(prop->data);
+        if (!qFuzzyCompare(value + 1.0, m_volume + 1.0)) {
+            m_volume = value;
+            emit volumeChanged();
+        }
+        break;
+    }
+    case ObsMute: {
+        if (prop->format != MPV_FORMAT_FLAG)
+            break;
+        const bool value = *static_cast<int *>(prop->data) != 0;
+        if (value != m_muted) {
+            m_muted = value;
+            emit mutedChanged();
+        }
+        break;
+    }
+    case ObsEofReached:
+        if (prop->format == MPV_FORMAT_FLAG)
+            m_eofReached = *static_cast<int *>(prop->data) != 0;
+        break;
+    case ObsSpeed: {
+        if (prop->format != MPV_FORMAT_DOUBLE)
+            break;
+        const double value = *static_cast<double *>(prop->data);
+        if (!qFuzzyCompare(value + 1.0, m_speed + 1.0)) {
+            m_speed = value;
+            emit speedChanged();
+        }
+        break;
+    }
+    case ObsTitle: {
+        if (prop->format != MPV_FORMAT_STRING)
+            break;
+        const char *raw = *static_cast<char **>(prop->data);
+        const QString value = raw ? QString::fromUtf8(raw) : QString();
+        if (value != m_title) {
+            m_title = value;
+            emit titleChanged();
+        }
+        break;
+    }
+    case ObsCacheBuffering:
+        if (prop->format == MPV_FORMAT_FLAG) {
+            const bool value = *static_cast<int *>(prop->data) != 0;
+            if (value != m_cacheBuffering) {
+                m_cacheBuffering = value;
+                emit bufferingChanged();
+            }
+        }
+        break;
+    case ObsBufferingPercent: {
+        if (prop->format != MPV_FORMAT_INT64)
+            break;
+        const int value = static_cast<int>(*static_cast<int64_t *>(prop->data));
+        if (value != m_bufferingPercent) {
+            m_bufferingPercent = value;
+            emit bufferingChanged();
+        }
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+void MpvClient::updateProperties()
+{
+    // 这里只剩本地计算：属性值由观察事件推送，不再在 GUI 线程上做同步 mpv_get_property。
     // A-B 循环兜底：mpv 自己的 ab-loop 只在「自然跨过 B」时跳回，把 B 设成当前播放位置
-    // 那一刻不会立刻进循环（实测写入成功、播放继续越过 B 到 20s）。轮询 5ms，按位置自己判，
-    // 边界误差远小于 1 帧（25fps = 40ms）。
+    // 那一刻不会立刻进循环（实测写入成功、播放继续越过 B 到 20s）。轮询 5ms 按位置自己判。
     if (m_abLoopA >= 0.0 && m_abLoopB > m_abLoopA && !m_paused
         && m_position >= m_abLoopB - 0.01) {
         seek(m_abLoopA);
     }
-    if (m_api->getProperty(m_mpv, "duration", MPV_FORMAT_DOUBLE, &d) >= 0) {
-        if (!qFuzzyCompare(d + 1.0, m_duration + 1.0)) {
-            m_duration = d;
-            emit durationChanged();
-        }
-    }
-    int flag = 0;
-    if (m_api->getProperty(m_mpv, "pause", MPV_FORMAT_FLAG, &flag) >= 0) {
-        const bool p = flag != 0;
-        if (p != m_paused) {
-            m_paused = p;
-            emit pausedChanged();
-        }
-    }
-    if (m_api->getProperty(m_mpv, "volume", MPV_FORMAT_DOUBLE, &d) >= 0) {
-        if (!qFuzzyCompare(d + 1.0, m_volume + 1.0)) {
-            m_volume = d;
-            emit volumeChanged();
-        }
-    }
-    if (m_api->getProperty(m_mpv, "mute", MPV_FORMAT_FLAG, &flag) >= 0) {
-        const bool muted = flag != 0;
-        if (muted != m_muted) {
-            m_muted = muted;
-            emit mutedChanged();
-        }
-    }
-    if (m_api->getProperty(m_mpv, "eof-reached", MPV_FORMAT_FLAG, &flag) >= 0)
-        m_eofReached = flag != 0;
+}
 
+void MpvClient::refreshRuntimeStats()
+{
+    if (!m_initialized)
+        return;
     int64_t i64 = 0;
     if (m_api->getProperty(m_mpv, "frame-drop-count", MPV_FORMAT_INT64, &i64) >= 0)
         m_frameDropCount = i64;
     if (m_api->getProperty(m_mpv, "mistimed-frame-count", MPV_FORMAT_INT64, &i64) >= 0)
         m_mistimedFrameCount = i64;
-
-    if (m_api->getProperty(m_mpv, "speed", MPV_FORMAT_DOUBLE, &d) >= 0
-        && !qFuzzyCompare(d + 1.0, m_speed + 1.0)) {
-        m_speed = d;
-        emit speedChanged();
-    }
+    double d = 0;
     if (m_api->getProperty(m_mpv, "audio-pts", MPV_FORMAT_DOUBLE, &d) >= 0)
         m_audioPts = d;
-
-    char *title = m_api->getPropertyString(m_mpv, "media-title");
-    if (title) {
-        const QString t = QString::fromUtf8(title);
-        m_api->freeString(title);
-        if (t != m_title) {
-            m_title = t;
-            emit titleChanged();
-        }
-    }
 }
 
 void MpvClient::refreshTrackList()
 {
-    int64_t count = 0;
-    if (m_api->getProperty(m_mpv, "track-list/count", MPV_FORMAT_INT64, &count) < 0) {
-        Log::warn(QStringLiteral("track-list/count 读取失败"));
+    // 只发请求，结果在 MPV_EVENT_GET_PROPERTY_REPLY 里解析：同步读会在 mpv 占核心锁时
+    // 把 GUI 线程卡住（打开文件那 1–2 秒最明显）。
+    const int rc = m_api->getPropertyAsync(m_mpv, AsyncTrackList, "track-list", MPV_FORMAT_NODE);
+    if (rc < 0)
+        Log::warn(QStringLiteral("track-list 请求失败（%1）").arg(m_api->errorString(rc)));
+}
+
+void MpvClient::parseTrackList(const mpv_node *node)
+{
+    if (!node || node->format != MPV_FORMAT_NODE_ARRAY)
         return;
-    }
+    const mpv_node &root = *node;
+    const int64_t count = root.u.list->num;
     // 切换音轨/字幕后有 300ms 强制窗口：轨道数不变，但 selected 标记会变。
     const bool forced =
         QDateTime::currentMSecsSinceEpoch() < m_trackRefreshUntilMs;
     if (!forced && count == m_trackCount)
         return;
-
-    mpv_node node;
-    memset(&node, 0, sizeof(node));
-    if (m_api->getProperty(m_mpv, "track-list", MPV_FORMAT_NODE, &node) < 0) {
-        // 不缓存 count：读失败时下一轮还要重试，否则 count 相同会永久早退。
-        Log::warn(QStringLiteral("track-list 读取失败（count=%1）").arg(count));
-        return;
-    }
-    if (node.format != MPV_FORMAT_NODE_ARRAY) {
-        m_api->freeNodeContents(&node);
-        return;
-    }
     m_trackCount = count;
 
     QVariantList audio;
     QVariantList subtitles;
-    for (int i = 0; i < node.u.list->num; ++i) {
-        const mpv_node &entry = node.u.list->values[i];
+    for (int i = 0; i < node->u.list->num; ++i) {
+        const mpv_node &entry = node->u.list->values[i];
         if (entry.format != MPV_FORMAT_NODE_MAP)
             continue;
         QVariantMap track;
@@ -1231,12 +1493,52 @@ void MpvClient::refreshTrackList()
                 subtitles << track;
         }
     }
-    m_api->freeNodeContents(&node);
 
     const QVariantList previousSubtitles = m_subtitleTracks;
     m_audioTracks = audio;
     m_subtitleTracks = subtitles;
-    emit tracksChanged();
+    // 已经有字幕被选中（文件自带 default，或我们刚设过）就不再自动选：
+    // 否则用户按 V 关掉字幕，下一轮解析又会把它打开。
+    if (!m_subtitleAutoSelectDone) {
+        for (const QVariant &value : subtitles) {
+            if (value.toMap().value(QStringLiteral("selected")).toBool()) {
+                m_subtitleAutoSelectDone = true;
+                break;
+            }
+        }
+    }
+
+    // 用户关字幕的守护：排队中的异步 sid=1 可能后到，把字幕又打开。
+    // 窗口内只要轨表显示仍有字幕被选中，就再写一次 no（最多 3 次，窗口 2.5s）。
+    if (m_noSubtitleUntilMs > 0
+        && QDateTime::currentMSecsSinceEpoch() < m_noSubtitleUntilMs
+        && m_noSubtitleRetries < 3 && !subtitles.isEmpty()) {
+        bool anySelected = false;
+        for (const QVariant &value : subtitles) {
+            if (value.toMap().value(QStringLiteral("selected")).toBool()) {
+                anySelected = true;
+                break;
+            }
+        }
+        if (anySelected) {
+            ++m_noSubtitleRetries;
+            char *raw = const_cast<char *>("no");
+            m_api->setPropertyAsync(m_mpv, 0, "sid", MPV_FORMAT_STRING, &raw);
+            m_trackRefreshUntilMs = QDateTime::currentMSecsSinceEpoch() + 300;
+            QTimer::singleShot(80, this, [this]() { refreshTrackList(); });
+            Log::info(QStringLiteral("字幕关闭守护：轨表仍有选中项，重发 sid=no（第%1次）")
+                          .arg(m_noSubtitleRetries));
+        }
+    }
+    if (m_noSubtitleUntilMs > 0 && QDateTime::currentMSecsSinceEpoch() >= m_noSubtitleUntilMs) {
+        m_noSubtitleUntilMs = 0;
+        m_noSubtitleRetries = 0;
+    }
+    QElapsedTimer emitProbe;
+    emitProbe.start();
+    scheduleUiSignal(true);
+    if (emitProbe.elapsed() > 80)
+        Log::warn(QStringLiteral("轨表界面刷新耗时 %1ms").arg(emitProbe.elapsed()));
 
     if (subtitles != previousSubtitles && !subtitles.isEmpty()) {
         QStringList states;
@@ -1255,42 +1557,53 @@ void MpvClient::refreshTrackList()
     // 内嵌字幕若没有 default 标记，mpv 不会设 sid，用户看到「有字幕轨但没字幕」。
     // 必须等 FILE_LOADED 之后再设置：加载过程中写入的 sid 可能被文件默认值覆盖。
     // 每个文件最多尝试 3 次，用户随后按 V / Shift+V 关掉后不再被强制打开。
+    // 这里用异步写：同步 set 要等 mpv 核心锁（打开文件时实测 1.6s），会冻住界面。
     if (!m_subtitleAutoSelectDone && m_autoLoadSubtitles && !m_pendingFile
         && !m_subtitleTracks.isEmpty()) {
         const int id = autoSelectSubtitleId(m_subtitleTracks);
         if (id <= 0) {
             // 已有选中轨，或没有合法 id：无需再试。
             m_subtitleAutoSelectDone = true;
-        } else if (setSubtitleTrack(id)) {
-            m_subtitleAutoSelectDone = true;
-            m_subtitleAutoSelectAttempts = 0;
-            Log::info(QStringLiteral("字幕自动选择：轨数=%1，选中 id=%2")
-                          .arg(m_subtitleTracks.size())
-                          .arg(id));
         } else {
+            QByteArray value = QByteArray::number(id);
+            // MPV_FORMAT_STRING 的 data 是 char**（mpv 会先解引用），传 char* 会直接崩。
+            char *raw = value.data();
+            const int rc = m_api->setPropertyAsync(m_mpv, 0, "sid", MPV_FORMAT_STRING, &raw);
             ++m_subtitleAutoSelectAttempts;
-            if (m_subtitleAutoSelectAttempts >= 3) {
+            if (m_subtitleAutoSelectAttempts >= 3)
                 m_subtitleAutoSelectDone = true;
-                Log::warn(QStringLiteral("字幕自动选择放弃：连续 3 次设置 sid 失败"));
+            if (rc < 0) {
+                Log::warn(QStringLiteral("字幕自动选择请求失败：%1（%2）")
+                              .arg(id).arg(m_api->errorString(rc)));
             } else {
-                // 失败后不改变轨道数：给 100ms 重试窗口，否则 refreshTrackList 会早退。
-                m_trackRefreshUntilMs = QDateTime::currentMSecsSinceEpoch() + 100;
+                Log::info(QStringLiteral("字幕自动选择：轨数=%1，请求选中 id=%2")
+                              .arg(m_subtitleTracks.size())
+                              .arg(id));
             }
+            // 写入到生效之间 selected 还没变：给一个短窗口让下一次轨表读拿到真实状态。
+            m_trackRefreshUntilMs = QDateTime::currentMSecsSinceEpoch() + 300;
         }
     }
 }
 
 void MpvClient::refreshChapterList()
 {
-    mpv_node node;
-    memset(&node, 0, sizeof(node));
+    // 同轨表：只发异步请求，节点在 GET_PROPERTY_REPLY 里解析（同步读实测 230ms）。
+    const int rc = m_api->getPropertyAsync(m_mpv, AsyncChapters, "chapter-list",
+                                           MPV_FORMAT_NODE);
+    if (rc < 0)
+        Log::warn(QStringLiteral("chapter-list 请求失败（%1）").arg(m_api->errorString(rc)));
+}
+
+void MpvClient::parseChapterList(const mpv_node *nodePtr)
+{
     QVariantList chapters;
     int64_t count = 0;
-    if (m_api->getProperty(m_mpv, "chapter-list", MPV_FORMAT_NODE, &node) >= 0
-        && node.format == MPV_FORMAT_NODE_ARRAY) {
-        count = node.u.list->num;
-        for (int i = 0; i < node.u.list->num; ++i) {
-            const mpv_node &entry = node.u.list->values[i];
+    const mpv_node &nodeRef = *nodePtr;
+    if (nodePtr->format == MPV_FORMAT_NODE_ARRAY) {
+        count = nodeRef.u.list->num;
+        for (int i = 0; i < nodeRef.u.list->num; ++i) {
+            const mpv_node &entry = nodeRef.u.list->values[i];
             if (entry.format != MPV_FORMAT_NODE_MAP)
                 continue;
             QVariantMap chapter;
@@ -1311,8 +1624,6 @@ void MpvClient::refreshChapterList()
             chapters.append(chapter);
         }
     }
-    if (node.format != MPV_FORMAT_NONE)
-        m_api->freeNodeContents(&node);
     if (count == m_chapterCount && chapters == m_chapters)
         return;
     m_chapterCount = count;

@@ -6,6 +6,8 @@
 
 struct mpv_handle;
 struct mpv_event;
+struct mpv_event_property;
+struct mpv_node;
 
 namespace palune {
 
@@ -18,6 +20,9 @@ class MpvClient : public QObject
     Q_PROPERTY(double position READ position NOTIFY positionChanged)
     Q_PROPERTY(double duration READ duration NOTIFY durationChanged)
     Q_PROPERTY(bool paused READ paused NOTIFY pausedChanged)
+    // 网络/大文件等缓存中：mpv 的 paused-for-cache + cache-buffering-state，界面据此给「正在缓冲」。
+    Q_PROPERTY(bool cacheBuffering READ cacheBuffering NOTIFY bufferingChanged)
+    Q_PROPERTY(int bufferingPercent READ bufferingPercent NOTIFY bufferingChanged)
     Q_PROPERTY(double volume READ volume NOTIFY volumeChanged)
     Q_PROPERTY(bool muted READ muted NOTIFY mutedChanged)
     Q_PROPERTY(QString title READ title NOTIFY titleChanged)
@@ -72,6 +77,8 @@ Q_INVOKABLE void frameStep(bool forward);
     Q_INVOKABLE bool setAbLoopPointB(double seconds);
     Q_INVOKABLE void clearAbLoop();
     Q_INVOKABLE void addSubtitleDelay(double delta);
+    // 掉帧 / 错时帧 / 音频时钟：属性读取会在 mpv 忙时阻塞 GUI 线程，改成「读之前刷一次」。
+    void refreshRuntimeStats();
     Q_INVOKABLE void setAudioTrack(int id);
     // 返回 false 表示 mpv 拒绝了本次设置（自动选择会据此做有限次重试）。
     Q_INVOKABLE bool setSubtitleTrack(int id); // -1 = 关闭字幕
@@ -122,6 +129,8 @@ Q_INVOKABLE void frameStep(bool forward);
     double position() const { return m_position; }
     double duration() const { return m_duration; }
     bool paused() const { return m_paused; }
+    bool cacheBuffering() const { return m_cacheBuffering; }
+    int bufferingPercent() const { return m_bufferingPercent; }
     double volume() const { return m_volume; }
     bool muted() const { return m_muted; }
     QString title() const { return m_title; }
@@ -145,9 +154,14 @@ QString hdrMode() const { return m_hdrMode; }
     double abLoopB() const { return m_abLoopB; }
     double audioPts() const { return m_audioPts; }
 
+    // 首屏露出后调用：把界面静默窗口收到 now+extraMs，推迟的轨表/视频信息更新随之发出。
+    void releaseUiQuietWindow(int extraMs = 300);
+
     // M0 证据采集
     bool sampleVideoLuminance(double *mean, int *width, int *height, QString *error);
     qint64 frameDropCount() const { return m_frameDropCount; }
+    int videoWidth() const { return m_videoWidth; }
+    int videoHeight() const { return m_videoHeight; }
     qint64 mistimedFrameCount() const { return m_mistimedFrameCount; }
     int videoReconfigCount() const { return m_videoReconfigCount; }
     bool eofReached() const { return m_eofReached; }
@@ -157,6 +171,7 @@ signals:
     void positionChanged();
     void durationChanged();
     void pausedChanged();
+    void bufferingChanged();
     void volumeChanged();
     void mutedChanged();
     void titleChanged();
@@ -181,6 +196,33 @@ private:
     bool resolveSymbols();
     void applyOptions(qintptr wid);
     void handleEvents();
+    // mpv 属性一律走 observe 事件推送：核心锁被解码/视频输出占住时，GUI 线程上的
+    // mpv_get_property 会一直等到锁放出来（实测单次 388ms、整段 1.7s）。
+    enum ObservedProperty : uint64_t {
+        ObsTimePos = 1,
+        ObsDuration,
+        ObsPause,
+        ObsVolume,
+        ObsMute,
+        ObsEofReached,
+        ObsSpeed,
+        ObsTitle,
+        ObsCacheBuffering,
+        ObsBufferingPercent,
+        // mpv 0.35 之后没有 TRACKS_CHANGED / TRACK_SWITCHED 事件了，改为观察这两个属性。
+        ObsTrackList,
+        ObsVideoParams,
+    };
+    void setupPropertyObservers();
+    void handlePropertyChange(uint64_t id, mpv_event_property *prop);
+    // 轨表与视频信息走 mpv_get_property_async：请求入队、结果在 GET_PROPERTY_REPLY 事件里，
+    // GUI 线程永远不会因为等 mpv 核心锁而卡住。
+    void parseTrackList(const mpv_node *node);
+    void parseChapterList(const mpv_node *node);
+    void applyVideoInfo();
+    // 打开文件那 1–2 秒里，任何一次 QML 刷新都会顶到 mpv 正在建视频输出的窗口上
+    // （实测 tracksChanged 一次 1.1s）。这类信号先记下来，等安静窗口过了再统一发一次。
+    void scheduleUiSignal(bool tracks);
     void updateProperties();
     // 解码器 / 帧率 / 码率 / HDR 等信息不是每 5ms 都需要，按低频采样。
     void updateVideoInfo();
@@ -204,12 +246,18 @@ private:
     double m_duration = 0;
     double m_volume = 100;
     bool m_paused = false;
+    bool m_cacheBuffering = false;
+    int m_bufferingPercent = 0;
     bool m_muted = false;
     bool m_eofReached = false;
     QString m_title;
     QString m_filePath;
     qint64 m_frameDropCount = 0;
     qint64 m_mistimedFrameCount = 0;
+    // 视频显示尺寸（video-params/dw,dh）：随 videoInfoChanged 一起更新，
+    // 窗口贴合比例直接读这两个数，不再在加载瞬间做同步属性读。
+    int m_videoWidth = 0;
+    int m_videoHeight = 0;
     int m_videoReconfigCount = 0;
     bool m_initialized = false;
     bool m_pendingFile = false;
@@ -229,6 +277,9 @@ private:
     bool m_autoLoadSubtitles = true;
     bool m_subtitleAutoSelectDone = false;
     int m_subtitleAutoSelectAttempts = 0;
+    // 用户关闭字幕后的守护窗口：排队中的异步 sid 写入可能后到，窗口内轨表若仍有选中项就补写 no。
+    qint64 m_noSubtitleUntilMs = 0;
+    int m_noSubtitleRetries = 0;
     int m_startFileCount = 0;
     int m_endFileCount = 0;
     QString m_errorMessage;
@@ -240,6 +291,14 @@ private:
     double m_videoFps = 0.0;
     double m_videoBitrate = 0.0;
     qint64 m_lastVideoInfoMs = 0;
+    // 未回齐的异步视频信息请求数（>0 表示已有一批在飞，不再重复发）。
+    int m_videoInfoPending = 0;
+    QStringList m_videoInfoRaw;
+    // 界面信号静默窗口与合并发送（见 scheduleUiSignal）。
+    qint64 m_uiQuietUntilMs = 0;
+    bool m_tracksEmitPending = false;
+    bool m_videoInfoEmitPending = false;
+    QTimer *m_uiEmitTimer = nullptr;
 };
 
 } // namespace palune

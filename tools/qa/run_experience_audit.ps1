@@ -55,6 +55,23 @@ $sampleSub = Join-Path $RepoRoot 'qa\runtime\samples\13-h264-1080p-subtitle.mkv'
 $sampleLong = Join-Path $RepoRoot 'qa\runtime\samples\21-h264-480p-long60s.mp4'
 if (-not (Test-Path -LiteralPath $sample1080)) { throw "缺少样本：$sample1080（先跑 python tools/qa/gen_samples.py --out qa/runtime/samples）" }
 
+# 限速 HTTP 场景要用 python 起 tools/qa/slow_http.py。找不到就只在跑到该场景时报错，
+# 不影响其它链的走查（有人只跑 A~J 时不该被 python 拦下）。
+$PyExe = $env:PALUNE_PYTHON
+$PyLead = @()
+if (-not $PyExe -or -not (Test-Path -LiteralPath $PyExe)) {
+    $PyExe = $null
+    # py.exe 是启动器，默认版本不一定存在，必须显式 -3；python/python3 直接用。
+    foreach ($cand in @('python', 'python3')) {
+        $cmd = Get-Command $cand -ErrorAction SilentlyContinue
+        if ($cmd -and $cmd.Source) { $PyExe = $cmd.Source; break }
+    }
+    if (-not $PyExe) {
+        $cmd = Get-Command 'py' -ErrorAction SilentlyContinue
+        if ($cmd -and $cmd.Source) { $PyExe = $cmd.Source; $PyLead = @('-3') }
+    }
+}
+
 # ---- 系统级窗口截图 ----
 Add-Type -AssemblyName System.Drawing
 if (-not ('Win32Rect' -as [type])) {
@@ -152,7 +169,11 @@ $scenarios = @(
     @{ Id = 'J2-续播-提示';          Chain = 'J 冷启动·续播'; Title = '打开上次看过的文件：从 00:12 继续并给「从头播放」'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; SeedRecent = $sampleLong; SeedResume = 12; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'J3-续播-从头播放';      Chain = 'J 冷启动·续播'; Title = '点「从头播放」后提示收起、位置回 00:00'; Theme = 'A'; Panel = ''; Actions = 'seekToStart'; Open = $sampleLong; SeedRecent = $sampleLong; SeedResume = 12; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'J4-启动即海报墙';       Chain = 'J 冷启动·续播'; Title = '「启动时显示媒体库」打开：开机直接进媒体库面板'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Env = @{ PALUNE_SHOT_STARTUP_LIBRARY = '1'; PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'J5-启动即海报墙-关库';  Chain = 'J 冷启动·续播'; Title = '媒体库关闭时该开关无效：开机仍是空态，不进面板'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Env = @{ PALUNE_SHOT_STARTUP_LIBRARY = '1'; PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 })
+    @{ Id = 'J5-启动即海报墙-关库';  Chain = 'J 冷启动·续播'; Title = '媒体库关闭时该开关无效：开机仍是空态，不进面板'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Env = @{ PALUNE_SHOT_STARTUP_LIBRARY = '1'; PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 }
+    # K 链：A4 首帧计时与缓冲提示。慢启动必须真的慢（遮罩冻结取证），
+    # 缓冲必须真的在缓冲（限速 HTTP，本地文件读得太快永远出不来 paused-for-cache）。
+    @{ Id = 'K1-慢启动-文件名进度'; Chain = 'K 主链路·A4 首帧与缓冲'; Title = '有文件且首帧超过 1.5s：遮罩报出文件名 + 不确定进度条'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_HOLD_COVER = '1'; PALUNE_SHOT_DELAY = '3400' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'K2-远程缓冲-百分比';   Chain = 'K 主链路·A4 首帧与缓冲'; Title = '限速远程地址播放中：出现「正在缓冲 N%」，不挡控制条'; Theme = 'A'; Panel = ''; Actions = ''; OpenUrl = '/21-h264-480p-long60s.mp4'; SlowHttp = @{ Port = 8767; Kbps = 25 }; Env = @{ PALUNE_SHOT_DELAY = '3200' }; Mode = 'qml'; Wait = 0 })
 
 # 覆盖断言（先查「这屏有没有场景」，再谈判据）：对场景表本身做静态检查，与 -Only 无关。
 # 起因 2026-12-16：设置 → 通用页压根没有场景，用户小屏截图一眼三处硬伤，走查却报通过。
@@ -263,6 +284,20 @@ if (-not ($coldScenes | Where-Object { $_.Env.PALUNE_SHOT_STARTUP_LIBRARY -eq '1
 if (-not ($coldScenes | Where-Object { $_.Env.PALUNE_SHOT_STARTUP_LIBRARY -eq '1' -and $_.Env.PALUNE_SHOT_LIBRARY_STATE -eq 'off' })) {
     throw "缺少「媒体库关闭时该开关无效」反证场景：门控有没有漏就看这一条。"
 }
+
+# K 链断言：A4 的两种「等」必须各有一张真图——首帧慢（有文件名 + 进度）与远程缓冲（真的在缓冲）。
+# 起因 2026-12-16：首帧计时改造完成但没有一屏拍到「慢的时候界面写了什么」，
+# 只看日志数字不足以说明用户当时看到的是什么。
+$waitScenes = $scenarios | Where-Object { $_.Chain -match 'K 主链路' }
+if (-not $waitScenes) {
+    throw "缺少「首帧与缓冲」场景（K 链）：慢启动与缓冲提示没有任何覆盖。"
+}
+if (-not ($waitScenes | Where-Object { $_.Env.PALUNE_SHOT_HOLD_COVER -and $_.Open })) {
+    throw "缺少「慢启动 + 有文件」场景：遮罩上有没有报文件名查不出来。"
+}
+if (-not ($waitScenes | Where-Object { $_.SlowHttp })) {
+    throw "缺少「远程缓冲」场景：本地样本读得太快，paused-for-cache 永远不会触发，「正在缓冲」提示等于没人验过。"
+}
 if ($Only) { $scenarios = $scenarios | Where-Object { $_.Id -match $Only -or $_.Chain -match $Only } }
 # OutDir 必须是绝对路径：Start-Process 的 WorkingDirectory 是 exe 目录，
 # 相对路径会被应用按自己的 CWD 解析，截图就写进了 build\Release\docs\... 而脚本永远等不到文件。
@@ -287,6 +322,27 @@ foreach ($s in $scenarios) {
     if ($s.Panel) { $argList += @('--ui-panel', (& $q $s.Panel)) }
     if ($s.Actions) { $argList += @('--ui-actions', (& $q $s.Actions)) }
     if ($s.Open) { $argList += @('--open', (& $q $s.Open)) }
+    # 慢速 HTTP 场景：起一个限速服务，用「裸位置参数」传 URL（--open 只认本地路径）。
+    $slowSrv = $null
+    if ($s.SlowHttp) {
+        if (-not $PyExe) { throw "缺少 python，无法启动限速 HTTP 服务（工具 tools/qa/slow_http.py）" }
+        $slowPort = [int]$s.SlowHttp.Port
+        $slowSrv = Start-Process -FilePath $PyExe -PassThru -WindowStyle Hidden `
+            -WorkingDirectory $RepoRoot -ArgumentList (@($PyLead) + @(
+                (& $q (Join-Path $RepoRoot 'tools\qa\slow_http.py')),
+                '--root', (& $q (Join-Path $RepoRoot 'qa\runtime\samples')),
+                '--port', "$slowPort", '--kbps', "$($s.SlowHttp.Kbps)"))
+        Start-Sleep -Milliseconds 1200
+        # 服务器没起来就别装了：直接抛错，否则抓到的会是一张「播放失败」，
+        # 看着像缓冲提示没做对，其实是被测对象压根没被打开。
+        try {
+            $probe = Invoke-WebRequest -Uri ('http://127.0.0.1:' + $slowPort + $s.OpenUrl) -Method Head -TimeoutSec 5
+            if ($probe.StatusCode -ne 200) { throw "HTTP $($probe.StatusCode)" }
+        } catch {
+            throw ("限速 HTTP 服务没起来（端口 " + $slowPort + "）：" + $_.Exception.Message)
+        }
+        $argList += ('http://127.0.0.1:' + $slowPort + $s.OpenUrl)
+    }
     # 固定抓图窗口尺寸：靠窗口记忆会随上次运行/DPI 变化，同一批证据尺寸不一致就无法精读比对。
     if ($s.Mode -eq 'qml') { $argList += @('--ui-size', (& $q $(if ($s.Size) { $s.Size } else { "$ShotWidth`x$ShotHeight" }))) }
     if ($s.Mode -eq 'qml') { $argList += @('--ui-capture', (& $q $png)) }
@@ -347,6 +403,7 @@ foreach ($s in $scenarios) {
     $earlyExit = $proc.HasExited
     $exitCode = if ($earlyExit) { $proc.ExitCode } else { $null }
     if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+    if ($slowSrv -and -not $slowSrv.HasExited) { Stop-Process -Id $slowSrv.Id -Force -ErrorAction SilentlyContinue }
     Start-Sleep -Milliseconds 300
 
     $bytes = if ($captured -and (Test-Path -LiteralPath $png)) { (Get-Item -LiteralPath $png).Length } else { 0 }

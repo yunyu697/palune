@@ -216,6 +216,7 @@ QJsonObject SelfTest::run(WindowController *windows, MpvClient *player, const QS
     int nonBlack = 0;
     int lumaSamples = 0;
     double minLuma = 255.0;
+    player->refreshRuntimeStats();
     qint64 lastFrameDrop = player->frameDropCount();
     int lastReconfig = player->videoReconfigCount();
     int reconfigDeltas = 0;
@@ -224,6 +225,7 @@ QJsonObject SelfTest::run(WindowController *windows, MpvClient *player, const QS
         ApplyResult r = windows->toggleFullscreenForTest();
         waitMs(150);
         const LumaSample luma = sampleLuma(player);
+        player->refreshRuntimeStats();
         const qint64 fd = player->frameDropCount();
         const int reconfig = player->videoReconfigCount();
         const int reconfigDelta = reconfig - lastReconfig;

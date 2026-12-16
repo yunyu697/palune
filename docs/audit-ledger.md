@@ -147,3 +147,18 @@
 | UI-39 | 「启动时显示媒体库」在媒体库关闭时仍可拨开，拨开也什么都不发生——又一处「点了白点」 | 开关 `enabled: preferences.libraryEnabled`，hint 分两套文案（库关时说明要先在「媒体库（可选）」启用）；`AppController::startNormal` 在恢复会话之后才判断 `uiActions.isEmpty() && startupShowLibrary() && libraryEnabled()` | `chain-J/J4`（库开 → 开机即海报墙）、`J5`（库关 + 开关打开 → 仍是空态，未进面板） |
 
 教训：**「卡」的账要记在阻塞上，不要记在动画上**。这一批两次调遮罩 Timer（350→150→60ms）只换来 200ms 左右的改善，真正的 2s 一直在 GUI 线程里被 QML 编译吃掉。另外，给等待加「确定态」不是加进度条：启动很快时它不该出现，出现了就必须说清楚在等什么。
+
+## 修复批次 11（2026-12-16，主链路 A：首帧计时与缓冲提示）
+
+排期见 `docs/MAINPATH-1.0.md` §3 的 A4。这一批把「有文件启动为什么等 2.9 s」追到根上，并把等待期间的界面说话方式补齐；不动播放内核行为，不加新功能入口（动作仍 57 项）。
+
+| ID | 问题 | 改法 | 证据 |
+|---|---|---|---|
+| UI-40 | **首帧慢的根因是 GUI 线程同步读 mpv 属性**：`poll()` 每 5ms 调一次 `updateProperties()`，里面十几个 `mpv_get_property`。mpv 打开文件/建视频输出时独占核心锁，单次读实测 388ms、整段轮询 1686ms，`FILE_LOADED`（0.86–0.95s）到遮罩淡出（2.6–2.9s）之间那 1.7s 就是它 | 读改成 `mpv_observe_property` 订阅 12 个高频属性 + `mpv_get_property_async`（`GET_PROPERTY_REPLY` 分派）；`track-list`/`video-params` 用 `MPV_FORMAT_NONE` 低层通知再异步取；`poll()` 只留事件处理与 A-B 本地兜底 + 120ms 看门狗 | 首帧 2656–2933ms → **743/838/750ms**（480p、200% DPI、3 轮）；看门狗无 >120ms 告警 |
+| UI-41 | 写属性也是同步的：自动选字幕、清 A-B、切轨都走 `mpv_set_property`，撞锁时同样冻界面；`clearAbLoop()` 在没有端点时也照发命令，每次开文件白等 234ms | 全部改 `mpv_set_property_async`（注意 `MPV_FORMAT_STRING` 的 data 必须是 `char**`）；`clearAbLoop()` 加 `had` 判断，无端点不发命令 | 同上日志无写阻塞；`tst_subtitle_autoselect` 9 槽通过 |
+| UI-42 | 建视频输出那 2.5s 内 `emit tracksChanged()` / `videoInfoChanged()` 会把 QML 刷新顶进去，实测 `emit` 本身阻塞 1.1–1.6s——异步读省下的时间又被信号吃掉 | 新增「界面静默窗口」：`START_FILE` 起 2.5s 内只记账，首帧后 `releaseUiQuietWindow(300)` 合并补发；`WindowController::startupRevealStarted()` 触发释放 | 改造后 interactive 743–843ms（改造前 2656–2933ms） |
+| UI-43 | 首帧慢时遮罩只写「正在打开视频…」，不说是哪个文件、也不知道还在动；远程地址卡住时界面完全无反馈 | 遮罩加 1.5s 慢启动态：文件名（中段省略）+ 不确定进度条（不画假百分比）；播放中绑 `paused-for-cache` / `cache-buffering-state` 给 chip「正在缓冲…／正在缓冲 N%」，与续播 chip 同位置互斥 | `chain-K/K1`（文件名 + 进度）、`K2`（限速 HTTP 25KB/s 下的「正在缓冲 2%」） |
+| UI-44 | 用户按 V 关掉字幕后会被自动打开：自动选轨的异步 `sid=1` 排在 `set sid no` 之后落地，轨表 `selected` 回弹成 1，`tst_subtitle_autoselect` 因此 3s 超时 | 关闭字幕后开 2.5s 守护窗口：轨表若仍报有选中轨就补写一次 `no`（≤3 次），窗口结束自动关闭；换文件/重新选轨即清除 | `tst_subtitle_autoselect` 15/15 全绿；日志「字幕关闭守护：轨表仍有选中项，重发 sid=no（第1次）」 |
+| UI-45 | 走查没法验「缓冲」：本地样本读得太快，`paused-for-cache` 永不触发；脚本里也没法起服务 | 新增 `tools/qa/slow_http.py`（限速 + Range），脚本支持 `SlowHttp` 场景并在起服务后先 HEAD 探活，服务没起来直接抛错（避免拍成「播放失败」还当通过）；K 链 2 条断言（慢启动必须有文件、缓冲必须走限速） | `-Only '^K'` 2 场景 OK；服务未起时脚本 exit 1 并给出端口 |
+
+教训：**「打开慢」先量阻塞，再谈动画**。这一批真正的 1.7s 一直藏在 GUI 线程被 mpv 核心锁挡住的地方，改 Timer、改淡出曲线都只是把等待挪了个位置。第二个教训是**取证要造得出工况**：本地文件永远进不了 `paused-for-cache`，不造一个限速服务，「正在缓冲」这条就只能靠代码阅读自证。

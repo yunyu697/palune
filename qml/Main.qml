@@ -19,6 +19,17 @@ Item {
     readonly property string errorMessage: typeof player !== "undefined" ? player.errorMessage : ""
     readonly property string themeId: typeof themeRegistry !== "undefined" ? themeRegistry.currentTheme : "A"
     readonly property bool hasFile: typeof player !== "undefined" && player.filePath !== ""
+    // 正在打开的文件名（只取末段）：首帧慢时遮罩上要报出到底在等哪一个文件。
+    readonly property string currentFileName: {
+        const path = typeof player !== "undefined" ? player.filePath : ""
+        if (!path)
+            return ""
+        const parts = path.split(/[\\/]/)
+        return parts[parts.length - 1]
+    }
+    // 播放大缓冲/网络卡顿：mpv 的 paused-for-cache 事件，供「正在缓冲」提示用。
+    readonly property bool cacheBuffering: typeof player !== "undefined" && player.cacheBuffering
+    readonly property int bufferingPercent: typeof player !== "undefined" ? player.bufferingPercent : 0
     readonly property bool compactUi: typeof compactMode !== "undefined" && compactMode.compact
     // 每个主题顶部可拖拽区的高度（A 浮动标题条 84 + 外边距，B 52，C 标题胶囊 40）。
     readonly property int dragStripHeight: root.themeId === "B" ? tokens.topBarB : (root.themeId === "C" ? tokens.compactCapsuleH : tokens.dragStripA)
@@ -330,12 +341,43 @@ Item {
         onTriggered: root.toastText = ""
     }
 
+    // 播放中缓冲提示：mpv paused-for-cache（本地大文件切换、网络地址、NAS 抖动都会触发）。
+    // 只报「正在缓冲」+ 百分比，不提供按钮——它自己会消失，加按钮反而多一次判断。
+    Rectangle {
+        id: bufferChip
+        z: 2
+        visible: root.cacheBuffering && root.hasFile
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: tokens.toastInset + tokens.space3XL
+        height: tokens.minHit
+        width: bufferRow.implicitWidth + tokens.spaceXXL * 2
+        radius: height / 2
+        color: tokens.layerPopover
+        border.width: tokens.stroke
+        border.color: tokens.accentBorder
+
+        Row {
+            id: bufferRow
+            anchors.centerIn: parent
+            spacing: tokens.spaceM
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.bufferingPercent > 0
+                      ? qsTr("正在缓冲 %1%").arg(root.bufferingPercent)
+                      : qsTr("正在缓冲…")
+                color: tokens.text
+                font.pixelSize: tokens.fontSmall
+            }
+        }
+    }
+
     // 续播提示：打开文件时若真的从上次位置接着放，给一条能撤销的提示。
     // 位置放在提示条上方一格，避免和 toast 撞在一起；10 秒后自动收起。
     Rectangle {
         id: resumeChip
         z: 2
-        visible: win.resumeNoticePosition > 0
+        visible: win.resumeNoticePosition > 0 && !bufferChip.visible
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: tokens.toastInset + tokens.space3XL
@@ -575,6 +617,9 @@ Item {
         // 启动确定态：纯色遮罩本身让人不知道在等什么，120ms 后补一行状态文案。
         // 启动很快时这行还没来得及出现就已经淡出了，不会造成「闪一下字」。
         property bool showStatus: false
+        // 慢启动：1.5s 还没露界面就不再只说「正在打开视频…」，而是报出文件名 + 一条不确定进度，
+        // 让人知道程序在干活、等的是哪个文件（大文件/网络地址时尤其需要）。
+        property bool slowOpen: false
         // 走查钩子（PALUNE_SHOT_HOLD_COVER）：冻住覆盖层，取证才拍得到首帧前那一屏。
         readonly property bool hold: typeof win !== "undefined" && win.holdStartupCover
         function fadeOut() {
@@ -593,6 +638,7 @@ Item {
         }
         Column {
             anchors.centerIn: parent
+            width: Math.min(tokens.emptyCardW, startupCover.width - tokens.space3XL * 4)
             spacing: tokens.spaceM
             opacity: startupCover.showStatus ? 1 : 0
             visible: opacity > 0
@@ -611,12 +657,54 @@ Item {
                 color: tokens.textMuted
                 font.pixelSize: tokens.fontSmall
             }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: parent.width
+                visible: startupCover.slowOpen && root.currentFileName !== ""
+                text: root.currentFileName
+                color: tokens.text
+                font.pixelSize: tokens.fontSmall
+                elide: Text.ElideMiddle
+                horizontalAlignment: Text.AlignHCenter
+            }
+            // 不确定进度：从 0 到 1 的短条循环，不承诺百分比（首帧时间无法预估）。
+            Item {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: parent.width * 0.7
+                height: tokens.stroke * 2
+                visible: startupCover.slowOpen
+                clip: true
+                Rectangle {
+                    anchors.fill: parent
+                    color: tokens.textMuted
+                    opacity: 0.22
+                }
+                Rectangle {
+                    id: slowBar
+                    height: parent.height
+                    width: parent.width * 0.18
+                    color: tokens.accent
+                    NumberAnimation on x {
+                        from: -slowBar.width
+                        to: slowBar.parent.width
+                        duration: 1100
+                        loops: Animation.Infinite
+                        running: startupCover.slowOpen
+                    }
+                }
+            }
         }
         Timer {
             interval: 120
             repeat: false
             running: startupCover.visible
             onTriggered: startupCover.showStatus = true
+        }
+        Timer {
+            interval: 1500
+            repeat: false
+            running: startupCover.visible && root.hasFile
+            onTriggered: startupCover.slowOpen = true
         }
         NumberAnimation {
             id: fadeAnim

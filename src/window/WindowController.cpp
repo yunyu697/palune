@@ -346,6 +346,9 @@ void WindowController::startupRevealStarted()
     // 首屏可点之后才能开始编设置窗 QML；但**不能立刻编**：编译会在 GUI 线程阻塞 1–2s，
     // 正好落在用户第一下点击上。改成「等用户闲下来（≥1200ms 无输入）再预热」。
     m_idlePrewarmTries = 0;
+    // 首屏已经露出来了：推迟的轨表/视频信息界面更新可以放了（再等 300ms 让动画走完）。
+    if (m_player)
+        m_player->releaseUiQuietWindow(300);
     QTimer::singleShot(600, this, [this]() { tryPrewarmWhenIdle(); });
 }
 
@@ -1571,12 +1574,9 @@ void WindowController::tryFitToVideo()
     int videoW = 0;
     int videoH = 0;
     if (m_player) {
-        videoW = m_player->propertyString(QStringLiteral("video-params/dw")).toInt();
-        videoH = m_player->propertyString(QStringLiteral("video-params/dh")).toInt();
-        if (videoW <= 0 || videoH <= 0) {
-            videoW = m_player->propertyString(QStringLiteral("video-params/w")).toInt();
-            videoH = m_player->propertyString(QStringLiteral("video-params/h")).toInt();
-        }
+        // 用缓存值：加载瞬间对 mpv 做同步属性读会把 GUI 线程压在核心锁上（实测 0.4–1.7s）。
+        videoW = m_player->videoWidth();
+        videoH = m_player->videoHeight();
     }
     if (videoW <= 0 || videoH <= 0) {
         if (++m_fitVideoTries < 8)

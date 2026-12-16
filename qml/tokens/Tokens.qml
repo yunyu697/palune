@@ -100,11 +100,13 @@ QtObject {
     readonly property string fontMono: "Consolas"
 
     // ---------- 控件高度与命中区 ----------
-    readonly property int minHit: 26
-    readonly property int hitPad: 4
+    // 桌面命中区下限 32（DPP §7.4 SP5）。ctrlH/ctrlHL 直接取 32，视觉与热区同尺寸；
+    // 更小的徽标（ctrlHS 22、开关 20）靠 hitPad 向外补到 32，不允许靠缩热区换空间。
+    readonly property int minHit: 32
+    readonly property int hitPad: 6
     readonly property int ctrlHS: 22
-    readonly property int ctrlH: 26
-    readonly property int ctrlHL: 30
+    readonly property int ctrlH: 32
+    readonly property int ctrlHL: 32
     readonly property int ctrlHXL: 32
     readonly property int ctrlHXXL: 36
     readonly property int rowH: 30

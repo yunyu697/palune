@@ -2,7 +2,7 @@
 
 > **维护约定**：本文件是项目唯一的交接入口。每个 RC / 里程碑结束必须更新 §2（仓库状态）与 §3（待办），改名或新增文档时同步 §6.1 的索引；**改完先 `git add` 再提交**——它曾因长期未入库，从 RC2 起失同步到 RC4 才补齐。
 
-> 生成时间：2026-12-16（RC6 已在本机出 Windows 包、完成安装验证，并发 GitHub prerelease；自动更新已能在 RC 期发现新版本）
+> 生成时间：2026-12-16（RC6 已由 CI run `49708363140` 7/7 全绿发布为 prerelease，三平台资产齐全；自动更新已能在 RC 期发现新版本）
 > 仓库：https://github.com/yunyu697/palune （main）
 > 当前版本：`VERSION` = `1.0.0-RC6`
 > 最新 tag：`1.0.0-RC6`（prerelease，含 Windows 安装包 + 签名 `latest.json`）；更新指针 release `update-rc`（prerelease，资产只有 `latest.json`）

@@ -316,10 +316,11 @@ stable 之前的轮转步骤（未开始）：
 | --- | --- |
 | tag / commit | `1.0.0-RC6`（prerelease；首次发布时指向 `951c713`，因随后补入更新通道代码而**重指**到本提交，重指已记录在案） |
 | 基线 | RC5 之后 8 个提交：界面自检 14 项修复批次 1–4（`c82a7fe`、`4a869e1`、`9c06293`、`da09cb7`、`c17312f`）、`951c713` 升版本、本提交的预发布更新通道 |
-| 产物 | 仅 Windows：`Palune-1.0.0-RC6-win-x64.exe` 64,417,034 B `5c44cf1603ca…`；交付 zip 63,985,101 B `246865a7bcd9…`（macOS / Linux 待 CI） |
-| 附带资产 | `latest.json`（1,210 B，`channel=stable`、`version=1.0.0-RC6`）、`SHA256SUMS`（96 B）、`build-record.json`（3,210 B） |
-| 指针 release | `update-rc`（`prerelease=true`，资产只有 `latest.json`，与 RC6 清单同字节） |
+| 产物 | Windows：`Palune-1.0.0-RC6-win-x64.exe` 65,583,193 B、`win-x64.msi` 87,707,018 B；macOS `arm64.dmg` 69,966,722 B；Linux `AppImage` 125,143,544 B / `.deb` 109,067,708 B / `.rpm` 133,130,303 B（均 CI Qt 6.9.3 产物）。本机另出 Windows 包 64,417,034 B `5c44cf1603ca…` 与交付 zip 63,985,101 B `246865a7bcd9…`（Qt 6.8.3，仅本机验证用） |
+| 附带资产 | `latest.json`（3,739 B，`channel=stable`、`version=1.0.0-RC6`、三平台 artifacts）、`SHA256SUMS`（1,027 B）、`build-record.json`（3,383 B）、安装验证 3 份 JSON、`qmllint.txt`（344,536 B） |
+| 指针 release | `update-rc`（`prerelease=true`，资产只有 `latest.json`，与 RC6 清单同字节 3,739 B） |
 | 更新通道实测 | 官方源 404 → 预发布通道 200 验签通过 → `uptodate`；喂 `1.0.0-RC7` 清单 → `available` |
+| CI | run `49708363140` **7/7 全绿**：版本校验、三平台打包、清单签名、发布、匿名断言 |
 | 门禁 | 静态门禁 6/6；`ctest` 15/15；安装→启动→卸载验证 `verdict=PASS`（窗口 506 ms、qml-check 24 文件） |
-| 流程偏差（记录在案） | ① 清单首次误用 `--channel beta`，客户端判「通道与版本不一致」，已按 `stable` 重签并覆盖上传；② 覆盖上传后 CDN 约 3 分钟才返回新字节，期间客户端读到旧清单报 `UPD-003`，等待后自愈 |
+| 流程偏差（记录在案） | ① 清单首次误用 `--channel beta`，客户端判「通道与版本不一致」，已按 `stable` 重签；② 覆盖上传后 CDN 约 3 分钟才返回新字节，期间客户端读到旧清单报 `UPD-003`；③ `1.0.0-RC6` tag 重指两次（`951c713` → 补更新通道 `1d87f6c` → 补 CI 门禁 `53093c2`），最终 CI 以 `53093c2` 出包；④ main CI 曾因 `WCAG 1.4.11` 被版本号门禁误判为越界版本而红，已在 `check_version.py` 扫描前屏蔽 WCAG 条款号 |
 | 未提供 | 生产签名（决策不做）、macOS / Linux 真机验证、Plex 真机全链路、宽屏机侧截图 |

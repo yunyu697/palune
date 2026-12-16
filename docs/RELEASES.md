@@ -324,3 +324,21 @@ stable 之前的轮转步骤（未开始）：
 | 门禁 | 静态门禁 6/6；`ctest` 15/15；安装→启动→卸载验证 `verdict=PASS`（窗口 506 ms、qml-check 24 文件） |
 | 流程偏差（记录在案） | ① 清单首次误用 `--channel beta`，客户端判「通道与版本不一致」，已按 `stable` 重签；② 覆盖上传后 CDN 约 3 分钟才返回新字节，期间客户端读到旧清单报 `UPD-003`；③ `1.0.0-RC6` tag 重指两次（`951c713` → 补更新通道 `1d87f6c` → 补 CI 门禁 `53093c2`），最终 CI 以 `53093c2` 出包；④ main CI 曾因 `WCAG 1.4.11` 被版本号门禁误判为越界版本而红，已在 `check_version.py` 扫描前屏蔽 WCAG 条款号 |
 | 未提供 | 生产签名（决策不做）、macOS / Linux 真机验证、Plex 真机全链路、宽屏机侧截图 |
+
+## 11.7 1.0.0-RC7（2026-12-16）
+
+设置页排版修复版，回应实机反馈（小屏窄窗下通用页首标题被裁、主题卡片被滚动条压住、默认程序列铺出原始 ProgID）。
+
+| 项 | 结果 |
+| --- | --- |
+| 版本 | `VERSION` = `1.0.0-RC7`；提交 `0831b3a`，tag `1.0.0-RC7`（annotated） |
+| 代码 | `eaa719d fix(settings): 窄窗排版与换页回顶`、`234f105 chore(qa): 走查临时产物不入库`、`0831b3a chore(release): 1.0.0-RC7` |
+| CI | Release 工作流 7/7 全绿：版本号校验 / macOS / Linux / Windows 打包 / 清单与校验和 / 发布 / 匿名可访问断言 |
+| CI 资产 | win exe 65,583,860 · win msi 87,707,018 · macos dmg 69,968,829 · AppImage 125,147,640 · deb 109,069,582 · rpm 133,138,369 · `latest.json` 3,691 B |
+| 本机包 | `dist\Palune-1.0.0-RC7-win-x64.zip` 63,986,821 B，sha256 `495c584351d5ccbf985a52d0dbca3a8c7c433770e7302bd202d32fffcc15a502`；内含 exe 64,418,040 B，sha256 `e0b28074e02f47146bdd34e27fb6c995194f1b7b440a896b99cd8a0735ad83c3` |
+| 验装 | `verify_windows_install.ps1` verdict PASS（安装 → 启动 → qml-check 24 文件 → 卸载三处清除） |
+| 清单 | 签名校验通过（keyId `palune-test`，版本 1.0.0-RC7，channel `stable`）；`update-rc` 指针已覆盖为 3,691 B |
+| 更新链路实测 | 官方源 404 → 预发布通道 200（3,691 B）→ 签名通过 → 本版报「已是最新」；RC6 客户端在同一链路上会报 `available` |
+| 门禁 | 静态 6 项全 0，`ctest` 15/15 |
+
+已知偏差：本机 CPack 未找到 WiX `candle.exe`，未出 MSI（CI 的 Windows 任务有 WiX，MSI 由 CI 补齐）；本机 zip 与 CI exe 大小不同属打包目标差异（CI 带 MSI 安装树附加文件），功能同源同提交。

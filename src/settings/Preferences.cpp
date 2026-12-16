@@ -723,7 +723,9 @@ void Preferences::applyAll()
     if (m_settings) {
         if (m_player) {
             m_player->setVolume(doubleValue(kVolume, 100.0));
-            if (boolValue(kMuted, false))
+            // applyAll 会在 mpv 就绪前后各跑一次（启动期先落空一次），toggle 是非幂等的，
+            // 状态不一致时才切，避免第二次调用把用户设的静音又翻回去。
+            if (boolValue(kMuted, false) != m_player->muted())
                 m_player->toggleMute();
             const double speed = doubleValue(kSpeed, 1.0);
             if (speed > 0.25 && speed < 4.0)

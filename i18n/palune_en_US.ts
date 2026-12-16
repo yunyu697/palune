@@ -83,6 +83,10 @@
         <translation>Audio </translation>
     </message>
     <message>
+        <source>章节 </source>
+        <translation>Chapters </translation>
+    </message>
+    <message>
         <source>A-B 循环中</source>
         <translation>A-B looping</translation>
     </message>
@@ -2377,6 +2381,22 @@
     <message>
         <source>章节</source>
         <translation>Chapters</translation>
+    </message>
+    <message>
+        <source>章节 </source>
+        <translation>Chapters </translation>
+    </message>
+    <message>
+        <source>字号</source>
+        <translation>Font size</translation>
+    </message>
+    <message>
+        <source>描边</source>
+        <translation>Outline</translation>
+    </message>
+    <message>
+        <source>底部位置</source>
+        <translation>Bottom position</translation>
     </message>
     <message>
         <source>第 %1/%2 章</source>

@@ -617,6 +617,21 @@ bool WindowController::start(int width, int height)
         // firstFrame 拖到 2.8s，所以挪到 8s。
         QTimer::singleShot(8000, this, [this]() { tryPrewarmWhenIdle(); });
     });
+    // 走查钩子：字幕样式取证。形如 "字号;描边;位置"（"34;3.0;20"）。
+    // A6 要证明「改样式 → 画面变了」，就得有同一帧、两种样式的对照图；
+    // 只影响带隔离配置目录的 QA 运行，不传这个变量就完全不动。
+    if (m_preferences) {
+        const QString shotSubStyle = qEnvironmentVariable("PALUNE_SHOT_SUB_STYLE");
+        if (!shotSubStyle.isEmpty()) {
+            const QStringList parts = shotSubStyle.split(QLatin1Char(';'));
+            if (!parts.value(0).trimmed().isEmpty())
+                m_preferences->setSubtitleFontSize(parts.value(0).trimmed().toInt());
+            if (!parts.value(1).trimmed().isEmpty())
+                m_preferences->setSubtitleOutline(parts.value(1).trimmed().toDouble());
+            if (!parts.value(2).trimmed().isEmpty())
+                m_preferences->setSubtitlePosition(parts.value(2).trimmed().toInt());
+        }
+    }
     // 播放器属性（硬解/缓存/字幕/音频/通道）在 mpv 建好之后统一作用一次。
     if (m_preferences)
         m_preferences->applyAll();
@@ -631,8 +646,24 @@ bool WindowController::start(int width, int height)
 
     if (m_player && m_player->available())
         m_player->setVideoWindow(m_video->videoSurfaceHandle());
-    if (m_player && m_player->available())
+    if (m_player && m_player->available()) {
+        // mpv 实例是在 setVideoWindow 里才 create/initialize 的，上面那次 applyAll
+        // 早于它，player 相关属性全部落空（A6 字幕样式一直没真生效的根因）。
+        // 这里在 mpv 就绪后补一次，保证启动期设置真正下发。
+        if (m_preferences)
+            m_preferences->applyAll();
+        // 走查探针：把启动期真正落到 mpv 的属性读回来，避免「日志写了值就当已生效」。
+        if (m_player && qEnvironmentVariableIsSet("PALUNE_SETTINGS_PROBE")) {
+            QStringList probe;
+            for (const char *key : {"hwdec", "cache", "sub-font-size", "sub-pos", "audio-channels",
+                                    "volume", "speed"}) {
+                probe << QString::fromLatin1(key) + QLatin1Char('=')
+                             + m_player->propertyString(QString::fromLatin1(key));
+            }
+            Log::info(QStringLiteral("启动属性探针：%1").arg(probe.join(QStringLiteral(" | "))));
+        }
         StartupClock::checkpoint(QStringLiteral("mpvReady"));
+    }
 
     connect(m_overlay, &OverlayWindow::closed, this, &WindowController::close);
     if (m_player) {

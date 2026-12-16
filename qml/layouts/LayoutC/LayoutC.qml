@@ -121,7 +121,8 @@ Item {
             }
             PillButton { visible: !layoutC.compact; label: qsTr("音轨"); actionId: "showAudioMenu"; onClicked: win.action("showTrackMenu", "audio") }
             PillButton { visible: !layoutC.compact; label: qsTr("字幕"); actionId: "showSubtitleMenu"; onClicked: win.action("showTrackMenu", "subtitle") }
-            PillButton { visible: !layoutC.compact && player.chapters.length > 0; label: qsTr("章节"); actionId: "showChapterMenu"; onClicked: win.action("showTrackMenu", "chapters") }
+            // A7：无章节也保留入口，只在视觉上压暗；点开由菜单空态文案解释。
+            PillButton { visible: !layoutC.compact; label: qsTr("章节"); opacity: player.chapters.length > 0 ? 1 : 0.55; actionId: "showChapterMenu"; onClicked: win.action("showTrackMenu", "chapters") }
             PillButton { visible: win.libraryEnabled; label: qsTr("媒体库"); actionId: "openLibrary"; onClicked: win.action("openLibrary") }
             PillButton { visible: !layoutC.compact; label: qsTr("队列"); actionId: "openQueue"; onClicked: win.action("openQueue") }
             PillButton { label: qsTr("设置"); actionId: "openSettings"; onClicked: win.action("openSettings") }

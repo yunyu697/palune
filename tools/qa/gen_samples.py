@@ -93,6 +93,14 @@ SPECS = [
     ("21-h264-480p-long60s.mp4", testsrc(854, 480, 25, LONG_DURATION),
      ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"],
      ["-c:a", "aac", "-b:a", "96k", "-ac", "2"], "mp4", ["long"]),
+    # 章节与「字幕默认打开」两态此前没有任何样本：A7 的「无章节」文案与 A6 的
+    # 字幕样式即时生效都因此无法取证（21 号没有章节、13 号的字幕轨 default=0 不自动选）。
+    ("22-chapters-480p.mkv", testsrc(854, 480, 25, LONG_DURATION),
+     ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"],
+     ["-c:a", "aac", "-b:a", "96k", "-ac", "2"], "matroska", ["long", "chapters"]),
+    ("23-subs-480p.mkv", testsrc(854, 480, 25, LONG_DURATION),
+     ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"],
+     ["-c:a", "aac", "-b:a", "96k", "-ac", "2"], "matroska", ["long", "subtitle-always"]),
     ("20-h264-1080p-wav.mkv", testsrc(1920, 1080, 30),
      ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"],
      ["-c:a", "pcm_s16le", "-ac", "2"], "matroska", []),
@@ -127,6 +135,32 @@ Palune 字幕轨测试
 第二条字幕
 """
 
+# 覆盖整片的字幕：样式（字号/描边/位置）改了要能立刻在画面上看出来，
+# 就必须保证任意播放位置都有字幕可看。
+SRT_ALWAYS = """1
+00:00:00,000 --> 00:09:59,000
+字幕样式预览：这一行用来对比字号、描边与底部位置
+"""
+
+# 三章各 20 秒，与 LONG_DURATION 对齐：章节列表、上一章/下一章都要有东西可跳。
+CHAPTERS = """;FFMETADATA1
+[CHAPTER]
+TIMEBASE=1/1000
+START=0
+END=20000
+title=开场
+[CHAPTER]
+TIMEBASE=1/1000
+START=20000
+END=40000
+title=中段
+[CHAPTER]
+TIMEBASE=1/1000
+START=40000
+END=60000
+title=收尾
+"""
+
 
 def build_one(out: Path, spec, tmpdir: Path) -> None:
     name, video, vargs, aargs, container, extra = spec
@@ -148,14 +182,25 @@ def build_one(out: Path, spec, tmpdir: Path) -> None:
         maps += [f"{next_input}:a"]
         next_input += 1
 
-    if "subtitle" in extra:
+    if "subtitle" in extra or "subtitle-always" in extra:
         sub = tmpdir / "sample.srt"
-        sub.write_text(SRT, encoding="utf-8")
+        sub.write_text(SRT_ALWAYS if "subtitle-always" in extra else SRT, encoding="utf-8")
         cmd += ["-f", "srt", "-i", str(sub)]
         maps += [f"{next_input}:s"]
+        next_input += 1
+
+    chapter_input = None
+    if "chapters" in extra:
+        meta = tmpdir / "chapters.txt"
+        meta.write_text(CHAPTERS, encoding="utf-8")
+        cmd += ["-f", "ffmetadata", "-i", str(meta)]
+        chapter_input = next_input
+        next_input += 1
 
     for m in maps:
         cmd += ["-map", m]
+    if chapter_input is not None:
+        cmd += ["-map_chapters", str(chapter_input)]
     cmd += vargs
     if aargs:
         if "-c:a" in aargs:
@@ -182,8 +227,11 @@ def build_one(out: Path, spec, tmpdir: Path) -> None:
                         cleaned += ["-b:a", "96k"]
                     aargs = cleaned
         cmd += aargs
-    if "subtitle" in extra:
+    if "subtitle" in extra or "subtitle-always" in extra:
         cmd += ["-c:s", "srt"]
+    if "subtitle-always" in extra:
+        # 内嵌轨默认选中：样式即时生效取证要求一打开就有字幕，不靠人工选轨。
+        cmd += ["-disposition:s:0", "default"]
     cmd += ["-t", str(duration), "-f", container, str(target)]
 
     subprocess.run(cmd, check=True)

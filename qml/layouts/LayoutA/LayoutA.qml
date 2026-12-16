@@ -173,9 +173,12 @@ Item {
                     actionId: "showSubtitleMenu"
                     onClicked: win.action("showTrackMenu", "subtitle")
                 }
+                // A7：无章节不再藏按钮（藏起来等于告诉用户「这播放器没有章节功能」）。
+                // 按钮常显、标签带章数，点开由菜单空态文案解释「当前文件没有章节」。
                 PillButton {
-                    visible: layoutA.showTrackButtons && player.chapters.length > 0
-                    label: qsTr("章节")
+                    visible: layoutA.showTrackButtons
+                    label: qsTr("章节 ") + player.chapters.length
+                    opacity: player.chapters.length > 0 ? 1 : 0.55
                     actionId: "showChapterMenu"
                     onClicked: win.action("showTrackMenu", "chapters")
                 }

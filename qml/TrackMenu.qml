@@ -37,6 +37,13 @@ Popup {
 
     // 打开章节列表时直接定位到当前章，长章节列表不再每次都从头开始。
     onOpened: {
+        if (menuKind === "subtitle" && fontStepper) {
+            // SettingStepper 点一次就会写掉自己的 value，声明处的绑定随之失效；
+            // 每次打开都按 prefs 现状重置，避免在设置页改过之后这里还显示旧值。
+            fontStepper.value = prefs.subtitleFontSize
+            outlineStepper.value = prefs.subtitleOutline
+            positionStepper.value = prefs.subtitlePosition
+        }
         if (menuKind !== "chapters")
             return
         Qt.callLater(function () {
@@ -201,6 +208,59 @@ Popup {
                       : ""
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontCaption
+            }
+        }
+
+        // A6：样式就地调，改完立刻在画面里看到结果。设置窗会盖住画面，
+        // 「改一下试试」只能在播放窗内完成；这里直接读写同一份 prefs，
+        // 后端 setSubtitleStyle 同步写 mpv 属性，下一帧重绘即变。
+        GridLayout {
+            Layout.fillWidth: true
+            visible: trackMenu.menuKind === "subtitle"
+            columns: 3
+            columnSpacing: tokens.spaceS
+            rowSpacing: tokens.spaceXS
+
+            Text {
+                text: qsTr("字号")
+                color: tokens.textMuted
+                font.pixelSize: tokens.fontCaption
+            }
+            Text {
+                text: qsTr("描边")
+                color: tokens.textMuted
+                font.pixelSize: tokens.fontCaption
+            }
+            Text {
+                text: qsTr("底部位置")
+                color: tokens.textMuted
+                font.pixelSize: tokens.fontCaption
+            }
+            SettingStepper {
+                id: fontStepper
+                value: prefs.subtitleFontSize
+                minimum: 8
+                maximum: 64
+                step: 1
+                onChanged: function (v) { prefs.subtitleFontSize = v }
+            }
+            SettingStepper {
+                id: outlineStepper
+                value: prefs.subtitleOutline
+                minimum: 0
+                maximum: 6
+                step: 0.5
+                decimals: 1
+                onChanged: function (v) { prefs.subtitleOutline = v }
+            }
+            SettingStepper {
+                id: positionStepper
+                value: prefs.subtitlePosition
+                minimum: 0
+                maximum: 40
+                step: 2
+                suffix: "%"
+                onChanged: function (v) { prefs.subtitlePosition = v }
             }
         }
 

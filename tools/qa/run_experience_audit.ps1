@@ -53,7 +53,12 @@ $sample1080 = Join-Path $RepoRoot 'qa\runtime\samples\01-h264-1080p-aac.mp4'
 $sampleSub = Join-Path $RepoRoot 'qa\runtime\samples\13-h264-1080p-subtitle.mkv'
 # 长片：A-B 端点、截图时间码需要片子明显长于动作时间（8s 的样本会被夹到片尾）。
 $sampleLong = Join-Path $RepoRoot 'qa\runtime\samples\21-h264-480p-long60s.mp4'
+# 章节样本 / 字幕默认打开的样本：A7 的「有章节」态与 A6 的「样式改到画面」都缺它俩。
+$sampleChapters = Join-Path $RepoRoot 'qa\runtime\samples\22-chapters-480p.mkv'
+$sampleSubs = Join-Path $RepoRoot 'qa\runtime\samples\23-subs-480p.mkv'
 if (-not (Test-Path -LiteralPath $sample1080)) { throw "缺少样本：$sample1080（先跑 python tools/qa/gen_samples.py --out qa/runtime/samples）" }
+if (-not (Test-Path -LiteralPath $sampleChapters)) { throw "缺少章节样本：$sampleChapters（先跑 python tools/qa/gen_samples.py --only 22- --out qa/runtime/samples）" }
+if (-not (Test-Path -LiteralPath $sampleSubs)) { throw "缺少字幕样本：$sampleSubs（先跑 python tools/qa/gen_samples.py --only 23- --out qa/runtime/samples）" }
 
 # 限速 HTTP 场景要用 python 起 tools/qa/slow_http.py。找不到就只在跑到该场景时报错，
 # 不影响其它链的走查（有人只跑 A~J 时不该被 python 拦下）。
@@ -173,7 +178,17 @@ $scenarios = @(
     # K 链：A4 首帧计时与缓冲提示。慢启动必须真的慢（遮罩冻结取证），
     # 缓冲必须真的在缓冲（限速 HTTP，本地文件读得太快永远出不来 paused-for-cache）。
     @{ Id = 'K1-慢启动-文件名进度'; Chain = 'K 主链路·A4 首帧与缓冲'; Title = '有文件且首帧超过 1.5s：遮罩报出文件名 + 不确定进度条'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_HOLD_COVER = '1'; PALUNE_SHOT_DELAY = '3400' }; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'K2-远程缓冲-百分比';   Chain = 'K 主链路·A4 首帧与缓冲'; Title = '限速远程地址播放中：出现「正在缓冲 N%」，不挡控制条'; Theme = 'A'; Panel = ''; Actions = ''; OpenUrl = '/21-h264-480p-long60s.mp4'; SlowHttp = @{ Port = 8767; Kbps = 25 }; Env = @{ PALUNE_SHOT_DELAY = '3200' }; Mode = 'qml'; Wait = 0 })
+    @{ Id = 'K2-远程缓冲-百分比';   Chain = 'K 主链路·A4 首帧与缓冲'; Title = '限速远程地址播放中：出现「正在缓冲 N%」，不挡控制条'; Theme = 'A'; Panel = ''; Actions = ''; OpenUrl = '/21-h264-480p-long60s.mp4'; SlowHttp = @{ Port = 8767; Kbps = 25 }; Env = @{ PALUNE_SHOT_DELAY = '3200' }; Mode = 'qml'; Wait = 0 }
+    # L 链：A7（章节两态文案）与 A6（字幕样式就地调、改完立刻见到）。
+    # A7 的「无章节」态以前压根拍不到——按钮直接隐藏；有章节态则连样本都没有。
+    @{ Id = 'L1-无章节-按钮常在';   Chain = 'L 主链路·A6A7'; Title = '无章节文件：控制条仍显示「章节 0」（压暗），不再整个隐藏'; Theme = 'A'; Panel = ''; Actions = 'seekTo:10,playPause'; Open = $sampleLong; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'L2-无章节-菜单文案';   Chain = 'L 主链路·A6A7'; Title = '无章节文件打开章节菜单：写明「当前文件没有章节」，上一章/下一章禁用'; Theme = 'A'; Panel = ''; Actions = 'seekTo:10,playPause,showTrackMenu:chapters'; Open = $sampleLong; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'L3-有章节-按钮与菜单'; Chain = 'L 主链路·A6A7'; Title = '有章节文件：「章节 3」+ 菜单列出开场/中段/收尾与第 1/3 章'; Theme = 'A'; Panel = ''; Actions = 'seekTo:25,showTrackMenu:chapters'; Open = $sampleChapters; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'L4-字幕菜单-样式行';   Chain = 'L 主链路·A6A7'; Title = '字幕菜单内出现字号/描边/底部位置三个步进器（不改设置窗也能调）'; Theme = 'A'; Panel = ''; Actions = 'seekTo:10,playPause,showTrackMenu:subtitle'; Open = $sampleSubs; Env = @{}; Mode = 'qml'; Wait = 0 }
+    # 同一帧、两套样式：字号 15→34、描边 1→3、底部位置 8%→20%，字幕块的像素面积必须变。
+    # 应用内抓图看不到 mpv 画面，所以判据落在 mpv 自己写的截图（带字幕）上。
+    @{ Id = 'L5-字幕样式-默认';     Chain = 'L 主链路·A6A7'; Title = '默认样式（字号 15 / 描边 1 / 底部 8%）下的字幕'; Theme = 'A'; Panel = ''; Actions = 'playPause,seekTo:10,frameStepForward,screenshot'; Open = $sampleSubs; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'L6-字幕样式-放大';     Chain = 'L 主链路·A6A7'; Title = '字号 34 / 描边 3 / 底部 20% 下的同一个字幕（对照 L5，画面必须变）'; Theme = 'A'; Panel = ''; Actions = 'playPause,seekTo:10,frameStepForward,screenshot'; Open = $sampleSubs; Env = @{ PALUNE_SHOT_SUB_STYLE = '34;3.0;20' }; Mode = 'qml'; Wait = 0 })
 
 # 覆盖断言（先查「这屏有没有场景」，再谈判据）：对场景表本身做静态检查，与 -Only 无关。
 # 起因 2026-12-16：设置 → 通用页压根没有场景，用户小屏截图一眼三处硬伤，走查却报通过。
@@ -297,6 +312,25 @@ if (-not ($waitScenes | Where-Object { $_.Env.PALUNE_SHOT_HOLD_COVER -and $_.Ope
 }
 if (-not ($waitScenes | Where-Object { $_.SlowHttp })) {
     throw "缺少「远程缓冲」场景：本地样本读得太快，paused-for-cache 永远不会触发，「正在缓冲」提示等于没人验过。"
+}
+
+# L 链断言：A7 的章节两态、A6 的样式即时生效都必须有真图。
+# 起因 2026-12-16：章节按钮在无章节时直接隐藏，走查里从来没有「有章节」的样本，
+# 于是「按钮消失了」这件事靠肉眼才发现；字幕样式同理，只拍设置页拍不出画面变化。
+$trackScenes = $scenarios | Where-Object { $_.Chain -match 'L 主链路' }
+if (-not $trackScenes) {
+    throw "缺少「章节两态 / 字幕样式」场景（L 链）：A6/A7 没有任何覆盖。"
+}
+if (-not ($trackScenes | Where-Object { $_.Open -match '22-chapters' })) {
+    throw "缺少「有章节」场景：没有带章节的样本，章节列表与「第 N/M 章」永远拍不到（先跑 tools/qa/gen_samples.py）。"
+}
+if (-not ($trackScenes | Where-Object { $_.Open -match '21-h264-480p-long60s' -and $_.Actions -match 'showTrackMenu:chapters' })) {
+    throw "缺少「无章节 + 打开章节菜单」场景：按钮压暗了但点开写什么没人查。"
+}
+$styleScenes = @($trackScenes | Where-Object { $_.Open -match '23-subs' -and $_.Actions -match 'screenshot' })
+if (@($styleScenes | Where-Object { $_.Env.PALUNE_SHOT_SUB_STYLE }).Count -eq 0 -or
+    @($styleScenes | Where-Object { -not $_.Env.PALUNE_SHOT_SUB_STYLE }).Count -eq 0) {
+    throw "缺少「字幕样式对照」场景：必须同一帧、两套样式各截一张（带字幕的 mpv 截图），否则「改了样式画面有没有变」无从判断。"
 }
 if ($Only) { $scenarios = $scenarios | Where-Object { $_.Id -match $Only -or $_.Chain -match $Only } }
 # OutDir 必须是绝对路径：Start-Process 的 WorkingDirectory 是 exe 目录，
@@ -456,16 +490,19 @@ if (Test-Path -LiteralPath $shotDir) {
     if ($shots.Count -eq 0) {
         throw "截图场景没有产出文件：A9 的「截图能落地」没有任何证据。"
     }
-    $bad = @($shots | Where-Object { $_.BaseName -notmatch '-\d{2}h\d{2}m\d{2}s$' })
+    # 同一秒重复截图会因重名追加 "-N"（screenshotToDir 的既有行为），后接编号也要算合法。
+    $bad = @($shots | Where-Object { $_.BaseName -notmatch '-\d{2}h\d{2}m\d{2}s(-\d+)?$' })
     if ($bad.Count -gt 0) {
         throw ("截图文件名不是片内时间码：" + (($bad | ForEach-Object { $_.Name }) -join ', '))
     }
     Write-Host ("截图落盘核对通过：{0} 个文件，均为「影片名-hhmmss」时间码命名" -f $shots.Count)
 }
 # 逐帧判定：I5（+1 帧）与 I6（+3 帧）必须画面不同，否则「逐帧」只是按键回声。
+# 只在真跑了逐帧场景时判：shots 目录会被其它截图场景（A9/L5/L6）写进来。
+$frameScenes = @($results | Where-Object { $_.actions -match 'frameStepForward' -and $_.chain -match 'I 主链路' })
 $shotDir = Join-Path $OutDir 'shots'
 $frameFiles = @()
-if (Test-Path -LiteralPath $shotDir) {
+if ($frameScenes.Count -ge 2 -and (Test-Path -LiteralPath $shotDir)) {
     $frameFiles = @(Get-ChildItem -LiteralPath $shotDir -Filter '*.png' | Sort-Object Name | ForEach-Object { $_.FullName })
 }
 $f1 = if ($frameFiles.Count -ge 1) { $frameFiles[0] } else { '' }
@@ -478,6 +515,25 @@ if ($f1 -and $f3 -and (Test-Path -LiteralPath $f1) -and (Test-Path -LiteralPath 
         throw ("逐帧没有改变画面：+1 帧与 +3 帧落盘帧差异只有 {0:P2}，frame-step 没有生效" -f $ratio)
     } else {
         Write-Host ("逐帧核对通过：+1 帧与 +3 帧落盘帧差异 {0:P2}" -f $ratio)
+    }
+}
+# 字幕样式判定（A6）：同一帧、两套样式各一张 mpv 截图，字幕块必须真的变了。
+# 只比应用内抓图没意义——字幕由 libass 画在 mpv 子窗里，QML 抓图看不到。
+$styleScenes = @($results | Where-Object { $_.actions -match 'screenshot' -and $_.open -match '23-subs' })
+if ($styleScenes.Count -ge 2 -and (Test-Path -LiteralPath $shotDir)) {
+    # 同一秒两次截图：第二张会带 "-1" 后缀。按写入时间取最新的两张，避免跨轮残留。
+    $styleShots = @(Get-ChildItem -LiteralPath $shotDir -Filter '23-subs-480p-*.png' |
+        Sort-Object LastWriteTime | Select-Object -Last 2)
+    if ($styleShots.Count -lt 2) {
+        throw ("字幕样式对照截图不足：只有 {0} 张，样式改了画面有没有变无从判断。" -f $styleShots.Count)
+    }
+    $ratio = Compare-ShotPixels -A $styleShots[0].FullName -B $styleShots[1].FullName
+    if ($ratio -lt 0) {
+        throw "字幕样式对照比对失败：两张截图尺寸不一致或读不出。"
+    } elseif ($ratio -lt 0.005) {
+        throw ("字幕样式改了但画面几乎没变：字号 15→34、描边 1→3 之后差异只有 {0:P2}" -f $ratio)
+    } else {
+        Write-Host ("字幕样式核对通过：默认 vs 放大 画面差异 {0:P2}（{1} vs {2}）" -f $ratio, $styleShots[0].Name, $styleShots[1].Name)
     }
 }
 # 冷启动判据（A1）：日志里的 interactive 打点＝覆盖层开始淡出、界面可点的时刻。

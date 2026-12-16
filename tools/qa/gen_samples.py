@@ -21,11 +21,14 @@ import tempfile
 from pathlib import Path
 
 DURATION = 8
+# 拨 A-B 端点、截图时间码这类动作需要片子比动作时间长：8s 片子按 12s/18s 设端点
+# 会直接被夹到片尾，「终点要在起点之后」的提示就成了唯一能拍到的结果。
+LONG_DURATION = 60
 SINE = "sine=frequency=440:sample_rate=44100:duration=%d" % DURATION
 
 
-def testsrc(width: int, height: int, fps: int) -> str:
-    return f"testsrc2=size={width}x{height}:rate={fps}:duration={DURATION}"
+def testsrc(width: int, height: int, fps: int, duration: int = DURATION) -> str:
+    return f"testsrc2=size={width}x{height}:rate={fps}:duration={duration}"
 
 
 # (文件名, 视频参数, 音频参数, 骨架/容器, 额外参数)
@@ -87,6 +90,9 @@ SPECS = [
     ("19-h264-1080p-aac-51.mp4", testsrc(1920, 1080, 30),
      ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"],
      ["-c:a", "aac", "-b:a", "256k", "-ac", "6"], "mp4", []),
+    ("21-h264-480p-long60s.mp4", testsrc(854, 480, 25, LONG_DURATION),
+     ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"],
+     ["-c:a", "aac", "-b:a", "96k", "-ac", "2"], "mp4", ["long"]),
     ("20-h264-1080p-wav.mkv", testsrc(1920, 1080, 30),
      ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"],
      ["-c:a", "pcm_s16le", "-ac", "2"], "matroska", []),
@@ -124,6 +130,7 @@ Palune 字幕轨测试
 
 def build_one(out: Path, spec, tmpdir: Path) -> None:
     name, video, vargs, aargs, container, extra = spec
+    duration = LONG_DURATION if "long" in extra else DURATION
     target = out / name
     cmd = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
            "-f", "lavfi", "-i", video]
@@ -177,7 +184,7 @@ def build_one(out: Path, spec, tmpdir: Path) -> None:
         cmd += aargs
     if "subtitle" in extra:
         cmd += ["-c:s", "srt"]
-    cmd += ["-t", str(DURATION), "-f", container, str(target)]
+    cmd += ["-t", str(duration), "-f", container, str(target)]
 
     subprocess.run(cmd, check=True)
 
@@ -186,6 +193,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="qa/runtime/samples")
     ap.add_argument("--force", action="store_true", help="覆盖已存在的样本")
+    ap.add_argument("--only", default="", help="只生成文件名包含该子串的样本")
     args = ap.parse_args()
 
     if shutil.which("ffmpeg") is None:
@@ -204,6 +212,8 @@ def main() -> int:
         tmpdir = Path(tmp)
         for spec in SPECS:
             name = spec[0]
+            if args.only and args.only not in name:
+                continue
             target = out / name
             if target.exists() and not args.force:
                 print(f"[SKIP] {name} 已存在")

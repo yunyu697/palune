@@ -36,7 +36,7 @@ private slots:
     void tableHasUniqueActions()
     {
         ActionRegistry registry;
-        QCOMPARE(registry.count(), 54);
+        QCOMPARE(registry.count(), 57);
         QStringList ids;
         for (const QVariant &item : registry.actions()) {
             const QVariantMap entry = item.toMap();
@@ -51,7 +51,7 @@ private slots:
             QVERIFY(keys.contains(QStringLiteral("macos")));
             QVERIFY(keys.contains(QStringLiteral("linux")));
         }
-        QCOMPARE(ids.size(), 54);
+        QCOMPARE(ids.size(), 57);
         QCOMPARE(ids.removeDuplicates(), 0);
     }
 
@@ -110,7 +110,16 @@ private slots:
         QCOMPARE(registry.actionForKey(Qt::Key_F11, Qt::NoModifier),
                  QStringLiteral("toggleFullscreen"));
         QCOMPARE(registry.actionForKey(Qt::Key_BracketLeft, Qt::NoModifier),
+                 QStringLiteral("abLoopCycle"));
+        QCOMPARE(registry.actionForKey(Qt::Key_BracketLeft, Qt::ShiftModifier),
                  QStringLiteral("speedDown"));
+        // 逐帧与 ±1 秒互换键位：句号/逗号是 mpv 与平台原生播放器的逐帧惯例。
+        QCOMPARE(registry.actionForKey(Qt::Key_Period, Qt::NoModifier),
+                 QStringLiteral("frameStepForward"));
+        QCOMPARE(registry.actionForKey(Qt::Key_Comma, Qt::NoModifier),
+                 QStringLiteral("frameStepBack"));
+        QCOMPARE(registry.actionForKey(Qt::Key_Period, Qt::ShiftModifier),
+                 QStringLiteral("seekForward1"));
     }
 
     void keyTokenCoversNamedAndPunctuationKeys()

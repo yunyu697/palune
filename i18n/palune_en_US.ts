@@ -82,6 +82,10 @@
         <source>音轨 </source>
         <translation>Audio </translation>
     </message>
+    <message>
+        <source>A-B 循环中</source>
+        <translation>A-B looping</translation>
+    </message>
 </context>
 <context>
     <name>LayoutB</name>
@@ -601,6 +605,26 @@
     <message>
         <source>音轨…</source>
         <translation>Audio track…</translation>
+    </message>
+    <message>
+        <source>上一帧</source>
+        <translation>Previous frame</translation>
+    </message>
+    <message>
+        <source>下一帧</source>
+        <translation>Next frame</translation>
+    </message>
+    <message>
+        <source>A-B 循环</source>
+        <translation>A-B loop</translation>
+    </message>
+    <message>
+        <source>取消 A-B 循环</source>
+        <translation>Clear A-B loop</translation>
+    </message>
+    <message>
+        <source>打开截图目录</source>
+        <translation>Open screenshot folder</translation>
     </message>
 </context>
 <context>
@@ -2274,6 +2298,10 @@
     <message>
         <source>）：</source>
         <translation>): </translation>
+    </message>
+    <message>
+        <source>打开</source>
+        <translation>Open</translation>
     </message>
 </context>
 <context>

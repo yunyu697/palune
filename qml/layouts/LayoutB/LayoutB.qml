@@ -521,6 +521,8 @@ Item {
                 position: player.position
                 duration: player.duration
                 chapters: player.chapters
+                abA: player.abLoopA
+                abB: player.abLoopB
                 onSeekRequested: function (value) { win.action("seekTo", value) }
             }
             PillButton {

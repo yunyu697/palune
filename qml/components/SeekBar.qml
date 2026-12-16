@@ -11,6 +11,9 @@ Item {
     property real duration: 0
     // 播放器章节列表，用于在轨道上画刻度。
     property var chapters: []
+    // A-B 循环端点（秒，-1 表示未设）。两点都在时才画区间。
+    property real abA: -1
+    property real abB: -1
     // <0 表示当前不在拖动；>=0 时显示拖动中的预览位置。
     property real dragRatio: -1
     // 截图/取证用：不按下鼠标也能强制显示预览气泡。
@@ -89,6 +92,39 @@ Item {
                 x: Math.round(trackBg.width
                               * Math.max(0, Math.min(1,
                                   Number(modelData.time || 0) / seek.duration)))
+            }
+        }
+
+        // A-B 循环区间：轨道上加一条窄带 + 两个端点刻度。
+        // 只在两点都设了才出现，且不移动滑块，避免让人以为播放位置被改了。
+        readonly property bool abVisible: seek.abA >= 0 && seek.abB > seek.abA
+                                          && seek.duration > 0
+        readonly property real abX: abVisible
+            ? trackBg.width * Math.max(0, Math.min(1, seek.abA / seek.duration)) : 0
+        readonly property real abW: abVisible
+            ? Math.max(0, trackBg.width * Math.max(0, Math.min(1, seek.abB / seek.duration)) - abX)
+            : 0
+
+        Rectangle {
+            visible: trackArea.abVisible
+            x: Math.round(trackArea.abX)
+            width: Math.max(1, Math.round(trackArea.abW))
+            height: tokens.trackThickness + 6
+            radius: height / 2
+            color: tokens.accent
+            opacity: 0.32
+            anchors.verticalCenter: parent.verticalCenter
+        }
+
+        Repeater {
+            model: trackArea.abVisible ? [trackArea.abX, trackArea.abX + trackArea.abW] : []
+            delegate: Rectangle {
+                required property var modelData
+                width: tokens.stroke
+                height: tokens.trackThickness + 8
+                color: tokens.accent
+                anchors.verticalCenter: parent.verticalCenter
+                x: Math.round(modelData)
             }
         }
 

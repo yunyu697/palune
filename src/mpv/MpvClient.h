@@ -40,6 +40,9 @@ class MpvClient : public QObject
     Q_PROPERTY(double videoBitrate READ videoBitrate NOTIFY videoInfoChanged)
     Q_PROPERTY(QString hwdec READ hwdec NOTIFY videoInfoChanged)
     Q_PROPERTY(QString hdrMode READ hdrMode NOTIFY videoInfoChanged)
+    // A-B 循环：-1 表示该端点未设。只有两点都设了才会真正循环（mpv 语义）。
+    Q_PROPERTY(double abLoopA READ abLoopA NOTIFY abLoopChanged)
+    Q_PROPERTY(double abLoopB READ abLoopB NOTIFY abLoopChanged)
 
 public:
     explicit MpvClient(QObject *parent = nullptr);
@@ -63,7 +66,11 @@ public:
     Q_INVOKABLE void stop();
     Q_INVOKABLE void setSpeed(double speed);
     // M2 快捷键：逐帧步进与字幕延迟。
-    Q_INVOKABLE void frameStep(bool forward);
+Q_INVOKABLE void frameStep(bool forward);
+    // A-B 循环三段式：先设起点，再设终点，最后清除。
+    Q_INVOKABLE void setAbLoopPointA(double seconds);
+    Q_INVOKABLE bool setAbLoopPointB(double seconds);
+    Q_INVOKABLE void clearAbLoop();
     Q_INVOKABLE void addSubtitleDelay(double delta);
     Q_INVOKABLE void setAudioTrack(int id);
     // 返回 false 表示 mpv 拒绝了本次设置（自动选择会据此做有限次重试）。
@@ -133,7 +140,9 @@ public:
     double videoFps() const { return m_videoFps; }
     double videoBitrate() const { return m_videoBitrate; }
     QString hwdec() const { return m_hwdec; }
-    QString hdrMode() const { return m_hdrMode; }
+QString hdrMode() const { return m_hdrMode; }
+    double abLoopA() const { return m_abLoopA; }
+    double abLoopB() const { return m_abLoopB; }
     double audioPts() const { return m_audioPts; }
 
     // M0 证据采集
@@ -161,7 +170,8 @@ signals:
     void endFile(const QString &reason);
     void errorOccurred(const QString &message);
     void errorMessageChanged();
-    void videoInfoChanged();
+void videoInfoChanged();
+    void abLoopChanged();
 
 private slots:
     void poll();
@@ -225,6 +235,8 @@ private:
     QString m_videoCodec;
     QString m_hwdec;
     QString m_hdrMode;
+    double m_abLoopA = -1.0;
+    double m_abLoopB = -1.0;
     double m_videoFps = 0.0;
     double m_videoBitrate = 0.0;
     qint64 m_lastVideoInfoMs = 0;

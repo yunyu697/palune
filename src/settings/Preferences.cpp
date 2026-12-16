@@ -859,6 +859,21 @@ void Preferences::chooseScreenshotDir()
         setScreenshotDir(QDir::toNativeSeparators(dir));
 }
 
+// 截图目录未配置时与截图落盘口径一致（家目录），不能让「打开目录」跳到一个不存在的路径。
+QString Preferences::screenshotDirEffective() const
+{
+    if (!m_screenshotDir.trimmed().isEmpty())
+        return m_screenshotDir;
+    return QDir::toNativeSeparators(QDir::homePath());
+}
+
+void Preferences::revealScreenshotDir()
+{
+    const QString dir = screenshotDirEffective();
+    QDir().mkpath(dir);
+    QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
+}
+
 QString Preferences::licensePath() const
 {
     const QStringList candidates = {

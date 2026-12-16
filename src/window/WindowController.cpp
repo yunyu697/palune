@@ -73,6 +73,18 @@ bool isSubtitleFile(const QFileInfo &info)
     return info.isFile() && suffixes.contains(info.suffix().toLower());
 }
 
+// toast 里的时间口径：与进度条一致（超一小时才带小时位），不引毫秒。
+QString clockText(double seconds)
+{
+    const int total = qMax(0, int(seconds));
+    const int h = total / 3600;
+    const int m = (total % 3600) / 60;
+    const int s = total % 60;
+    const QString tail = QStringLiteral("%1:%2").arg(m, 2, 10, QLatin1Char('0'))
+                             .arg(s, 2, 10, QLatin1Char('0'));
+    return h > 0 ? QStringLiteral("%1:%2").arg(h).arg(tail) : tail;
+}
+
 QStringList expandMediaPaths(const QVariantList &urls, QVariantList *sidecarSubtitles)
 {
     QStringList media;
@@ -1609,6 +1621,46 @@ void WindowController::action(const QString &name, const QVariant &value)
     } else if (name == QLatin1String("frameStepBack")) {
         if (m_player)
             m_player->frameStep(false);
+    } else if (name == QLatin1String("abLoopCycle")) {
+        // 一键三段：设起点 → 设终点 → 取消。空转也要说话，否则用户以为按键没反应。
+        if (!m_player)
+            return;
+        if (m_player->filePath().isEmpty()) {
+            emit uiActionRequested(QStringLiteral("notice"), QStringLiteral("先打开一个文件再设 A-B 循环"));
+            return;
+        }
+        const double a = m_player->abLoopA();
+        const double b = m_player->abLoopB();
+        const double pos = m_player->position();
+        if (a < 0.0) {
+            m_player->setAbLoopPointA(pos);
+            emit uiActionRequested(
+                QStringLiteral("notice"),
+                QStringLiteral("A-B 循环起点 %1，再按一次设终点").arg(clockText(pos)));
+        } else if (b < 0.0) {
+            if (m_player->setAbLoopPointB(pos)) {
+                emit uiActionRequested(
+                    QStringLiteral("notice"),
+                    QStringLiteral("A-B 循环 %1 – %2").arg(clockText(a), clockText(pos)));
+            } else {
+                emit uiActionRequested(
+                    QStringLiteral("notice"),
+                    QStringLiteral("终点要在起点 %1 之后").arg(clockText(a)));
+            }
+        } else {
+            m_player->clearAbLoop();
+            emit uiActionRequested(QStringLiteral("notice"), QStringLiteral("已取消 A-B 循环"));
+        }
+    } else if (name == QLatin1String("abLoopClear")) {
+        if (m_player && m_player->abLoopA() >= 0.0) {
+            m_player->clearAbLoop();
+            emit uiActionRequested(QStringLiteral("notice"), QStringLiteral("已取消 A-B 循环"));
+        } else {
+            emit uiActionRequested(QStringLiteral("notice"), QStringLiteral("当前没有 A-B 循环"));
+        }
+    } else if (name == QLatin1String("openScreenshotFolder")) {
+        if (m_preferences)
+            m_preferences->revealScreenshotDir();
     } else if (name == QLatin1String("nextEpisode")) {
         if (m_queue && m_queue->count() > 1) {
             const int next = m_queue->currentIndex() + 1;
@@ -1720,12 +1772,17 @@ void WindowController::action(const QString &name, const QVariant &value)
         if (m_player)
             m_player->setChapter(value.toInt());
     } else if (name == QLatin1String("screenshot")) {
-        const QString dir = m_preferences ? m_preferences->screenshotDir() : QString();
+        // 走查时截图必须落到隔离目录：默认目录是家目录，取证会往用户桌面/家目录扔 PNG。
+        QString dir = qEnvironmentVariable("PALUNE_SHOT_SCREENSHOT_DIR");
+        if (dir.isEmpty() && m_preferences)
+            dir = m_preferences->screenshotDir();
         // 用户截图期望「所见即所得」：带字幕与 OSD，而不是纯画面。
         const QString saved = m_player ? m_player->screenshotToDir(dir, true) : QString();
+        // 文件名是「片内时间码」，正文只报文件名就够定位；整条路径留给日志与「打开截图目录」。
         emit uiActionRequested(QStringLiteral("notice"),
                                saved.isEmpty() ? QStringLiteral("截图失败，请检查保存目录")
-                                               : QStringLiteral("截图已保存：%1").arg(saved));
+                                               : QStringLiteral("截图已保存：%1")
+                                                     .arg(QFileInfo(saved).fileName()));
         CrashBreadcrumb::record(QStringLiteral("截图：%1").arg(saved));
     } else if (name == QLatin1String("openUrl")) {
         emit uiActionRequested(QStringLiteral("openUrlDialog"), QVariant());

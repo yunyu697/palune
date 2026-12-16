@@ -117,6 +117,8 @@ Item {
                 position: player.position
                 duration: player.duration
                 chapters: player.chapters
+                abA: player.abLoopA
+                abB: player.abLoopB
                 onSeekRequested: function (value) { win.action("seekTo", value) }
             }
 
@@ -149,6 +151,15 @@ Item {
                 Item { Layout.fillWidth: true }
 
                 SpeedMenu {}
+                // A-B 循环进行中才出现：这条按钮本身就是「现在在循环」的状态灯，
+                // 点一下就是取消，不需要再去找快捷键。
+                PillButton {
+                    visible: player.abLoopB >= 0
+                    label: qsTr("A-B 循环中")
+                    highlighted: true
+                    actionId: "abLoopClear"
+                    onClicked: win.action("abLoopClear")
+                }
                 // 收起的入口仍可从右键菜单进入（音轨/字幕/章节/媒体库/播放队列）。
                 PillButton {
                     visible: layoutA.showTrackButtons

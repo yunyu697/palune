@@ -155,7 +155,18 @@ Item {
         MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
         MenuItem { text: qsTr("添加到队列…"); onTriggered: win.action("addToQueue") }
         MenuItem { text: qsTr("播放队列…"); onTriggered: win.action("openQueue") }
+        MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
+        // 专业播放器的两个高频动作：逐帧与 A-B 循环。快捷键之外必须能从菜单点到，
+        // 否则用户只会「怀疑这播放器没有逐帧」。
+        MenuItem { text: qsTr("上一帧"); onTriggered: win.action("frameStepBack") }
+        MenuItem { text: qsTr("下一帧"); onTriggered: win.action("frameStepForward") }
+        MenuItem {
+            text: player.abLoopB >= 0 ? qsTr("取消 A-B 循环") : qsTr("A-B 循环")
+            onTriggered: player.abLoopB >= 0 ? win.action("abLoopClear") : win.action("abLoopCycle")
+        }
+        MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
         MenuItem { text: qsTr("截图"); onTriggered: win.action("screenshot") }
+        MenuItem { text: qsTr("打开截图目录"); onTriggered: win.action("openScreenshotFolder") }
         MenuItem { text: qsTr("媒体库"); visible: win.libraryEnabled; onTriggered: win.action("openLibrary") }
         MenuItem { text: qsTr("设置"); onTriggered: win.action("openSettings") }
         // 三主题共用一个「切换布局」入口：不在控制条上随主题增减，避免同一动作在某些主题里找不到。

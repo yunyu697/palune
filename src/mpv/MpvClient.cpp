@@ -377,6 +377,51 @@ void MpvClient::setSpeed(double speed)
     }
 }
 
+// A-B 循环分两步落到 mpv：起点先只存在内存里，终点到位后才把两端一起写给 mpv。
+// 只设 A 就推给 mpv 会让 mpv 以为「A 已定、B 为空」并立刻从 A 跳回 A，表现为卡在起点。
+void MpvClient::setAbLoopPointA(double seconds)
+{
+    if (!m_initialized)
+        return;
+    m_abLoopA = qMax(0.0, seconds);
+    m_abLoopB = -1.0;
+    setStringProperty("ab-loop-a", "no");
+    setStringProperty("ab-loop-b", "no");
+    emit abLoopChanged();
+}
+
+bool MpvClient::setAbLoopPointB(double seconds)
+{
+    if (!m_initialized || m_abLoopA < 0.0)
+        return false;
+    if (seconds <= m_abLoopA + 0.05)
+        return false;
+    double a = m_abLoopA;
+    double b = seconds;
+    if (m_api->setProperty(m_mpv, "ab-loop-a", MPV_FORMAT_DOUBLE, &a) < 0
+        || m_api->setProperty(m_mpv, "ab-loop-b", MPV_FORMAT_DOUBLE, &b) < 0) {
+        Log::warn(QStringLiteral("A-B 循环写入失败"));
+        return false;
+    }
+    m_abLoopB = b;
+    emit abLoopChanged();
+    Log::info(QStringLiteral("A-B 循环 %1s – %2s").arg(a, 0, 'f', 2).arg(b, 0, 'f', 2));
+    return true;
+}
+
+void MpvClient::clearAbLoop()
+{
+    const bool had = m_abLoopA >= 0.0 || m_abLoopB >= 0.0;
+    m_abLoopA = -1.0;
+    m_abLoopB = -1.0;
+    if (m_initialized) {
+        setStringProperty("ab-loop-a", "no");
+        setStringProperty("ab-loop-b", "no");
+    }
+    if (had)
+        emit abLoopChanged();
+}
+
 void MpvClient::frameStep(bool forward)
 {
     if (!m_initialized)
@@ -703,10 +748,20 @@ QString MpvClient::screenshotToDir(const QString &dir, bool withSubtitles)
     }
     QString base = m_title.isEmpty() ? QFileInfo(m_filePath).completeBaseName() : m_title;
     base.replace(QRegularExpression(QStringLiteral("[\\\\/:*?\"<>|\\r\\n]+")), QStringLiteral("_"));
+    // mpv 的 title 在无元数据时就是文件名本身：剥掉后缀，否则会拼出「xxx.mp4-00h00m12s.png」。
+    const QString suffix = QFileInfo(m_filePath).suffix();
+    if (!suffix.isEmpty() && base.endsWith(QLatin1Char('.') + suffix, Qt::CaseInsensitive))
+        base.chop(suffix.size() + 1);
     base = base.trimmed().left(80);
     if (base.isEmpty())
         base = QStringLiteral("palune");
-    const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"));
+    // 文件名用「片内时间码」而不是墙上时钟：同一部片截的一堆图按时间自然排序，
+    // 事后翻找是「00h12m34s 那一帧」而不是「哪天几点截的」。
+    const int total = qMax(0, int(m_position));
+    const QString stamp = QStringLiteral("%1h%2m%3s")
+                              .arg(total / 3600, 2, 10, QLatin1Char('0'))
+                              .arg((total % 3600) / 60, 2, 10, QLatin1Char('0'))
+                              .arg(total % 60, 2, 10, QLatin1Char('0'));
     QString path = target.absoluteFilePath(QStringLiteral("%1-%2.png").arg(base, stamp));
     for (int i = 1; QFileInfo::exists(path) && i < 100; ++i)
         path = target.absoluteFilePath(QStringLiteral("%1-%2-%3.png").arg(base, stamp).arg(i));
@@ -983,6 +1038,8 @@ void MpvClient::handleEvents()
             m_subtitleAutoSelectAttempts = 0;
             m_trackRefreshUntilMs = 0;
             m_pendingFile = true;
+            // 换片必须收掉上一部片的 A-B：mpv 的端点跨文件保留，留着会静默循环到别的片子上。
+            clearAbLoop();
             Log::info(QStringLiteral("mpv START_FILE（第 %1 次）").arg(m_startFileCount));
             emit playbackEventsChanged();
             break;
@@ -1045,6 +1102,13 @@ void MpvClient::updateProperties()
             m_position = d;
             emit positionChanged();
         }
+    }
+    // A-B 循环兜底：mpv 自己的 ab-loop 只在「自然跨过 B」时跳回，把 B 设成当前播放位置
+    // 那一刻不会立刻进循环（实测写入成功、播放继续越过 B 到 20s）。轮询 5ms，按位置自己判，
+    // 边界误差远小于 1 帧（25fps = 40ms）。
+    if (m_abLoopA >= 0.0 && m_abLoopB > m_abLoopA && !m_paused
+        && m_position >= m_abLoopB - 0.01) {
+        seek(m_abLoopA);
     }
     if (m_api->getProperty(m_mpv, "duration", MPV_FORMAT_DOUBLE, &d) >= 0) {
         if (!qFuzzyCompare(d + 1.0, m_duration + 1.0)) {

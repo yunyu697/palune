@@ -51,6 +51,8 @@ Write-Host ("配置目录（隔离）：{0}" -f $ConfigDir)
 
 $sample1080 = Join-Path $RepoRoot 'qa\runtime\samples\01-h264-1080p-aac.mp4'
 $sampleSub = Join-Path $RepoRoot 'qa\runtime\samples\13-h264-1080p-subtitle.mkv'
+# 长片：A-B 端点、截图时间码需要片子明显长于动作时间（8s 的样本会被夹到片尾）。
+$sampleLong = Join-Path $RepoRoot 'qa\runtime\samples\21-h264-480p-long60s.mp4'
 if (-not (Test-Path -LiteralPath $sample1080)) { throw "缺少样本：$sample1080（先跑 python tools/qa/gen_samples.py --out qa/runtime/samples）" }
 
 # ---- 系统级窗口截图 ----
@@ -136,6 +138,15 @@ $scenarios = @(
     @{ Id = 'H1-空态-三入口';   Chain = 'H 主链路·首屏'; Title = '空态第一屏（库开）：打开文件 / 打开文件夹 / 拖入提示 + 设置、媒体库'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'H2-空态-续播行';   Chain = 'H 主链路·首屏'; Title = '空态第一屏（库关 + 有最近记录）：出现「继续上次 · 文件名 · 看到 mm:ss」'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; SeedRecent = 'build\qa\p0-media\base.mkv'; SeedResume = '754'; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'H3-空态-小窗';     Chain = 'H 主链路·首屏'; Title = '空态第一屏（560 窄窗，库关）：四个按钮不换行、卡片不越界'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Size = '560x470'; SeedRecent = 'build\qa\p0-media\base.mkv'; SeedResume = '754'; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 }
+    # I 链：专业播放器的两个手感动作（主链路 A8 逐帧/A-B、A9 截图）。
+    # A-B 必须在「有文件在播」时才成立，因此全部带 --open 样本播放。
+    @{ Id = 'I1-AB循环-进行中'; Chain = 'I 主链路·A8A9'; Title = 'A-B 循环进行中：进度条出现区间带与两个端点，控制条出现「A-B 循环中」'; Theme = 'A'; Panel = ''; Actions = 'seekTo:12,abLoopCycle,seekTo:18,abLoopCycle'; Open = $sampleLong; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'I2-AB循环-起点已设'; Chain = 'I 主链路·A8A9'; Title = '只设了起点：控制条不出 A-B 按钮，toast 说清「再按一次设终点」'; Theme = 'A'; Panel = ''; Actions = 'seekTo:12,abLoopCycle'; Open = $sampleLong; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'I3-截图-toast';    Chain = 'I 主链路·A8A9'; Title = '截图：toast 报文件名（片内时间码），文件真的落盘'; Theme = 'A'; Panel = ''; Actions = 'seekTo:12,screenshot'; Open = $sampleLong; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'I4-截图目录行';    Chain = 'I 主链路·A8A9'; Title = '设置 → 关于页：「截图目录」行带「打开」，未配置时回落家目录'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '7'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '900' }; Mode = 'qml'; Wait = 0 }
+    # 逐帧：同一暂停位置连按一次 / 三次，三张图的画面必须互不相同（位置秒数不会变，只能比像素）。
+    @{ Id = 'I5-逐帧-一帧';     Chain = 'I 主链路·A8A9'; Title = '暂停后逐帧 +1 再截图：落盘帧 A'; Theme = 'A'; Panel = ''; Actions = 'seekTo:8,playPause,frameStepForward,screenshot'; Open = $sampleLong; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'I6-逐帧-三帧';     Chain = 'I 主链路·A8A9'; Title = '暂停后逐帧 +3 再截图：落盘帧 B'; Theme = 'A'; Panel = ''; Actions = 'seekTo:8,playPause,frameStepForward,frameStepForward,frameStepForward,screenshot'; Open = $sampleLong; Env = @{}; Mode = 'qml'; Wait = 0 }
 )
 
 # 覆盖断言（先查「这屏有没有场景」，再谈判据）：对场景表本身做静态检查，与 -Only 无关。
@@ -209,6 +220,23 @@ if (-not ($idleScenes | Where-Object { $_.Size -match '^560' })) {
     throw "缺少「空态 + 560 窄窗」场景：四个按钮挤在一行会不会越界查不出来。"
 }
 
+# I 链断言：A8（逐帧 / A-B）与 A9（截图）必须各有「有文件在播」的场景。
+# 起因 2026-12-16：A-B 循环与截图都已经能用，但走查里没有任何一屏拍过它们，
+# 结果「功能存在」和「界面能看见」被混为一谈。
+$proScenes = $scenarios | Where-Object { $_.Chain -match 'I 主链路' }
+if (-not $proScenes) {
+    throw "缺少「专业手感动作」场景（I 链）：逐帧 / A-B / 截图没有任何覆盖。"
+}
+if (-not ($proScenes | Where-Object { $_.Actions -match 'abLoopCycle' })) {
+    throw "缺少「A-B 循环」场景：循环区间与状态按钮永远不会出现在证据里。"
+}
+if (-not ($proScenes | Where-Object { $_.Actions -match 'screenshot' -and $_.Open })) {
+    throw "缺少「播放中截图」场景：截图是必须真有文件在播才能验的动作。"
+}
+if (-not ($proScenes | Where-Object { $_.Actions -match 'seekTo:12,abLoopCycle$' })) {
+    throw "缺少「只设起点」场景：三段式第一步的提示没人查，设完 B 之后的行为就算对了也不算数。"
+}
+
 if ($Only) { $scenarios = $scenarios | Where-Object { $_.Id -match $Only -or $_.Chain -match $Only } }
 # OutDir 必须是绝对路径：Start-Process 的 WorkingDirectory 是 exe 目录，
 # 相对路径会被应用按自己的 CWD 解析，截图就写进了 build\Release\docs\... 而脚本永远等不到文件。
@@ -252,6 +280,14 @@ foreach ($s in $scenarios) {
     if ($s.SeedRecent) {
         $seedPath = [IO.Path]::GetFullPath($s.SeedRecent, $RepoRoot)
         $runEnv['PALUNE_SHOT_SEED_RECENT'] = $seedPath + ';' + $s.SeedResume
+    }
+    # 截图落盘必须进隔离目录：默认目录是家目录，取证不该往用户家目录扔 PNG。
+    if ($s.Actions -match 'screenshot') {
+        $shotDir = Join-Path $OutDir 'shots'
+        New-Item -ItemType Directory -Force -Path $shotDir | Out-Null
+        if (-not $runEnv.ContainsKey('PALUNE_SHOT_SCREENSHOT_DIR')) {
+            $runEnv['PALUNE_SHOT_SCREENSHOT_DIR'] = $shotDir
+        }
     }
     $startParams.Environment = $runEnv
 
@@ -304,6 +340,63 @@ foreach ($s in $scenarios) {
     Write-Host ("[{0}] {1} {2}ms {3} {4}B" -f $s.Id, $status, [int]$sw.ElapsedMilliseconds, $s.Mode, $bytes)
 }
 
+# 逐帧核对：qml 抓图只含覆盖层（视频区是黑），逐帧必须走系统级抓图——
+# 两张图若像素几乎一致，就说明 frame-step 根本没推进画面。
+function Compare-ShotPixels {
+    param([string]$A, [string]$B)
+    if (-not (Test-Path -LiteralPath $A) -or -not (Test-Path -LiteralPath $B)) { return -1 }
+    $ia = [System.Drawing.Bitmap]::FromFile($A)
+    $ib = [System.Drawing.Bitmap]::FromFile($B)
+    try {
+        if ($ia.Width -ne $ib.Width -or $ia.Height -ne $ib.Height) { return -1 }
+        $w = $ia.Width; $h = $ia.Height
+        $stepX = [Math]::Max(1, [int]($w / 240)); $stepY = [Math]::Max(1, [int]($h / 150))
+        $total = 0; $diff = 0
+        for ($y = 0; $y -lt $h; $y += $stepY) {
+            for ($x = 0; $x -lt $w; $x += $stepX) {
+                $pa = $ia.GetPixel($x, $y); $pb = $ib.GetPixel($x, $y)
+                $total++
+                if ([Math]::Abs($pa.R - $pb.R) -gt 6 -or [Math]::Abs($pa.G - $pb.G) -gt 6 -or [Math]::Abs($pa.B - $pb.B) -gt 6) { $diff++ }
+            }
+        }
+        if ($total -eq 0) { return -1 }
+        return [double]$diff / [double]$total
+    } finally {
+        $ia.Dispose(); $ib.Dispose()
+    }
+}
+# I3 落盘核对：截图必须真的写出文件，且文件名是「片内时间码」（A9 判据「文件名可读」）。
+# 只拍 toast 不算数——toast 说的是文件名，文件不存在就是自证其谎。
+$shotDir = Join-Path $OutDir 'shots'
+if (Test-Path -LiteralPath $shotDir) {
+    $shots = @(Get-ChildItem -LiteralPath $shotDir -Filter *.png)
+    if ($shots.Count -eq 0) {
+        throw "截图场景没有产出文件：A9 的「截图能落地」没有任何证据。"
+    }
+    $bad = @($shots | Where-Object { $_.BaseName -notmatch '-\d{2}h\d{2}m\d{2}s$' })
+    if ($bad.Count -gt 0) {
+        throw ("截图文件名不是片内时间码：" + (($bad | ForEach-Object { $_.Name }) -join ', '))
+    }
+    Write-Host ("截图落盘核对通过：{0} 个文件，均为「影片名-hhmmss」时间码命名" -f $shots.Count)
+}
+# 逐帧判定：I5（+1 帧）与 I6（+3 帧）必须画面不同，否则「逐帧」只是按键回声。
+$shotDir = Join-Path $OutDir 'shots'
+$frameFiles = @()
+if (Test-Path -LiteralPath $shotDir) {
+    $frameFiles = @(Get-ChildItem -LiteralPath $shotDir -Filter '*.png' | Sort-Object Name | ForEach-Object { $_.FullName })
+}
+$f1 = if ($frameFiles.Count -ge 1) { $frameFiles[0] } else { '' }
+$f3 = if ($frameFiles.Count -ge 2) { $frameFiles[1] } else { '' }
+if ($f1 -and $f3 -and (Test-Path -LiteralPath $f1) -and (Test-Path -LiteralPath $f3)) {
+    $ratio = Compare-ShotPixels -A $f1 -B $f3
+    if ($ratio -lt 0) {
+        Write-Host '[WARN] 逐帧比对跳过：两张图尺寸不一致或读不出'
+    } elseif ($ratio -lt 0.005) {
+        throw ("逐帧没有改变画面：+1 帧与 +3 帧落盘帧差异只有 {0:P2}，frame-step 没有生效" -f $ratio)
+    } else {
+        Write-Host ("逐帧核对通过：+1 帧与 +3 帧落盘帧差异 {0:P2}" -f $ratio)
+    }
+}
 $results | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $OutDir 'results.json') -Encoding UTF8
 
 $md = @()

@@ -2442,10 +2442,15 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("截图目录")
-                            hint: prefs.screenshotDir
+                            hint: prefs.screenshotDirEffective()
                             PillButton {
                                 label: qsTr("选择…")
                                 onClicked: prefs.chooseScreenshotDir()
+                            }
+                            PillButton {
+                                label: qsTr("打开")
+                                actionId: "openScreenshotFolder"
+                                onClicked: win.action("openScreenshotFolder")
                             }
                         }
                         UpdateSection {

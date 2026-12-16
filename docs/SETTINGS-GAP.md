@@ -219,7 +219,7 @@
 | 字幕描边预览联动 | **DONE** | `sub.outline`（0–6px 绑定）、`sub.fontSize`、`sub.color`、`sub.position` | 字号 22 / 描边 2.0px / 位置 20% 的预览截图（第三栏与字幕页一致） |
 | 布局 B 第三栏真实联动 | **DONE**（曲线降级） | 字幕字号/颜色/描边/位置绑定 prefs；`playback.targetPeakNits` 显示真实值 | 同上；曲线区明确标注“曲线预览不可用” |
 | BT.2390 曲线图 | **NOT DONE（降级为无预览）** | — | 没有真实 BT.2390 数据源，未用静态占位冒充完成 |
-| 英文翻译覆盖 | **PARTIAL** | — | 新增 P0 文案（媒体库/存储/账户说明）尚未写入 `palune_en_US.ts/.qm`，en_US 下回退中文；旧 6 页英文仍有效 |
+| 英文翻译覆盖 | **DONE** | — | 2026-12-16 补齐：`tools/qa/gen_i18n.py` 的 `TRANSLATIONS` 收全媒体库/媒体服务器/空态文案后单源重生 `palune_en_US.ts`（579 条）→ `lrelease` 0 unfinished；`tools/ci/check_i18n.py` 0 缺失 |
 
 > 版本口径：以上闭合后，设置三块 P0 与预览联动已补齐；剩余未验证项仅“下载真实落盘、外部查看器、beta manifest 真实拉取”。对外仍只写 **1.0.0-RC**，M2-10 在 GAP-AUDIT 中可改为 DONE（保留上述 NOT_VERIFIED 备注）。
 

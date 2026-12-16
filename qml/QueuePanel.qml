@@ -107,7 +107,7 @@ Item {
                     Layout.preferredHeight: tokens.spaceM
                     color: tokens.border
                 }
-                PillButton { label: qsTr("清空"); onClicked: queuePanel.confirmClear = true }
+                PillButton { label: qsTr("清空队列"); onClicked: queuePanel.confirmClear = true }
                 PillButton { label: qsTr("关闭"); onClicked: queuePanel.closeRequested() }
             }
 
@@ -248,7 +248,7 @@ Item {
                 Item { Layout.fillWidth: true }
                 PillButton {
                     visible: win.recentFiles.length > 0
-                    label: qsTr("清空")
+                    label: qsTr("清空最近")
                     onClicked: win.clearRecentFiles()
                 }
             }

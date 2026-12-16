@@ -20,6 +20,39 @@ CJK = re.compile("[\u4e00-\u9fff]")
 LITERAL = re.compile(r'"(?:[^"\\]|\\.)*"')
 
 TRANSLATIONS = {
+    # —— 媒体服务器 / 媒体库入口（RC5）——
+    '已保存的服务器会同时连接，条目汇入同一个媒体库；密码只存在系统凭据存储，不写入配置文件。':
+        'Saved servers connect in parallel and merge into one library; passwords live only in the '
+        'system credential store, never in the config file.',
+    '默认跟随系统；手动时填 host:port，仅作用于更新检查与下载':
+        'Follows the system by default; manual mode takes host:port and only affects update checks '
+        'and downloads',
+    '目标峰值 %1 nits，即时生效': 'Target peak %1 nits, applies immediately',
+    '目标峰值在「播放」页修改，这里只预览曲线。':
+        'Target peak is set on the Playback page; this is only a curve preview.',
+    '已添加，正在扫描': 'Added, scanning now',
+    '这个目录已经在媒体库里了': 'This folder is already in the library',
+    '这个路径不是一个存在的文件夹': 'This path is not an existing folder',
+    '粘贴路径': 'Paste path',
+    '或把文件夹拖到这里': 'or drop a folder here',
+    '把文件夹路径粘贴到这里，例如 D:\\\\Movies 或 \\\\\\\\NAS\\\\Media': 'Paste a folder path here, e.g. D:/Movies or //NAS/Media',
+    '加入': 'Add',
+    '已添加 %1 个目录，正在扫描': 'Added %1 folders, scanning now',
+    '这些目录已经在媒体库里了': 'These folders are already in the library',
+    '…/%1': '…/%1',
+    '清空队列': 'Clear queue',
+    '不需要账户也能用：播放、媒体库与设置都在本机完成，不上传任何数据。': 'No account needed: playback, library and settings all run on this machine; nothing is uploaded.',
+    '已保存的服务器会同时连接并聚合到媒体库；极空间、飞牛等兼容 Jellyfin 协议的设备请选「其他 Jellyfin」。密码与密钥只保存在系统凭据存储（Windows 凭据管理器 / macOS 钥匙串 / libsecret），不写入配置文件。': 'Saved servers connect in parallel and merge into one library; devices that speak the Jellyfin protocol, such as Zspace or Feiniu, belong under Other Jellyfin. Passwords and keys live in the system credential store (Windows Credential Manager / macOS Keychain / libsecret) and are never written to the config file.',
+    '在线': 'Online',
+    '连接失败': 'Connection failed',
+    '详情': 'Details',
+    '重试连接': 'Retry',
+    '新建服务器': 'New server',
+    '令牌': 'Token',
+    '可留空，改用下方「Plex 登录」授权': 'Leave empty and use the Plex sign-in below instead',
+    '连接这台': 'Connect to this one',
+    '「仅远程」表示这台服务器只能用 Plex 中继访问，需要 Plex Pass；在 Plex 服务端打开「远程访问」后可直接连接，不再需要中继。': 'Remote only means this server is reachable through the Plex Relay, which requires Plex Pass; enable Remote Access on the Plex server to connect directly without the relay.',
+    '外挂': 'External',
     " · libmpv 动态链接 · 渲染路径：": " · libmpv dynamic linking · render path: ",
     " · 可用库：": " · available libraries: ",
     " · 字幕 ": " · subtitles ",
@@ -133,51 +166,8 @@ TRANSLATIONS = {
     "BT.2390 色调映射": "BT.2390 tone mapping",
     "HDR ": "HDR ",
     "HDR 色调映射（BT.2390）": "HDR tone mapping (BT.2390)",
-    "[audio] channels = auto / stereo / 5.1，即时生效":
-        "[audio] channels = auto / stereo / 5.1; applies immediately",
-    "[audio] delay，默认 0.0s；音画不同步时微调，即时生效":
-        "[audio] delay, default 0.0s; fine-tune when audio and video are out of sync; applies immediately",
-    "[audio] device，默认跟随系统；列表由 mpv 的 audio-device-list 提供，即时生效":
-        "[audio] device, follows the system by default; the list comes from the player audio-device-list and applies immediately",
-    "[playback] autoNext，默认关；播完当前文件后顺序播放下一个同目录文件":
-        "[playback] autoNext, off by default; plays the next file in the same folder after the current one ends",
-    "[playback] cacheSeconds = 0/30/60；0 表示 mpv 默认，下次打开文件生效":
-        "[playback] cacheSeconds = 0/30/60; 0 uses the player default and applies the next time a file is opened",
-    "[playback] deinterlace = auto / on / off，即时生效":
-        "[playback] deinterlace = auto / on / off; applies immediately",
-    "[playback] hwdec = auto / hardware / off，即时生效（切文件后重新初始化解码器）":
-        "[playback] hwdec = auto / hardware / off; applies immediately (reinitializes the decoder after switching files)",
-    "[playback] resume，默认开；关闭后不再自动跳回上次位置":
-        "[playback] resume, on by default; when off, playback no longer jumps back to the previous position",
-    "[playback] targetPeakNits，默认 1000 nits，即时生效":
-        "[playback] targetPeakNits, default 1000 nits; applies immediately",
-    "[playback] toneMapping，默认开；关闭时交给 mpv 选映射算法":
-        "[playback] toneMapping, on by default; when off, the player chooses the mapping algorithm",
-    "[sub] autoLoad，默认开（模糊匹配同名字幕）":
-        "[sub] autoLoad, on by default (fuzzy-matches subtitles with the same name)",
-    "[sub] color，默认白，即时生效":
-        "[sub] color, white by default; applies immediately",
-    "[sub] delay，默认 0.0s（正值为字幕推迟），即时生效":
-        "[sub] delay, default 0.0s (positive values delay subtitles); applies immediately",
-    "[sub] encoding，默认自动检测；乱码时手动指定":
-        "[sub] encoding, auto-detected by default; set manually if text is garbled",
-    "[sub] fontSize，默认 15，即时生效":
-        "[sub] fontSize, default 15; applies immediately",
     "[sub] outline，默认 1.0px，即时生效":
         "[sub] outline, default 1.0px; applies immediately",
-    "[sub] position，默认贴底 8%，即时生效":
-        "[sub] position, default 8% from the bottom; applies immediately",
-    "[ui] autoPlay，默认开": "[ui] autoPlay, on by default",
-    "[ui] closeToTray，默认关；托盘菜单「退出」始终真正退出":
-        "[ui] closeToTray, off by default; the tray menu \"Exit\" always quits",
-    "[ui] confirmExit，默认关": "[ui] confirmExit, off by default",
-    "[ui] minimizeToTray，默认关": "[ui] minimizeToTray, off by default",
-    "[ui] startMaximized，默认关（下次启动生效）":
-        "[ui] startMaximized, off by default (applies on next launch)",
-    "[update] autoCheck，默认开；启动 3 秒后静默检查，只提示下载，不自动安装":
-        "[update] autoCheck, on by default; checks silently 3 seconds after launch, only prompts to download, never auto-installs",
-    "[update] channel = stable / beta；beta 读取 latest-beta.json，需发行仓库发布该清单后才有内容":
-        "[update] channel = stable / beta; beta reads latest-beta.json and has no content until the release repository publishes it",
     "[update] proxy，默认跟随系统；即时应用，下次启动仍读取该值":
         "[update] proxy, follows the system by default; applies immediately and is read again on next launch",
     "px": "px",
@@ -190,16 +180,6 @@ TRANSLATIONS = {
     "关闭字幕": "Subtitles off",
     "关闭窗口时留在托盘": "Keep running in the tray when the window closes",
     "关闭（软解）": "Off (software decoding)",
-    "写入 [diag] logLevel，即时生效；debug 仅用于排查，会产生大量日志":
-        "Writes [diag] logLevel; applies immediately. Use debug only for troubleshooting; it produces a lot of logs",
-    "写入 [library] viewMode = poster / list，即时生效，重启后保持":
-        "Writes [library] viewMode = poster / list; applies immediately and persists across restarts",
-    "写入 [storage] logRetentionDays，默认 14 天；修改后立即清理一次，启动时再清理":
-        "Writes [storage] logRetentionDays, default 14 days; cleans up immediately after a change and again at startup",
-    "写入 [storage] thumbCacheLimitMb，默认 2000 MB；下次扫描结束时按最旧优先淘汰":
-        "Writes [storage] thumbCacheLimitMb, default 2000 MB; evicts oldest thumbnails at the end of the next scan",
-    "写入 [ui] language：system / zh_CN / en_US，默认跟随系统，重启后生效":
-        "Writes [ui] language: system / zh_CN / en_US; follows the system by default and applies after a restart",
     "列表": "List",
     "加载外挂字幕…": "Load external subtitles…",
     "去隔行": "Deinterlace",
@@ -207,8 +187,6 @@ TRANSLATIONS = {
     "名称": "Name",
     "启动与关闭": "Startup & shutdown",
     "启动时最大化": "Start maximized",
-    "启动时自动打开最近播放的文件（[ui] restoreLastSession，默认关）":
-        "Open the most recently played file at startup ([ui] restoreLastSession, off by default)",
     "启动时自动检查更新": "Check for updates at startup",
     "声道": "Channels",
     "大小": "Size",
@@ -292,8 +270,6 @@ TRANSLATIONS = {
     "硬件解码": "Hardware decoding",
     "硬解 ": "HW decode ",
     "移除": "Remove",
-    "窗口宽度低于该值切到紧凑布局，写入 [ui.layout.<主题>] compactBelow，即时生效（360–1600）":
-        "Below this window width the compact layout is used; writes [ui.layout.<theme>] compactBelow; applies immediately (360–1600)",
     "立体声": "Stereo",
     "章节": "Chapters",
     "简体中文": "Simplified Chinese",
@@ -379,8 +355,6 @@ TRANSLATIONS = {
         "Workbench: flat top bar with a persistent right inspector, highest information density",
     "沉浸：左上标题胶囊 + 底部悬浮胶囊，最少干扰":
         "Immersive: floating title pill at the top-left and a floating bottom pill, minimal distraction",
-    "[sub] outline，默认 1.0（播放器实际描边 2px = outline × 2，预览同口径），即时生效":
-        "[sub] outline, default 1.0 (player draws 2 px = outline × 2; preview uses the same scale), applied immediately",
     "API Key": "API Key",
     "输入 0–10000 nits（虚线=不压缩）": "Enter 0–10000 nits (dashed = no compression)",
     "拐点 ≈ %1 nits · 10000 nits 输入映射到 %2 nits":
@@ -459,47 +433,28 @@ TRANSLATIONS = {
         "Only writes \"Open with\" candidates; it does not change .ext defaults or UserChoice. "
         "Unchecking removes the keys it wrote.",
     "贴合视频比例": "Fit window to video",
-    "[ui] fitWindowToVideo，默认开；宽度不变，按视频宽高比调整窗口高度（最大化/全屏时不生效）":
-        "[ui] fitWindowToVideo, on by default; keeps the width and adjusts window height to the "
-        "video aspect ratio (not applied when maximized/fullscreen)",
     "缩放算法": "Scaling algorithm",
-    "[playback] scale = auto / bilinear / spline36 / lanczos / ewa_lanczos，即时生效":
-        "[playback] scale = auto / bilinear / spline36 / lanczos / ewa_lanczos; applies immediately",
     "Bilinear": "Bilinear",
     "Spline36": "Spline36",
     "Lanczos": "Lanczos",
     "EWA Lanczos": "EWA Lanczos",
     "画面比例": "Aspect ratio",
-    "[playback] video-aspect-override；「填充」会同时开启 panscan，即时生效":
-        "[playback] video-aspect-override; \"Fill\" also enables panscan; applies immediately",
     "填充": "Fill",
     "字体": "Font",
-    "[sub] fontFamily，默认跟随系统；对纯文本字幕生效，ASS 仍按自带样式":
-        "[sub] fontFamily, follows the system by default; applies to plain-text subtitles, "
-        "ASS keeps its embedded styles",
     "微软雅黑": "Microsoft YaHei",
     "宋体": "SimSun",
     "楷体": "KaiTi",
     "Arial": "Arial",
     "Segoe UI": "Segoe UI",
     "字重": "Font weight",
-    "[sub] weight，默认常规；粗体写 sub-bold=yes":
-        "[sub] weight, normal by default; bold writes sub-bold=yes",
     "粗体": "Bold",
     "背景": "Background",
-    "[sub] background，默认透明；格式 #RRGGBBAA":
-        "[sub] background, transparent by default; format #RRGGBBAA",
     "透明": "Transparent",
     "半透明黑": "Semi-transparent black",
     "不透明黑": "Opaque black",
     "阴影": "Shadow",
-    "[sub] shadow，默认 0；播放器按 shadow × 2 px 写入":
-        "[sub] shadow, 0 by default; the player writes shadow × 2 px",
     "行距": "Line spacing",
-    "[sub] spacing，默认 0.5，即时生效": "[sub] spacing, 0.5 by default; applies immediately",
     "音频增益": "Audio gain",
-    "[audio] gain，单位 dB（-20…+20），即时生效；关闭时写盘":
-        "[audio] gain in dB (-20…+20); applies immediately and is written to disk when disabled",
     "媒体服务器（Jellyfin / Emby / Plex）": "Media server (Jellyfin / Emby / Plex)",
     "已保存的服务器会同时连接并聚合到媒体库；极空间、飞牛等兼容 Jellyfin 协议的设备请选「其他 Jellyfin」。Plex 使用 X-Plex-Token。密码与密钥保存在系统凭据存储（Windows 凭据管理器 / macOS 钥匙串 / libsecret），不写入配置文件。":
         "Saved servers connect in parallel and aggregate into the library. Choose \"Other Jellyfin\" "
@@ -548,6 +503,48 @@ TRANSLATIONS = {
     "第 %1/%2 章": "Chapter %1/%2",
     "加载字幕文件…": "Load subtitle file…",
     "取消下载": "Cancel download",
+    "窗口宽度低于该值切到紧凑布局，即时生效（360–1600）": "Switches to the compact layout below this width; applies immediately (360–1600)",
+    "启动时自动打开最近播放的文件，默认关": "Opens the last played file at startup; off by default",
+    "默认开": "On by default",
+    "默认开；宽度不变，按视频宽高比调整窗口高度（最大化/全屏时不生效）": "On by default; keeps the width and fits the height to the video aspect ratio (ignored when maximized or fullscreen)",
+    "默认关（下次启动生效）": "Off by default (takes effect on the next start)",
+    "默认关；托盘菜单「退出」始终真正退出": "Off by default; Quit in the tray menu always exits",
+    "最小化到托盘，默认关": "Minimizes to the tray; off by default",
+    "退出前二次确认，默认关": "Asks for confirmation before quitting; off by default",
+    "即时生效；debug 仅用于排查，会产生大量日志": "Applies immediately; debug is for troubleshooting only and writes a lot of log lines",
+    "可选 system / zh_CN / en_US，默认跟随系统，重启后生效": "system / zh_CN / en_US; follows the system by default, takes effect after a restart",
+    "可选 auto / hardware / off，即时生效（切文件后重新初始化解码器）": "auto / hardware / off; applies immediately (the decoder is re-initialized on the next file)",
+    "可选 0 / 30 / 60 秒；0 表示 mpv 默认，下次打开文件生效": "0 / 30 / 60 seconds; 0 uses the mpv default, takes effect on the next file",
+    "默认开；关闭时交给 mpv 选映射算法": "On by default; when off, mpv picks the tone-mapping algorithm",
+    "默认 1000 nits，即时生效": "1000 nits by default; applies immediately",
+    "可选 auto / on / off，即时生效": "auto / on / off; applies immediately",
+    "可选 auto / bilinear / spline36 / lanczos / ewa_lanczos，即时生效": "auto / bilinear / spline36 / lanczos / ewa_lanczos; applies immediately",
+    "「填充」会同时开启 panscan，即时生效": "Fill also enables panscan; applies immediately",
+    "默认开；关闭后不再自动跳回上次位置": "On by default; when off, playback no longer resumes at the last position",
+    "默认关；播完当前文件后顺序播放下一个同目录文件": "Off by default; after the current file ends, plays the next file in the same folder",
+    "默认 15，即时生效": "15 by default; applies immediately",
+    "默认白，即时生效": "White by default; applies immediately",
+    "默认跟随系统；对纯文本字幕生效，ASS 仍按自带样式": "Follows the system by default; applies to plain-text subtitles, ASS keeps its own styling",
+    "默认常规": "Regular by default",
+    "默认透明": "Transparent by default",
+    "默认 0": "0 by default",
+    "默认 0.5，即时生效": "0.5 by default; applies immediately",
+    "默认 1.0，即时生效": "1.0 by default; applies immediately",
+    "默认 0.0s，即时生效；正值为字幕推迟": "0.0s by default; applies immediately; positive values delay the subtitles",
+    "默认贴底 8%，即时生效": "8% from the bottom by default; applies immediately",
+    "默认开（模糊匹配同名字幕）": "On by default (fuzzy-matches subtitles with the same name)",
+    "默认自动检测；乱码时手动指定": "Auto-detected by default; pick the encoding manually when the text is garbled",
+    "默认跟随系统，即时生效；列表由 mpv 提供": "Follows the system by default; applies immediately; the list comes from mpv",
+    "可选 auto / stereo / 5.1，即时生效": "auto / stereo / 5.1; applies immediately",
+    "默认 0.0s；音画不同步时微调，即时生效": "0.0s by default; fine-tune when audio and video drift apart; applies immediately",
+    "单位 dB（-20…+20），即时生效；关闭时写盘": "In dB (-20…+20); applies immediately; written to disk on close",
+    "可选 poster / list，即时生效，重启后保持": "poster / list; applies immediately and persists across restarts",
+    "默认 2000 MB；下次扫描结束时按最旧优先淘汰": "2000 MB by default; the oldest thumbnails are evicted when the next scan finishes",
+    "默认 14 天；修改后立即清理一次，启动时再清理": "14 days by default; cleans up once after the change and again at startup",
+    "可选 stable / beta；beta 通道需仓库先发布测试清单后才有内容": "stable / beta; the beta channel only has content after the repository publishes a test manifest",
+    "默认开；启动 3 秒后静默检查，只提示下载，不自动安装": "On by default; checks silently 3 seconds after startup, only offers the download, never installs",
+    "参数": "Config keys",
+    "收起": "Hide",
 }
 
 # C++ 侧用户可见文案（状态、错误、示例数据），统一用 "Palune" 上下文。

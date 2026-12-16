@@ -552,7 +552,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("紧凑断点")
-                            hint: qsTr("窗口宽度低于该值切到紧凑布局，写入 [ui.layout.<主题>] compactBelow，即时生效（360–1600）")
+                            hint: qsTr("窗口宽度低于该值切到紧凑布局，即时生效（360–1600）")
+                            tech: "[ui.layout.<theme>] compactBelow"
                             SettingStepper {
                                 value: prefs.compactBreakpoint
                                 minimum: 360
@@ -579,7 +580,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("恢复上次会话")
-                            hint: qsTr("启动时自动打开最近播放的文件（[ui] restoreLastSession，默认关）")
+                            hint: qsTr("启动时自动打开最近播放的文件，默认关")
+                            tech: "[ui] restoreLastSession"
                             SettingSwitch {
                                 checked: prefs.restoreLastSession
                                 onToggled: function (v) { prefs.restoreLastSession = v }
@@ -587,7 +589,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("打开文件后自动播放")
-                            hint: qsTr("[ui] autoPlay，默认开")
+                            hint: qsTr("默认开")
+                            tech: "[ui] autoPlay"
                             SettingSwitch {
                                 checked: prefs.autoPlay
                                 onToggled: function (v) { prefs.autoPlay = v }
@@ -595,7 +598,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("贴合视频比例")
-                            hint: qsTr("[ui] fitWindowToVideo，默认开；宽度不变，按视频宽高比调整窗口高度（最大化/全屏时不生效）")
+                            hint: qsTr("默认开；宽度不变，按视频宽高比调整窗口高度（最大化/全屏时不生效）")
+                            tech: "[ui] fitWindowToVideo"
                             SettingSwitch {
                                 checked: prefs.fitWindowToVideo
                                 onToggled: function (v) { prefs.fitWindowToVideo = v }
@@ -603,7 +607,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("启动时最大化")
-                            hint: qsTr("[ui] startMaximized，默认关（下次启动生效）")
+                            hint: qsTr("默认关（下次启动生效）")
+                            tech: "[ui] startMaximized"
                             SettingSwitch {
                                 checked: prefs.startMaximized
                                 onToggled: function (v) { prefs.startMaximized = v }
@@ -611,7 +616,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("关闭窗口时留在托盘")
-                            hint: qsTr("[ui] closeToTray，默认关；托盘菜单「退出」始终真正退出")
+                            hint: qsTr("默认关；托盘菜单「退出」始终真正退出")
+                            tech: "[ui] closeToTray"
                             SettingSwitch {
                                 checked: prefs.closeToTray
                                 onToggled: function (v) { prefs.closeToTray = v }
@@ -619,7 +625,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("最小化时隐藏到托盘")
-                            hint: qsTr("[ui] minimizeToTray，默认关")
+                            hint: qsTr("最小化到托盘，默认关")
+                            tech: "[ui] minimizeToTray"
                             SettingSwitch {
                                 checked: prefs.minimizeToTray
                                 onToggled: function (v) { prefs.minimizeToTray = v }
@@ -627,7 +634,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("退出前确认")
-                            hint: qsTr("[ui] confirmExit，默认关")
+                            hint: qsTr("退出前二次确认，默认关")
+                            tech: "[ui] confirmExit"
                             SettingSwitch {
                                 checked: prefs.confirmExit
                                 onToggled: function (v) { prefs.confirmExit = v }
@@ -644,7 +652,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("日志级别")
-                            hint: qsTr("写入 [diag] logLevel，即时生效；debug 仅用于排查，会产生大量日志")
+                            hint: qsTr("即时生效；debug 仅用于排查，会产生大量日志")
+                            tech: "[diag] logLevel"
                             SettingCycle {
                                 current: prefs.logLevel
                                 options: [
@@ -658,7 +667,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("界面语言")
-                            hint: qsTr("写入 [ui] language：system / zh_CN / en_US，默认跟随系统，重启后生效")
+                            hint: qsTr("可选 system / zh_CN / en_US，默认跟随系统，重启后生效")
+                            tech: "[ui] language"
                             SettingCycle {
                                 current: prefs.language
                                 options: [
@@ -706,7 +716,8 @@ Item {
                                color: panelRoot.mutedColor; font.pixelSize: tokens.fontBody; wrapMode: Text.WordWrap; Layout.fillWidth: true }
                         SettingRow {
                             label: qsTr("硬件解码")
-                            hint: qsTr("[playback] hwdec = auto / hardware / off，即时生效（切文件后重新初始化解码器）")
+                            hint: qsTr("可选 auto / hardware / off，即时生效（切文件后重新初始化解码器）")
+                            tech: "[playback] hwdec"
                             SettingCycle {
                                 current: prefs.hwdecMode
                                 options: [
@@ -719,7 +730,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("缓存时长")
-                            hint: qsTr("[playback] cacheSeconds = 0/30/60；0 表示 mpv 默认，下次打开文件生效")
+                            hint: qsTr("可选 0 / 30 / 60 秒；0 表示 mpv 默认，下次打开文件生效")
+                            tech: "[playback] cacheSeconds"
                             SettingCycle {
                                 current: prefs.cacheSeconds
                                 options: [
@@ -732,7 +744,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("HDR 色调映射（BT.2390）")
-                            hint: qsTr("[playback] toneMapping，默认开；关闭时交给 mpv 选映射算法")
+                            hint: qsTr("默认开；关闭时交给 mpv 选映射算法")
+                            tech: "[playback] toneMapping"
                             SettingSwitch {
                                 checked: prefs.toneMapping
                                 onToggled: function (v) { prefs.toneMapping = v }
@@ -740,7 +753,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("映射目标峰值")
-                            hint: qsTr("[playback] targetPeakNits，默认 1000 nits，即时生效")
+                            hint: qsTr("默认 1000 nits，即时生效")
+                            tech: "[playback] targetPeakNits"
                             SettingCycle {
                                 current: prefs.targetPeakNits
                                 options: [
@@ -753,7 +767,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("去隔行")
-                            hint: qsTr("[playback] deinterlace = auto / on / off，即时生效")
+                            hint: qsTr("可选 auto / on / off，即时生效")
+                            tech: "[playback] deinterlace"
                             SettingCycle {
                                 current: prefs.deinterlace
                                 options: [
@@ -767,7 +782,8 @@ Item {
 
                         SettingRow {
                             label: qsTr("缩放算法")
-                            hint: qsTr("[playback] scale = auto / bilinear / spline36 / lanczos / ewa_lanczos，即时生效")
+                            hint: qsTr("可选 auto / bilinear / spline36 / lanczos / ewa_lanczos，即时生效")
+                            tech: "[playback] scale"
                             SettingCycle {
                                 current: prefs.scaleAlgorithm
                                 options: [
@@ -783,7 +799,8 @@ Item {
 
                         SettingRow {
                             label: qsTr("画面比例")
-                            hint: qsTr("[playback] video-aspect-override；「填充」会同时开启 panscan，即时生效")
+                            hint: qsTr("「填充」会同时开启 panscan，即时生效")
+                            tech: "[playback] video-aspect-override, panscan"
                             SettingCycle {
                                 current: player.aspectRatio
                                 options: [
@@ -803,7 +820,8 @@ Item {
                         Text { text: qsTr("播放行为"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
                         SettingRow {
                             label: qsTr("断点续播")
-                            hint: qsTr("[playback] resume，默认开；关闭后不再自动跳回上次位置")
+                            hint: qsTr("默认开；关闭后不再自动跳回上次位置")
+                            tech: "[playback] resume"
                             SettingSwitch {
                                 checked: prefs.resumePlayback
                                 onToggled: function (v) { prefs.resumePlayback = v }
@@ -811,7 +829,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("自动播放下一集")
-                            hint: qsTr("[playback] autoNext，默认关；播完当前文件后顺序播放下一个同目录文件")
+                            hint: qsTr("默认关；播完当前文件后顺序播放下一个同目录文件")
+                            tech: "[playback] autoNext"
                             SettingSwitch {
                                 checked: prefs.autoNext
                                 onToggled: function (v) { prefs.autoNext = v }
@@ -876,7 +895,8 @@ Item {
                         Text { text: qsTr("字幕样式"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
                         SettingRow {
                             label: qsTr("字号")
-                            hint: qsTr("[sub] fontSize，默认 15，即时生效")
+                            hint: qsTr("默认 15，即时生效")
+                            tech: "[sub] fontSize"
                             SettingStepper {
                                 value: prefs.subtitleFontSize
                                 minimum: 8
@@ -887,7 +907,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("颜色")
-                            hint: qsTr("[sub] color，默认白，即时生效")
+                            hint: qsTr("默认白，即时生效")
+                            tech: "[sub] color"
                             SettingCycle {
                                 current: prefs.subtitleColor
                                 options: [
@@ -901,7 +922,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("字体")
-                            hint: qsTr("[sub] fontFamily，默认跟随系统；对纯文本字幕生效，ASS 仍按自带样式")
+                            hint: qsTr("默认跟随系统；对纯文本字幕生效，ASS 仍按自带样式")
+                            tech: "[sub] fontFamily"
                             SettingCycle {
                                 current: prefs.subtitleFontFamily
                                 options: [
@@ -917,7 +939,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("字重")
-                            hint: qsTr("[sub] weight，默认常规；粗体写 sub-bold=yes")
+                            hint: qsTr("默认常规")
+                            tech: "[sub] weight, sub-bold=yes"
                             SettingCycle {
                                 current: prefs.subtitleWeight
                                 options: [
@@ -929,7 +952,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("背景")
-                            hint: qsTr("[sub] background，默认透明；格式 #RRGGBBAA")
+                            hint: qsTr("默认透明")
+                            tech: "[sub] background, #RRGGBBAA"
                             SettingCycle {
                                 current: prefs.subtitleBackground
                                 options: [
@@ -942,7 +966,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("阴影")
-                            hint: qsTr("[sub] shadow，默认 0；播放器按 shadow × 2 px 写入")
+                            hint: qsTr("默认 0")
+                            tech: "[sub] shadow, written as shadow × 2 px"
                             SettingStepper {
                                 value: prefs.subtitleShadow
                                 minimum: 0
@@ -955,7 +980,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("行距")
-                            hint: qsTr("[sub] spacing，默认 0.5，即时生效")
+                            hint: qsTr("默认 0.5，即时生效")
+                            tech: "[sub] spacing"
                             SettingStepper {
                                 value: prefs.subtitleSpacing
                                 minimum: 0
@@ -967,7 +993,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("描边")
-                            hint: qsTr("[sub] outline，默认 1.0（播放器实际描边 2px = outline × 2，预览同口径），即时生效")
+                            hint: qsTr("默认 1.0，即时生效")
+                            tech: "[sub] outline, rendered at outline × 2"
                             SettingStepper {
                                 value: prefs.subtitleOutline
                                 minimum: 0
@@ -980,7 +1007,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("延迟")
-                            hint: qsTr("[sub] delay，默认 0.0s（正值为字幕推迟），即时生效")
+                            hint: qsTr("默认 0.0s，即时生效；正值为字幕推迟")
+                            tech: "[sub] delay"
                             SettingStepper {
                                 value: prefs.subtitleDelay
                                 minimum: -10
@@ -993,7 +1021,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("底部位置")
-                            hint: qsTr("[sub] position，默认贴底 8%，即时生效")
+                            hint: qsTr("默认贴底 8%，即时生效")
+                            tech: "[sub] position"
                             SettingStepper {
                                 value: prefs.subtitlePosition
                                 minimum: 0
@@ -1005,7 +1034,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("自动加载外挂字幕")
-                            hint: qsTr("[sub] autoLoad，默认开（模糊匹配同名字幕）")
+                            hint: qsTr("默认开（模糊匹配同名字幕）")
+                            tech: "[sub] autoLoad"
                             SettingSwitch {
                                 checked: prefs.autoLoadSubtitles
                                 onToggled: function (v) { prefs.autoLoadSubtitles = v }
@@ -1013,7 +1043,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("字幕编码")
-                            hint: qsTr("[sub] encoding，默认自动检测；乱码时手动指定")
+                            hint: qsTr("默认自动检测；乱码时手动指定")
+                            tech: "[sub] encoding"
                             SettingCycle {
                                 current: prefs.subtitleEncoding
                                 options: [
@@ -1133,7 +1164,8 @@ Item {
                         Text { text: qsTr("输出"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
                         SettingRow {
                             label: qsTr("输出设备")
-                            hint: qsTr("[audio] device，默认跟随系统；列表由 mpv 的 audio-device-list 提供，即时生效")
+                            hint: qsTr("默认跟随系统，即时生效；列表由 mpv 提供")
+                            tech: "[audio] device, audio-device-list"
                             SettingCycle {
                                 current: prefs.audioDevice
                                 options: {
@@ -1148,7 +1180,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("声道")
-                            hint: qsTr("[audio] channels = auto / stereo / 5.1，即时生效")
+                            hint: qsTr("可选 auto / stereo / 5.1，即时生效")
+                            tech: "[audio] channels"
                             SettingCycle {
                                 current: prefs.audioChannels
                                 options: [
@@ -1161,7 +1194,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("音频延迟")
-                            hint: qsTr("[audio] delay，默认 0.0s；音画不同步时微调，即时生效")
+                            hint: qsTr("默认 0.0s；音画不同步时微调，即时生效")
+                            tech: "[audio] delay"
                             SettingStepper {
                                 value: prefs.audioDelay
                                 minimum: -10
@@ -1174,7 +1208,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("音频增益")
-                            hint: qsTr("[audio] gain，单位 dB（-20…+20），即时生效；关闭时写盘")
+                            hint: qsTr("单位 dB（-20…+20），即时生效；关闭时写盘")
+                            tech: "[audio] gain"
                             SettingStepper {
                                 value: prefs.audioGain
                                 minimum: -20
@@ -1306,11 +1341,15 @@ Item {
                         property string serverAuthValue: "password"
                         property string serverBusyText: ""
                         property bool confirmRemove: false
+                        // 表单里装的是「已保存的服务器」还是「正在新建」。只有前者才需要「新建服务器」出口。
+                        property bool editingExisting: false
                         // 只在明确是 API Key 模式时才切明文输入，其余一律按密码掩码。
                         readonly property bool apiKeyMode: serverAuthValue === "apikey"
 
                         function syncServerForm() {
                             confirmRemove = false
+                            // 表单跟着当前选中的服务器走；没有选中任何一台就是新建态。
+                            editingExisting = library.serverUrl !== ""
                             if (library.serverUrl !== "")
                                 serverUrlField.text = library.serverUrl
                             if (library.serverAccount !== "")
@@ -1336,6 +1375,7 @@ Item {
                         // 「添加服务器」：清空表单回到新建态；保存时按 kind|url|user 生成新配置。
                         function resetForNew() {
                             confirmRemove = false
+                            editingExisting = false
                             serverUrlField.text = ""
                             serverUserField.text = ""
                             serverSecretField.text = ""
@@ -1359,7 +1399,8 @@ Item {
                         // 媒体服务器连接表单：认证成功后立即拉库；token 只进系统凭据存储。
                         Text { text: qsTr("媒体服务器（Jellyfin / Emby / Plex）"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
                         Text {
-                            text: qsTr("已保存的服务器会同时连接并聚合到媒体库；极空间、飞牛等兼容 Jellyfin 协议的设备请选「其他 Jellyfin」。密码与密钥只保存在系统凭据存储（Windows 凭据管理器 / macOS 钥匙串 / libsecret），不写入配置文件。")
+                            // 默认面只留用户要做的判断；凭据存储实现与各品牌兼容清单收进类型选项与文档。
+                            text: qsTr("已保存的服务器会同时连接，条目汇入同一个媒体库；密码只存在系统凭据存储，不写入配置文件。")
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
@@ -1491,11 +1532,13 @@ Item {
                                             spacing: tokens.spaceS
                                             Text {
                                                 Layout.fillWidth: true
-                                                text: profileCard.failureOpen
-                                                      ? String(profileCard.modelData.failure || "")
-                                                      : qsTr("连接失败：%1").arg(
-                                                            String(profileCard.modelData.failure || "")
-                                                                .split("\n")[0])
+                                                // 状态词由卡片角标承担（DPP §7.4 SP6：同一事实只留一个常驻表达位），
+                                                // 这里只补原因，不再重复「连接失败」。
+                                                text: {
+                                                    var failure = String(profileCard.modelData.failure || "")
+                                                    return profileCard.failureOpen
+                                                        ? failure : failure.split("\n")[0]
+                                                }
                                                 color: tokens.dangerDim
                                                 font.pixelSize: tokens.fontSmall
                                                 wrapMode: profileCard.failureOpen ? Text.WordWrap : Text.NoWrap
@@ -1562,8 +1605,11 @@ Item {
 
                         RowLayout {
                             Layout.fillWidth: true
+                            // 表单已经在新建态时这个按钮点了没有任何可见变化，只会清空用户刚输入的内容；
+                            // 只有当前表单指向一台已保存的服务器时才需要「新建服务器」这个出口。
                             PillButton {
-                                label: qsTr("添加服务器")
+                                visible: serverForm.editingExisting
+                                label: qsTr("新建服务器")
                                 highlighted: true
                                 onClicked: serverForm.resetForNew()
                             }
@@ -1943,7 +1989,9 @@ Item {
                             Layout.fillWidth: true
                         }
                         Text {
-                            text: qsTr("索引文件：") + (library.available ? library.indexFile : qsTr("（尚未生成）"))
+                            // 索引文件是生成物：没生成就不占位，生成后才有「它在哪」这个信息。
+                            visible: library.available
+                            text: qsTr("索引文件：") + library.indexFile
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             elide: Text.ElideMiddle
@@ -1970,7 +2018,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("默认视图")
-                            hint: qsTr("写入 [library] viewMode = poster / list，即时生效，重启后保持")
+                            hint: qsTr("可选 poster / list，即时生效，重启后保持")
+                            tech: "[library] viewMode"
                             SettingCycle {
                                 current: library.viewMode
                                 options: [
@@ -2057,7 +2106,8 @@ Item {
 
                         SettingRow {
                             label: qsTr("缩略图缓存上限")
-                            hint: qsTr("写入 [storage] thumbCacheLimitMb，默认 2000 MB；下次扫描结束时按最旧优先淘汰")
+                            hint: qsTr("默认 2000 MB；下次扫描结束时按最旧优先淘汰")
+                            tech: "[storage] thumbCacheLimitMb"
                             SettingStepper {
                                 value: prefs.thumbCacheLimitMb
                                 minimum: 100
@@ -2069,7 +2119,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("日志保留天数")
-                            hint: qsTr("写入 [storage] logRetentionDays，默认 14 天；修改后立即清理一次，启动时再清理")
+                            hint: qsTr("默认 14 天；修改后立即清理一次，启动时再清理")
+                            tech: "[storage] logRetentionDays"
                             SettingStepper {
                                 value: prefs.logRetentionDays
                                 minimum: 1
@@ -2197,7 +2248,8 @@ Item {
                         Text { text: qsTr("更新"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
                         SettingRow {
                             label: qsTr("更新通道")
-                            hint: qsTr("[update] channel = stable / beta；beta 读取 latest-beta.json，需发行仓库发布该清单后才有内容")
+                            hint: qsTr("可选 stable / beta；beta 通道需仓库先发布测试清单后才有内容")
+                            tech: "[update] channel, latest-beta.json"
                             SettingCycle {
                                 current: prefs.updateChannel
                                 options: [
@@ -2209,7 +2261,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("启动时自动检查更新")
-                            hint: qsTr("[update] autoCheck，默认开；启动 3 秒后静默检查，只提示下载，不自动安装")
+                            hint: qsTr("默认开；启动 3 秒后静默检查，只提示下载，不自动安装")
+                            tech: "[update] autoCheck"
                             SettingSwitch {
                                 checked: prefs.autoCheckUpdates
                                 onToggled: function (v) { prefs.autoCheckUpdates = v }
@@ -2217,7 +2270,8 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("网络代理")
-                            hint: qsTr("[update] proxy，默认跟随系统；可手动指定 HTTP 代理（host:port）")
+                            hint: qsTr("默认跟随系统；手动时填 host:port，仅作用于更新检查与下载")
+                            tech: "[update] proxy, system / manual"
                             SettingCycle {
                                 current: aboutPage.proxyMode
                                 options: [
@@ -2324,6 +2378,8 @@ Item {
                         }
                         Item { Layout.fillHeight: true }
                     }
+                    // 内容到底时给窗口下沿留出气口，最后一行操作不再贴着边框被裁（UI-13）。
+                    Item { Layout.preferredHeight: tokens.spaceXL }
                     }   // contentColumn
                 }       // contentFlick
 
@@ -2386,7 +2442,7 @@ Item {
                         Layout.topMargin: tokens.spaceS
                     }
                     Text {
-                        text: qsTr("目标峰值 %1 nits（playback.targetPeakNits，即时生效）").arg(prefs.targetPeakNits)
+                        text: qsTr("目标峰值 %1 nits，即时生效").arg(prefs.targetPeakNits)
                         color: panelRoot.textColor
                         font.pixelSize: tokens.fontBody
                         wrapMode: Text.WordWrap
@@ -2408,8 +2464,15 @@ Item {
 
                         Canvas {
                             id: curve
-                            anchors.fill: parent
-                            anchors.margins: tokens.spaceM
+                            // 底部让出坐标说明行，否则曲线压到说明文字上。
+                            anchors {
+                                left: parent.left
+                                right: parent.right
+                                top: parent.top
+                                bottom: curveCaption.top
+                                margins: tokens.spaceM
+                                bottomMargin: tokens.spaceXS
+                            }
                             // 目标峰值变化即重绘。
                             property int targetNits: parent.targetNits
                             onTargetNitsChanged: requestPaint()
@@ -2489,6 +2552,7 @@ Item {
                             }
                         }
                         Text {
+                            id: curveCaption
                             anchors { left: parent.left; bottom: parent.bottom; margins: tokens.spaceS }
                             text: qsTr("输入 0–10000 nits（虚线=不压缩）")
                             color: panelRoot.mutedColor
@@ -2507,7 +2571,7 @@ Item {
                         Layout.fillWidth: true
                     }
                     Text {
-                        text: qsTr("提示：目标峰值来自播放页的「目标峰值」，修改后立即作用于 mpv。")
+                        text: qsTr("目标峰值在「播放」页修改，这里只预览曲线。")
                         color: panelRoot.mutedColor
                         font.pixelSize: tokens.fontCaption
                         wrapMode: Text.WordWrap

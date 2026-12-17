@@ -1,7 +1,7 @@
 # Palune 1.0.0 正式版发布操作单（计划 2026-12-22）
 
 > 一页纸执行单：照抄命令即可。前置结论——**1.0.0 只做缺陷修复，不加功能**；生产签名按产品决策不做。
-> 当前基线：`1.0.0-RC5`（tag → `749769d`），17 条体验走查清单已清零。
+> 当前基线：`1.0.0-RC10`（tag → `1.0.0-RC10`），17 条体验走查清单已清零，主链路 A 除 A5 全部落地。
 
 ## 0. 冻结期（2026-12-16 ~ 12-21）
 
@@ -30,9 +30,9 @@ foreach ($s in 'check_layers','check_brand_terms','check_hardcoded_text','check_
 ## 2. 改版本号（T-1 或 T 日早上）
 
 1. `VERSION` → `1.0.0`（**不带任何后缀**；`check_version.py` 只认 `1.0.0` 为正式版）。
-2. `CHANGELOG.md`：把 `[1.0.0-RC5]` 之后的内容整理成 `## [1.0.0] — 2026-12-22`，并在首行把"1.0.0 正式版尚未发布"改成"已发布"。
+2. `CHANGELOG.md`：把 `[1.0.0-RC10]` 之后的内容整理成 `## [1.0.0] — 2026-12-22`，并在首行把"1.0.0 正式版尚未发布"改成"已发布"。
 3. `README.md`：版本行改成 `1.0.0`；新增"1.0.0 当前发布状态"块，RC5 块降为历史。
-4. `docs/release-notes/1.0.0.md`：从 RC5 说明改写，去掉"预发布"字样。
+4. `docs/release-notes/1.0.0.md`：从 RC10 说明改写，去掉"预发布"字样。
 5. 重跑 `python tools\version\check_version.py`，必须是 `[OK] 版本号合规：1.0.0`。
 
 改完 `VERSION` **必须重新 configure 一次**，否则打的包还是旧版本号——`VERSION` 是 cmake configure 阶段读进构建的（`CMakeLists.txt` 第 6 行 `file(STRINGS ...)`），只跑 `--build` 不会刷新：
@@ -45,16 +45,16 @@ foreach ($s in 'check_layers','check_brand_terms','check_hardcoded_text','check_
 
 （2026-12-16 实测：改 `VERSION` 为 RC5 后只跑增量构建，`--version` 仍打印 RC4；重新 configure 才对。）
 
-## 3. 打 tag 前先清掉遗留 tag
+## 3. 打 tag 前确认没有裸 `1.0.0` 遗留 tag
 
-本机存在两个 2026-11-08 的遗留 tag，指向旧提交（`1.0.0` → `187bd8f`、`1.0.0-RC` → `bb90158`），**不删就会在 `git push --tags` 时把旧指向推上去，正式版 tag 被顶掉**：
+2026-11-08 曾留下两个指向旧提交的 tag（`1.0.0` → `187bd8f`、`1.0.0-RC` → `bb90158`）。**2026-12-17 已实测清理完毕**（`git tag --list '1.0.0*'` 只剩 `1.0.0-RC1…RC10` 与 `alpha*`，远端 `ls-remote` 对裸 tag 无输出），但发版当天仍要再确认一次——有裸 tag 就会被 `git push --tags` 顶掉正式版：
 
 ```powershell
-& $git tag --list '1.0.0*'
-& $git tag -d 1.0.0        # 若仍存在
-& $git tag -d 1.0.0-RC     # 若仍存在（裸后缀本来就不合规）
+& $git tag --list '1.0.0'
 & $git ls-remote --tags origin 'refs/tags/1.0.0'   # 远端应无输出
 ```
+
+任一处有输出就 `git tag -d 1.0.0` / `git push origin :refs/tags/1.0.0` 清掉再往下走。
 
 ## 4. 打 tag 并推送
 
@@ -107,7 +107,7 @@ gh api repos/yunyu697/palune/releases/latest | ConvertFrom-Json | % { $_.tag_nam
 
 ## 8. 发完别忘
 
-- 更新通道已切到正式版，**这一步收不回**：发之前先在真机把 RC5 → 1.0.0 的升级路径点一遍。
+- 更新通道已切到正式版，**这一步收不回**：发之前先把 RC10 → 1.0.0 的升级路径点一遍（无实机时用 §9 的 `--update-check` 走同一份清单）。
 - 台账补一条（`project-pitfalls`），若有新的坑；没有就不写。
 - 打完版把 `docs/HANDOFF.md` 的"1.0.0 正式版目标日期"改成实际发布日期。
 
@@ -134,7 +134,7 @@ python tools\qa\update_drill.py --keep --workdir "$env:TEMP\upd_drill"
 
 归档证据在 `docs/evidence/update-drill-2026-12-16/`。
 
-**判定表**（2026-12-16 修复后基线，客户端 `1.0.0-RC5`）：
+**判定表**（2026-12-16 修复后基线，客户端 `1.0.0-RC10`）：
 
 | 清单 `payload.version` | 期望 `state` | 期望 `errorCode` |
 |---|---|---|

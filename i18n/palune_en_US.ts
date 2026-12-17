@@ -12,6 +12,10 @@
         <translation>Drop a video here, or pick how to open one</translation>
     </message>
     <message>
+        <source>还没有播放记录：打开一个视频后，这里会记住你上次看到哪。</source>
+        <translation>No playback history yet: once you open a video, this is where we remember where you stopped.</translation>
+    </message>
+    <message>
         <source>打开文件</source>
         <translation>Open file</translation>
     </message>
@@ -1120,6 +1124,14 @@
     <message>
         <source>启用媒体库</source>
         <translation>Enable media library</translation>
+    </message>
+    <message>
+        <source>媒体库已开启：入口会重新出现，服务器配置沿用之前的</source>
+        <translation>Library enabled: its entry points are back, and your saved servers carry over.</translation>
+    </message>
+    <message>
+        <source>已切回纯本地播放器，服务器配置与凭据都保留，随时可以再打开</source>
+        <translation>Switched back to local-only playback. Servers and credentials are kept, and you can turn the library on at any time.</translation>
     </message>
     <message>
         <source>关掉后不再扫描本地目录、不再连接服务器，界面里也不再出现媒体库入口；已保存的服务器与凭据保留，随时可以再打开</source>

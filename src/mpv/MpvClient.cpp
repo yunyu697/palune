@@ -208,6 +208,9 @@ void MpvClient::applyOptions(qintptr wid)
     opt("keep-open", "yes");
     opt("idle", "yes");
     opt("osc", "no");
+    // UI-14：mpv 自绘 OSD 默认会接管 seek/音量/倍速的提示，在无边框窗口里闪一层英文数字。
+    // 界面自己的 toast/chip 已经有对应反馈，这里整层关掉（osd-level=0 连带禁掉 osd-msg/统计行）。
+    opt("osd-level", "0");
     opt("input-default", "no");
     opt("input-vo-keyboard", "no");
     opt("audio-display", "no");

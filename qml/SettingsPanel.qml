@@ -483,7 +483,16 @@ Item {
                             tech: "[library] enabled"
                             SettingSwitch {
                                 checked: win.libraryEnabled
-                                onToggled: function (v) { win.libraryEnabled = v }
+                                onToggled: function (v) {
+                                    win.libraryEnabled = v;
+                                    // 2026-12-17 决策：关闭媒体库不做二次确认（不是破坏性操作），
+                                    // 但必须当场说清「发生了什么、东西还在不在」，否则用户会以为服务器被删了。
+                                    if (typeof win !== "undefined" && typeof win.showToast === "function") {
+                                        win.showToast(v
+                                            ? qsTr("媒体库已开启：入口会重新出现，服务器配置沿用之前的")
+                                            : qsTr("已切回纯本地播放器，服务器配置与凭据都保留，随时可以再打开"));
+                                    }
+                                }
                             }
                         }
                         Text {

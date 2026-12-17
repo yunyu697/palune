@@ -47,6 +47,17 @@ Rectangle {
             color: tokens.textMuted
             font.pixelSize: tokens.fontM
         }
+        // UI-11：只说「能做什么」而不说「为什么这里空着」，用户会怀疑是加载失败。
+        // 没有最近记录时补一句因果（还没播过），有记录时让位给下方的续播行。
+        Text {
+            width: parent.width
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            visible: empty.lastPlayed === null
+            text: qsTr("还没有播放记录：打开一个视频后，这里会记住你上次看到哪。")
+            color: tokens.textFaint
+            font.pixelSize: tokens.fontCaption
+        }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: tokens.spaceM

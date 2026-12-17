@@ -160,6 +160,7 @@ $scenarios = @(
     @{ Id = 'H1-空态-三入口';   Chain = 'H 主链路·首屏'; Title = '空态第一屏（库开）：打开文件 / 打开文件夹 / 拖入提示 + 设置、媒体库'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'H2-空态-续播行';   Chain = 'H 主链路·首屏'; Title = '空态第一屏（库关 + 有最近记录）：出现「继续上次 · 文件名 · 看到 mm:ss」'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; SeedRecent = 'build\qa\p0-media\base.mkv'; SeedResume = '754'; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'H3-空态-小窗';     Chain = 'H 主链路·首屏'; Title = '空态第一屏（560 窄窗，库关）：四个按钮不换行、卡片不越界'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Size = '560x470'; SeedRecent = 'build\qa\p0-media\base.mkv'; SeedResume = '754'; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 }
+@{ Id = 'H4-空态-小窗-无记录'; Chain = 'H 主链路·首屏'; Title = '空态第一屏（560 窄窗，库关，无最近记录）：解释句折行后不越界'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Size = '560x470'; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 }
     # I 链：专业播放器的两个手感动作（主链路 A8 逐帧/A-B、A9 截图）。
     # A-B 必须在「有文件在播」时才成立，因此全部带 --open 样本播放。
     @{ Id = 'I1-AB循环-进行中'; Chain = 'I 主链路·A8A9'; Title = 'A-B 循环进行中：进度条出现区间带与两个端点，控制条出现「A-B 循环中」'; Theme = 'A'; Panel = ''; Actions = 'seekTo:12,abLoopCycle,seekTo:18,abLoopCycle'; Open = $sampleLong; Env = @{}; Mode = 'qml'; Wait = 0 }
@@ -259,6 +260,15 @@ if (-not ($idleScenes | Where-Object { $_.SeedRecent })) {
 }
 if (-not ($idleScenes | Where-Object { $_.Size -match '^560' })) {
     throw "缺少「空态 + 560 窄窗」场景：四个按钮挤在一行会不会越界查不出来。"
+}
+# UI-11：空态那句「为什么这里空着」的解释句只在「没有最近记录」时出现，窄窗下会折行，
+# 两种形态都要有图；同时锁住它的可见条件，防止以后被改成无条件常显（那时它会和续播行抢位置）。
+if (-not ($idleScenes | Where-Object { $_.Size -match '^560' -and -not $_.SeedRecent })) {
+    throw "缺少「空态 + 560 窄窗 + 无最近记录」场景：解释句折行后的排版没有任何覆盖。"
+}
+$emptyStateQml = Get-Content -LiteralPath (Join-Path $RepoRoot 'qml\components\EmptyState.qml') -Raw
+if ($emptyStateQml -notmatch 'visible:\s*empty\.lastPlayed === null') {
+    throw "EmptyState.qml 的解释句必须绑定 visible: empty.lastPlayed === null（有记录时让位给续播行）。"
 }
 
 # I 链断言：A8（逐帧 / A-B）与 A9（截图）必须各有「有文件在播」的场景。
@@ -387,10 +397,16 @@ foreach ($s in $scenarios) {
         PassThru = $true
         RedirectStandardOutput = $stdout; RedirectStandardError = $stderr
     }
+    # 每个场景一个独立配置目录：同一次运行内场景之间不再串状态。
+    # 2026-12-17 起因：H3 种了「继续上次」之后，本该没有最近记录的 H4 仍带着那条记录——
+    # 「无记录的空态」只有排在第一个场景时才成立，判据拍到的其实是上个场景的残留。
+    $sceneCfg = Join-Path $ConfigDir ($s.Id -replace '[\\/:*?"<>|]', '_')
+    if (Test-Path -LiteralPath $sceneCfg) { [IO.Directory]::Delete($sceneCfg, $true) }
+    New-Item -ItemType Directory -Force -Path $sceneCfg | Out-Null
     # 每个场景都带上隔离配置目录，与场景自带的变量合并（后者可覆盖）。
     # 媒体库默认按「开启」跑：A/B/C/E/F 各链的取证对象就是库存在时的界面，
     # 全新安装默认关闭这件事由 G 链显式覆盖（'off'），两边不能混。
-    $runEnv = @{ PALUNE_CONFIG_DIR = $ConfigDir; PALUNE_SHOT_LIBRARY_STATE = 'on' }
+    $runEnv = @{ PALUNE_CONFIG_DIR = $sceneCfg; PALUNE_SHOT_LIBRARY_STATE = 'on' }
     foreach ($k in $s.Env.Keys) { $runEnv[$k] = $s.Env[$k] }
     # 空态「继续上次」只在有最近记录时出现：给场景种一条（路径;续播秒）。
     if ($s.SeedRecent) {
@@ -543,12 +559,17 @@ if ($styleScenes.Count -ge 2 -and (Test-Path -LiteralPath $shotDir)) {
 # 那是机器抖动不是回归，判据要能区分「慢了」和「抖了」）。
 # 日志每次启动写一组「启动时间轴」（以 qtReady 开头），按出现顺序与本轮场景一一对应。
 if (@($results | Where-Object { $_.chain -match 'J 冷启动' }).Count -gt 0) {
-    $logFiles = @(Get-ChildItem -LiteralPath $ConfigDir -Recurse -Filter 'palune.log' -ErrorAction SilentlyContinue)
+    $logFiles = @(Get-ChildItem -LiteralPath $ConfigDir -Recurse -Filter 'palune.log' -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime)
     if ($logFiles.Count -eq 0) {
         throw "找不到 palune.log：冷启动时长无法判定（A1）"
     }
-    $marks = @(Select-String -Path $logFiles[-1].FullName -Pattern '启动时间轴：(\w+) = (-?\d+)ms' |
-        ForEach-Object { [pscustomobject]@{ Name = $_.Matches[0].Groups[1].Value; Ms = [int]$_.Matches[0].Groups[2].Value } })
+    # 每场景一个配置目录之后，日志按场景分散在各子目录：必须按写入时间把所有文件串起来再分组。
+    # 只看最后一个文件（改动前的写法）会把 N 次启动读成 1 次，判据直接抛「分组不足」。
+    $marks = @(foreach ($lf in $logFiles) {
+        Select-String -Path $lf.FullName -Pattern '启动时间轴：(\w+) = (-?\d+)ms' |
+            ForEach-Object { [pscustomobject]@{ Name = $_.Matches[0].Groups[1].Value; Ms = [int]$_.Matches[0].Groups[2].Value } }
+    })
     $groups = @()
     $cur = @{}
     foreach ($m in $marks) {

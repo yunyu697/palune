@@ -109,10 +109,11 @@ Item {
                 uiState.queueDockReserve = 0
             return
         }
-        const dock = queueLoader.item
-        if (root.queueDockOpen && !dock)
+        if (root.queueDockOpen && !queueLoader.item)
             return // 侧栏还没实例化：等 onLoaded 再发，避免先发一个「0 + 外边距」的错误内缩
-        const width = dock && dock.dockWidth ? dock.dockWidth : 0
+        // 宽度走令牌里的同一个推导函数：Loader.item 的类型在 qmllint 眼里是 QObject，
+        // 跨对象读自定义属性会被判 missing-property（CI 的 QML 静态门禁会红）。
+        const width = root.queueDockOpen ? tokens.queueDockWidthAt(root.width, root.compactUi) : 0
         const reserve = root.queueDockOpen ? width + tokens.spaceL : 0
         win.setVideoInsets(0, 0, reserve, 0)
         // QML 内容（空态卡、底部控制条）也得知道右缘被让出去了多少：

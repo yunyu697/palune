@@ -30,6 +30,8 @@ QML = ROOT / "qml"
 TOKENS_FILE = QML / "tokens" / "Tokens.qml"
 
 TOKEN_DECL_RE = re.compile(r"readonly\s+property\s+\w+\s+(\w+)\s*:\s*([^/\n]+)")
+# 推导型令牌：Tokens.qml 里的 `function xxx(...)` 也算已声明，值是函数（不参与裸值判断）。
+TOKEN_FUNC_RE = re.compile(r"^\s*function\s+(\w+)\s*\(", re.MULTILINE)
 TOKEN_REF_RE = re.compile(r"\btokens\.(\w+)")
 
 SPACING_PROPS = [
@@ -58,8 +60,11 @@ def load_tokens() -> dict[str, str]:
     if not TOKENS_FILE.is_file():
         return {}
     table = {}
-    for name, value in TOKEN_DECL_RE.findall(TOKENS_FILE.read_text(encoding="utf-8")):
+    source = TOKENS_FILE.read_text(encoding="utf-8")
+    for name, value in TOKEN_DECL_RE.findall(source):
         table[name] = value.strip()
+    for name in TOKEN_FUNC_RE.findall(source):
+        table.setdefault(name, "function")
     return table
 
 

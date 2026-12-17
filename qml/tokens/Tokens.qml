@@ -201,4 +201,14 @@ QtObject {
     // 窗口标题（B 主题顶栏的文件名）最多占顶栏宽度的比例：超出的部分省略号截断，
     // 不能让它把两侧按钮挤走。比例放令牌里，避免布局里散落 0.42 这类魔法数。
     readonly property real filenameMaxRatio: 0.42
+
+    // ---------- 推导函数 ----------
+    // 播放队列侧栏的实际宽度。QueuePanel 用它定自身宽度，Main 用同一个它下发视频内缩，
+    // 保证「侧栏宽度」与「画面让出的宽度」只有一个来源（窗口更宽时侧栏不超标、更窄时先保画面）。
+    function queueDockWidthAt(winWidth, compact) {
+        return Math.max(queueDockWidthCompact,
+                        Math.min(compact ? queueDockWidthCompact : queueDockWidth,
+                                 winWidth - queueDockMinVideo,
+                                 Math.round(winWidth * queueDockMaxRatio)))
+    }
 }

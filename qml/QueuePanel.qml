@@ -23,11 +23,8 @@ Item {
     readonly property bool compact: typeof compactMode !== "undefined" && compactMode.compact
     // 侧栏宽度：令牌给 360（紧凑 240），但要同时满足两条约束 —— 画面至少留 420、
     // 侧栏不超过窗口 30%。1000 宽下只有 360 会吃掉 36%，画面剩 628，读起来像"半屏"。
-    readonly property int dockWidth: Math.max(tokens.queueDockWidthCompact,
-                                              Math.min(compact ? tokens.queueDockWidthCompact
-                                                               : tokens.queueDockWidth,
-                                                       width - tokens.queueDockMinVideo,
-                                                       Math.round(width * tokens.queueDockMaxRatio)))
+    // 公式只写一份（Tokens.queueDockWidthAt），壳层下发视频内缩时读同一个函数。
+    readonly property int dockWidth: tokens.queueDockWidthAt(width, compact)
     // 上下预留：侧栏只能占「顶栏与控制条之间」那条带，否则控制条会从侧栏底下穿过去
     // （布局槽位 z 高于面板，实机表现是"侧栏被控制条横切一刀"）。
     // A 底部控制条 = transportHeight + 8 外边距，C 胶囊 = capsuleHeight + 24，其余按 B 的档位。

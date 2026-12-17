@@ -303,6 +303,10 @@ L1 组件（`qml/components/`）不得 import L2 布局；L2 布局（`qml/layou
 
 顺带两条配套规则：①侧栏打开时 `chromeHideTimer` 必须停（否则底部控制条 2.5 s 后自己消失，侧栏底部留一条空带）；②侧栏宽度要同时受「画面 ≥ 420」和「侧栏 ≤ 窗口 30%」两条约束，只写前者时 1000 宽下侧栏会吃掉 36%。
 
+**约束三：新增用户可见文案必须同一次提交补 `i18n/palune_en_US.ts`。** 本轮的「清空队列 / 取消 / 确认清空整个播放队列？此操作不可撤销。」三条只写进了 QML，本机 `ctest 15/15` 全绿（`qml_check` 不查翻译），CI 的「i18n 完整性检查」`check_i18n.py` 直接红：`缺少翻译 3 处`，整条静态检查 job 连带 skipped 掉设计令牌与动作一致性两步。提交前本地跑一遍 `python tools\ci\check_i18n.py`（约 1 秒）比等 CI 快得多。
+
+**约束四：不要跨 `Loader.item` 读自定义属性。** 壳层原来写 `queueLoader.item.dockWidth` 下发内缩，`qmllint`（CI 是 Qt 6.9.3）判 `missing-property`：`Main.qml:115 Member "dockWidth" not found on type "QObject"`，Windows job 的「QML 静态门禁」直接红，而本机 Qt 6.8.3 的 `qmllint` 不报（版本差异）。修法是把宽度公式下沉成 `Tokens.queueDockWidthAt(winWidth, compact)`，侧栏与壳层读同一个函数——顺带给 `check_design_tokens.py` 的 D5 加了「`Tokens.qml` 里的 `function` 也算已声明」，否则函数式令牌会被判「未在 Tokens.qml 声明」。
+
 ### 6. 仓库资产速查
 
 ### 6.1 必须熟悉的目录

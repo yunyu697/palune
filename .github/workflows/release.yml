@@ -106,6 +106,10 @@ jobs:
         shell: pwsh
         run: python tools/ci/check_action_parity.py
 
+      - name: QML 控件导入检查（用 Controls 类型必须 import）
+        shell: pwsh
+        run: python tools/ci/check_qml_imports.py qml
+
       - name: 校验许可 RTF 与源文本一致
         shell: pwsh
         run: |

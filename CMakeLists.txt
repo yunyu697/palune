@@ -51,6 +51,8 @@ add_library(palune_core STATIC
     src/ui/TrackCycler.h
     src/ui/PlayQueue.cpp
     src/ui/PlayQueue.h
+    src/ui/QueueFolderWatcher.cpp
+    src/ui/QueueFolderWatcher.h
     src/media/MediaLibraryService.cpp
     src/media/MediaLibraryService.h
     src/media/ThumbnailProvider.cpp
@@ -168,6 +170,7 @@ qt_add_resources(Palune "app_resources"
         qml/TrackMenu.qml
         qml/tokens/Tokens.qml
         qml/components/PillButton.qml
+        qml/components/IconButton.qml
         qml/components/SpeedMenu.qml
         qml/components/SeekBar.qml
         qml/components/VolumeBar.qml
@@ -185,6 +188,17 @@ qt_add_resources(Palune "app_resources"
         qml/library/MediaLibraryEmpty.qml
         resources/trust/update.pub
         resources/trust/test-update.pub
+        resources/icons/chevron-down.svg
+        resources/icons/chevron-up.svg
+        resources/icons/close.svg
+        resources/icons/folder.svg
+        resources/icons/load.svg
+        resources/icons/pin.svg
+        resources/icons/plus.svg
+        resources/icons/save.svg
+        resources/icons/sort.svg
+        resources/icons/sync.svg
+        resources/icons/trash.svg
         i18n/palune_en_US.qm
         packaging/palune-256.png
         resources/brand/png/palune-16.png
@@ -563,6 +577,11 @@ add_executable(tst_file_associations tests/unit/tst_file_associations.cpp)
 target_link_libraries(tst_file_associations PRIVATE palune_core Qt6::Test)
 add_test(NAME file_associations COMMAND tst_file_associations)
 
+# 播放队列的「监控播放文件夹」：扫描口径（递归、跳过隐藏/缩略图/回收站、自然序、上限）。
+add_executable(tst_queuewatch tests/unit/tst_queuewatch.cpp)
+target_link_libraries(tst_queuewatch PRIVATE palune_core Qt6::Test)
+add_test(NAME queuewatch COMMAND tst_queuewatch)
+
 # 内嵌字幕自动选中 + 截图标志：纯逻辑必跑，真机部分缺 libmpv/样本时跳过。
 add_executable(tst_subtitle_autoselect tests/unit/tst_subtitle_autoselect.cpp)
 target_link_libraries(tst_subtitle_autoselect PRIVATE palune_core Qt6::Test)
@@ -574,7 +593,7 @@ set_tests_properties(subtitle_autoselect PROPERTIES ENVIRONMENT
 # CRT、qt.conf、运行时库。它们和 Palune.exe 同目录，同样会被直接双击。
 foreach(_tst_target tst_version tst_manifest tst_settings tst_theme tst_media tst_core
                      tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server
-                     tst_single_instance tst_file_associations tst_subtitle_autoselect)
+                     tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch)
     palune_deploy_dependencies(${_tst_target})
 endforeach()
 
@@ -590,7 +609,7 @@ if(WIN32 AND Python3_Interpreter_FOUND)
     add_dependencies(check_exe_deps Palune
                      tst_version tst_manifest tst_settings tst_theme tst_media tst_core
                      tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server
-                     tst_single_instance tst_file_associations tst_subtitle_autoselect)
+                     tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch)
 endif()
 
 # QML 启动自检：逐个加载 qrc 里的 QML，任何“属性名写错/类型缺失”都会让

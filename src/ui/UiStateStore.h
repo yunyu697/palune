@@ -22,10 +22,6 @@ class UiStateStore : public QObject
     // 当前打开的面板名（library / settings / queue，空串 = 无）。
     // 布局靠它区分「媒体库侧栏需要让位」和「整窗设置/队列不需要让位」。
     Q_PROPERTY(QString overlayName READ overlayName WRITE setOverlayName NOTIFY overlayNameChanged)
-    // 右侧队列侧栏让出的宽度（0 = 未开）。视频窗的内缩由 C++ 自己算，
-    // 但 QML 里的居中内容（空态卡、底部控制条）也必须知道这块地方被占了，
-    // 否则 1000 宽下空态卡会直接从侧栏底下穿过去。
-    Q_PROPERTY(int queueDockReserve READ queueDockReserve WRITE setQueueDockReserve NOTIFY queueDockReserveChanged)
 
 public:
     explicit UiStateStore(Settings *settings, QObject *parent = nullptr);
@@ -47,8 +43,6 @@ public:
     void setOverlayOpen(bool open);
     QString overlayName() const { return m_overlayName; }
     void setOverlayName(const QString &name);
-    int queueDockReserve() const { return m_queueDockReserve; }
-    void setQueueDockReserve(int reserve);
 
     Q_INVOKABLE int panelWidth(const QString &themeId) const;
     Q_INVOKABLE void setPanelWidth(const QString &themeId, int width);
@@ -61,7 +55,6 @@ signals:
     void chromeVisibleChanged();
     void overlayOpenChanged();
     void overlayNameChanged();
-    void queueDockReserveChanged();
 
 private:
     Settings *m_settings = nullptr;
@@ -72,7 +65,6 @@ private:
     bool m_chromeVisible = true;
     bool m_overlayOpen = false;
     QString m_overlayName;
-    int m_queueDockReserve = 0;
 };
 
 } // namespace palune

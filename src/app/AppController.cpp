@@ -500,6 +500,17 @@ void AppController::startNormal()
                         }
                         m_windows->settingsWindow()->setPage(
                             qEnvironmentVariableIntValue("PALUNE_SETTINGS_PAGE"));
+                        // 长页面的下半段取证：上面的 SCROLL 是"滚到底再切页"，用来证明换页回顶；
+                        // 这个 AFTER 是"切完页再滚到指定位置"（传 0 等于不滚），用来拍页面末尾那一屏
+                        // （例：播放页的播放队列段）。
+                        const int afterScroll = qEnvironmentVariableIntValue("PALUNE_SHOT_SETTINGS_SCROLL_AFTER");
+                        if (afterScroll > 0) {
+                            m_windows->settingsWindow()->scrollContentTo(afterScroll);
+                            QElapsedTimer scrollSettle;
+                            scrollSettle.start();
+                            while (scrollSettle.elapsed() < 160)
+                                QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+                        }
                         QElapsedTimer settle;
                         settle.start();
                         while (settle.elapsed() < 160)

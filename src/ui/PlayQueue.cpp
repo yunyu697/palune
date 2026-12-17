@@ -8,6 +8,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QUrl>
 
@@ -21,10 +22,23 @@ QString normalizePath(const QVariant &value)
 {
     if (value.canConvert<QUrl>()) {
         const QUrl url = value.toUrl();
-        if (url.isValid() && !url.scheme().isEmpty())
-            return url.isLocalFile() ? url.toLocalFile() : url.toString();
+        if (url.isValid() && url.isLocalFile())
+            return QDir::cleanPath(QDir::fromNativeSeparators(url.toLocalFile()));
+        // 单字母 scheme 不是 URL，是 Windows 盘符（`D:\...` / `D:/...`）；放行给下面的本地路径分支。
+        if (url.isValid() && !url.scheme().isEmpty() && url.scheme().size() > 1)
+            return url.toString();
     }
-    return value.toString();
+    const QString text = value.toString().trimmed();
+    // 旧版把盘符路径当 URL 存成了 `c:%5CUsers%5C...`；读回时还原，否则这条永远是打不开的死条目。
+    static const QRegularExpression escapedDrivePath(QStringLiteral("^[A-Za-z]:%5C"));
+    if (escapedDrivePath.match(text).hasMatch())
+        return QDir::cleanPath(QDir::fromNativeSeparators(QUrl::fromPercentEncoding(text.toUtf8())));
+    // Windows 本地路径（盘符或 UNC 共享）一律不当 URL 解析。否则 QUrl 会把反斜杠转义成
+    // `%5C`，队列里就出现打不开的 `d:%5CUsers%5C...`——资源管理器拖入和目录监控都会撞上。
+    static const QRegularExpression drivePath(QStringLiteral("^[A-Za-z]:[\\\\/]"));
+    if (drivePath.match(text).hasMatch() || text.startsWith(QStringLiteral("\\\\")))
+        return QDir::cleanPath(QDir::fromNativeSeparators(text));
+    return text;
 }
 
 QString displayName(const QString &path)
@@ -277,8 +291,10 @@ bool PlayQueue::load(const QString &path, QString *error)
     const QJsonObject root = doc.object();
     QVariantList items;
     for (const QJsonValue &value : root.value(QStringLiteral("items")).toArray()) {
-        const QString itemPath = normalizedPath(
-            value.toObject().value(QStringLiteral("path")).toString());
+        // 载入也过一遍 normalizePath：旧版存下的 `c:%5C...` 死路径、反斜杠盘符路径都要在这里还原，
+        // 只走注入的 normalizer（只处理 api_key）会原样留下打不开的条目。
+        const QString itemPath = normalizedPath(normalizePath(
+            value.toObject().value(QStringLiteral("path")).toString()));
         if (!itemPath.isEmpty())
             items.append(makeItem(itemPath));
     }

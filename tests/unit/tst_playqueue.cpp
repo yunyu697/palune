@@ -37,6 +37,8 @@ private slots:
     void saveLoadRoundTrip();
     void autoSaveWritesPersistPath();
     void networkUrlKeptVerbatim();
+    void windowsDrivePathNotPercentEncoded();
+    void windowsUncPathKeptLocal();
     void pathNormalizerRedactsBeforePersist();
 };
 
@@ -207,6 +209,42 @@ void TstPlayQueue::pathNormalizerRedactsBeforePersist()
     QVERIFY(loaded.load(file));
     QCOMPARE(paths(loaded).value(0),
              QStringLiteral("https://server/Videos/1/stream?api_key=PALUNE_TOKEN"));
+}
+
+// 盘符路径曾经被 QVariant→QUrl 当成 URL，反斜杠被转义成 %5C，队列里存下打不开的
+// `d:%5CUsers%5C...`；资源管理器拖入、目录监控、右键加入队列都会走这条路。
+void TstPlayQueue::windowsDrivePathNotPercentEncoded()
+{
+    PlayQueue queue;
+    queue.append({QStringLiteral("D:\\Users\\Tyler Zhang\\片 名.mkv")});
+    QCOMPARE(paths(queue), QStringList({QStringLiteral("D:/Users/Tyler Zhang/片 名.mkv")}));
+    QVERIFY(!paths(queue).value(0).contains(QStringLiteral("%5C")));
+
+    // 反斜杠与正斜杠两种写法是同一个文件，不能进队两次。
+    queue.append({QStringLiteral("D:/Users/Tyler Zhang/片 名.mkv")});
+    QCOMPARE(queue.count(), 1);
+    QCOMPARE(queue.items().value(0).toMap().value(QStringLiteral("name")).toString(),
+             QStringLiteral("片 名.mkv"));
+
+    // 旧版存下的 `d:%5C...` 死条目读回时要还原成可用路径（坑在 load 不走 append 那条归一化链）。
+    QTemporaryDir legacyDir;
+    QVERIFY(legacyDir.isValid());
+    const QString legacyFile = legacyDir.filePath(QStringLiteral("queue.json"));
+    {
+        QFile f(legacyFile);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(R"({"version":1,"current":0,"items":[{"path":"d:%5CUsers%5Cme%5Cfilm.mkv"}]})");
+    }
+    PlayQueue legacy;
+    QVERIFY(legacy.load(legacyFile));
+    QCOMPARE(paths(legacy), QStringList({QStringLiteral("d:/Users/me/film.mkv")}));
+}
+
+void TstPlayQueue::windowsUncPathKeptLocal()
+{
+    PlayQueue queue;
+    queue.append({QStringLiteral("\\\\nas\\media\\film.mkv")});
+    QCOMPARE(paths(queue), QStringList({QStringLiteral("//nas/media/film.mkv")}));
 }
 
 void TstPlayQueue::networkUrlKeptVerbatim()

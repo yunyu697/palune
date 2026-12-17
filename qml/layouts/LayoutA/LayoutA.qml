@@ -29,9 +29,6 @@ Item {
         // 覆盖面板打开时不再画空态卡，否则它会浮在面板之上（布局槽位 z 高于面板）。
         visible: !layoutA.hasFile && !layoutA.overlayAny
         anchors.centerIn: parent
-        // 队列侧栏占住右缘时，空态卡要在剩下的画面里居中：
-        // 视频窗已经内缩，QML 还按整窗居中就会从侧栏底下穿过去（1000 宽实测）。
-        anchors.horizontalCenterOffset: -(typeof uiState !== "undefined" ? uiState.queueDockReserve : 0) / 2
         onOpenRequested: win.action("openFile")
     }
 

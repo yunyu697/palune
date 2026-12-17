@@ -611,11 +611,11 @@ Item {
                                         Layout.fillWidth: true
                                         // 原始 ProgID 只放进 tooltip：长串 AppX 标识直接铺在行里
                                         // 会把按钮挤走，看起来也像坏数据。
-                                        ToolTip.visible: handlerHover.containsMouse && modelData.handler !== ""
+                                        ToolTip.visible: handlerHoverAudio.containsMouse && modelData.handler !== ""
                                         ToolTip.delay: 600
                                         ToolTip.text: modelData.handler
                                         MouseArea {
-                                            id: handlerHover
+                                            id: handlerHoverAudio
                                             anchors.fill: parent
                                             hoverEnabled: true
                                             acceptedButtons: Qt.NoButton
@@ -951,6 +951,66 @@ Item {
                         }
                         Text { text: qsTr("播放速度在退出时写入 [playback] speed，下次启动恢复。")
                                color: panelRoot.mutedColor; font.pixelSize: tokens.fontSmall; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
+
+                        // 播放队列：队列本身是壳层浮窗（Ctrl+Shift+Q），这里只管"要不要自动维护它"。
+                        // 监控默认关：不做任何事的默认值最省心，想看才开。
+                        Text { text: qsTr("播放队列"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
+                        SettingRow {
+                            label: qsTr("监控播放文件夹")
+                            hint: qsTr("开启后每分钟对齐一次：目录里新增的文件自动入队，已删除的文件自动出队")
+                            tech: "[queue] watchEnabled"
+                            SettingSwitch {
+                                checked: prefs.queueWatchEnabled
+                                onToggled: function (v) { prefs.queueWatchEnabled = v }
+                            }
+                        }
+                        Text {
+                            visible: prefs.queueWatchFolders.length === 0
+                            text: qsTr("还没有监控目录。加一个之后，这个目录下的新片会自动进播放队列。")
+                            color: panelRoot.mutedColor
+                            font.pixelSize: tokens.fontSmall
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: tokens.spaceXS
+                            Repeater {
+                                model: prefs.queueWatchFolders
+                                delegate: RowLayout {
+                                    required property string modelData
+                                    Layout.fillWidth: true
+                                    spacing: tokens.spaceS
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: modelData
+                                        color: panelRoot.mutedColor
+                                        font.pixelSize: tokens.fontSmall
+                                        elide: Text.ElideMiddle
+                                    }
+                                    PillButton {
+                                        label: qsTr("移除")
+                                        onClicked: prefs.removeQueueWatchFolder(modelData)
+                                    }
+                                }
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: tokens.spaceS
+                            PillButton {
+                                label: qsTr("添加文件夹…")
+                                onClicked: win.pickQueueWatchFolder()
+                            }
+                            PillButton {
+                                label: qsTr("立即同步")
+                                visible: prefs.queueWatchEnabled && prefs.queueWatchFolders.length > 0
+                                onClicked: win.syncQueueFolders()
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
 
                         Item { Layout.fillHeight: true }
                     }

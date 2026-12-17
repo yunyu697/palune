@@ -1115,6 +1115,62 @@
         <source>队列为空：打开文件、拖入多个文件，或点「添加」</source>
         <translation>Queue is empty: open a file, drop multiple files, or click "Add"</translation>
     </message>
+    <message>
+        <source>网络地址 · %1</source>
+        <translation>Network · %1</translation>
+    </message>
+    <message>
+        <source>取消固定（点面板外收起）</source>
+        <translation>Unpin (click outside to hide)</translation>
+    </message>
+    <message>
+        <source>固定（常驻，不随点击收起）</source>
+        <translation>Pin (stay open when clicking outside)</translation>
+    </message>
+    <message>
+        <source>添加文件到队列</source>
+        <translation>Add files to queue</translation>
+    </message>
+    <message>
+        <source>按名称排序</source>
+        <translation>Sort by name</translation>
+    </message>
+    <message>
+        <source>保存队列…</source>
+        <translation>Save queue…</translation>
+    </message>
+    <message>
+        <source>载入队列…</source>
+        <translation>Load queue…</translation>
+    </message>
+    <message>
+        <source>立即同步监控目录（%1 个）</source>
+        <translation>Sync watched folders now (%1)</translation>
+    </message>
+    <message>
+        <source>队列为空：打开文件、拖入多个文件，或点「+」添加</source>
+        <translation>Queue is empty: open a file, drop several files, or click “+” to add</translation>
+    </message>
+    <message>
+        <source>上移</source>
+        <translation>Move up</translation>
+    </message>
+    <message>
+        <source>下移</source>
+        <translation>Move down</translation>
+    </message>
+    <message>
+        <source>从队列移除</source>
+        <translation>Remove from queue</translation>
+    </message>
+    <message>
+        <source>监控中：%1 个文件夹，新文件自动入队、失效文件自动移除</source>
+        <translation>Watching %1 folder(s): new files join the queue, missing files leave it</translation>
+    </message>
+    <message>
+        <source>清空最近打开</source>
+        <translation>Clear recent items</translation>
+    </message>
 </context>
 <context>
     <name>SettingRow</name>
@@ -2390,6 +2446,30 @@
     <message>
         <source>默认关；媒体库当前已关闭，先在「通用 → 媒体库（可选）」里启用</source>
         <translation>Off by default; the media library is disabled right now — enable it under General → Media library (optional) first</translation>
+    </message>
+    <message>
+        <source>播放队列</source>
+        <translation>Play queue</translation>
+    </message>
+    <message>
+        <source>监控播放文件夹</source>
+        <translation>Watch playback folders</translation>
+    </message>
+    <message>
+        <source>开启后每分钟对齐一次：目录里新增的文件自动入队，已删除的文件自动出队</source>
+        <translation>When on, Palune re-syncs every minute: new files join the queue, deleted files leave it</translation>
+    </message>
+    <message>
+        <source>还没有监控目录。加一个之后，这个目录下的新片会自动进播放队列。</source>
+        <translation>No watched folder yet. Add one and new files in it will join the play queue automatically.</translation>
+    </message>
+    <message>
+        <source>添加文件夹…</source>
+        <translation>Add folder…</translation>
+    </message>
+    <message>
+        <source>立即同步</source>
+        <translation>Sync now</translation>
     </message>
 </context>
 <context>

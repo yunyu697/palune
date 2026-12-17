@@ -1,15 +1,19 @@
 import QtQuick
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import QtQuick.Window
 import "tokens"
 import "components"
 
-// 播放队列侧栏（shell 层，不属于任何布局）。
+// 播放队列（shell 层，不属于任何布局）。
 // A/B/C 共用同一个入口：右键菜单「播放队列…」、Ctrl+Shift+Q、A/C 工具栏「队列」按钮。
 // 数据源：PlayQueue（configDir/queue.json 自动持久化）。
 //
-// 形态：右侧停靠、**挤压画面**（与 B 版右侧检查器同一条公式 win.setVideoInsets）。
-// 1.0.0 时这里是 scrim + 居中 760×620 卡，整块盖住视频；用户明确说这是坏设计
-// （"弹窗挡在视频前面"）。改成窄栏后：画面右缘让出 dockWidth，谁也挡不住谁。
+// 形态：右侧**浮窗**（Float），盖在画面之上、不再挤压视频。
+// 演进记录：1.0.0 是"整窗 scrim + 居中 760×620 卡"（用户：弹窗挡在视频前面，坏设计）；
+// 1.0.1 改成"停靠侧栏 + 挤压画面"，但面板本身不是全高，让位之后画面右缘多出一条
+// 与画面内容无关的空带，读起来别扭（用户 2026-12-17 反馈）。最终形态是浮窗：
+// 面板只占自己那块，画面保持整幅；固定(pin)后常驻，未固定时点面板以外任意处收起。
 Item {
     id: queuePanel
     objectName: "queuePanel"
@@ -17,58 +21,104 @@ Item {
 
     Tokens { id: tokens }
 
+    // 图标统一从这里取，避免 20 处重复写 qrc 前缀。
+    readonly property string iconBase: "qrc:/resources/icons/"
+
     readonly property bool hasItems: typeof queue !== "undefined" && queue.items.length > 0
     property bool confirmClear: false
-
+    readonly property bool pinned: typeof prefs !== "undefined" && prefs.queuePinned
     readonly property bool compact: typeof compactMode !== "undefined" && compactMode.compact
-    // 侧栏宽度：令牌给 360（紧凑 240），但要同时满足两条约束 —— 画面至少留 420、
-    // 侧栏不超过窗口 30%。1000 宽下只有 360 会吃掉 36%，画面剩 628，读起来像"半屏"。
-    // 公式只写一份（Tokens.queueDockWidthAt），壳层下发视频内缩时读同一个函数。
-    readonly property int dockWidth: tokens.queueDockWidthAt(width, compact)
-    // 上下预留：侧栏只能占「顶栏与控制条之间」那条带，否则控制条会从侧栏底下穿过去
-    // （布局槽位 z 高于面板，实机表现是"侧栏被控制条横切一刀"）。
-    // A 底部控制条 = transportHeight + 8 外边距，C 胶囊 = capsuleHeight + 24，其余按 B 的档位。
+    readonly property bool watchEnabled: typeof prefs !== "undefined" && prefs.queueWatchEnabled
+    readonly property int watchFolders: typeof prefs !== "undefined" && prefs.queueWatchFolders
+                                       ? prefs.queueWatchFolders.length : 0
+
+    // 浮窗宽度：单列读感 360 封顶，窄窗里最多占窗口一半（再窄就压住整幅画面了）。
+    readonly property int floatWidth: Math.min(tokens.queueDockWidth,
+                                               width - tokens.spaceXL * 2,
+                                               Math.round(width * 0.5))
+
+    // 只让出顶栏与控制条那一带：浮窗再怎么浮也不该盖住播放控制。
     readonly property string themeId: typeof themeRegistry !== "undefined" ? themeRegistry.currentTheme : "A"
     readonly property int topReserve: tokens.capsuleHeight + tokens.spaceM
     readonly property int bottomReserve: (themeId === "A" ? tokens.transportHeight + tokens.spaceM
                                        : themeId === "C" ? tokens.capsuleHeight + tokens.space3XL
                                                          : tokens.controlBarB) + tokens.spaceM
     readonly property int usableHeight: Math.max(0, height - topReserve - bottomReserve)
-    // 矮窗口里「最近打开」会把队列本体挤没：低于 320 先让位给队列条目。
-    readonly property bool showRecent: usableHeight >= 320
+    // 矮窗口里「最近打开」会把队列本体挤没：低于 520（≈4 行队列 + 组头 + 最近区标题）
+    // 就先让位给队列条目。320 / 420 两档都实测过：640 高的窗口里队列只剩三行多，
+    // 末行被裁成半截、还多出一条几乎不动的滑块，比看不到"最近打开"更难看。
+    readonly property bool showRecent: usableHeight >= 520
 
-    // 只显示「所在文件夹」，不铺整条绝对路径：整条路径在条目里既读不完也读不懂，
-    // 真正有用的信息是"这条来自哪个目录"。根目录之外用「…/」开头表示省略。
-    function sourceText(path) {
+    // ---- 按文件夹分组 ----
+    // 条目在 queue.json 里的顺序是"加入顺序"，用户真正想按片源找片（一部剧一个目录），
+    // 所以列表按来源文件夹切段；分组只影响展示，播放/上移下移/移除仍用原始 index。
+    function folderKey(path) {
         const value = String(path || "")
-        if (value.indexOf("://") >= 0)
-            return qsTr("服务器")
+        if (value.indexOf("://") >= 0) {
+            const cut = value.indexOf("://")
+            const rest = value.slice(cut + 3)
+            const slash = rest.indexOf("/")
+            return "net:" + (slash > 0 ? rest.slice(0, slash) : rest)
+        }
         const normalized = value.replace(/\\/g, "/")
-        const cut = normalized.lastIndexOf("/")
-        if (cut <= 0)
-            return qsTr("本地文件")
-        const folder = normalized.substring(0, cut)
-        const name = folder.substring(folder.lastIndexOf("/") + 1)
-        return name === "" ? qsTr("本地文件") : qsTr("…/%1").arg(name)
+        const pos = normalized.lastIndexOf("/")
+        return pos > 0 ? normalized.slice(0, pos) : "local:"
     }
 
-    // 侧栏卡：右缘贴齐（留 spaceL 外边距，与 B 检查器一致），纵向落在顶栏与控制条之间。
+    function folderLabel(key) {
+        if (key.indexOf("net:") === 0)
+            return qsTr("网络地址 · %1").arg(key.slice(4))
+        if (key === "local:")
+            return qsTr("本地文件")
+        const name = key.slice(key.lastIndexOf("/") + 1)
+        return name === "" ? key : name
+    }
+
+    readonly property var rows: {
+        // 依赖：queue.items / queue.count（PlayQueue 变更只发 changed）。
+        const items = (typeof queue !== "undefined") ? queue.items : []
+        const buckets = ({})
+        const order = []
+        for (let i = 0; i < items.length; ++i) {
+            const key = folderKey(items[i].path)
+            if (!buckets[key]) {
+                buckets[key] = []
+                order.push(key)
+            }
+            buckets[key].push(i)
+        }
+        const list = []
+        for (let g = 0; g < order.length; ++g) {
+            const key = order[g]
+            list.push({ kind: "header", folder: key,
+                        label: folderLabel(key), count: buckets[key].length })
+            for (let k = 0; k < buckets[key].length; ++k) {
+                const index = buckets[key][k]
+                list.push({ kind: "item", index: index,
+                            name: items[index].name, path: items[index].path,
+                            current: queue.currentIndex === index })
+            }
+        }
+        return list
+    }
+
+    // 浮窗卡片：右缘贴齐（留 spaceL 外边距），纵向落在顶栏与控制条之间。
     Rectangle {
         id: dock
         objectName: "queueDock"
-        width: queuePanel.dockWidth
+        width: queuePanel.floatWidth
         height: queuePanel.usableHeight
         anchors.right: parent.right
         anchors.rightMargin: tokens.spaceL
         y: queuePanel.topReserve
-        radius: tokens.radiusS
+        radius: tokens.radiusM
         // 必须不透明：layerCard 带 95% 透明度，视频亮部会从下面透上来，
-        // 实机表现为条目文字后面有影子、长列表整体发花。
-        color: tokens.layerSolidAlt
+        // 实机表现为条目文字后面有影子、长列表整体发花。浮窗改走 layerPopover（不透明）。
+        color: tokens.layerPopover
         border.width: tokens.stroke
-        border.color: tokens.border
+        border.color: tokens.borderStrong
 
-        // 卡片自身吃掉点击：不吃的话单击会落到下层视频层，变成"点侧栏却暂停了播放"。
+        // 卡片自身吃掉点击：不吃的话单击会落到下层视频层，变成"点队列却暂停了播放"。
         MouseArea { anchors.fill: parent }
 
         ColumnLayout {
@@ -76,53 +126,78 @@ Item {
             anchors.margins: tokens.spaceL
             spacing: tokens.spaceM
 
-            // 标题行：栏宽只有 360，六个动作平铺在这一行会互相挤成三字半，
-            // 这里只留「标题 + 关闭」，动作下沉成一行等宽按钮。
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: tokens.spaceS
-
-                Text {
-                    text: qsTr("播放队列 %1").arg(queue.count)
-                    color: tokens.accent
-                    font.pixelSize: tokens.fontSubtitle
-                    font.weight: Font.DemiBold
-                }
-                Item { Layout.fillWidth: true }
-                PillButton {
-                    label: qsTr("关闭")
-                    onClicked: queuePanel.closeRequested()
-                }
-            }
-
-            // 动作按用途分两段读：左边「往队列里放东西」，右边界外存盘。
-            // 四个等宽比六个参差更像一排；「清空队列」是危险操作，不放这一行。
+            // 标题行：标题 + 固定 + 关闭。固定后点面板以外不再收起。
             RowLayout {
                 Layout.fillWidth: true
                 spacing: tokens.spaceXS
 
-                PillButton {
+                Text {
                     Layout.fillWidth: true
-                    label: qsTr("添加")
+                    text: qsTr("播放队列 %1").arg(queue.count)
+                    color: tokens.accent
+                    font.pixelSize: tokens.fontSubtitle
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+                IconButton {
+                    objectName: "queuePin"
+                    label: queuePanel.pinned ? qsTr("取消固定（点面板外收起）")
+                                             : qsTr("固定（常驻，不随点击收起）")
+                    icon: queuePanel.iconBase + "pin.svg"
+                    active: queuePanel.pinned
+                    actionId: "queuePin"
+                    onClicked: prefs.queuePinned = !prefs.queuePinned
+                }
+                IconButton {
+                    objectName: "queueClose"
+                    label: qsTr("关闭")
+                    icon: queuePanel.iconBase + "close.svg"
+                    actionId: "closeQueue"
+                    onClicked: queuePanel.closeRequested()
+                }
+            }
+
+            // 动作行：加/排序/存/取 + （启用监控时）同步。
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: tokens.spaceXS
+
+                IconButton {
+                    label: qsTr("添加文件到队列")
+                    icon: queuePanel.iconBase + "plus.svg"
                     actionId: "addToQueue"
                     onClicked: win.action("addToQueue")
                 }
-                PillButton {
-                    Layout.fillWidth: true
-                    label: qsTr("排序")
+                IconButton {
+                    label: qsTr("按名称排序")
+                    icon: queuePanel.iconBase + "sort.svg"
                     onClicked: queue.sortByName()
                 }
-                PillButton {
-                    Layout.fillWidth: true
-                    label: qsTr("保存")
+                IconButton {
+                    label: qsTr("保存队列…")
+                    icon: queuePanel.iconBase + "save.svg"
                     actionId: "saveQueue"
                     onClicked: win.action("saveQueue")
                 }
-                PillButton {
-                    Layout.fillWidth: true
-                    label: qsTr("载入")
+                IconButton {
+                    label: qsTr("载入队列…")
+                    icon: queuePanel.iconBase + "load.svg"
                     actionId: "loadQueue"
                     onClicked: win.action("loadQueue")
+                }
+                Item { Layout.fillWidth: true }
+                IconButton {
+                    visible: queuePanel.watchEnabled
+                    label: qsTr("立即同步监控目录（%1 个）").arg(queuePanel.watchFolders)
+                    icon: queuePanel.iconBase + "sync.svg"
+                    onClicked: win.syncQueueFolders()
+                }
+                IconButton {
+                    visible: queuePanel.hasItems && !queuePanel.confirmClear
+                    label: qsTr("清空队列")
+                    icon: queuePanel.iconBase + "trash.svg"
+                    danger: true
+                    onClicked: queuePanel.confirmClear = true
                 }
             }
 
@@ -131,7 +206,7 @@ Item {
             Text {
                 visible: !queuePanel.hasItems
                 Layout.fillWidth: true
-                text: qsTr("队列为空：打开文件、拖入多个文件，或点「添加」")
+                text: qsTr("队列为空：打开文件、拖入多个文件，或点「+」添加")
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS
                 wrapMode: Text.Wrap
@@ -142,91 +217,141 @@ Item {
                 objectName: "queueList"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                // 队列本体不许被下面的「监控中 / 最近打开」挤没：至少留 3 行高度，
+                // 否则 1000×640 下最后一行被裁成半截、而且没有任何"这里还能滚"的线索。
+                Layout.minimumHeight: tokens.rowH * 3
                 clip: true
-                model: queue.items
+                model: queuePanel.rows
                 spacing: tokens.spaceHair
 
-                delegate: Rectangle {
-                    id: queueRow
+                // 可滚动必须有可见线索：浮窗没有滚动条时，用户会以为列表就是这么短。
+                // Basic 样式的默认滑块在深色底上几乎看不见，这里自己给 contentItem 上色。
+                ScrollBar.vertical: ScrollBar {
+                    id: queueScroll
+                    width: tokens.spaceM
+                    policy: queueList.contentHeight > queueList.height
+                            ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+                    contentItem: Rectangle {
+                        implicitWidth: tokens.spaceXS
+                        radius: tokens.spaceXS / 2
+                        color: queueScroll.pressed ? tokens.textMuted : tokens.borderStrong
+                    }
+                }
+
+                delegate: Item {
+                    id: rowItem
                     required property var modelData
                     required property int index
-                    readonly property bool current: queue.currentIndex === index
-                    width: queueList.width
-                    height: 44
-                    radius: tokens.radiusS
-                    color: current ? tokens.accentSoft
-                                   : (queueHover.containsMouse ? tokens.stateRow : "transparent")
+                    // 有滚动条时把行宽让出那条 8px，否则组头的条目数会被滑块压住（实测）。
+                    width: queueList.width - (queueList.contentHeight > queueList.height
+                                              ? tokens.spaceM : 0)
+                    height: modelData.kind === "header" ? tokens.rowH : 44
 
-                    Column {
-                        anchors.left: parent.left
-                        anchors.leftMargin: tokens.spaceM
-                        anchors.right: parent.right
-                        anchors.rightMargin: tokens.space3XL * 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: tokens.spaceHair
+                    // 文件夹组头：目录名 + 条目数，右侧一条细线把组与组分开。
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: tokens.spaceXS
+                        anchors.rightMargin: tokens.spaceXS
+                        spacing: tokens.spaceXS
+                        visible: rowItem.modelData.kind === "header"
+
+                        Image {
+                            // 组头在 RowLayout 里：尺寸必须走 Layout.preferred*，直接写 width/height
+                            // 会和定位器打架（qmllint Quick.layout-positioning）。
+                            Layout.preferredWidth: tokens.iconM
+                            Layout.preferredHeight: tokens.iconM
+                            source: queuePanel.iconBase + "folder.svg"
+                            sourceSize.width: Math.round(tokens.iconM * Screen.devicePixelRatio)
+                            sourceSize.height: Math.round(tokens.iconM * Screen.devicePixelRatio)
+                            opacity: 0.6
+                        }
                         Text {
-                            width: parent.width
-                            text: (queueRow.current ? "▶ " : "") + queueRow.modelData.name
-                            color: queueRow.current ? tokens.accent : tokens.text
-                            font.pixelSize: tokens.fontS
+                            Layout.fillWidth: true
+                            // 条目行没有 label：按 kind 取，避免 undefined 赋给 QString。
+                            text: rowItem.modelData.kind === "header" ? rowItem.modelData.label : ""
+                            color: tokens.textMuted
+                            font.pixelSize: tokens.fontCaption
+                            font.letterSpacing: tokens.trackingS
                             elide: Text.ElideMiddle
                         }
                         Text {
-                            width: parent.width
-                            text: queuePanel.sourceText(queueRow.modelData.path)
+                            text: rowItem.modelData.kind === "header" ? rowItem.modelData.count : ""
                             color: tokens.textFaint
                             font.pixelSize: tokens.fontCaption
-                            elide: Text.ElideMiddle
                         }
                     }
-                    MouseArea {
-                        id: queueHover
+
+                    Rectangle {
+                        id: queueRow
                         anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: queue.setCurrentIndex(queueRow.index)
-                    }
-                    Row {
-                        anchors.right: parent.right
-                        anchors.rightMargin: tokens.spaceXS
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: tokens.spaceHair
-                        visible: queueHover.containsMouse
-                        Text {
-                            text: qsTr("↑")
-                            color: tokens.textMuted
-                            font.pixelSize: tokens.fontS
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: queue.moveUp(queueRow.index)
+                        visible: rowItem.modelData.kind === "item"
+                        radius: tokens.radiusS
+                        color: rowItem.modelData.current ? tokens.accentSoft
+                                                         : (queueHover.containsMouse ? tokens.stateRow : "transparent")
+
+                        Column {
+                            anchors.left: parent.left
+                            anchors.leftMargin: tokens.spaceM
+                            anchors.right: actions.left
+                            anchors.rightMargin: tokens.spaceM
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: tokens.spaceHair
+                            Text {
+                                width: parent.width
+                                // 组头行没有 name：直接拼 undefined 会打印 "undefined" 并报
+                                // "Unable to assign [undefined] to QString"，必须按 kind 取。
+                                text: rowItem.modelData.kind === "item"
+                                      ? ((rowItem.modelData.current ? "▶ " : "") + rowItem.modelData.name)
+                                      : ""
+                                color: rowItem.modelData.current ? tokens.accent : tokens.text
+                                font.pixelSize: tokens.fontS
+                                elide: Text.ElideMiddle
                             }
                         }
-                        Text {
-                            text: qsTr("↓")
-                            color: tokens.textMuted
-                            font.pixelSize: tokens.fontS
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: queue.moveDown(queueRow.index)
-                            }
+
+                        MouseArea {
+                            id: queueHover
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: queue.setCurrentIndex(rowItem.modelData.index)
                         }
-                        Text {
-                            text: "×"
-                            color: tokens.textMuted
-                            font.pixelSize: tokens.fontS
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: queue.removeAt(queueRow.index)
+
+                        Row {
+                            id: actions
+                            anchors.right: parent.right
+                            anchors.rightMargin: tokens.spaceXS
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: tokens.spaceHair
+                            visible: queueHover.containsMouse
+
+                            IconButton {
+                                buttonSize: tokens.ctrlHS
+                                iconSize: tokens.iconM
+                                label: qsTr("上移")
+                                icon: queuePanel.iconBase + "chevron-up.svg"
+                                onClicked: queue.moveUp(rowItem.modelData.index)
+                            }
+                            IconButton {
+                                buttonSize: tokens.ctrlHS
+                                iconSize: tokens.iconM
+                                label: qsTr("下移")
+                                icon: queuePanel.iconBase + "chevron-down.svg"
+                                onClicked: queue.moveDown(rowItem.modelData.index)
+                            }
+                            IconButton {
+                                buttonSize: tokens.ctrlHS
+                                iconSize: tokens.iconM
+                                label: qsTr("从队列移除")
+                                icon: queuePanel.iconBase + "close.svg"
+                                onClicked: queue.removeAt(rowItem.modelData.index)
                             }
                         }
                     }
                 }
             }
 
-            // 清空不可撤销，二次确认。侧栏窄，确认文案与按钮上下排，不做一行硬塞。
+            // 清空不可撤销，二次确认。浮窗不宽，确认文案与按钮上下排，不做一行硬塞。
             ColumnLayout {
                 Layout.fillWidth: true
                 visible: queuePanel.confirmClear
@@ -257,15 +382,16 @@ Item {
                 }
             }
 
-            // 危险动作单独一行、贴右，与「清空最近」隔开（UI-06：两处「清空」作用域必须能分开读）。
-            RowLayout {
+            // 监控状态：开着才显示。给"新增/移除"一个可见的出处，否则用户会以为队列自己长条目。
+            Text {
                 Layout.fillWidth: true
-                visible: queuePanel.hasItems && !queuePanel.confirmClear
-                Item { Layout.fillWidth: true }
-                PillButton {
-                    label: qsTr("清空队列")
-                    onClicked: queuePanel.confirmClear = true
-                }
+                Layout.topMargin: tokens.spaceXS
+                visible: queuePanel.watchEnabled
+                text: qsTr("监控中：%1 个文件夹，新文件自动入队、失效文件自动移除")
+                          .arg(queuePanel.watchFolders)
+                color: tokens.textFaint
+                font.pixelSize: tokens.fontCaption
+                wrapMode: Text.WordWrap
             }
 
             Rectangle {
@@ -278,16 +404,21 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 visible: queuePanel.showRecent
+                spacing: tokens.spaceXS
                 Text {
+                    Layout.fillWidth: true
                     text: qsTr("最近打开")
                     color: tokens.textMuted
                     font.pixelSize: tokens.fontS
                     font.letterSpacing: tokens.trackingS
                 }
-                Item { Layout.fillWidth: true }
-                PillButton {
+                IconButton {
                     visible: win.recentFiles.length > 0
-                    label: qsTr("清空最近")
+                    buttonSize: tokens.ctrlHS
+                    iconSize: tokens.iconM
+                    label: qsTr("清空最近打开")
+                    icon: queuePanel.iconBase + "trash.svg"
+                    danger: true
                     onClicked: win.clearRecentFiles()
                 }
             }

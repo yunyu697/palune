@@ -28,6 +28,7 @@ class ActionRegistry;
 class SettingsWindow;
 class Preferences;
 class PlayQueue;
+class QueueFolderWatcher;
 
 // 双窗几何同步结果（M0 判据用）。
 struct ApplyResult {
@@ -145,6 +146,11 @@ public:
     Q_INVOKABLE void appendFilesDialog();
     Q_INVOKABLE void saveQueueDialog();
     Q_INVOKABLE void loadQueueDialog();
+    // 监控播放文件夹：选目录（选中即加入监控清单，返回该路径，取消返回空串）、
+    // 清空监控、手动对齐一次（返回 {enabled, added, removed, folders}）。
+    Q_INVOKABLE QString pickQueueWatchFolder();
+    Q_INVOKABLE QVariantMap syncQueueFolders();
+    Q_INVOKABLE int queueWatchFolderCount() const;
     // 媒体库条目点击：接受本地绝对路径或已编码的 URL。
     Q_INVOKABLE void openPath(const QString &path);
     // 无边框窗口的原生拖拽 / 边缘缩放 / 最大化：交给系统处理，保证与 Snap、多屏 DPI 一致。
@@ -252,6 +258,8 @@ private:
     ActionRegistry *m_actions = nullptr;
     Preferences *m_preferences = nullptr;
     PlayQueue *m_queue = nullptr;
+    // 监控播放文件夹（queue.watchFolders）：新文件入队、失效条目移除。
+    QueueFolderWatcher *m_queueWatcher = nullptr;
     bool m_playingFromQueue = false;
     VideoWindow *m_video = nullptr;
     OverlayWindow *m_overlay = nullptr;

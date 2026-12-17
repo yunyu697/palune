@@ -74,6 +74,9 @@ const QString kDownloadDir = QStringLiteral("update.downloadDir");
 const QString kThumbCacheLimit = QStringLiteral("storage.thumbCacheLimitMb");
 const QString kLogRetention = QStringLiteral("storage.logRetentionDays");
 const QString kLanguage = QStringLiteral("ui.language");
+const QString kQueuePinned = QStringLiteral("queue.pinned");
+const QString kQueueWatchEnabled = QStringLiteral("queue.watchEnabled");
+const QString kQueueWatchFolders = QStringLiteral("queue.watchFolders");
 
 // 递归统计目录字节数（只用于展示占用，忽略符号链接与错误）。
 qint64 dirBytes(const QString &path)
@@ -228,6 +231,12 @@ void Preferences::reload()
     m_language = stringValue(kLanguage, QStringLiteral("system"));
     if (m_language != QLatin1String("zh_CN") && m_language != QLatin1String("en_US"))
         m_language = QStringLiteral("system");
+
+    m_queuePinned = boolValue(kQueuePinned, false);
+    // 监控默认关：这是"替用户动队列"的自动化，必须由用户显式打开。
+    m_queueWatchEnabled = boolValue(kQueueWatchEnabled, false);
+    const QVariant rawWatch = m_settings ? m_settings->value(kQueueWatchFolders) : QVariant();
+    m_queueWatchFolders = rawWatch.isValid() ? rawWatch.toStringList() : QStringList();
 }
 
 // ---------------------------------------------------------------------------
@@ -651,6 +660,77 @@ void Preferences::setLanguage(const QString &value)
     store(kLanguage, normalized);
     // 翻译在 QApplication 启动时装载，切换后需重启才生效。
     emit preferencesChanged();
+}
+
+void Preferences::setQueuePinned(bool value)
+{
+    if (value == m_queuePinned)
+        return;
+    m_queuePinned = value;
+    store(kQueuePinned, value);
+    emit preferencesChanged();
+}
+
+void Preferences::setQueueWatchEnabled(bool value)
+{
+    if (value == m_queueWatchEnabled)
+        return;
+    m_queueWatchEnabled = value;
+    store(kQueueWatchEnabled, value);
+    emit preferencesChanged();
+}
+
+void Preferences::setQueueWatchFolders(const QStringList &value)
+{
+    // 统一成绝对路径 + 去重 + 保序：同一目录既能从设置页加，也能从「打开文件夹」加，
+    // 两种写法（带/不带结尾分隔符、大小写差异）不能变成两条监控项。
+    QStringList normalized;
+    for (const QString &entry : value) {
+        const QString path = QDir::cleanPath(entry);
+        if (path.isEmpty())
+            continue;
+        bool exists = false;
+        for (const QString &kept : normalized) {
+            if (kept.compare(path, Qt::CaseInsensitive) == 0) {
+                exists = true;
+                break;
+            }
+        }
+        if (!exists)
+            normalized << path;
+    }
+    if (normalized == m_queueWatchFolders)
+        return;
+    m_queueWatchFolders = normalized;
+    store(kQueueWatchFolders, normalized);
+    emit preferencesChanged();
+}
+
+bool Preferences::addQueueWatchFolder(const QString &path)
+{
+    if (path.trimmed().isEmpty() || !QFileInfo(path).isDir())
+        return false;
+    if (m_queueWatchFolders.contains(QDir::cleanPath(path)))
+        return false;
+    QStringList next = m_queueWatchFolders;
+    next << path;
+    setQueueWatchFolders(next);
+    return true;
+}
+
+bool Preferences::removeQueueWatchFolder(const QString &path)
+{
+    QStringList next;
+    const QString cleaned = QDir::cleanPath(path);
+    for (const QString &entry : m_queueWatchFolders) {
+        if (entry == cleaned)
+            continue;
+        next << entry;
+    }
+    if (next.size() == m_queueWatchFolders.size())
+        return false;
+    setQueueWatchFolders(next);
+    return true;
 }
 
 // ---------------------------------------------------------------------------

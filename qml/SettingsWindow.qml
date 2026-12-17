@@ -13,6 +13,10 @@ Item {
     property int panelRadius: typeof settingsPanelRadius !== "undefined" ? settingsPanelRadius : tokens.radiusL
     // 自动化/截图：转发到内容面板的页码（0 通用 … 5 关于）。
     property alias page: panel.page
+    // 截图取证用的滚动位置也必须转发：SettingsWindow::scrollContentTo 是往根项写
+    // contentScrollY 的，根项没有这个属性时 setProperty 静默失败——2026-12-17 实测
+    // 「滚到底再截一张」根本没滚动，图却是"正常"的，属于假绿。
+    property alias contentScrollY: panel.contentScrollY
 
     SettingsPanel {
         id: panel

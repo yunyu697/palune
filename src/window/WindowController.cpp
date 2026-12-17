@@ -17,6 +17,7 @@
 #include "ui/ActionRegistry.h"
 #include "ui/CompactController.h"
 #include "ui/PlayQueue.h"
+#include "ui/QueueFolderWatcher.h"
 #include "ui/TrackCycler.h"
 #include "ui/UiStateStore.h"
 #include "update/UpdateService.h"
@@ -144,6 +145,8 @@ WindowController::WindowController(MpvClient *player,
     });
     connect(m_queue, &PlayQueue::playRequested, this, &WindowController::playQueueIndex);
     m_queue->load(m_queue->persistPath());
+    // 监控播放文件夹：幂等对齐（补新文件 / 删失效条目），只认本地路径与监控目录内的条目。
+    m_queueWatcher = new QueueFolderWatcher(m_queue, m_preferences, this);
     // 本地媒体库：根目录与索引来自 settings.toml / configDir/library/index.json。
     // 这里只注入设置，真正的 load()（读索引 + 调度扫描）延后到首窗显示之后，
     // 避免大索引在启动关键路径上抢 I/O。
@@ -1405,6 +1408,43 @@ void WindowController::removeRecentFile(const QString &path)
     if (!m_settings->save(&error))
         Log::warn(QStringLiteral("最近文件保存失败：%1").arg(error));
     emit recentFilesChanged();
+}
+
+QString WindowController::pickQueueWatchFolder()
+{
+    const QString dir = QFileDialog::getExistingDirectory(
+        nullptr, QStringLiteral("选择要监控的播放文件夹"));
+    if (dir.isEmpty())
+        return QString();
+    if (!m_preferences)
+        return dir;
+    // 已存在时 addQueueWatchFolder 返回 false，但用户要的结果是"这个目录被监控"，
+    // 不是"新增了一行"，所以这里不看返回值。
+    m_preferences->addQueueWatchFolder(dir);
+    if (m_queueWatcher && m_preferences && m_preferences->queueWatchEnabled())
+        m_queueWatcher->syncNow();
+    emit uiActionRequested(QStringLiteral("notice"),
+                           QStringLiteral("已监控：%1").arg(QDir::toNativeSeparators(dir)));
+    return dir;
+}
+
+QVariantMap WindowController::syncQueueFolders()
+{
+    if (!m_queueWatcher)
+        return QVariantMap();
+    const QVariantMap result = m_queueWatcher->syncNow();
+    const int added = result.value(QStringLiteral("added")).toInt();
+    const int removed = result.value(QStringLiteral("removed")).toInt();
+    emit uiActionRequested(QStringLiteral("notice"),
+                           added == 0 && removed == 0
+                               ? QStringLiteral("监控目录已是最新")
+                               : QStringLiteral("队列已同步：新增 %1、移除 %2").arg(added).arg(removed));
+    return result;
+}
+
+int WindowController::queueWatchFolderCount() const
+{
+    return m_preferences ? int(m_preferences->queueWatchFolders().size()) : 0;
 }
 
 void WindowController::jumpChapter(int delta)

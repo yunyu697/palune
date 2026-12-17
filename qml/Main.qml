@@ -50,13 +50,10 @@ Item {
     onThemeIdChanged: {
         win.setWindowFrameColor(tokens.layerSolid)
         // 队列不跨主题保留：切到 B 时交给检查器页签，切回 A/C 再按需打开，
-        // 否则两套内缩（布局 / 侧栏）会各算一份。
+        // 否则两套形态（壳层浮窗 / 布局检查器）会同时出现。
         if (root.themeId === "B")
             root.queueDockOpen = false
     }
-    // 窗口宽度变化会改侧栏宽度（画面至少留 420），内缩值要跟着重发。
-    onWidthChanged: root.applyQueueInsets()
-    onQueueDockOpenChanged: root.applyQueueInsets()
 
     // 面板首次打开计时：openPanel → Loader.onLoaded，回写 C++ 供 --panel-timing 取证。
     property string panelTimingName: ""
@@ -98,30 +95,8 @@ Item {
 
     // B 布局的检查器页签由布局自己持有：它直接接 win.uiActionRequested("openQueue") 切页签，
     // 壳层在 B 下什么都不做（不做运行时能力探测——布局还没挂上时会静默失败）。
-    // 队列侧栏把画面右缘让出来：公式与 B 版检查器一致（dockWidth + 外边距），
-    // 内缩值由壳层统一下发，避免面板与布局各写一份、切主题时互相覆盖。
-    function applyQueueInsets() {
-        if (typeof win === "undefined") {
-            return
-        }
-        if (root.themeId === "B") {
-            if (typeof uiState !== "undefined")
-                uiState.queueDockReserve = 0
-            return
-        }
-        if (root.queueDockOpen && !queueLoader.item)
-            return // 侧栏还没实例化：等 onLoaded 再发，避免先发一个「0 + 外边距」的错误内缩
-        // 宽度走令牌里的同一个推导函数：Loader.item 的类型在 qmllint 眼里是 QObject，
-        // 跨对象读自定义属性会被判 missing-property（CI 的 QML 静态门禁会红）。
-        const width = root.queueDockOpen ? tokens.queueDockWidthAt(root.width, root.compactUi) : 0
-        const reserve = root.queueDockOpen ? width + tokens.spaceL : 0
-        win.setVideoInsets(0, 0, reserve, 0)
-        // QML 内容（空态卡、底部控制条）也得知道右缘被让出去了多少：
-        // 视频窗内缩只解决画面，QML 仍按整窗居中，1000 宽下空态卡会从侧栏底下穿过去。
-        if (typeof uiState !== "undefined")
-            uiState.queueDockReserve = reserve
-    }
-
+    // 队列在 A/C 下是**浮窗**：不再下发 setVideoInsets、也不再写 queueDockReserve，
+    // 画面保持整幅（1.0.1 试过"停靠挤压"，但面板不是全高，让位后画面右缘多出一条空带）。
     function showToast(text) {
         root.toastText = text
         toastTimer.restart()
@@ -274,7 +249,7 @@ Item {
         interval: 2500
         repeat: false
         running: root.hasFile && !player.paused && uiState.chromeVisible
-                 && !controlHover.hovered && root.overlayPanel === "" && !root.queueDockOpen
+                 && !controlHover.hovered && root.overlayPanel === ""
         onTriggered: uiState.chromeVisible = false
     }
 
@@ -301,6 +276,22 @@ Item {
         objectName: "layoutSlot"
         anchors.fill: parent
         z: 1
+    }
+
+    // 队列浮窗的「点外面收起」层：未固定时铺满整窗，吃掉这一下点击并把面板收起。
+    // 吃点击是有意的——浮窗语义下，第一下点空白只应该关掉浮窗，不该顺手把播放暂停掉。
+    // z 在布局之上、浮窗之下；固定时直接 invisible，点击照常落到底下的布局/视频层。
+    Item {
+        id: queueDismissLayer
+        objectName: "queueDismissLayer"
+        anchors.fill: parent
+        z: 2
+        visible: root.queueDockOpen && root.themeId !== "B"
+                 && typeof prefs !== "undefined" && !prefs.queuePinned
+        MouseArea {
+            anchors.fill: parent
+            onClicked: root.closePanel()
+        }
     }
 
     // 无边框窗口缩放：四条边 + 四角，交给系统缩放循环。
@@ -602,17 +593,17 @@ Item {
         }
     }
 
-    // 播放队列：A/C 用壳层右侧侧栏（挤压画面）；B 由检查器页签承担，这里不显示。
+    // 播放队列：A/C 用壳层右侧浮窗（盖在画面上，不挤压视频）；B 由检查器页签承担，这里不显示。
+    // z=3：必须压在 queueDismissLayer(z=2) 之上，否则"点面板内部"会被当成"点外面"而收起。
     Loader {
         id: queueLoader
         anchors.fill: parent
+        z: 3
         visible: root.queueDockOpen && root.themeId !== "B"
         active: root.queueDockOpen || status === Loader.Ready
         asynchronous: false
         source: "QueuePanel.qml"
         onLoaded: {
-            // 首帧才拿到 item，侧栏宽度这时才算得出来：内缩必须在这一刻补发一次。
-            root.applyQueueInsets()
             if (root.panelTimingName === "queue") {
                 win.panelOpenMeasured("queue", Date.now() - root.panelTimingStart)
                 root.panelTimingName = ""

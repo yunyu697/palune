@@ -105,6 +105,14 @@ class Preferences : public QObject
     // 界面语言（P0）：system / zh_CN / en_US，默认跟随系统，重启生效。
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY preferencesChanged)
 
+    // 播放队列「固定」：固定后点面板以外的地方不再自动收起（跨会话记住）。
+    Q_PROPERTY(bool queuePinned READ queuePinned WRITE setQueuePinned NOTIFY preferencesChanged)
+    // 监控播放文件夹：开启后按 queueWatchFolders 扫描，新文件自动入队、失效条目自动移除。
+    Q_PROPERTY(bool queueWatchEnabled READ queueWatchEnabled WRITE setQueueWatchEnabled
+                   NOTIFY preferencesChanged)
+    Q_PROPERTY(QStringList queueWatchFolders READ queueWatchFolders WRITE setQueueWatchFolders
+                   NOTIFY preferencesChanged)
+
 public:
     Preferences(Settings *settings, MpvClient *player, UpdateService *updater,
                 CompactController *compact, ActionRegistry *actions,
@@ -199,6 +207,16 @@ public:
 
     QString language() const { return m_language; }
     void setLanguage(const QString &value);
+
+    bool queuePinned() const { return m_queuePinned; }
+    void setQueuePinned(bool value);
+    bool queueWatchEnabled() const { return m_queueWatchEnabled; }
+    void setQueueWatchEnabled(bool value);
+    QStringList queueWatchFolders() const { return m_queueWatchFolders; }
+    void setQueueWatchFolders(const QStringList &value);
+    // 增删单个监控目录（设置页与「打开文件夹」共用同一条归一化路径）。
+    Q_INVOKABLE bool addQueueWatchFolder(const QString &path);
+    Q_INVOKABLE bool removeQueueWatchFolder(const QString &path);
 
     QString updateChannel() const { return m_updateChannel; }
     void setUpdateChannel(const QString &value);
@@ -311,6 +329,9 @@ private:
     int m_logRetentionDays = 14;
     QString m_storageNotice;
     QString m_language = QStringLiteral("system");
+    bool m_queuePinned = false;
+    bool m_queueWatchEnabled = false;
+    QStringList m_queueWatchFolders;
 };
 
 } // namespace palune

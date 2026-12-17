@@ -182,6 +182,18 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 
 门禁 6 项全绿（design_tokens 24 文件/156 令牌、hardcoded 0、i18n 590↔667 全 finished、qml_imports 25、action_parity 三布局 11+3、layers tokens1/components12/layouts3/qml25），ctest 16/16（22.01 s）。
 
+### 3.4c 1.1 第二批 EX-02（2026-12-18，`2310135`）
+
+| 诉求 | 实现 | 取证 |
+|---|---|---|
+| 拖入文件夹要能整季入队 | 展开规则搬到 `src/window/DropPaths.{h,cpp}` 以便单测：目录递归 6 层、总量上限 2000、`QCollator` 自然序（E02 排在 E10 前）、同层文件先于子目录、跳过 `.` 开头目录与 `$RECYCLE.BIN`/`System Volume Information`、`canonicalFilePath` 去环；明确点名的文件不按后缀过滤（保住 .m3u/.rmvb） | `drop-dir.png`（队列按 Season 01=2 / Season 02=1 分组，E02 在 E10 之前）；`queue.json` 恰 3 条，`.cache/junk.mkv` 与 `cover.jpg` 未入队 |
+| 提示要说得清 | 目录里没有媒体 → 「「目录名」里没有可播放的媒体文件」；播放中追加 → 「已加入队列：N 个文件（来自 M 个文件夹）」+ 超上限提示；全部重复 → 「这些文件已经在队列里」；空闲且多文件也发一条入队提示 | `drop-toast.png`（「已加入队列：2 个文件（来自 2 个文件夹）」） |
+| 粘贴路径打开 | `openPathOrUrl` / `pasteFromClipboard`：单条网络地址替换队列立刻播；本地文件/目录按拖放语义（空闲播、播放中追加）；路径不存在 → 「路径不存在：X」。Ctrl+V 在 `ShortcutOverride`+`KeyPress` 拦截，焦点在 QLineEdit/QTextEdit/TextField 等输入框时放行；`action("openPath"/"pastePath")` 供自动化与右键菜单 | 带引号带空格路径 `openPath:"…\Season 01\E02.mkv"` 日志「开始播放：…E02.mkv」实跑通过 |
+| 入口表层 | 对话框改「打开路径或地址」+ 说明句 + `PillButton`（新增 `enabled` 禁用态）；右键菜单加「粘贴路径并打开」；拖入时整窗 accent 描边 + 「松手加入播放队列」胶囊 | `path-dialog3.png` |
+| 顺带修的遮挡 | 续播/缓冲胶囊被 toast 压住 12px：底距改 `toastInset + ctrlHXXL + spaceM`（154），toast 高度由字面量改 `ctrlHXXL` | `drop-toast.png` 两层分离、间距 8px |
+
+门禁 8 项全绿（design_tokens 25 文件/160 令牌、hardcoded 0、i18n 599↔683 全 finished、qml_imports 26、action_parity 三布局 12+3、layers tokens1/components13/layouts3/qml26、brand 0、exe_deps 17 个二进制），ctest **17/17**（新增 `droppaths` 10 例；`actions` 动作表随 `pastePath` 增至 58）。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |

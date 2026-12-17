@@ -1,5 +1,6 @@
 #include "window/SettingsWindow.h"
 #include "window/SystemChrome.h"
+#include "window/WindowFit.h"
 
 #include "app/ShotContexts.h"
 #include "media/MediaLibraryService.h"
@@ -27,7 +28,23 @@ namespace palune {
 
 namespace {
 constexpr int kToolWindowExStyle = 0x00000080; // WS_EX_TOOLWINDOW
+// 设置窗与可用区之间留出的最小边距：贴边会让人以为窗口卡在屏幕外，
+// 也让 DWM 圆角紧贴任务栏/屏幕边缘，看起来像被切掉一块。
+constexpr int kScreenMargin = 24;
+
+// 设计尺寸是上限，不是硬尺寸：小屏（1280×720）、高缩放（200% 时 1920×1080 逻辑只有
+// 960×540）、远程桌面（640×480）下，1020×660 会超出屏幕，右/下两边永远露在外面。
+// 先截到可用区（留边距），再由 reposition 居中。
+QSize fitToScreen(QSize target, const QScreen *screen)
+{
+    if (!screen)
+        return target;
+    const QRect available = screen->availableGeometry();
+    const int maxW = qMax(480, available.width() - kScreenMargin * 2);
+    const int maxH = qMax(320, available.height() - kScreenMargin * 2);
+    return QSize(qMin(target.width(), maxW), qMin(target.height(), maxH));
 }
+} // namespace
 
 SettingsWindow::SettingsWindow(WindowController *controller,
                                ThemeRegistry *theme,
@@ -89,7 +106,12 @@ SettingsWindow::SettingsWindow(WindowController *controller,
         shotWidth > 0) {
         windowSize.setWidth(shotWidth);
     }
-    resize(windowSize);
+    resize(fitToScreen(windowSize, screen()));
+    // 首帧之前就把系统窗框属性（圆角偏好 / 暗色模式 / 边框色）下发下去：
+    // 以前要等 showEvent，窗口已经可见一次才会拿到这些属性，第一次合成时用的是
+    // 系统默认（浅色）边框，圆角处就闪一下亮边。
+    winId();
+    applyNativeRegion();
 }
 
 QSize SettingsWindow::sizeForTheme(const QString &theme)
@@ -138,24 +160,18 @@ void SettingsWindow::reposition(const QRect &ownerLogical)
         target.setWidth(shotWidth);
     }
     QScreen *scr = m_owner ? m_owner->screen() : screen();
+    if (!scr)
+        scr = QGuiApplication::primaryScreen();
     // 独立窗口：只按当前屏幕居中一次，不再贴着主窗右下角或随主窗移动。
+    // 目标尺寸必须走同一条 fitToScreen：setGeometry 会覆盖前面 resize 的结果，
+    // 这里再按设计尺寸算一遍就等于把"截到屏幕内"作废了。
+    target = fitToScreen(target, scr);
     QRect rect = scr ? scr->availableGeometry() : QRect(0, 0, target.width(), target.height());
     rect = QRect(rect.x() + (rect.width() - target.width()) / 2,
                  rect.y() + (rect.height() - target.height()) / 2,
                  target.width(), target.height());
-
-
-    if (scr) {
-        const QRect available = scr->availableGeometry();
-        if (rect.right() > available.right())
-            rect.moveRight(available.right());
-        if (rect.bottom() > available.bottom())
-            rect.moveBottom(available.bottom());
-        if (rect.left() < available.left())
-            rect.moveLeft(available.left());
-        if (rect.top() < available.top())
-            rect.moveTop(available.top());
-    }
+    // 四边统一收敛（不再只夹右下两条边）：居中之后的负坐标也要兜住。
+    rect = clampRectInto(rect, scr ? scr->availableGeometry() : rect);
     setGeometry(rect);
 }
 
@@ -179,7 +195,7 @@ void SettingsWindow::refreshForTheme(const QRect &ownerLogical)
         shotWidth > 0) {
         windowSize.setWidth(shotWidth);
     }
-    resize(windowSize);
+    resize(fitToScreen(windowSize, screen()));
     applyNativeRegion();
     reposition(ownerLogical);
 }
@@ -233,7 +249,9 @@ void SettingsWindow::applyNativeRegion()
     const int logicalRadius = radiusForTheme(theme);
     // 系统窗框与主窗口同一入口：形状只能有一个来源。Win11 由 DWM 圆角接管，
     // 不再设 Region；Win10 没有 DWM 圆角时才回退到原生 Region。
-    if (applySystemChrome(winId(), QColor(0x0d, 0x0e, 0x11), logicalRadius)) {
+    // 系统那圈 1px 边线一律关掉（DWMWA_COLOR_NONE）：它比面板色亮一档，
+    // 就是用户报的"设置窗圆角白边"。轮廓只由圆角负责。
+    if (applySystemChrome(winId(), logicalRadius)) {
         SetWindowRgn(reinterpret_cast<HWND>(winId()), nullptr, TRUE);
         return;
     }

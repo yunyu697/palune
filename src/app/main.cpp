@@ -376,6 +376,7 @@ int main(int argc, char *argv[])
     options.uiTheme = valueArg(argc, argv, "--ui-theme");
     options.uiPanel = valueArg(argc, argv, "--ui-panel");
     options.uiCapture = valueArg(argc, argv, "--ui-capture");
+    options.uiScreenCapture = valueArg(argc, argv, "--ui-screen-capture");
     options.uiActions = valueArg(argc, argv, "--ui-actions");
     options.uiSize = [&]() {
         const QString raw = valueArg(argc, argv, "--ui-size");
@@ -425,7 +426,7 @@ int main(int argc, char *argv[])
                                 "--download-dir", "--e2e-mode", "--e2e-marker", "--open",
                                 "--media", "--switch-count", "--soak-minute",
                                 "--state-switch-count", "--shot-backdrop", "--shot-size",
-                                "--ui-theme", "--ui-panel", "--ui-capture", "--ui-actions", "--ui-size", "--lang",
+                                "--ui-theme", "--ui-panel", "--ui-capture", "--ui-screen-capture", "--ui-actions", "--ui-size", "--lang",
                                 "--seek-preview-shot",
                                 "--assoc-root", "--pq-seconds", "--pq-shot"};
     for (int i = 1; i < argc; ++i) {

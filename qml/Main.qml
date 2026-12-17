@@ -45,10 +45,9 @@ Item {
 
     Tokens { id: tokens }
 
-    // 系统窗框边框色跟随主题：由 C++ 下发 DWMWA_BORDER_COLOR，QML 不再画窗口级描边。
-    Component.onCompleted: win.setWindowFrameColor(tokens.layerSolid)
+    // 窗口轮廓只由系统圆角决定，系统那圈 1px 边线已在 C++ 里关掉（DWMWA_COLOR_NONE），
+    // QML 既不自绘窗口描边，也不再向 C++ 报边框色。
     onThemeIdChanged: {
-        win.setWindowFrameColor(tokens.layerSolid)
         // 队列不跨主题保留：切到 B 时交给检查器页签，切回 A/C 再按需打开，
         // 否则两套形态（壳层浮窗 / 布局检查器）会同时出现。
         if (root.themeId === "B")

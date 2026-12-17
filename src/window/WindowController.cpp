@@ -493,9 +493,16 @@ bool WindowController::start(int width, int height)
     // 恢复上次窗口几何；越界（比如外接屏拔掉）时回退到主屏居中。
     if (m_settings && m_settings->hasWindowGeometry()) {
         const QRect saved = m_settings->windowGeometry();
-        if (available.intersects(saved) && saved.width() >= 480 && saved.height() >= 320)
+        // 只判 intersects 是不够的：屏幕从 2560 宽换成 1366、或者外接屏拔掉后，
+        // 旧几何往往还剩几十像素搭在新屏幕上，intersects 依然为真，窗口就被恢复成
+        // 「右半截在屏幕外」。要求至少 60% 面积落在可用区内才认这份几何。
+        if (saved.width() >= 480 && saved.height() >= 320
+            && visibleAreaRatio(saved, available) >= 0.6)
             r = saved;
     }
+    // 尺寸与位置都收敛进可用区：高缩放下（200%）上次保存的 1920×1080 逻辑几何可能比
+    // 当前可用区还大；这时按可用区截断，而不是把窗口开出一个屏幕外的大窗。
+    r = clampRectInto(r, available);
     m_normalGeometry = r;
 
     // 先按目标逻辑几何摆好两窗再显示：QQuickView 的默认尺寸是 320×320，
@@ -1285,20 +1292,13 @@ void WindowController::setWindowSize(int width, int height)
         m_video->setMaximumSize(QSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX));
     const QRect current = m_overlay->geometry();
     applyGeometry(QRect(current.topLeft(), QSize(width, height)));
+    Log::info(QStringLiteral("钉窗口尺寸：请求 %1x%2 → 实际 %3x%4")
+                  .arg(width).arg(height).arg(m_overlay->width()).arg(m_overlay->height()));
 }
 
 QString WindowController::trackLabel(const QVariantMap &track) const
 {
     return trackcycle::labelFor(track);
-}
-
-void WindowController::setWindowFrameColor(const QColor &color)
-{
-    if (!color.isValid() || color == m_frameColor)
-        return;
-    m_frameColor = color;
-    // 边框色变了要重新下发系统窗框（DWM 属性不会自动跟随主题）。
-    applyWindowRegion();
 }
 
 void WindowController::applyWindowRegion()
@@ -1313,8 +1313,8 @@ void WindowController::applyWindowRegion()
         HWND hwnd = reinterpret_cast<HWND>(handle);
         if (!hwnd)
             return;
-        // 系统窗框：圆角偏好 + 暗色模式 + 主题边框色一起下发（见 SystemChrome.h）。
-        const bool dwmShaped = applySystemChrome(handle, m_frameColor, logical);
+        // 系统窗框：圆角偏好 + 暗色模式 + 关掉系统边线一起下发（见 SystemChrome.h）。
+        const bool dwmShaped = applySystemChrome(handle, logical);
         if (dwmShaped || logical <= 0) {
             // DWM 已经按系统圆角裁切（或当前应保持直角）：清掉可能残留的 Region，
             // 避免两套掩码叠加在四角留下透明缝。
@@ -1718,6 +1718,8 @@ void WindowController::action(const QString &name, const QVariant &value)
         // 带参数的定点设置：QML 只下发「设成什么」，取值与后端交互仍在 C++。
         QStringLiteral("setAspectRatio"), QStringLiteral("setChapter"),
         QStringLiteral("openSettings"), QStringLiteral("closeSettings"),
+        // 截图自动化：钉窗口尺寸必须留在 C++，QML 壳层没有这个能力。
+        QStringLiteral("setWindowSize"),
     };
     if (!m_actions->has(name) && !kLegacyIds.contains(name)) {
         emit uiActionRequested(name, value);
@@ -1978,6 +1980,13 @@ void WindowController::action(const QString &name, const QVariant &value)
     } else if (name == QLatin1String("setTheme")) {
         m_themeRegistry->switchTo(value.toString());
         CrashBreadcrumb::record(QStringLiteral("切换主题为 %1").arg(m_themeRegistry->currentTheme()));
+    } else if (name == QLatin1String("setWindowSize")) {
+        // 截图自动化专用：布局/恢复几何都会在启动后重排一次窗口，
+        // 所以"钉尺寸"必须能作为动作排在 openRecent 之后执行，
+        // 否则 --ui-size 会被随后的一次几何同步盖回旧尺寸（实测恒为 660x500）。
+        const QStringList parts = value.toString().split(QLatin1Char('x'));
+        if (parts.size() == 2)
+            setWindowSize(parts.at(0).toInt(), parts.at(1).toInt());
     } else if (name == QLatin1String("openSettings")) {
         openSettingsWindow();
     } else if (name == QLatin1String("closeSettings")) {

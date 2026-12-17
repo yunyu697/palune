@@ -61,6 +61,7 @@ public:
         QString uiTheme;             // --ui-theme：A | B | C
         QString uiPanel;             // --ui-panel：settings | library
         QString uiCapture;           // --ui-capture：真实窗口 QQuickWindow::grabWindow 落盘路径
+        QString uiScreenCapture;     // --ui-screen-capture：整屏 QScreen::grabWindow(0) 落盘路径（看 DWM 圆角/边框/层级）
         QString uiActions;           // --ui-actions：逗号分隔的窗口动作序列（toggleMaximize/toggleFullscreen 等）
         QSize uiSize;                // --ui-size：抓图前把真实窗口固定为 宽x高（缺省沿用上次记忆的尺寸，会导致截图忽大忽小）
         bool panelTiming = false;    // --panel-timing：测设置/媒体库/队列首次打开耗时

@@ -10,6 +10,8 @@ Item {
 
     Tokens { id: tokens }
 
+    // 窗口轮廓只由系统圆角决定，系统那圈 1px 边线已在 C++ 里关掉（DWMWA_COLOR_NONE）。
+    // 换主题时不需要再向 C++ 报边框色，面板自身跟随 Tokens 换色即可。
     property int panelRadius: typeof settingsPanelRadius !== "undefined" ? settingsPanelRadius : tokens.radiusL
     // 自动化/截图：转发到内容面板的页码（0 通用 … 5 关于）。
     property alias page: panel.page

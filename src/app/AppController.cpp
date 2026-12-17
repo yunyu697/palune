@@ -281,7 +281,8 @@ void AppController::startNormal()
     
     // 「自动检查更新」：启动后延迟一次静默检查，不抢占窗口激活；自动化截图/取证时跳过。
     const bool automationMode = !m_options.uiTheme.isEmpty() || !m_options.uiPanel.isEmpty()
-        || !m_options.uiCapture.isEmpty() || !m_options.uiActions.isEmpty();
+        || !m_options.uiCapture.isEmpty() || !m_options.uiActions.isEmpty()
+        || !m_options.uiScreenCapture.isEmpty();
     if (!automationMode && m_windows->preferences() && m_windows->preferences()->autoCheckUpdates()) {
         QTimer::singleShot(3000, this, [this]() {
             if (m_updater && !m_updater->isDownloading())
@@ -427,7 +428,8 @@ void AppController::startNormal()
     // 真实窗口自动化：按主题/面板参数驱动已安装窗口，并抓取窗口自身的渲染结果。
     // 这些开关只服务于实机截图与缺陷复核，不改变正常启动路径。
     if (!m_options.uiTheme.isEmpty() || !m_options.uiPanel.isEmpty()
-        || !m_options.uiCapture.isEmpty() || !m_options.uiActions.isEmpty()) {
+        || !m_options.uiCapture.isEmpty() || !m_options.uiActions.isEmpty()
+        || !m_options.uiScreenCapture.isEmpty()) {
         QTimer::singleShot(600, this, [this]() {
             // 抓图前把窗口钉到固定尺寸：否则截图会跟着上次记忆的窗口大小（或 DPI）
             // 忽大忽小，同一批证据里三张图尺寸都不一样，比对失效。
@@ -536,6 +538,28 @@ void AppController::startNormal()
                     if (!image.isNull() && image.save(m_options.uiCapture))
                         Log::info(QStringLiteral("真实窗口截图：%1 %2x%3")
                                       .arg(m_options.uiCapture).arg(image.width()).arg(image.height()));
+                });
+            // 合成层取证：grabWindow() 走 FBO 离屏渲染，看到的是「QML 自己画了什么」，
+            // 看不到 DWM 的圆角/边框/阴影叠加。窗口四角有没有白边、两个窗口谁在上面，
+            // 只有抓整个屏幕才看得见（2026-12-18 排查设置窗圆角白边时补的通道）。
+            if (!m_options.uiScreenCapture.isEmpty())
+                QTimer::singleShot(delay + qEnvironmentVariableIntValue("PALUNE_SHOT_SCREEN_DELAY"),
+                                   this, [this]() {
+                    if (!m_windows)
+                        return;
+                    QScreen *scr = m_windows->settingsWindow()
+                                       && m_windows->settingsWindow()->isVisible()
+                                       ? m_windows->settingsWindow()->screen()
+                                       : (m_windows->overlay() ? m_windows->overlay()->screen()
+                                                               : QGuiApplication::primaryScreen());
+                    if (!scr)
+                        return;
+                    const QImage shot = scr->grabWindow(0).toImage();
+                    if (!shot.isNull() && shot.save(m_options.uiScreenCapture))
+                        Log::info(QStringLiteral("整屏截图：%1 %2x%3")
+                                      .arg(m_options.uiScreenCapture).arg(shot.width()).arg(shot.height()));
+                    else
+                        Log::warn(QStringLiteral("整屏截图失败：%1").arg(m_options.uiScreenCapture));
                 });
         });
     }

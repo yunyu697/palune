@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QColor>
 #include <QQuickView>
 #include <QRect>
 #include <QString>

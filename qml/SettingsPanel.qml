@@ -137,11 +137,15 @@ Item {
            : (panelRoot.capsulePopup ? parent.width - width - 16 : (parent.width - width) / 2)
         y: panelRoot.windowMode ? 0
            : (panelRoot.capsulePopup ? parent.height - height - 16 : (parent.height - height) / 2)
-        radius: panelRoot.windowMode ? panelRoot.panelRadius : (panelRoot.narrow ? tokens.radiusS : tokens.radiusL)
+        // 独立窗口模式不给卡片切角：轮廓统一交给系统窗框（DWM 圆角）。
+        // 以前这里用 panelRadius（A 12 / B 8 / C 18），DWM 自己按系统半径（约 8）再裁一次，
+        // 两套半径不重合，两者之间那块被 QML 挖掉、又没被 DWM 裁掉的楔形区就露出桌面，
+        // 加上 DWM 那条 1px 边框正好穿过这块空隙 —— 四个圆角看起来就是一圈"白边"。
+        radius: panelRoot.windowMode ? 0 : (panelRoot.narrow ? tokens.radiusS : tokens.radiusL)
         // 独立窗口模式下必须完全不透明：窗口本身是透明的，卡片用 0xf2 会让桌面/视频透上来。
         color: panelRoot.windowMode ? tokens.layerSolid : tokens.layerCard
-        // 独立窗口模式下窗口外框由系统负责（圆角 + 边框色），卡片不再自绘描边，
-        // 否则会在系统边框里面再叠一条线，深浅主题下看起来就是「白边」。
+        // 独立窗口模式下窗口外框由系统负责（圆角 + 边框色，见 SettingsWindow::setFrameColor），
+        // 卡片不再自绘描边，否则会在系统边框里面再叠一条线。
         border.width: panelRoot.windowMode ? 0 : tokens.stroke
         border.color: panelRoot.lineColor
 

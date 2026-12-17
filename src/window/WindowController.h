@@ -168,8 +168,6 @@ public:
     Q_INVOKABLE void setWindowSize(int width, int height);
     // 轨道可读名：QML 的轨道菜单 / 设置页都调它，保证同一字幕在三处只有一种叫法。
     Q_INVOKABLE QString trackLabel(const QVariantMap &track) const;
-    // 窗口外框的边框色由主题（QML 令牌）下发，交给系统画；QML 不再自绘窗口级描边。
-    Q_INVOKABLE void setWindowFrameColor(const QColor &color);
 
     ApplyResult applyGeometry(const QRect &rect);
     ApplyResult toggleFullscreenForTest();
@@ -273,8 +271,7 @@ private:
     int m_fitVideoTries = 0;
     // 首帧覆盖层是否已允许淡出（只触发一次）。
     bool m_startupCoverDone = false;
-    // 系统窗框边框色：由 QML 按主题下发，默认取深色底层色，避免首帧出现系统亮边。
-    QColor m_frameColor = QColor(0x0d, 0x0e, 0x11);
+    // 系统窗框不再画边框线（见 SystemChrome.h「关键约束二」），这里不保留主题边框色。
     double m_pendingResume = -1.0;
     double m_resumeNoticePos = -1.0;
     QString m_resumeNoticeText;

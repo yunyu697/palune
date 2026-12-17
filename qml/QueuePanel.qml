@@ -3,9 +3,13 @@ import QtQuick.Layouts
 import "tokens"
 import "components"
 
-// 播放队列覆盖面板（shell 层，不属于任何布局）。
+// 播放队列侧栏（shell 层，不属于任何布局）。
 // A/B/C 共用同一个入口：右键菜单「播放队列…」、Ctrl+Shift+Q、A/C 工具栏「队列」按钮。
 // 数据源：PlayQueue（configDir/queue.json 自动持久化）。
+//
+// 形态：右侧停靠、**挤压画面**（与 B 版右侧检查器同一条公式 win.setVideoInsets）。
+// 1.0.0 时这里是 scrim + 居中 760×620 卡，整块盖住视频；用户明确说这是坏设计
+// （"弹窗挡在视频前面"）。改成窄栏后：画面右缘让出 dockWidth，谁也挡不住谁。
 Item {
     id: queuePanel
     objectName: "queuePanel"
@@ -15,6 +19,26 @@ Item {
 
     readonly property bool hasItems: typeof queue !== "undefined" && queue.items.length > 0
     property bool confirmClear: false
+
+    readonly property bool compact: typeof compactMode !== "undefined" && compactMode.compact
+    // 侧栏宽度：令牌给 360（紧凑 240），但要同时满足两条约束 —— 画面至少留 420、
+    // 侧栏不超过窗口 30%。1000 宽下只有 360 会吃掉 36%，画面剩 628，读起来像"半屏"。
+    readonly property int dockWidth: Math.max(tokens.queueDockWidthCompact,
+                                              Math.min(compact ? tokens.queueDockWidthCompact
+                                                               : tokens.queueDockWidth,
+                                                       width - tokens.queueDockMinVideo,
+                                                       Math.round(width * tokens.queueDockMaxRatio)))
+    // 上下预留：侧栏只能占「顶栏与控制条之间」那条带，否则控制条会从侧栏底下穿过去
+    // （布局槽位 z 高于面板，实机表现是"侧栏被控制条横切一刀"）。
+    // A 底部控制条 = transportHeight + 8 外边距，C 胶囊 = capsuleHeight + 24，其余按 B 的档位。
+    readonly property string themeId: typeof themeRegistry !== "undefined" ? themeRegistry.currentTheme : "A"
+    readonly property int topReserve: tokens.capsuleHeight + tokens.spaceM
+    readonly property int bottomReserve: (themeId === "A" ? tokens.transportHeight + tokens.spaceM
+                                       : themeId === "C" ? tokens.capsuleHeight + tokens.space3XL
+                                                         : tokens.controlBarB) + tokens.spaceM
+    readonly property int usableHeight: Math.max(0, height - topReserve - bottomReserve)
+    // 矮窗口里「最近打开」会把队列本体挤没：低于 320 先让位给队列条目。
+    readonly property bool showRecent: usableHeight >= 320
 
     // 只显示「所在文件夹」，不铺整条绝对路径：整条路径在条目里既读不完也读不懂，
     // 真正有用的信息是"这条来自哪个目录"。根目录之外用「…/」开头表示省略。
@@ -31,46 +55,35 @@ Item {
         return name === "" ? qsTr("本地文件") : qsTr("…/%1").arg(name)
     }
 
-
-
+    // 侧栏卡：右缘贴齐（留 spaceL 外边距，与 B 检查器一致），纵向落在顶栏与控制条之间。
     Rectangle {
-        anchors.fill: parent
-        color: tokens.scrim
-        MouseArea {
-            anchors.fill: parent
-            onClicked: queuePanel.closeRequested()
-        }
-    }
-
-    Rectangle {
-        id: card
-        // 卡片只占「顶栏与控制条之间」那条可用带：窗口不高时（无头机 640x480 → 660x500）
-        // 按「整窗减 96」算出来的卡片上下都会被压住，标题行和最近打开那一栏直接看不见。
-        readonly property int topReserve: tokens.capsuleHeight + tokens.spaceM
-        readonly property int bottomReserve: tokens.controlBarB + tokens.spaceM
-        readonly property int usable: Math.max(0, parent.height - topReserve - bottomReserve)
-        width: Math.min(760, parent.width - tokens.space3XL * 3)
-        height: Math.min(620, usable)
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: topReserve + Math.max(0, (usable - height) / 2)
-        radius: tokens.radiusL
-        // 队列卡必须不透明：layerCard 带 95% 透明度，视频亮部会从下面透上来，
+        id: dock
+        objectName: "queueDock"
+        width: queuePanel.dockWidth
+        height: queuePanel.usableHeight
+        anchors.right: parent.right
+        anchors.rightMargin: tokens.spaceL
+        y: queuePanel.topReserve
+        radius: tokens.radiusS
+        // 必须不透明：layerCard 带 95% 透明度，视频亮部会从下面透上来，
         // 实机表现为条目文字后面有影子、长列表整体发花。
-        color: tokens.layerSolid
+        color: tokens.layerSolidAlt
         border.width: tokens.stroke
         border.color: tokens.border
 
-        // 卡片自身吃掉点击，避免落到遮罩把面板关掉。
+        // 卡片自身吃掉点击：不吃的话单击会落到下层视频层，变成"点侧栏却暂停了播放"。
         MouseArea { anchors.fill: parent }
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: tokens.spaceXL
+            anchors.margins: tokens.spaceL
             spacing: tokens.spaceM
 
+            // 标题行：栏宽只有 360，六个动作平铺在这一行会互相挤成三字半，
+            // 这里只留「标题 + 关闭」，动作下沉成一行等宽按钮。
             RowLayout {
                 Layout.fillWidth: true
-                spacing: tokens.spaceXS
+                spacing: tokens.spaceS
 
                 Text {
                     text: qsTr("播放队列 %1").arg(queue.count)
@@ -79,63 +92,44 @@ Item {
                     font.weight: Font.DemiBold
                 }
                 Item { Layout.fillWidth: true }
-                // 六个按钮平铺一排时读不出主次：按"往队列里放东西 / 存盘 / 危险操作"分三组，
-                // 组间用细竖线隔开，关闭单独贴右边。
                 PillButton {
+                    label: qsTr("关闭")
+                    onClicked: queuePanel.closeRequested()
+                }
+            }
+
+            // 动作按用途分两段读：左边「往队列里放东西」，右边界外存盘。
+            // 四个等宽比六个参差更像一排；「清空队列」是危险操作，不放这一行。
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: tokens.spaceXS
+
+                PillButton {
+                    Layout.fillWidth: true
                     label: qsTr("添加")
                     actionId: "addToQueue"
                     onClicked: win.action("addToQueue")
                 }
-                PillButton { label: qsTr("排序"); onClicked: queue.sortByName() }
-                Rectangle {
-                    Layout.preferredWidth: 1
-                    Layout.preferredHeight: tokens.spaceM
-                    color: tokens.border
+                PillButton {
+                    Layout.fillWidth: true
+                    label: qsTr("排序")
+                    onClicked: queue.sortByName()
                 }
                 PillButton {
+                    Layout.fillWidth: true
                     label: qsTr("保存")
                     actionId: "saveQueue"
                     onClicked: win.action("saveQueue")
                 }
                 PillButton {
+                    Layout.fillWidth: true
                     label: qsTr("载入")
                     actionId: "loadQueue"
                     onClicked: win.action("loadQueue")
                 }
-                Rectangle {
-                    Layout.preferredWidth: 1
-                    Layout.preferredHeight: tokens.spaceM
-                    color: tokens.border
-                }
-                PillButton { label: qsTr("清空队列"); onClicked: queuePanel.confirmClear = true }
-                PillButton { label: qsTr("关闭"); onClicked: queuePanel.closeRequested() }
             }
 
-            // 清空不可撤销，二次确认。
-            RowLayout {
-                Layout.fillWidth: true
-                visible: queuePanel.confirmClear
-                spacing: tokens.spaceM
-                Text {
-                    Layout.fillWidth: true
-                    text: qsTr("确认清空整个播放队列？此操作不可撤销。")
-                    color: tokens.dangerDim
-                    font.pixelSize: tokens.fontS
-                    wrapMode: Text.WordWrap
-                }
-                PillButton {
-                    label: qsTr("取消")
-                    onClicked: queuePanel.confirmClear = false
-                }
-                PillButton {
-                    label: qsTr("清空")
-                    highlighted: true
-                    onClicked: {
-                        queuePanel.confirmClear = false
-                        queue.clear()
-                    }
-                }
-            }
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: tokens.border }
 
             Text {
                 visible: !queuePanel.hasItems
@@ -235,10 +229,58 @@ Item {
                 }
             }
 
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: tokens.border }
+            // 清空不可撤销，二次确认。侧栏窄，确认文案与按钮上下排，不做一行硬塞。
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: queuePanel.confirmClear
+                spacing: tokens.spaceXS
+                Text {
+                    Layout.fillWidth: true
+                    text: qsTr("确认清空整个播放队列？此操作不可撤销。")
+                    color: tokens.dangerDim
+                    font.pixelSize: tokens.fontS
+                    wrapMode: Text.WordWrap
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: tokens.spaceXS
+                    Item { Layout.fillWidth: true }
+                    PillButton {
+                        label: qsTr("取消")
+                        onClicked: queuePanel.confirmClear = false
+                    }
+                    PillButton {
+                        label: qsTr("清空")
+                        highlighted: true
+                        onClicked: {
+                            queuePanel.confirmClear = false
+                            queue.clear()
+                        }
+                    }
+                }
+            }
+
+            // 危险动作单独一行、贴右，与「清空最近」隔开（UI-06：两处「清空」作用域必须能分开读）。
+            RowLayout {
+                Layout.fillWidth: true
+                visible: queuePanel.hasItems && !queuePanel.confirmClear
+                Item { Layout.fillWidth: true }
+                PillButton {
+                    label: qsTr("清空队列")
+                    onClicked: queuePanel.confirmClear = true
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                visible: queuePanel.showRecent
+                color: tokens.border
+            }
 
             RowLayout {
                 Layout.fillWidth: true
+                visible: queuePanel.showRecent
                 Text {
                     text: qsTr("最近打开")
                     color: tokens.textMuted
@@ -254,7 +296,7 @@ Item {
             }
 
             Text {
-                visible: win.recentFiles.length === 0
+                visible: queuePanel.showRecent && win.recentFiles.length === 0
                 Layout.fillWidth: true
                 text: qsTr("暂无最近记录")
                 color: tokens.textFaint
@@ -264,6 +306,7 @@ Item {
             ListView {
                 id: recentList
                 Layout.fillWidth: true
+                visible: queuePanel.showRecent
                 // 自适应：按条目数收缩，最多 4 行。
                 Layout.preferredHeight: recentList.count === 0 ? 0
                                                                 : Math.min(128, recentList.count * 34)

@@ -19,6 +19,8 @@ Item {
         // 面板打开时不画空态卡：布局槽位 z 高于面板，否则卡片会盖在抽屉上。
         visible: !layoutC.hasFile && !layoutC.overlayAny
         anchors.centerIn: parent
+        // 与 A 同口径：队列侧栏占右缘时，空态在剩余画面里居中。
+        anchors.horizontalCenterOffset: -(typeof uiState !== "undefined" ? uiState.queueDockReserve : 0) / 2
         onOpenRequested: win.action("openFile")
     }
 

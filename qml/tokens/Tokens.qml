@@ -154,6 +154,13 @@ QtObject {
     readonly property int compactCapsuleH: 44
     readonly property int dockBW: 344
     readonly property int dockBCompactW: 224
+    // 播放队列侧栏（A/C 共用，B 用自带检查器）。360 与 dockBW 344 属同一读感档位，
+    // 不再另立一套数值；窄窗口由 QueuePanel 按「画面至少留 420」夹取。
+    readonly property int queueDockWidth: 360
+    readonly property int queueDockWidthCompact: 240
+    readonly property int queueDockMinVideo: 420
+    // 侧栏最多占窗口 30%：1000 宽下 360 会吃掉 36%，画面只剩 628，读起来像"半屏"。
+    readonly property real queueDockMaxRatio: 0.3
     readonly property int libraryRailW: 352
     readonly property int libraryDockReserve: 368
     readonly property int libraryPanelW: 1120

@@ -18,6 +18,8 @@ Item {
     readonly property bool hasFile: player.filePath !== ""
     readonly property bool overlayAny: typeof uiState !== "undefined" && uiState.overlayOpen
     property string inspectorTab: "media"
+    // 队列清空确认：B 检查器里也必须二次确认（同一动作不能两套安全口径）。
+    property bool confirmClear: false
 
     readonly property int topBarHeight: 52
     readonly property int techBarHeight: layoutB.compact ? 0 : 34
@@ -222,6 +224,8 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: tokens.spaceS
+                // 344 宽的检查器塞不下「标题 + 五个按钮」：1.0.0 实测「清空」整颗被裁在右边外，
+                // 只剩半个「清」字。标题行只留四个常用动作，清空下沉成单独一行。
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: tokens.spaceXS
@@ -236,7 +240,6 @@ Item {
                     PillButton { label: qsTr("排序"); onClicked: queue.sortByName() }
                     PillButton { label: qsTr("保存"); onClicked: win.action("saveQueue") }
                     PillButton { label: qsTr("载入"); onClicked: win.action("loadQueue") }
-                    PillButton { label: qsTr("清空"); onClicked: queue.clear() }
                 }
                 Text {
                     visible: queue.count === 0
@@ -318,6 +321,45 @@ Item {
                                 }
                             }
                         }
+                    }
+                }
+                // 清空不可撤销：单独一行贴右 + 二次确认，与壳层侧栏同一口径。
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: layoutB.confirmClear
+                    spacing: tokens.spaceXS
+                    Text {
+                        Layout.fillWidth: true
+                        text: qsTr("确认清空整个播放队列？此操作不可撤销。")
+                        color: tokens.dangerDim
+                        font.pixelSize: tokens.fontS
+                        wrapMode: Text.WordWrap
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: tokens.spaceXS
+                        Item { Layout.fillWidth: true }
+                        PillButton {
+                            label: qsTr("取消")
+                            onClicked: layoutB.confirmClear = false
+                        }
+                        PillButton {
+                            label: qsTr("清空")
+                            highlighted: true
+                            onClicked: {
+                                layoutB.confirmClear = false
+                                queue.clear()
+                            }
+                        }
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: queue.count > 0 && !layoutB.confirmClear
+                    Item { Layout.fillWidth: true }
+                    PillButton {
+                        label: qsTr("清空队列")
+                        onClicked: layoutB.confirmClear = true
                     }
                 }
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: tokens.border }
@@ -557,6 +599,17 @@ Item {
         if (typeof win === "undefined")
             return
         win.setVideoInsets(0, 0, dock.visible ? dock.width + 12 : 0, 0)
+    }
+
+    // 壳层「播放队列」入口（右键菜单 / Ctrl+Shift+Q / 工具栏）在 B 里落到检查器页签：
+    // 再叠一层覆盖面板正是用户在 1.0.0 之后否掉的那个设计。
+    // 直接监听 C++ 下发的动作信号，不依赖壳层去探测布局对象。
+    Connections {
+        target: win
+        function onUiActionRequested(name, value) {
+            if (name === "openQueue")
+                layoutB.inspectorTab = "queue"
+        }
     }
 
     Component.onCompleted: layoutB.syncVideoInsets()

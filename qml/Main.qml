@@ -11,6 +11,9 @@ Item {
     focus: true
 
     property string overlayPanel: ""
+    // 播放队列在 A/C 里是右侧停靠侧栏（挤压画面），不是覆盖面板：
+    // 用独立状态位，避免把 overlayPanel 的那套语义（遮罩、吃掉整窗鼠标、钉住 chrome）带进来。
+    property bool queueDockOpen: false
     property string toastText: ""
     // 截图基线用静态背景；正常运行时为空，画面由 VideoHost 下方的原生窗口提供。
     property url backdrop: ""
@@ -44,24 +47,78 @@ Item {
 
     // 系统窗框边框色跟随主题：由 C++ 下发 DWMWA_BORDER_COLOR，QML 不再画窗口级描边。
     Component.onCompleted: win.setWindowFrameColor(tokens.layerSolid)
-    onThemeIdChanged: win.setWindowFrameColor(tokens.layerSolid)
+    onThemeIdChanged: {
+        win.setWindowFrameColor(tokens.layerSolid)
+        // 队列不跨主题保留：切到 B 时交给检查器页签，切回 A/C 再按需打开，
+        // 否则两套内缩（布局 / 侧栏）会各算一份。
+        if (root.themeId === "B")
+            root.queueDockOpen = false
+    }
+    // 窗口宽度变化会改侧栏宽度（画面至少留 420），内缩值要跟着重发。
+    onWidthChanged: root.applyQueueInsets()
+    onQueueDockOpenChanged: root.applyQueueInsets()
 
     // 面板首次打开计时：openPanel → Loader.onLoaded，回写 C++ 供 --panel-timing 取证。
     property string panelTimingName: ""
     property double panelTimingStart: 0
 
     function openPanel(name) {
+        // 队列侧栏：再点一次同一个入口即收起（右键菜单 / 快捷键 / 工具栏按钮同一语义）。
+        if (name === "queue") {
+            // B 的右侧检查器自带队列页：切页签，不叠一层盖住画面（由 LayoutB 自己监听动作）。
+            if (root.themeId === "B")
+                return
+            if (root.queueDockOpen) {
+                root.queueDockOpen = false
+                return
+            }
+            if (root.panelTimingName === "") {
+                root.panelTimingName = "queue"
+                root.panelTimingStart = Date.now()
+            }
+            root.overlayPanel = ""
+            root.queueDockOpen = true
+            return
+        }
         if (name !== "" && root.panelTimingName === "") {
             root.panelTimingName = name
             root.panelTimingStart = Date.now()
         }
+        // 设置/媒体库仍是覆盖式面板，与队列侧栏互斥。
+        root.queueDockOpen = false
         root.overlayPanel = name
         uiState.overlayName = name
     }
 
     function closePanel() {
+        root.queueDockOpen = false
         root.overlayPanel = ""
         uiState.overlayName = ""
+    }
+
+    // B 布局的检查器页签由布局自己持有：它直接接 win.uiActionRequested("openQueue") 切页签，
+    // 壳层在 B 下什么都不做（不做运行时能力探测——布局还没挂上时会静默失败）。
+    // 队列侧栏把画面右缘让出来：公式与 B 版检查器一致（dockWidth + 外边距），
+    // 内缩值由壳层统一下发，避免面板与布局各写一份、切主题时互相覆盖。
+    function applyQueueInsets() {
+        if (typeof win === "undefined") {
+            return
+        }
+        if (root.themeId === "B") {
+            if (typeof uiState !== "undefined")
+                uiState.queueDockReserve = 0
+            return
+        }
+        const dock = queueLoader.item
+        if (root.queueDockOpen && !dock)
+            return // 侧栏还没实例化：等 onLoaded 再发，避免先发一个「0 + 外边距」的错误内缩
+        const width = dock && dock.dockWidth ? dock.dockWidth : 0
+        const reserve = root.queueDockOpen ? width + tokens.spaceL : 0
+        win.setVideoInsets(0, 0, reserve, 0)
+        // QML 内容（空态卡、底部控制条）也得知道右缘被让出去了多少：
+        // 视频窗内缩只解决画面，QML 仍按整窗居中，1000 宽下空态卡会从侧栏底下穿过去。
+        if (typeof uiState !== "undefined")
+            uiState.queueDockReserve = reserve
     }
 
     function showToast(text) {
@@ -216,7 +273,7 @@ Item {
         interval: 2500
         repeat: false
         running: root.hasFile && !player.paused && uiState.chromeVisible
-                 && !controlHover.hovered && root.overlayPanel === ""
+                 && !controlHover.hovered && root.overlayPanel === "" && !root.queueDockOpen
         onTriggered: uiState.chromeVisible = false
     }
 
@@ -544,15 +601,17 @@ Item {
         }
     }
 
-    // 播放队列：A/B/C 三个布局共用同一个覆盖面板。
+    // 播放队列：A/C 用壳层右侧侧栏（挤压画面）；B 由检查器页签承担，这里不显示。
     Loader {
         id: queueLoader
         anchors.fill: parent
-        visible: root.overlayPanel === "queue"
-        active: root.overlayPanel === "queue" || status === Loader.Ready
+        visible: root.queueDockOpen && root.themeId !== "B"
+        active: root.queueDockOpen || status === Loader.Ready
         asynchronous: false
         source: "QueuePanel.qml"
         onLoaded: {
+            // 首帧才拿到 item，侧栏宽度这时才算得出来：内缩必须在这一刻补发一次。
+            root.applyQueueInsets()
             if (root.panelTimingName === "queue") {
                 win.panelOpenMeasured("queue", Date.now() - root.panelTimingStart)
                 root.panelTimingName = ""
@@ -567,7 +626,8 @@ Item {
     // 快捷键统一走 C++ ActionRegistry（40 个 P0 动作、平台键位、冲突检测）。
     Keys.onPressed: function (event) {
         if (event.key === Qt.Key_Escape) {
-            if (root.overlayPanel !== "")
+            // 队列侧栏不再走 overlayPanel，Esc 必须显式认它，否则会直接跳去退全屏。
+            if (root.queueDockOpen || root.overlayPanel !== "")
                 root.closePanel()
             else if (win.fullscreen)
                 win.action("toggleFullscreen")

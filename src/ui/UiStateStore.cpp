@@ -72,6 +72,15 @@ int UiStateStore::panelWidth(const QString &themeId) const
     return width > 0 ? width : 320;
 }
 
+void UiStateStore::setQueueDockReserve(int reserve)
+{
+    const int value = qMax(0, reserve);
+    if (m_queueDockReserve == value)
+        return;
+    m_queueDockReserve = value;
+    emit queueDockReserveChanged();
+}
+
 void UiStateStore::setPanelWidth(const QString &themeId, int width)
 {
     const int clamped = qBound(160, width, 720);

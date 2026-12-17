@@ -39,11 +39,13 @@
 ### 3.1 Git
 
 ```
-HEAD:       a970bc7 feat(queue): 播放队列改右侧浮窗 + 按文件夹分组 + 目录监控，按钮换 SVG 图标
+HEAD:       a1d1a3a chore(release): 1.1.0                ← tag `1.1.0`（annotated）打在这里
 origin/main 同 HEAD（同步）
 工作区：    干净（仅 gitignored 的 dist/）
 
-1.0.0 之后进 main 的 commit（tag 之后的修复与 1.1 第一批，未重指 tag）:
+1.1.0 这批进 main 的 commit:
+  a1d1a3a chore(release): 1.1.0（VERSION / CHANGELOG / README / release-notes）
+  31b9ba7 fix(queue): 路径归一化不依赖宿主平台；IconButton 注释触发硬编码门禁
   a970bc7 feat(queue): 队列改浮窗 + 分组 + 目录监控 + SVG 图标按钮（1.1 第一批）
   3e59d9a docs(handoff): 快照更新到 031cc93，证据 README 补下沉后复测表
   031cc93 fix(qml): 宽度公式下沉到 Tokens.queueDockWidthAt（修 CI 的 qmllint missing-property）
@@ -64,7 +66,8 @@ tag 历史（远端，RC 期全部 prerelease）:
   1.0.0-RC10 → 5389e42
   1.0.0-RC11 → bcd2e74
   1.0.0-RC12 → 3fc237c
-  1.0.0      → 正式版（annotated）← 当前
+  1.0.0      → 正式版（annotated，`b873429`）
+  1.1.0      → 首个功能版（annotated，`a1d1a3a`）← 当前
 
 1.0.0 的收口线（RC10 → 1.0.0）:
   1.0.0-RC11: B4 服务器逐台状态与「重试这台」、UI-08 在线态 5 分钟体检
@@ -76,6 +79,9 @@ tag 历史（远端，RC 期全部 prerelease）:
 
 | run | 结论 | 说明 |
 |---|---|---|
+| 1.1.0 release run `50062666522` | **7/7 全绿** | 正式版 `prerelease=false`，`releases/latest` 切到 1.1.0；macOS 首跑队列饥饿 cancelled，`--failed` 重跑后 success（tag 未动） |
+| main CI `50062631541`（`a1d1a3a`） | **success**（10m59s） | 发版提交的常规 CI |
+| main CI `50048023769`（`31b9ba7`） | **success**（15m54s） | 修掉首个 commit 的两条红：硬编码文案（注释里的引号）与 Linux 上的路径单测 |
 | RC12 release run `49977860730` | **7/7 全绿** | 版本校验 / Windows / Linux / macOS / 清单与校验和 / 发布 / 匿名可访问 |
 | RC11 release run `49949061785` | **7/7 全绿** | 同上口径 |
 | 1.0.0 release run `49992699417` | **7/7 全绿** | 正式版 `prerelease=false`，接管 `releases/latest` |
@@ -90,18 +96,28 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 
 > **发版门缺口（2026-12-17 已补）**：`release.yml` 三平台原本只跑 `ctest -R "version|manifest"`，全量单测不在发版门上——1.0.0 就是这样带着一条 Linux 红用例发出去的（Release 7/7 绿，main 5/6 红）。现在三平台一律跑全量 `ctest`，与 `ci.yml` 同口径。**Release 绿不再等于「只要一个任务绿」。**
 
-### 3.3 远程 Release（1.0.0，最新）
+### 3.3 远程 Release（1.1.0，最新）
+
+- URL：https://github.com/yunyu697/palune/releases/tag/1.1.0
+- `prerelease=false`、`isDraft=false`，**`releases/latest` 已从 1.0.0 切到 1.1.0**
+- **6 安装包**：`win-x64.exe` 65,621,693 B；`win-x64.msi` 87,752,074 B；`macos-arm64.dmg` 70,008,116 B；`linux-x86_64.AppImage` 125,200,888 B；`.deb` 109,125,032 B；`.rpm` 133,182,864 B
+- **7 附带资产**：`latest.json`（3,631 B，sha `46a9e3d3…`）、`SHA256SUMS`（1,003 B）、`build-record.json`、`windows-install-evidence.json`、`install-launch.json`、`install-qml-check.json`、`qmllint.txt`
+- 核对：`SHA256SUMS` 6/6 与各资产 `digest` 一致；`latest.json` 的 `payload.version=1.1.0`；本机 `--update-check` 命中同一份清单 → `state=uptodate`、签名校验通过
+- 本机产物：`dist\Palune-1.1.0-win-x64.exe` 64,456,224 B `07a3cb52…`、`.zip` 64,006,970 B `db2e7c52…`，静默验装 PASS
+- 发布说明：`docs/release-notes/1.1.0.md`；逐项数值见 `docs/RELEASES.md` §11.14
+
+### 3.3a 远程 Release（1.0.0，历史）
 
 - URL：https://github.com/yunyu697/palune/releases/tag/1.0.0
-- `prerelease=false`、`isDraft=false`，**`releases/latest` 已指向 1.0.0**（RC 期该地址一直是 404）
+- `prerelease=false`、`isDraft=false`；发布时 `releases/latest` 指向 1.0.0（2026-12-17 起由 1.1.0 接管）
 - **6 安装包**：`win-x64.exe` 65,605,344 B；`win-x64.msi` 87,731,594 B；`macos-arm64.dmg` 69,948,853 B；`linux-x86_64.AppImage` 125,168,120 B；`.deb` 109,096,070 B；`.rpm` 133,160,329 B
 - **7 附带资产**：`latest.json`（3,631 B，sha `42da6d2d…`）、`SHA256SUMS`（1,003 B）、`build-record.json`、`windows-install-evidence.json`、`install-launch.json`、`install-qml-check.json`、`qmllint.txt`
-- 核对：`SHA256SUMS` 6/6 与各资产 `digest` 一致；`latest.json` 的 `payload.version=1.0.0`；本机 `--update-check` 命中同一份清单 → `state=uptodate`、签名校验通过
+- 核对：`SHA256SUMS` 6/6 与各资产 `digest` 一致；`latest.json` 的 `payload.version=1.0.0`
 - 本机产物：`dist\Palune-1.0.0-win-x64.exe` 64,439,888 B `ac16dd29…`、`.zip` 63,990,808 B `6a7306c7…`，静默验装 PASS
 - 更新通道：`update-rc` 指针同步覆盖为 1.0.0，保留作回退；主源已是 `releases/latest/download/latest.json`
 - 发布说明：`docs/release-notes/1.0.0.md`
 
-### 3.3a 远程 Release（RC5，历史）
+### 3.3a-1 远程 Release（RC5，历史）
 
 - URL：https://github.com/yunyu697/palune/releases/tag/1.0.0-RC5
 - `prerelease=true`，`isDraft=false`，`releases/latest` 仍为 **404**
@@ -136,7 +152,7 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 | 桌面 | 托盘菜单（播放/暂停/上一首/下一首/最近/设置）、窗口圆角单一来源、退出语义、更新下载取消/手动代理 |
 | 自动化 | `--ui-actions name:value`、设置页截图桩数据、多平台静默安装自检脚本 |
 
-### 3.4a 1.1 第一批（2026-12-17，`a970bc7`）
+### 3.4a 1.1 第一批（2026-12-17，`a970bc7` → 随 `1.1.0` 发布）
 
 | 诉求 | 实现 | 取证 |
 |---|---|---|
@@ -163,10 +179,10 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 
 ## 4. 未完成 / 待办 / 已知问题
 
-> **1.0.0 已发布（2026-12-17），本节口径改为「发版之后」**：剩下的分三条线，别混在一起读。
-> ① **1.0.x 补丁线** —— 只收缺陷，流程照 `docs/runbook-1.0.0.md`，`VERSION` 进 `1.0.1`。
+> **1.0.0（2026-12-17）与 1.1.0（2026-12-17）均已发布**：本节口径为「两版之后」。剩下的分三条线，别混在一起读。
+> ① **1.1.x 补丁线** —— 只收缺陷，流程照 `docs/runbook-1.0.0.md`，`VERSION` 进 `1.1.1`。
 > ② **实机取证线** —— 自动化证不了的项，见 `docs/manual-acceptance.md`（11 项）与 `docs/MAINPATH-1.0.md` §2.5 第 2/3/4 条（关库进程级无出站 / 重启后配置仍在 / 面板打开时关库）。
-> ③ **1.1 范围线** —— 新功能与结构改造，见 `docs/MAINPATH-1.0.md` §6.1 + 本节的 A1/A2 两条。
+> ③ **1.1 第二批 / 1.2 范围线** —— A1（画面比例入口）、A2（在线字幕搜索）与 EX-02（拖入目录 / 粘贴路径）等，见 `docs/MAINPATH-1.0.md` §6.1 + 本节 A1/A2 两条。
 
 ### P0 — 体验走查阻塞项（2026-12-15，Windows RC4 构建，12 场景全抓到图、无崩溃）
 

@@ -492,3 +492,28 @@ stable 之前的轮转步骤（未开始）：
 - **Release 工作流不跑全量单测**：它只跑 `-R "version|manifest"`，所以 Linux 单测红没有阻塞 1.0.0 发布——这一点要让读者知道：**「Release 绿」不等于「单测全绿」**，两者是不同 run。**2026-12-17 已改**：`release.yml` 三平台一律跑全量 `ctest`，与 `ci.yml` 同口径；后续任何版本红一条用例就发不出去。
 - **正式版没有实机验证**：更新演练是「线上清单 + 本地静态服务 + `--update-check`」，不是真的在旧版本客户端里点「检查更新 → 下载 → 重启」。
 - 生产签名按既定决策不做；macOS / Linux 无真机视觉验证；`docs/manual-acceptance.md` 11 项与媒体库门控的进程级取证仍待实机。
+## 11.14 1.1.0（2026-12-17，首个功能版）
+
+**正式版**（`prerelease=false`），`releases/latest` 已由 1.0.0 切到 1.1.0——1.0.0 用户在客户端点「检查更新」会拿到这一版。范围只有一批：播放队列改右侧浮窗 + 固定常驻 + 按文件夹分组 + 监控播放文件夹，界面按钮统一换 SVG 图标；另修两个 1.0.0 就存在的缺陷（Windows 本地路径被当 URL 转义、目录监控计数与判缺口径不一致）。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `1.1.0`，`tag` = `1.1.0`（annotated，commit `a1d1a3a`） |
+| 上一版 | `1.0.0`（`b873429`） |
+| CI（main） | run `50062631541`，success（10m59s） |
+| Release run | `50062666522`，7/7 job 全 success（macOS 首跑队列饥饿被 cancelled，`gh run rerun --failed` 后 success，tag 未动） |
+| 发布元数据 | `isPrerelease=false`、`isDraft=false`；`releases/latest` → `1.1.0` |
+| CI 资产 | win exe 65,621,693 / win msi 87,752,074 / macos arm64 dmg 70,008,116 / AppImage 125,200,888 / deb 109,125,032 / rpm 133,182,864 / `latest.json` 3,631 B / `SHA256SUMS` 1,003 B |
+| `SHA256SUMS` 核对 | 6/6 与 Release asset `digest` 一致（AppImage `b9be958b…`、deb `60e6abb3…`、rpm `67c988ba…`、dmg `dc8796b3…`、exe `818134a7…`、msi `0bcd1264…`） |
+| 本机产物 | `Palune-1.1.0-win-x64.exe` 64,456,224 B，sha256 `07a3cb52ee343dc8faffa24271e8346d46176cb6e1bf49f866531b1a11fe5be4`；zip 64,006,970 B，sha256 `db2e7c5223c69a2d5094f1656cd7e45ec219dd7d9cd7336ce07dd0bd29448e86` |
+| 验装 | `verify_windows_install.ps1` verdict **PASS**（安装树 / 快捷方式 / 启动 / QML 25 文件 / 卸载），`--version` 回 `Palune 1.1.0` |
+| 更新清单 | `releases/latest/download/latest.json` 200、3,631 B、sha256 `46a9e3d3f3ba2fdf23127c53b2f15b3f9aa081c7e3603c283aec0a407fc13212`、`payload.version=1.1.0`、`channel=stable` |
+| 更新链路实测 | `--update-check` 指向同一份线上清单：`state=uptodate`、`availableVersion=1.1.0`、签名校验通过、`manifestAttempts[0].sha256` 与线上一致（`docs/evidence/release-1.1.0-2026-12-17/update-probe-1.1.0.json`） |
+| 门禁 | `check_version` `[OK] 版本号合规：1.1.0`；layers / brand / hardcoded / i18n / tokens / action_parity / qml_imports 全 0；本机 `ctest` 16/16（20.40 s） |
+| 证据 | `docs/evidence/release-1.1.0-2026-12-17/`（线上清单、更新探针、SHA256SUMS、Windows 验装 JSON）、`docs/evidence/queue-float-2026-12-17/`（队列浮窗与监控取证） |
+
+流程记录：
+
+- **macOS job 队列饥饿**：首跑 15 分钟拿不到 runner 被 `cancelled`，其余 6 个 job 全 success；按发版单 §5 `gh run rerun 50062666522 --failed`，重跑后 7/7 成功，**tag 未重指**。
+- **本机 exe 与 CI exe 体积不同**（64,456,224 vs 65,621,693）：仍是 `windeployqt` 是否多部署 `dxil.dll`/`dxcompiler.dll` 的老差异，判完整性看文件清单不看体积（WT-572）。
+- 无实机升级验证：更新链路是「线上清单 + `--update-check`」，没有真的在 1.0.0 客户端里点「下载 → 重启」。

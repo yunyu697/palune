@@ -320,6 +320,46 @@ private slots:
         AppPaths::setConfigDirOverride(QString());
     }
 
+    // 取消扫描 + 进度计数：
+    // 1) 取消必须立刻把 scanning 落回 false，并留下「已取消」的出处；
+    // 2) 取消留下的 abort 标志不能让下一次扫描直接空转——rescan 之后必须真的能扫完；
+    // 3) 扫描结束后进度计数要落在真实条目数上（界面用它显示「缩略图 x / y」）。
+    void scanCancelStopsAndRescanStillWorks()
+    {
+        QTemporaryDir config;
+        QTemporaryDir media;
+        QVERIFY(config.isValid() && media.isValid());
+        AppPaths::setConfigDirOverride(config.path());
+        constexpr int kFiles = 800;
+        for (int i = 0; i < kFiles; ++i) {
+            QFile file(media.path() + QStringLiteral("/clip-%1.mp4").arg(i, 4, 10, QLatin1Char('0')));
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write("x");
+        }
+
+        Settings settings(config.path() + "/settings.toml");
+        settings.setValue(QStringLiteral("library.roots"), QStringList{media.path()});
+        QVERIFY(settings.save());
+
+        MediaLibraryService service;
+        service.setSettings(&settings);
+        service.load();
+        QTRY_VERIFY_WITH_TIMEOUT(service.scanning(), 5000);
+
+        service.cancelScan();
+        QVERIFY2(!service.scanning(), "取消扫描后 scanning 仍为 true");
+        QVERIFY2(service.scanStatus().contains(QStringLiteral("取消")),
+                 qPrintable(QStringLiteral("取消后的状态文案没交代发生了什么：%1").arg(service.scanStatus())));
+
+        // 取消 → 再扫：这条路走不通就说明 abort 标志没复位，用户点一次取消会永久失去扫描能力。
+        service.rescan();
+        QTRY_VERIFY_WITH_TIMEOUT(service.itemCount() == kFiles && !service.scanning(), 60000);
+        QCOMPARE(service.scanFound(), kFiles);
+        QCOMPARE(service.scanTotal(), kFiles);
+
+        AppPaths::setConfigDirOverride(QString());
+    }
+
     void adapterContractIsComplete()
     {
         FakeAdapter adapter(QStringLiteral("fake"));

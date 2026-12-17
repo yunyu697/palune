@@ -2160,6 +2160,18 @@
         <translation>Retry</translation>
     </message>
     <message>
+        <source>取消扫描</source>
+        <translation>Cancel scan</translation>
+    </message>
+    <message>
+        <source>缩略图 %1 / %2</source>
+        <translation>Thumbnails %1 / %2</translation>
+    </message>
+    <message>
+        <source>已发现 %1 项，正在整理…</source>
+        <translation>Found %1 items, organizing…</translation>
+    </message>
+    <message>
         <source>重试这台</source>
         <translation>Retry this one</translation>
     </message>

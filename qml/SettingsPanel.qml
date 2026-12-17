@@ -2115,6 +2115,84 @@ Item {
                             wrapMode: Text.WordWrap
                             Layout.fillWidth: true
                         }
+                        // 扫描进度：遍历阶段总量未知（走不确定态），缩略图阶段总量已知（走百分比）。
+                        // 两种态都可能要等上几十秒，所以必须给「取消」——否则用户只能等它跑完。
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: tokens.spaceXS
+                            visible: library.scanning
+
+                            Rectangle {
+                                id: scanTrack
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: tokens.spaceHair * 2
+                                radius: height / 2
+                                color: tokens.stateRest
+                                clip: true
+                                readonly property bool determinate: library.scanTotal > 0
+
+                                // 已知总量：按比例填充。
+                                Rectangle {
+                                    visible: scanTrack.determinate
+                                    height: parent.height
+                                    radius: height / 2
+                                    color: tokens.accent
+                                    width: scanTrack.determinate
+                                           ? Math.max(scanTrack.radius * 2,
+                                                      scanTrack.width * Math.min(1, library.scanDone
+                                                                                  / Math.max(1, library.scanTotal)))
+                                           : 0
+                                    Behavior on width {
+                                        NumberAnimation { duration: 200; easing.type: Easing.OutQuad }
+                                    }
+                                }
+
+                                // 未知总量：一段来回走的光条，表明「在动，但说不准还剩多少」。
+                                Rectangle {
+                                    id: scanPulse
+                                    visible: !scanTrack.determinate
+                                    height: parent.height
+                                    width: Math.max(48, scanTrack.width * 0.3)
+                                    radius: height / 2
+                                    color: tokens.accent
+                                    SequentialAnimation on x {
+                                        running: scanPulse.visible
+                                        loops: Animation.Infinite
+                                        NumberAnimation {
+                                            from: 0
+                                            to: Math.max(0, scanTrack.width - scanPulse.width)
+                                            duration: 900
+                                            easing.type: Easing.InOutQuad
+                                        }
+                                        NumberAnimation {
+                                            from: Math.max(0, scanTrack.width - scanPulse.width)
+                                            to: 0
+                                            duration: 900
+                                            easing.type: Easing.InOutQuad
+                                        }
+                                    }
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: tokens.spaceM
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: library.scanTotal > 0
+                                          ? qsTr("缩略图 %1 / %2").arg(library.scanDone).arg(library.scanTotal)
+                                          : qsTr("已发现 %1 项，正在整理…").arg(library.scanFound)
+                                    color: panelRoot.mutedColor
+                                    font.pixelSize: tokens.fontSmall
+                                    elide: Text.ElideRight
+                                }
+                                PillButton {
+                                    label: qsTr("取消扫描")
+                                    onClicked: library.cancelScan()
+                                }
+                            }
+                        }
+
                         Text {
                             // 索引文件是生成物：没生成就不占位，生成后才有「它在哪」这个信息。
                             visible: library.available

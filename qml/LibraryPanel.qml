@@ -879,12 +879,20 @@ Item {
                     anchors.fill: parent
                     visible: libraryPanel.hasItems && libraryPanel.posterMode
                     clip: true
+                    // 卡片宽度随列数走，但**封面高度由宽度算死**（海报 2:3），
+                    // 标题一行 + 副标题一行的高度也是常量，所以 cellHeight 不随内容变——
+                    // 渐进加载、缺图、长标题都不会让格子跳动。
+                    readonly property int tileMargin: tokens.spaceXS
+                    readonly property int tileTextBand: tokens.spaceM + tokens.lineBody
+                                                      + tokens.spaceXS + tokens.lineCaption
+                                                      + tokens.spaceXS
+                    readonly property real tileWidth: cellWidth - tileMargin * 2
+                    readonly property real tileHeight: Math.round(tileWidth * 3 / 2)
                     cellWidth: {
                         const columns = Math.max(2, Math.floor(width / (libraryPanel.railMode ? 156 : 168)))
                         return width / columns
                     }
-                    // 2:3 是电影海报的常见比例；本地 16:9 缩略图用 PreserveAspectFit 留边，不裁切。
-                    cellHeight: cellWidth * 3 / 2 + 50
+                    cellHeight: tileHeight + tileMargin * 2 + tileTextBand
                     model: libraryPanel.displayItems
                     boundsBehavior: Flickable.StopAtBounds
 
@@ -894,9 +902,13 @@ Item {
 
                         Rectangle {
                             id: tile
-                            anchors.fill: parent
-                            anchors.margins: tokens.spaceXS
-                            anchors.bottomMargin: tokens.space3XL * 2
+                            // 三种封面态：真图 / 正在解码（骨架）/ 根本没有图（类型首字占位）。
+                            readonly property bool hasPoster: modelData.poster !== undefined
+                                                              && String(modelData.poster) !== ""
+                            x: posterGrid.tileMargin
+                            y: posterGrid.tileMargin
+                            width: posterGrid.tileWidth
+                            height: posterGrid.tileHeight
                             radius: tokens.radiusM
                             color: hoverArea.containsMouse ? tokens.stateHover : tokens.stateRest
                             border.width: tokens.stroke
@@ -904,19 +916,50 @@ Item {
                             clip: true
 
                             Image {
+                                id: posterImage
                                 anchors.fill: parent
-                                source: modelData.poster !== undefined ? modelData.poster : ""
-                                visible: source.toString() !== ""
+                                source: tile.hasPoster ? modelData.poster : ""
+                                opacity: status === Image.Ready ? 1 : 0
+                                visible: opacity > 0
                                 fillMode: modelData.remote === true ? Image.PreserveAspectCrop
                                                                     : Image.PreserveAspectFit
                                 asynchronous: true
                                 cache: false
+                                // 图出来的时候淡入，避免「空块 → 硬切一张图」。
+                                Behavior on opacity {
+                                    NumberAnimation { duration: 150; easing.type: Easing.OutQuad }
+                                }
+                            }
+
+                            // 骨架：有海报但还没解码完。形状与真图一致，只是中性色，
+                            // 所以加载过程中版面不动，用户看到的是「这里将有一张图」而不是空白。
+                            Rectangle {
+                                anchors.fill: parent
+                                visible: tile.hasPoster && posterImage.status !== Image.Ready
+                                gradient: Gradient {
+                                    GradientStop { position: 0.0; color: tokens.posterGradTop }
+                                    GradientStop { position: 1.0; color: tokens.posterBg }
+                                }
+                                Rectangle {
+                                    id: skeletonPulse
+                                    anchors.centerIn: parent
+                                    width: parent.width * 0.42
+                                    height: tokens.spaceHair * 2
+                                    radius: height / 2
+                                    color: tokens.stateHover
+                                    SequentialAnimation on opacity {
+                                        running: parent.visible
+                                        loops: Animation.Infinite
+                                        NumberAnimation { from: 0.45; to: 1.0; duration: 900; easing.type: Easing.InOutQuad }
+                                        NumberAnimation { from: 1.0; to: 0.45; duration: 900; easing.type: Easing.InOutQuad }
+                                    }
+                                }
                             }
 
                             // 无缩略图处理器时的占位：类型 + 首字。
                             Rectangle {
                                 anchors.fill: parent
-                                visible: modelData.poster === undefined || modelData.poster === ""
+                                visible: !tile.hasPoster
                                 gradient: Gradient {
                                     GradientStop { position: 0.0; color: tokens.posterGradTop }
                                     GradientStop { position: 1.0; color: tokens.posterBg }
@@ -1034,6 +1077,8 @@ Item {
                             anchors.leftMargin: tokens.spaceS
                             anchors.right: parent.right
                             anchors.rightMargin: tokens.spaceS
+                            height: tokens.lineBody
+                            verticalAlignment: Text.AlignVCenter
                             text: modelData.title !== undefined ? modelData.title : ""
                             color: tokens.text
                             font.pixelSize: tokens.fontS
@@ -1042,11 +1087,13 @@ Item {
                         }
                         Text {
                             anchors.top: tile.bottom
-                            anchors.topMargin: tokens.space3XL
+                            anchors.topMargin: tokens.spaceM + tokens.lineBody + tokens.spaceXS
                             anchors.left: parent.left
                             anchors.leftMargin: tokens.spaceS
                             anchors.right: parent.right
                             anchors.rightMargin: tokens.spaceS
+                            height: tokens.lineCaption
+                            verticalAlignment: Text.AlignVCenter
                             text: libraryPanel.metaText(modelData)
                             color: tokens.textFaint
                             font.pixelSize: tokens.fontCaption

@@ -43,6 +43,10 @@ class MediaLibraryService : public QObject
     Q_PROPERTY(QString viewMode READ viewMode WRITE setViewMode NOTIFY viewModeChanged)
     Q_PROPERTY(QString indexFile READ indexFile CONSTANT)
     Q_PROPERTY(QString scanStatus READ scanStatus NOTIFY scanStatusChanged)
+    // 扫描进度：发现数为「未知总量阶段」的唯一可报数字；缩略图阶段总量已知，可算百分比。
+    Q_PROPERTY(int scanFound READ scanFound NOTIFY scanProgressChanged)
+    Q_PROPERTY(int scanTotal READ scanTotal NOTIFY scanProgressChanged)
+    Q_PROPERTY(int scanDone READ scanDone NOTIFY scanProgressChanged)
     Q_PROPERTY(QString serverStatus READ serverStatus NOTIFY serverStatusChanged)
     Q_PROPERTY(QString serverKind READ serverKind NOTIFY serverStatusChanged)
     Q_PROPERTY(QString serverUrl READ serverUrl NOTIFY serverStatusChanged)
@@ -97,6 +101,10 @@ public:
     QString viewMode() const { return m_viewMode; }
     QString indexFile() const;
     QString scanStatus() const { return m_scanStatus; }
+    int scanFound() const { return m_scanFound; }
+    // 缩略图阶段的总量与完成数；总量为 0 表示还在遍历目录、总量未知。
+    int scanTotal() const { return m_scanTotal; }
+    int scanDone() const { return m_scanDone; }
     QString serverStatus() const { return m_serverStatus; }
     QString serverKind() const { return m_serverKind; }
     QString serverUrl() const { return m_serverUrl; }
@@ -181,6 +189,8 @@ public:
     Q_INVOKABLE int addRootPath(const QString &path);
     Q_INVOKABLE void removeRoot(const QString &path);
     Q_INVOKABLE void rescan();
+    // 取消在跑的扫描：已建索引保留，不再补缩略图。没有扫描在跑时是空操作。
+    Q_INVOKABLE void cancelScan();
     Q_INVOKABLE void setViewMode(const QString &mode);
 
     // 存储整组：缩略图缓存只清可重建内容（缩略图），索引重建会同时清空缩略图。
@@ -199,6 +209,7 @@ signals:
     void rootsChanged();
     void viewModeChanged();
     void scanStatusChanged();
+    void scanProgressChanged();
     void serverStatusChanged();
     void serverBusyChanged();
     void plexAuthChanged();
@@ -299,6 +310,9 @@ private:
     // 只读原子量，不触碰 this 的其它成员。
     std::shared_ptr<std::atomic_bool> m_scanAbort = std::make_shared<std::atomic_bool>(false);
     QString m_scanStatus;
+    int m_scanFound = 0;
+    int m_scanTotal = 0;
+    int m_scanDone = 0;
     // UI-08：在线态会陈旧。服务器拔电/换 IP 后，界面仍显示「在线」直到下一次人工操作。
     // 这里做一次安静的周期体检：应用在前台、媒体库开着、且没有刷新在跑时才做。
     QTimer m_serverWatchTimer;

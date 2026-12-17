@@ -510,6 +510,10 @@ void MediaLibraryService::setEnabled(bool enabled)
         if (m_scanning)
             setScanning(false);
         setScanStatus(QString());
+        m_scanFound = 0;
+        m_scanTotal = 0;
+        m_scanDone = 0;
+        emit scanProgressChanged();
         Log::info(QStringLiteral("媒体库已关闭：停止扫描与服务器拉取，配置与凭据保留"));
     } else {
         m_scanAbort->store(false);
@@ -1863,6 +1867,20 @@ void MediaLibraryService::rescan()
     scanInBackground();
 }
 
+void MediaLibraryService::cancelScan()
+{
+    if (!m_scanning)
+        return;
+    // 只中止，不删任何东西：已建索引留在盘上，下次扫描会接着用。
+    m_scanAbort->store(true);
+    setScanning(false);
+    setScanStatus(QCoreApplication::translate("Palune", "已取消扫描（已建索引保留）"));
+    m_scanTotal = 0;
+    m_scanDone = 0;
+    emit scanProgressChanged();
+    Log::info(QStringLiteral("媒体库扫描已取消：索引停留在已发布的部分"));
+}
+
 void MediaLibraryService::setViewMode(const QString &mode)
 {
     if (mode != QLatin1String("poster") && mode != QLatin1String("list"))
@@ -1943,6 +1961,12 @@ void MediaLibraryService::scanInBackground()
 
     setScanning(true);
     setScanStatus(QCoreApplication::translate("Palune", "正在扫描…"));
+    // 新一轮扫描从零开始计数；abort 也要复位——上一次「取消」留下的 true 不能让新一轮立刻退出。
+    m_scanAbort->store(false);
+    m_scanFound = 0;
+    m_scanTotal = 0;
+    m_scanDone = 0;
+    emit scanProgressChanged();
     const QStringList roots = m_roots;
     const QString thumbs = thumbDir();
     // 缩略图缓存上限（MB）在扫描结束时按「最旧优先」淘汰；默认 2000 MB。
@@ -1956,6 +1980,9 @@ void MediaLibraryService::scanInBackground()
     auto task = new FunctionTask([this, roots, thumbs, limitBytes, abort]() {
         QVariantList scanned;
         int skipped = 0;
+        // 遍历阶段总量未知，只能报「已发现多少」。每 200 个文件回一次 UI 线程，
+        // 既让数字在动，也不至于把事件队列刷爆。
+        int found = 0;
         for (const QString &root : roots) {
             if (abort->load())
                 return;
@@ -1967,6 +1994,19 @@ void MediaLibraryService::scanInBackground()
                 it.next();
                 if (abort->load())
                     return;
+                ++found;
+                if (found % 200 == 0) {
+                    const int snapshot = found;
+                    QMetaObject::invokeMethod(
+                        this,
+                        [this, snapshot]() {
+                            if (!m_scanning)
+                                return;
+                            m_scanFound = snapshot;
+                            emit scanProgressChanged();
+                        },
+                        Qt::QueuedConnection);
+                }
                 if (scanned.size() >= kMaxItems) {
                     ++skipped;
                     continue;
@@ -2026,6 +2066,11 @@ void MediaLibraryService::scanInBackground()
                 rebuildItems();
                 emit libraryChanged();
                 setScanStatus(indexedStatus);
+                // 索引发完，进入缩略图阶段：总量此时才确定，进度条可以从「不确定」切到百分比。
+                m_scanFound = static_cast<int>(scanned.size());
+                m_scanTotal = static_cast<int>(scanned.size());
+                m_scanDone = 0;
+                emit scanProgressChanged();
                 Log::info(QStringLiteral("媒体库索引已发布：%1 项，开始补缩略图")
                               .arg(scanned.size()));
             },
@@ -2042,7 +2087,22 @@ void MediaLibraryService::scanInBackground()
             QMetaObject::invokeMethod(
                 this, [this, batch]() { applyPosterUpdates(batch); }, Qt::QueuedConnection);
         };
+        // 缩略图阶段的总量 = 索引条目数；每 8 条回一次进度，够顺滑又不刷爆队列。
+        int processed = 0;
         for (const QVariant &entry : scanned) {
+            ++processed;
+            if (processed % 8 == 0) {
+                const int snapshot = processed;
+                QMetaObject::invokeMethod(
+                    this,
+                    [this, snapshot]() {
+                        if (!m_scanning)
+                            return;
+                        m_scanDone = snapshot;
+                        emit scanProgressChanged();
+                    },
+                    Qt::QueuedConnection);
+            }
             const QVariantMap item = entry.toMap();
             const QString thumb = item.value(QStringLiteral("thumb")).toString();
             if (!item.value(QStringLiteral("poster")).toString().isEmpty()
@@ -2086,6 +2146,8 @@ void MediaLibraryService::scanInBackground()
                 persistIndex(m_localItems);
                 setScanStatus(status);
                 setScanning(false);
+                m_scanDone = m_scanTotal;
+                emit scanProgressChanged();
                 Log::info(QStringLiteral("媒体库扫描完成：%1 项").arg(m_localItems.size()));
             },
             Qt::QueuedConnection);

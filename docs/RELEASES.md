@@ -442,3 +442,28 @@ stable 之前的轮转步骤（未开始）：
 - **周期体检会完整拉一遍库**（不是轻量 ping），间隔固定 5 分钟不可配置；大库在局域网内可接受，接异地/中继服务器时会多几次请求。
 - 已知偏差同前：本机 CPack 无 WiX，MSI 由 CI 出；生产签名按既定决策不做。
 - 无实机测试条件：验证为静默安装 + 命令行探针 + 应用内抓图，未做真机点击走查。
+## 11.12 1.0.0-RC12（2026-12-17）
+
+预发布（`prerelease=true`），不接管 `releases/latest`。定位：**海报墙与扫描可见性收口版**（B2 + B5），不加功能、不改结构。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `1.0.0-RC12`，`tag` = `1.0.0-RC12`（annotated） |
+| 代码提交 | `fix(library): 海报墙固定 2:3 瓦片与三态骨架、扫描进度与取消 (B2/B5)` |
+| 发版提交 | `chore(release): 1.0.0-RC12` |
+| CI | Release run `49977860730`（`Release 1.0.0-RC12`，04:42:57 起、12:53:35 完成）；7/7 job 全 success（版本校验 / Windows 打包 / Linux 打包 / macOS 打包 / 清单与校验和 / 发布 / 匿名可访问） |
+| CI 资产 | win exe 65,605,487 / win msi 87,731,594 / macos dmg 69,959,964 / AppImage 125,168,120 / deb 109,096,376 / rpm 133,160,325 / `latest.json` 3,706 B |
+| 本机产物 | `Palune-1.0.0-RC12-win-x64.exe` 64,439,531 B，sha256 `eb9637895fa324a710527054b85e5bbf5388c2e27c78188be0d95dc85d41c3d0`；zip 63,990,461 B，sha256 `14d85d0005b160cb8ed1110de5fdc035c0810bb1bed41aba29e82d38a57ae47a` |
+| 验装 | `verify_windows_install.ps1` verdict **PASS**（安装树 / 快捷方式 / 启动 / 卸载四项全绿，QML 24 文件检查通过） |
+| 清单 | `update-rc` 指针覆盖为 3,706 B（sha256 `4cc68a6600fdfcd560cb2699c01327c2c1973a5b9c4b7d02b655eff7e99a1c17`），`gh` 回拉与公开 URL 回拉各一次，字节与 sha256 均一致，`payload.version` = `1.0.0-RC12` |
+| 更新链路实测 | `--update-url` 指向本地静态服务、喂**线上指针同一份** `latest.json`：`state=uptodate`、`manifestAttempts[0].detail` = 签名校验通过、`availableVersion` = `1.0.0-RC12`、`sha256` = `4cc68a66…` 与指针一致 |
+| 门禁 | 静态 7/7 全 0（含 `check_version`、`check_i18n` 617 条 0 缺失），`ctest` 15/15 |
+| 证据 | `docs/evidence/rc12-b2b5-2026-12-17/scan/`（S1 不确定态进度 + 取消、S2 缩略图确定态 32/2000、S3 海报墙 2:3 瓦片） |
+
+流程偏差与说明：
+
+- **门禁通过但 CPack 版本没跟着升**：`VERSION` 改完后直接跑 `package_windows.ps1`，`CPackConfig.cmake` 里仍是上一版文件名（`Palune-1.0.0-RC11-win-x64.exe`），打包脚本按新名找不到产物而抛错。处置：改 `VERSION` 后必须重跑一次 `cmake -S . -B build` 刷新 `CPackConfig.cmake`，再 build + package。已记入 WT 台账。
+- **LNK1104 打不开 `Palune.exe`**：上一轮抓图留下的 `Palune.exe` 进程（PID 24092）仍占着输出文件。处置：打包前先 `Stop-Process -Name Palune`；脚本本身不负责杀进程。
+- **安装器 exe 不能直接命令行跑探针**：NSIS 安装包要提权（`请求的操作需要提升`），`--update-check` 这类探针必须用 `build\Release\Palune.exe` 或已安装副本。
+- **截图脚手架会打 `ReferenceError: player is not defined`**：`AppController` 的 `--ui-shot` 演示引擎只注入 `updater/themeRegistry/uiState/library/prefs`，没注入 `player/win`，而 `SettingsPanel.qml` 有 9 处绑定 `player.*`。真实设置窗（`SettingsWindow.cpp:59`）是注入了的，所以这是脚手架缺口、不是产品缺陷；但日志噪音会误导后续自检，排查时先看是否走的是 `--ui-shot` 路径。
+- 已知偏差同前：本机 CPack 无 WiX，MSI 由 CI 出；生产签名按既定决策不做；无实机测试条件。

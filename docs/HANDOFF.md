@@ -2,12 +2,12 @@
 
 > **维护约定**：本文件是项目唯一的交接入口。每个 RC / 里程碑结束必须更新 §2（仓库状态）与 §3（待办），改名或新增文档时同步 §6.1 的索引；**改完先 `git add` 再提交**——它曾因长期未入库，从 RC2 起失同步到 RC4 才补齐。
 
-> 生成时间：2026-12-17（RC12 已发版，B2 海报墙固定 2:3 + 骨架、B5 扫描进度/取消已进包）
+> 生成时间：2026-12-17（**1.0.0 正式版已发布**，接管 `releases/latest`；内容与 RC12 同代码线）
 > 仓库：https://github.com/yunyu697/palune （main）
-> 当前版本：`VERSION` = `1.0.0-RC12`
-> 最新 tag：`1.0.0-RC12`（prerelease，含 Windows 安装包 + 签名 `latest.json`）；更新指针 release `update-rc`（prerelease，资产只有 `latest.json`，已指向 RC12）
-> 上一 tag：`1.0.0-RC11` → `bcd2e74`
-> 1.0.0 正式版目标日期：**2026-12-22**（RC5 观察一周，期间只做缺陷修复，不再加功能）
+> 当前版本：`VERSION` = `1.0.0`
+> 最新 tag：`1.0.0`（**正式版**，含三平台安装包 + 签名 `latest.json`，已接管 `releases/latest`）；`update-rc` 指针同步指向 1.0.0，作为回退通道保留
+> 上一 tag：`1.0.0-RC12` → `3fc237c`
+> 1.0.0 实际发布日期：**2026-12-17**（比计划的 2026-12-22 提前；RC5 观察期内只做缺陷修复，未加功能）
 
 ---
 
@@ -15,9 +15,9 @@
 
 ## 1. 这轮交接最重要的事（给接手人的 30 秒速览）
 
-1. **RC12 已发布**：内容 = B2（海报墙固定 2:3 瓦片 + 三态骨架）+ B5（扫描进度/已发现数 + 取消；取消后可重扫）。`ctest` 15/15 全过，6 项门禁 + check_i18n 全 0，取证 `docs/evidence/rc12-b2b5-2026-12-17/scan/`（不确定态 / 确定态 / 海报墙各一张）。prerelease=true，`releases/latest` 仍为 404。
-2. **RC10 已发布且 7/7 全绿**（Release run `49939049725`，commit `5389e42`）：win NSIS + MSI、macOS dmg、Linux AppImage + deb + rpm 三平台资产齐全；`update-rc` 指针覆盖为 3,706 B（sha256 `8f3f3864…`），公开回拉一致，更新链路实测「官方源 404 → 预发布通道 200 签名通过 → 已是最新」。冻结期范围决策落文 `docs/MAINPATH-1.0.md` §6.1：B2/B4 作冻结例外纳入 1.0。
-3. **1.0.0 正式版还差什么**：剩余项分三类——(a) 只能等实机（11 项，见 `docs/manual-acceptance.md`）；(b) 仅剩「媒体库门控进程级三条取证 + 关库完整放完一部片」；(c) 明确推到 1.1（A5 三布局控制条收敛、UI-02 层级归属、B3 详情层续集、`sub-ass-override` 开关）。**生产签名按产品决策不做**（A3 已关闭），1.0.0 以测试密钥形态发布。
+1. **1.0.0 已正式发布**：内容线 = RC12（B2 海报墙固定 2:3 + 三态骨架、B5 扫描进度/已发现数 + 取消）+ RC11（B4 逐台状态、UI-08 周期体检）。`ctest` 15/15、七门禁 + `check_i18n` 全 0、静默验装 PASS。`prerelease=false`，`releases/latest` 已接管（RC 期一直是 404）。
+2. **1.0.0 的三平台资产**：win NSIS + MSI、macOS dmg、Linux AppImage + deb + rpm 由 CI 出；本机另出 Windows 安装器与 zip，静默验装 PASS。冻结期的范围决策落文 `docs/MAINPATH-1.0.md` §6.1：B2/B4 作冻结例外纳入 1.0。
+3. **1.0.0 之后还剩什么**：已发版不阻塞交付的遗留分三类——(a) 只能等实机（11 项人工验收，见 `docs/manual-acceptance.md`）；(b) 「媒体库门控进程级三条取证 + 关库完整放完一部片」仍待实机操作；(c) 明确推到 1.1（A5 三布局控制条收敛、UI-02 层级归属、B3 详情层续集、`sub-ass-override` 开关，见 MAINPATH §6.1）。缺陷修复走 `1.0.x` 补丁版。**生产签名按产品决策不做**（A3 已关闭）。
 
 ---
 
@@ -39,41 +39,32 @@
 ### 3.1 Git
 
 ```
-HEAD:       RC5 之后的文档/清理提交（`git log --oneline -3`）
+HEAD:       1.0.0 正式版发版提交（`git log --oneline -3` 核对）
 origin/main 同 HEAD（同步）
 工作区：    干净
 
-tag 历史（远端）:
-  1.0.0-alpha1, alpha4, alpha5, alpha7, alpha8, alpha9, alpha10
+tag 历史（远端，RC 期全部 prerelease）:
+  1.0.0-alpha1 … alpha10
   1.0.0-RC2 → e1eca14
   1.0.0-RC3 → 05e042e（重指 3 次最终落点）
-  1.0.0-RC4 → a7510f0
-  1.0.0-RC5 → 749769d ← 当前（annotated tag object 460f4e8）
+  1.0.0-RC10 → 5389e42
+  1.0.0-RC11 → bcd2e74
+  1.0.0-RC12 → 3fc237c
+  1.0.0      → 正式版（annotated）← 当前
 
-RC5 基线 = RC4 之后 14 个提交:
-  f398cc1 test(media): 无系统凭据存储时跳过多服务器用例
-  654e23a docs(release): 记录 1.0.0-RC4 三平台资产、哈希核对与发布说明
-  5ee4e75 test(assoc): DefaultIcon 用例仅在 Windows 校验
-  1c0cbfc docs(release): 记录 RC4 发布后 main CI 现状与待补覆盖率
-  d4288b3 docs(release): 以最新 main CI 结果更新 RC4 状态
-  a22bd4f test(media): 补多服务器配置与 Plex 续播用例
-  4f256aa docs(release): 更新 RC4 覆盖率为 77% 且 main CI 全绿
-  ab079f1 docs: 纳入交接文件并新增 CHANGELOG（alpha1 至 RC4）
-  d386986 test(qa): 新增体验走查脚本与首轮摩擦清单（17 条，5 条 P0）
-  f62b72e fix(ui): 收口首轮体验走查的 P0（面板遮挡控制条、目录拖入、Plex 保存歧义、界面暴露内部口径）
-  4efa7c1 体验收口第三轮：三主题动作一致（EX-09 / EX-10）
-  6d3bc31 fix(ui): 收口第二轮体验走查的 P1（轨道可读名、B 技术条分档、队列分组与最近列表）
-  8f05068 feat(lib): 媒体库支持粘贴路径，服务器卡片状态与失败详情可读，走查改用独立 profile
-  749769d chore(release): 1.0.0-RC5
+1.0.0 的收口线（RC10 → 1.0.0）:
+  1.0.0-RC11: B4 服务器逐台状态与「重试这台」、UI-08 在线态 5 分钟体检
+  1.0.0-RC12: B2 海报墙固定 2:3 + 三态骨架、B5 扫描进度/已发现数 + 取消
+  1.0.0     : 版本号与文档转正式版口径，产物同 RC12 代码，不含新功能
 ```
 
 ### 3.2 CI
 
 | run | 结论 | 说明 |
 |---|---|---|
-| `49575076851`（RC5 release） | **7/7 全绿** | 第三次触发成功；前两次 macOS job 15 分钟未获 runner 被取消，tag 未重指（§5.8） |
-| `49575036447`（RC5 前 main） | **6/6 全绿** | 与 release 同期，同一个 `macos-latest` 标签正常拿到 runner |
-| `46935478151`（最新 main） | **6/6 全绿** | 版本校验、分层静态检查、**单测覆盖率 77%**、Windows/macOS/Linux 三平台构建与单测 |
+| RC12 release run `49977860730` | **7/7 全绿** | 版本校验 / Windows / Linux / macOS / 清单与校验和 / 发布 / 匿名可访问 |
+| RC11 release run `49949061785` | **7/7 全绿** | 同上口径 |
+| 1.0.0 release run | 见 `gh run list --limit 3` | 正式版 `prerelease=false`，接管 `releases/latest` |
 | `46922994940`（RC4 release） | **7/7 全绿** | 上述 + 清单签名 + 发布 + 匿名断言（`releases/download/1.0.0-RC4/latest.json` 匿名 GET 200，三个主产物匿名 HEAD 200） |
 | `46933261784`（覆盖率红那次） | 5/6 | 覆盖率 65%，后来 f398cc1/5ee4e75 先把单测环境红修了，a22bd4f 把覆盖率推过门槛 |
 

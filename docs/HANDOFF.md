@@ -39,11 +39,14 @@
 ### 3.1 Git
 
 ```
-HEAD:       eb8fc0c feat(queue): 播放队列改为右侧停靠侧栏并挤压画面
+HEAD:       031cc93 fix(qml): 侧栏宽度公式下沉到 Tokens.queueDockWidthAt
 origin/main 同 HEAD（同步）
 工作区：    干净（仅 gitignored 的 dist/）
 
 1.0.0 之后进 main 的 commit（tag 之后的修复，未重指 tag）:
+  031cc93 fix(qml): 宽度公式下沉到 Tokens.queueDockWidthAt（修 CI 的 qmllint missing-property）
+  8fa3961 fix(i18n): 补 LayoutB 队列确认块三条文案（修 CI 的 i18n 完整性检查）
+  acf0d04 docs(handoff): Git 快照更新到 eb8fc0c（队列侧栏）
   eb8fc0c feat(queue): 队列改右侧侧栏 + 挤压画面（A/C）、B 切检查器队列页
   c13511d docs(acceptance): 门控第 4 条单列成一项人工验收
   7abc877 test(gate): 媒体库门控进程级取证（假 Jellyfin 对照）+ 关库播完整片

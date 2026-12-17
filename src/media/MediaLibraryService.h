@@ -5,6 +5,7 @@
 #include <QList>
 #include <QObject>
 #include <QStringList>
+#include <QTimer>
 #include <QUrl>
 #include <QVariantList>
 
@@ -171,6 +172,9 @@ public:
     Q_INVOKABLE void refresh();
     // 只刷新服务器，不重新扫描本地目录。
     Q_INVOKABLE void refreshServerLibrary();
+    // 只重连其中一台（B4）：失败卡片上的「重试这台」走这里，
+    // 不去打扰其它已经连着的服务器。
+    Q_INVOKABLE void refreshServerProfile(const QString &id);
     Q_INVOKABLE void addRoot();
     // 直接把一个已有目录加入媒体库（拖放 / 粘贴路径），不走系统选择框。
     // 返回 0 = 已添加，1 = 已存在，2 = 路径无效。
@@ -228,14 +232,18 @@ private:
         QString libraryId;
         QString failure;
         bool busy = false;
+        // 上一次真正探过这台的时间（成功失败都算）；0 表示还没探过。
+        qint64 lastCheckedMs = 0;
     };
     ServerSession *sessionFor(const QString &profileId);
     const ServerSession *sessionFor(const QString &profileId) const;
     ServerSession *primarySession();
     const ServerSession *primarySession() const;
     // 所有已保存服务器同时拉取；单台刷新用于切换库/播放模式。
-    void refreshAllServers();
-    void refreshSession(const QString &profileId);
+    // quiet=true 用于后台定时体检：不写「正在拉取媒体库…」这类总状态文案，
+    // 只更新每台的在线/失败与最后检查时间，避免界面每几分钟闪一次提示。
+    void refreshAllServers(bool quiet = false);
+    void refreshSession(const QString &profileId, bool quiet = false);
     void rebuildRemoteItems();
     void recomputeServerState();
     void syncPrimaryLegacyKeys();
@@ -291,6 +299,11 @@ private:
     // 只读原子量，不触碰 this 的其它成员。
     std::shared_ptr<std::atomic_bool> m_scanAbort = std::make_shared<std::atomic_bool>(false);
     QString m_scanStatus;
+    // UI-08：在线态会陈旧。服务器拔电/换 IP 后，界面仍显示「在线」直到下一次人工操作。
+    // 这里做一次安静的周期体检：应用在前台、媒体库开着、且没有刷新在跑时才做。
+    QTimer m_serverWatchTimer;
+    // 后台体检期间不写「正在拉取媒体库…」这类总状态文案（否则每 5 分钟闪一次）。
+    bool m_serverQuietRefresh = false;
     Settings *m_settings = nullptr;
 };
 

@@ -2160,6 +2160,18 @@
         <translation>Retry</translation>
     </message>
     <message>
+        <source>重试这台</source>
+        <translation>Retry this one</translation>
+    </message>
+    <message>
+        <source>正在检查…</source>
+        <translation>Checking…</translation>
+    </message>
+    <message>
+        <source>最后检查 %1</source>
+        <translation>Checked %1</translation>
+    </message>
+    <message>
         <source>错误</source>
         <translation>Error</translation>
     </message>

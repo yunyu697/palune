@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -276,7 +277,11 @@ public:
                         {QStringLiteral("online"), true},
                         {QStringLiteral("busy"), false},
                         {QStringLiteral("failure"), QString()},
-                        {QStringLiteral("itemCount"), 86}},
+                        {QStringLiteral("itemCount"), 86},
+                        // B4/UI-08：卡片要写「最后检查 HH:mm」。走查给一个相对当下的时间，
+                        // 免得用写死的时间戳让截图里的时钟和系统时钟对不上。
+                        {QStringLiteral("lastCheckedMs"),
+                         qint64(QDateTime::currentMSecsSinceEpoch() - 4 * 60 * 1000)}},
             QVariantMap{{QStringLiteral("id"), QStringLiteral("s2")},
                         {QStringLiteral("kind"), QStringLiteral("emby")},
                         {QStringLiteral("url"), QStringLiteral("http://192.168.1.21:8096")},
@@ -287,7 +292,9 @@ public:
                         {QStringLiteral("online"), true},
                         {QStringLiteral("busy"), false},
                         {QStringLiteral("failure"), QString()},
-                        {QStringLiteral("itemCount"), 42}},
+                        {QStringLiteral("itemCount"), 42},
+                        {QStringLiteral("lastCheckedMs"),
+                         qint64(QDateTime::currentMSecsSinceEpoch() - 12 * 60 * 1000)}},
             QVariantMap{{QStringLiteral("id"), QStringLiteral("s3")},
                         {QStringLiteral("kind"), QStringLiteral("plex")},
                         {QStringLiteral("url"), QStringLiteral("http://192.168.1.30:32400")},
@@ -299,7 +306,10 @@ public:
                         {QStringLiteral("busy"), false},
                         {QStringLiteral("failure"),
                          QStringLiteral("无法连接（不可达）：HTTP 503")},
-                        {QStringLiteral("itemCount"), 0}},
+                        {QStringLiteral("itemCount"), 0},
+                        // 失败卡也要有时间：用户问的下一句就是「什么时候试的」。
+                        {QStringLiteral("lastCheckedMs"),
+                         qint64(QDateTime::currentMSecsSinceEpoch() - 20 * 60 * 1000)}},
         };
         emit changed();
     }
@@ -333,7 +343,9 @@ public:
                         {QStringLiteral("online"), true},
                         {QStringLiteral("busy"), false},
                         {QStringLiteral("failure"), QString()},
-                        {QStringLiteral("itemCount"), 64}},
+                        {QStringLiteral("itemCount"), 64},
+                        {QStringLiteral("lastCheckedMs"),
+                         qint64(QDateTime::currentMSecsSinceEpoch() - 3 * 60 * 1000)}},
         };
         m_plexAuthStatus = QStringLiteral("已发现 2 台服务器，选择一台保存并连接");
         m_plexServers = QVariantList{

@@ -1547,7 +1547,7 @@ Item {
                                                                    : panelRoot.lineColor
                                     property bool confirmDelete: false
                                     // 失败详情默认折叠：Plex/网络错误常常一次吐三四行，
-                                    // 摊开会把「重试连接」挤到卡片外（体验走查 EX-08）。
+                                    // 摊开会把「重试这台」挤到卡片外（体验走查 EX-08）。
                                     property bool failureOpen: false
 
                                     ColumnLayout {
@@ -1585,12 +1585,16 @@ Item {
                                                 color: tokens.accent
                                                 font.pixelSize: tokens.fontCaption
                                             }
-                                            // 圆点只有颜色，没说是"在线"还是"失败"；补一句文字说明。
+                                            // 圆点只有颜色，没说是"在线"还是"失败"，也不说是哪一台在查；补一句文字说明。
+                                            // 「正在检查」这一态必须有：后台每 5 分钟安静体检一次，
+                                            // 只说「在线」会让「刚才那次到底跑没跑」无从判断。
                                             Text {
-                                                text: profileCard.modelData.online === true
-                                                      ? qsTr("在线")
-                                                      : (String(profileCard.modelData.failure || "") !== ""
-                                                         ? qsTr("连接失败") : qsTr("未连接"))
+                                                text: profileCard.modelData.busy === true
+                                                      ? qsTr("正在检查…")
+                                                      : (profileCard.modelData.online === true
+                                                         ? qsTr("在线")
+                                                         : (String(profileCard.modelData.failure || "") !== ""
+                                                            ? qsTr("连接失败") : qsTr("未连接")))
                                                 color: profileCard.modelData.online === true
                                                        ? tokens.accent
                                                        : (String(profileCard.modelData.failure || "") !== ""
@@ -1634,6 +1638,13 @@ Item {
                                                   + " · " + String(profileCard.modelData.url || "")
                                                   + " · " + qsTr("%1 项")
                                                       .arg(Number(profileCard.modelData.itemCount || 0))
+                                                  // UI-08：状态是什么时候确认的，写在同一行，
+                                                  // 不让用户对着一个陈旧的「在线」猜。
+                                                  + (Number(profileCard.modelData.lastCheckedMs || 0) > 0
+                                                     ? " · " + qsTr("最后检查 %1").arg(
+                                                           Qt.formatTime(new Date(Number(
+                                                               profileCard.modelData.lastCheckedMs)), "HH:mm"))
+                                                     : "")
                                             color: panelRoot.mutedColor
                                             font.pixelSize: tokens.fontSmall
                                             elide: Text.ElideRight
@@ -1663,15 +1674,18 @@ Item {
                                             }
                                         }
 
-                                        // 连不上时给一个当场可用的出路：之前只有一行红字，没有任何重试入口。
+                                        // 连不上时给一个当场可用的出路：之前只有一行红字，没有任何重试入口（EX-08）。
+                                        // 现在只重连这一台——原来点一下会把所有服务器一起重拉，
+                                        // 已经连着的那几台跟着抖一次，用户看不出来是谁在查。
                                         PillButton {
                                             visible: String(profileCard.modelData.failure || "") !== ""
                                                      && !profileCard.confirmDelete
-                                            label: qsTr("重试连接")
+                                            label: qsTr("重试这台")
                                             highlighted: true
                                             enabled: !library.serverBusy
                                             opacity: enabled ? 1 : 0.5
-                                            onClicked: library.refreshServerLibrary()
+                                            onClicked: library.refreshServerProfile(
+                                                           String(profileCard.modelData.id))
                                         }
 
                                         // 别名输入只在「当前」这张卡上常驻：每台都摆一个输入框会把列表撑成表单

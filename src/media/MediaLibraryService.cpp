@@ -16,6 +16,7 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -304,6 +305,17 @@ QVariantList readIndexFile(const QString &path)
 MediaLibraryService::MediaLibraryService(QObject *parent)
     : QObject(parent)
 {
+    // UI-08：在线态会陈旧——服务器掉线后界面一直写着「在线」，只有人工点一次才会更新。
+    // 5 分钟做一次安静体检：应用在前台、库开着、且没有刷新在跑时才做；
+    // 走 quiet 路径，不动「正在拉取媒体库…」这类总状态文案，只在每台卡片上更新状态与时间。
+    m_serverWatchTimer.setInterval(5 * 60 * 1000);
+    connect(&m_serverWatchTimer, &QTimer::timeout, this, [this]() {
+        if (!m_enabled || m_sessions.isEmpty() || m_serverBusy)
+            return;
+        if (QGuiApplication::applicationState() != Qt::ApplicationActive)
+            return;
+        refreshAllServers(/*quiet=*/true);
+    });
 }
 
 MediaLibraryService::~MediaLibraryService()
@@ -458,6 +470,7 @@ void MediaLibraryService::load()
                     if (m_enabled)
                         refreshAllServers();
                 });
+                m_serverWatchTimer.start();
             }
         } else {
             m_serverFailed = false;
@@ -491,6 +504,7 @@ void MediaLibraryService::setEnabled(bool enabled)
         m_scanAbort->store(true);
         // 服务器侧：代次 +1 让在途回包作废，不再往已关闭的库里写数据。
         ++m_serverGeneration;
+        m_serverWatchTimer.stop();
         setServerBusy(false);
         setServerStatus(QString());
         if (m_scanning)
@@ -500,8 +514,10 @@ void MediaLibraryService::setEnabled(bool enabled)
     } else {
         m_scanAbort->store(false);
         Log::info(QStringLiteral("媒体库已开启：恢复本地扫描与服务器连接"));
-        if (!m_sessions.isEmpty())
+        if (!m_sessions.isEmpty()) {
             refreshAllServers();
+            m_serverWatchTimer.start();
+        }
         if (!m_roots.isEmpty()) {
             QTimer::singleShot(0, this, [this]() {
                 if (m_enabled)
@@ -1004,6 +1020,16 @@ void MediaLibraryService::refreshServerLibrary()
     refreshAllServers();
 }
 
+void MediaLibraryService::refreshServerProfile(const QString &id)
+{
+    // 只动这一台：其它服务器保持现状，不因为某一台失败就被一起重拉。
+    if (id.isEmpty()) {
+        refreshAllServers();
+        return;
+    }
+    refreshSession(id);
+}
+
 void MediaLibraryService::selectServerLibrary(const QString &libraryId)
 {
     if (m_serverLibraryId == libraryId)
@@ -1070,6 +1096,8 @@ QVariantList MediaLibraryService::serverProfiles() const
             {QStringLiteral("busy"), session && session->busy},
             {QStringLiteral("failure"), session ? session->failure : QString()},
             {QStringLiteral("itemCount"), session ? session->items.size() : 0},
+            // 上一次探测的时间（epoch ms，0 = 还没探过）；设置页据此写「最后检查 08:30」。
+            {QStringLiteral("lastCheckedMs"), session ? session->lastCheckedMs : 0},
         };
     }
     return out;
@@ -1258,7 +1286,7 @@ QString MediaLibraryService::serverName() const
     return m_serverKind.isEmpty() ? QString() : m_serverKind;
 }
 
-void MediaLibraryService::refreshAllServers()
+void MediaLibraryService::refreshAllServers(bool quiet)
 {
     // 这里不按总开关拦：走到这里的都是「有人明确要求连一下」的路径（保存配置、重试某台），
     // 启动时的自动拉取由 load() 里的定时器把关就够了。拦在这里会让
@@ -1271,7 +1299,11 @@ void MediaLibraryService::refreshAllServers()
     }
     // 一次批量刷新共用一个代次；期间新增/删除配置会让旧结果自动作废。
     ++m_serverGeneration;
-    setServerStatus(QStringLiteral("正在拉取媒体库…"));
+    m_serverQuietRefresh = quiet;
+    if (!quiet) {
+        setServerStatus(QStringLiteral("正在拉取媒体库…"));
+        setServerBusy(true);
+    }
     const QStringList ids = [this]() {
         QStringList out;
         for (const ServerSession &session : m_sessions)
@@ -1279,10 +1311,10 @@ void MediaLibraryService::refreshAllServers()
         return out;
     }();
     for (const QString &id : ids)
-        refreshSession(id);
+        refreshSession(id, quiet);
 }
 
-void MediaLibraryService::refreshSession(const QString &profileId)
+void MediaLibraryService::refreshSession(const QString &profileId, bool quiet)
 {
     ServerSession *session = sessionFor(profileId);
     if (!session) {
@@ -1297,7 +1329,8 @@ void MediaLibraryService::refreshSession(const QString &profileId)
 
     session->busy = true;
     setServerBusy(true);
-    setServerStatus(QStringLiteral("正在拉取媒体库…"));
+    if (!quiet)
+        setServerStatus(QStringLiteral("正在拉取媒体库…"));
 
     const QString kind = session->kind;
     const QString base = session->url;
@@ -1411,7 +1444,9 @@ void MediaLibraryService::recomputeServerState()
     }
     if (anyBusy) {
         m_serverFailed = false;
-        setServerStatus(QStringLiteral("正在拉取媒体库…（%1 台）").arg(m_sessions.size()));
+        // 后台体检不动总状态文案：卡片上各自的「检查中」已经够说明问题了。
+        if (!m_serverQuietRefresh)
+            setServerStatus(QStringLiteral("正在拉取媒体库…（%1 台）").arg(m_sessions.size()));
         return;
     }
     if (online == 0) {
@@ -1517,6 +1552,8 @@ void MediaLibraryService::applyServerRefresh(const QString &profileId, const QSt
     if (!session)
         return;
     session->busy = false;
+    // 成功与失败都算「检查过」：卡片要能回答「这个在线状态是什么时候确认的」。
+    session->lastCheckedMs = QDateTime::currentMSecsSinceEpoch();
 
     // 后台补查到的 userId 写回会话与配置，避免每次启动重复探测。
     if (!userId.isEmpty() && session->user != userId) {
@@ -1590,6 +1627,8 @@ void MediaLibraryService::applyServerRefresh(const QString &profileId, const QSt
     }
     if (!anyBusy)
         setServerBusy(false);
+    if (!anyBusy)
+        m_serverQuietRefresh = false;
     recomputeServerState();
     emit libraryChanged();
 }

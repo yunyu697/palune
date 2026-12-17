@@ -1888,6 +1888,66 @@ void TestMediaServer::mediaServiceAggregatesSavedServers()
         QCOMPARE(map.value(QStringLiteral("serverName")).toString(), QStringLiteral("客厅"));
     }
 
+    // B4：每台都要能回答「什么时候确认过」，逐台重试只动被点的那一台。
+    // 之前「重试连接」是 refreshServerLibrary()，点一下会把所有服务器一起重拉。
+    for (const QVariant &entry : service.serverProfiles())
+        QVERIFY(entry.toMap().value(QStringLiteral("lastCheckedMs")).toLongLong() > 0);
+
+    QString firstId;
+    QString secondId;
+    for (const QVariant &entry : service.serverProfiles()) {
+        const QVariantMap profile = entry.toMap();
+        const int port = QUrl(profile.value(QStringLiteral("url")).toString()).port();
+        if (port == first.serverPort())
+            firstId = profile.value(QStringLiteral("id")).toString();
+        else if (port == second.serverPort())
+            secondId = profile.value(QStringLiteral("id")).toString();
+    }
+    QVERIFY(!firstId.isEmpty());
+    QVERIFY(!secondId.isEmpty());
+
+    qint64 secondChecked = 0;
+    int secondItems = 0;
+    for (const QVariant &entry : service.serverProfiles()) {
+        const QVariantMap profile = entry.toMap();
+        if (profile.value(QStringLiteral("id")).toString() != secondId)
+            continue;
+        secondChecked = profile.value(QStringLiteral("lastCheckedMs")).toLongLong();
+        secondItems = profile.value(QStringLiteral("itemCount")).toInt();
+    }
+    QVERIFY(secondChecked > 0);
+
+    // 让第一台开始连不上：逐台重试后只有它变失败，第二台连「检查时间」都不该被刷新。
+    first.setHandler([](const MockServer::Record &) { return failure(503); });
+    QTest::qWait(2); // 保证时间戳有可见差别（毫秒精度）
+    service.refreshServerProfile(firstId);
+
+    const auto profileOf = [&service](const QString &id) {
+        for (const QVariant &entry : service.serverProfiles()) {
+            const QVariantMap profile = entry.toMap();
+            if (profile.value(QStringLiteral("id")).toString() == id)
+                return profile;
+        }
+        return QVariantMap{};
+    };
+    QTRY_VERIFY_WITH_TIMEOUT(!profileOf(firstId).value(QStringLiteral("failure"))
+                                  .toString().isEmpty(), 8000);
+    QVERIFY(!profileOf(firstId).value(QStringLiteral("online")).toBool());
+    const QVariantMap untouched = profileOf(secondId);
+    QVERIFY(untouched.value(QStringLiteral("online")).toBool());
+    QCOMPARE(untouched.value(QStringLiteral("itemCount")).toInt(), secondItems);
+    QCOMPARE(untouched.value(QStringLiteral("lastCheckedMs")).toLongLong(), secondChecked);
+
+    // 恢复后同一入口能让这一台自己回来，另一台仍不被牵连。
+    first.setHandler(makeHandler(QStringLiteral("movie-a"), QStringLiteral("Alpha")));
+    QTest::qWait(2);
+    service.refreshServerProfile(firstId);
+    QTRY_VERIFY_WITH_TIMEOUT(profileOf(firstId).value(QStringLiteral("failure"))
+                                 .toString().isEmpty(), 8000);
+    QVERIFY(profileOf(firstId).value(QStringLiteral("online")).toBool());
+    QVERIFY(profileOf(firstId).value(QStringLiteral("lastCheckedMs")).toLongLong() > 0);
+    QCOMPARE(profileOf(secondId).value(QStringLiteral("lastCheckedMs")).toLongLong(), secondChecked);
+
     // 删除其中一台：另一台条目仍在，回到单台聚合状态。
     const QString active = [&service]() {
         for (const QVariant &entry : service.serverProfiles()) {

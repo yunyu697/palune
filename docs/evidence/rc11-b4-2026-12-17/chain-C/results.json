@@ -1,0 +1,34 @@
+[
+  {
+    "id": "C1-服务器列表",
+    "chain": "C NAS 连接",
+    "title": "设置 → 媒体库 → 媒体服务器（添加入口）",
+    "theme": "A",
+    "mode": "qml",
+    "actions": "",
+    "open": "",
+    "startupLibrary": false,
+    "status": "OK",
+    "elapsedMs": 6433,
+    "png": "C1-服务器列表.png",
+    "pngBytes": 263094,
+    "exitCode": null,
+    "stderr": null
+  },
+  {
+    "id": "C2-Plex登录态",
+    "chain": "C NAS 连接",
+    "title": "Plex 登录态与服务器信息展示",
+    "theme": "A",
+    "mode": "qml",
+    "actions": "",
+    "open": "",
+    "startupLibrary": false,
+    "status": "OK",
+    "elapsedMs": 5451,
+    "png": "C2-Plex登录态.png",
+    "pngBytes": 283937,
+    "exitCode": null,
+    "stderr": null
+  }
+]

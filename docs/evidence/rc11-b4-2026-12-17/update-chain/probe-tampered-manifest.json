@@ -1,0 +1,35 @@
+{
+    "actualSha256": "",
+    "availableVersion": "1.0.0-RC12",
+    "currentVersion": "1.0.0-RC11",
+    "downloadDir": "",
+    "downloadedPath": "",
+    "errorCode": "UPD-004",
+    "errorMessage": "更新清单签名校验失败，已拒绝使用（直连（官方源）：Ed25519 签名校验未通过）",
+    "expectedSha256": "e90c650bb7b7dd657322572dcb5b52842e27e33240401f852326e5aa2238e783",
+    "feed": "http://127.0.0.1:8899/tampered.json",
+    "generatedAt": "2026-12-17T09:37:42",
+    "logPath": "C:\\Users\\Tyler Zhang\\AppData\\Roaming\\Palune/logs/palune.log",
+    "manifestAttempts": [
+        {
+            "bytes": 3706,
+            "detail": "Ed25519 签名校验未通过",
+            "elapsedMs": 54,
+            "httpStatus": 200,
+            "index": 0,
+            "name": "直连（官方源）",
+            "outcome": "signature-error",
+            "sha256": "158b0876f6e91148dcda4cd9e24cc3e9f5f19c5b0df43c980b62d7281c24dbef",
+            "url": "http://127.0.0.1:8899/tampered.json"
+        }
+    ],
+    "manifestSource": "",
+    "manifestSourceUrl": "",
+    "mirror": "直连",
+    "mirrorIndex": 0,
+    "mode": "update-check-only",
+    "restartMarker": "",
+    "state": "error",
+    "transitions": [
+    ]
+}

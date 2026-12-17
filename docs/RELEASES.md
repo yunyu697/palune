@@ -467,3 +467,28 @@ stable 之前的轮转步骤（未开始）：
 - **安装器 exe 不能直接命令行跑探针**：NSIS 安装包要提权（`请求的操作需要提升`），`--update-check` 这类探针必须用 `build\Release\Palune.exe` 或已安装副本。
 - **截图脚手架会打 `ReferenceError: player is not defined`**：`AppController` 的 `--ui-shot` 演示引擎只注入 `updater/themeRegistry/uiState/library/prefs`，没注入 `player/win`，而 `SettingsPanel.qml` 有 9 处绑定 `player.*`。真实设置窗（`SettingsWindow.cpp:59`）是注入了的，所以这是脚手架缺口、不是产品缺陷；但日志噪音会误导后续自检，排查时先看是否走的是 `--ui-shot` 路径。
 - 已知偏差同前：本机 CPack 无 WiX，MSI 由 CI 出；生产签名按既定决策不做；无实机测试条件。
+## 11.13 1.0.0（2026-12-17，首个正式版）
+
+**正式版**（`prerelease=false`），已接管 `releases/latest`——更新主线从这一版起走 GitHub 的 latest 通道，`update-rc` 指针同步指向 1.0.0 作为回退通道。功能面与 `1.0.0-RC12` 同一条代码线，不含新功能、不改结构。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `1.0.0`，`tag` = `1.0.0`（annotated，commit `b873429`） |
+| 上一版 | `1.0.0-RC12`（`3fc237c`） |
+| CI | Release run `49992699417`，7/7 job 全 success（版本校验 / Windows / Linux / macOS / 清单与校验和 / 发布 / 匿名可访问） |
+| 发布元数据 | `isPrerelease=false`、`isDraft=false`；`releases/latest` → `1.0.0`（RC 期一直是 404） |
+| CI 资产 | win exe 65,605,344 / win msi 87,731,594 / macos dmg 69,948,853 / AppImage 125,168,120 / deb 109,096,070 / rpm 133,160,329 / `latest.json` 3,631 B / `SHA256SUMS` 1,003 B |
+| `SHA256SUMS` 核对 | 6/6 与 Release asset `digest` 一致（AppImage `f3f6622b…`、deb `9530252e…`、rpm `00b7266b…`、dmg `58f6568b…`、exe `36b9262d…`、msi `8bc04c89…`） |
+| 本机产物 | `Palune-1.0.0-win-x64.exe` 64,439,888 B，sha256 `ac16dd29e5d58c8a33746182c8eba22c1aabf203360e0ba5af90f38e06473969`；zip 63,990,808 B，sha256 `6a7306c7e0f4cf26a8f5cad5f1e1ec64bc82681220c0c51e1413f73d110ee4df` |
+| 验装 | `verify_windows_install.ps1` verdict **PASS**（安装树 / 快捷方式 / 启动 / QML 24 文件 / 卸载），`--version` 回 `Palune 1.0.0` |
+| 更新清单 | `releases/latest/download/latest.json` 200、3,631 B、sha256 `42da6d2d4bb7e36a065163af0b1747c94b200c3b80a98327db027a842e69ee66`、`payload.version=1.0.0`；`update-rc` 覆盖为同一份，回拉字节与 sha256 一致 |
+| 更新链路实测 | `--update-check` 指向同一份清单（本地静态服务）：`state=uptodate`、`availableVersion=1.0.0`、签名校验通过、清单 sha256 与线上一致（`docs/evidence/rc100-release-2026-12-17/update-probe-1.0.0.json`） |
+| 门禁 | 静态 7/7 全 0（含 `check_version`：`[OK] 版本号合规：1.0.0`），`ctest` 15/15（20.05 s） |
+| 证据 | `docs/evidence/rc100-release-2026-12-17/`（线上清单副本 + 更新探针报告）、`docs/evidence/rc12-b2b5-2026-12-17/scan/`（B2/B5 抓图） |
+
+流程偏差与说明：
+
+- **打 tag 后才露出 Linux 单测红**：main CI run `49979426531` 在 RC12 文档提交上失败，`TestMedia::scanCancelStopsAndRescanStillWorks` 在 Linux 判 `service.scanning()` 为假。根因是测试在赌「扫描进行中」这个瞬态：启动首扫是 600 ms 后异步起跑，800 个空文件在 Linux 上几十毫秒扫完，`QTRY` 第一次轮询已经落在扫描结束之后。处置：改为「先等首扫完成 → 手动 `rescan()`（同步置位）→ cancel → 再 rescan 要求扫满」，并重做反证（注释掉 abort 复位 → 用例 231 s 超时失败）。**该修正只动测试文件，不影响 1.0.0 产物**，作为 tag 之后的 `1be650c` 提交进 main，未重指 tag（发版单 §7 口径）。
+- **Release 工作流不跑全量单测**：它只跑 `-R "version|manifest"`，所以 Linux 单测红没有阻塞 1.0.0 发布——这一点要让读者知道：**「Release 绿」不等于「单测全绿」**，两者是不同 run。
+- **正式版没有实机验证**：更新演练是「线上清单 + 本地静态服务 + `--update-check`」，不是真的在旧版本客户端里点「检查更新 → 下载 → 重启」。
+- 生产签名按既定决策不做；macOS / Linux 无真机视觉验证；`docs/manual-acceptance.md` 11 项与媒体库门控的进程级取证仍待实机。

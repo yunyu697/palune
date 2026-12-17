@@ -245,6 +245,18 @@
         <source>音轨 — · 字幕 —</source>
         <translation>Audio — · subtitles —</translation>
     </message>
+    <message>
+        <source>确认清空整个播放队列？此操作不可撤销。</source>
+        <translation>Clear the whole play queue? This cannot be undone.</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>清空队列</source>
+        <translation>Clear queue</translation>
+    </message>
 </context>
 <context>
     <name>LayoutC</name>

@@ -343,8 +343,14 @@ private slots:
 
         MediaLibraryService service;
         service.setSettings(&settings);
+        // 启动首扫是延后 600 ms 起跑的（不抢窗口首帧 I/O），先等它完整跑完，
+        // 再手动 rescan 制造「正在扫描」这一刻——rescan() 是同步把 scanning 置位的，
+        // 不依赖事件循环，因此判据不会在快机器上错过瞬态（Linux CI 曾因此误红）。
         service.load();
-        QTRY_VERIFY_WITH_TIMEOUT(service.scanning(), 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(service.itemCount() == kFiles && !service.scanning(), 60000);
+
+        service.rescan();
+        QVERIFY2(service.scanning(), "rescan() 之后没有进入扫描态");
 
         service.cancelScan();
         QVERIFY2(!service.scanning(), "取消扫描后 scanning 仍为 true");

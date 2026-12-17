@@ -648,6 +648,10 @@ Item {
                 urlDialog.open()
             } else if (name === "showTrackMenu") {
                 trackMenu.openFor(String(value))
+            } else if (name === "showAspectMenu") {
+                // 画面比例档位：三个布局的控制条都调这一个弹层，
+                // 与音轨/字幕/章节菜单同一条路径（布局只发动作，不自己持有弹层）。
+                aspectPopup.open()
             }
         }
         function onFullscreenChanged() {
@@ -792,6 +796,11 @@ Item {
     // 播放内二级菜单：音轨 / 字幕 / 章节。布局按钮与右键菜单都走 showTrackMenu。
     TrackMenu {
         id: trackMenu
+    }
+
+    // 画面比例档位弹层：控制条按钮 → win.action("showAspectMenu") → 这里打开。
+    AspectPopup {
+        id: aspectPopup
     }
 
     // 打开网络地址：Ctrl+U 或右键菜单进入，确认后交给 C++ 判定协议并入队播放。

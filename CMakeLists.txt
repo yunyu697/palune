@@ -172,6 +172,7 @@ qt_add_resources(Palune "app_resources"
         qml/components/PillButton.qml
         qml/components/IconButton.qml
         qml/components/SpeedMenu.qml
+        qml/components/AspectPopup.qml
         qml/components/SeekBar.qml
         qml/components/VolumeBar.qml
         qml/components/EmptyState.qml
@@ -188,6 +189,7 @@ qt_add_resources(Palune "app_resources"
         qml/library/MediaLibraryEmpty.qml
         resources/trust/update.pub
         resources/trust/test-update.pub
+        resources/icons/aspect.svg
         resources/icons/audio-track.svg
         resources/icons/chapters.svg
         resources/icons/chevron-down.svg

@@ -12,7 +12,8 @@
     "toggleMute",
     "showAudioMenu",
     "showSubtitleMenu",
-    "showChapterMenu"
+    "showChapterMenu",
+    "showAspectMenu"
   ],
   "session": [
     "openLibrary",

@@ -134,6 +134,14 @@ QtObject {
     readonly property int seekTrackMin: 120
     readonly property int volumeW: 120
     readonly property int speedMenuW: 160
+    // 画面比例弹层：最大的档位名是「自动（跟随片源）」，比倍速菜单宽一档。
+    readonly property int aspectMenuW: 196
+    // 选中态小圆点（弹层里表示「当前这一档」），尺寸与圆角成对给。
+    readonly property int dotS: 6
+    readonly property int dotRadius: 3
+    // 停在控制条上方的弹层底距：控制条 86 + 22 的间隙。
+    // 弹层若居中会盖住控制条本身（半透明底会把下排图标透出来），所以贴底上沿排。
+    readonly property int menuBottomGap: 112
     readonly property int trackHitH: 18
     readonly property int badgeH: 18
     readonly property int chipH: 22

@@ -173,6 +173,16 @@ Item {
                 Item { Layout.fillWidth: true }
 
                 SpeedMenu {}
+                // 画面比例：与倍速同属「改变观看方式」的一组，播放中随手可切；
+                // 非自动档点亮，方便一眼看出画面被改过（不然用户会以为是片源问题）。
+                IconButton {
+                    visible: layoutA.showSecondary
+                    label: qsTr("画面比例")
+                    icon: layoutA.iconBase + "aspect.svg"
+                    active: player.aspectRatio !== "" && player.aspectRatio !== "auto"
+                    actionId: "showAspectMenu"
+                    onClicked: win.action("showAspectMenu")
+                }
                 // A-B 循环进行中才出现：这条按钮本身就是「现在在循环」的状态灯，
                 // 点一下就是取消，不需要再去找快捷键。
                 IconButton {

@@ -102,6 +102,9 @@ const QVector<ActionRegistry::Action> &ActionRegistry::actionTable()
         // 否则布局上的"音轨/字幕"按钮只是长得像按钮，跨主题焦点恢复与快捷键都找不到动作。
         {QStringLiteral("showAudioMenu"), QStringLiteral("打开音轨菜单"), QStringLiteral("Open audio menu"), QStringLiteral("audio"), QStringLiteral("global"), QString()},
         {QStringLiteral("showSubtitleMenu"), QStringLiteral("打开字幕菜单"), QStringLiteral("Open subtitle menu"), QStringLiteral("subtitle"), QStringLiteral("global"), QString()},
+        // 画面比例：控制条上的档位菜单入口（与 cycleAspect 的循环切换是两条路，
+        // 一个用来挑具体档位、一个用来一键跳过当前档）。
+        {QStringLiteral("showAspectMenu"), QStringLiteral("打开画面比例菜单"), QStringLiteral("Open aspect ratio menu"), QStringLiteral("video"), QStringLiteral("global"), QString()},
         {QStringLiteral("openUrl"), QStringLiteral("打开网络地址"), QStringLiteral("Open URL"), QStringLiteral("file"), QStringLiteral("ui"), QStringLiteral("Ctrl+U")},
     };
     return table;

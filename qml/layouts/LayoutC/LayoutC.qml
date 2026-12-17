@@ -140,6 +140,15 @@ Item {
             SpeedMenu {
                 visible: layoutC.showSpeed
             }
+            // 画面比例：非自动档点亮，提示画面已被改过。
+            IconButton {
+                visible: layoutC.showSpeed
+                label: qsTr("画面比例")
+                icon: layoutC.iconBase + "aspect.svg"
+                active: player.aspectRatio !== "" && player.aspectRatio !== "auto"
+                actionId: "showAspectMenu"
+                onClicked: win.action("showAspectMenu")
+            }
             IconButton {
                 visible: layoutC.showTracks
                 label: qsTr("音轨：%1 条").arg(player.audioTracks.length)

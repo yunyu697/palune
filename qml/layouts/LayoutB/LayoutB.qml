@@ -37,6 +37,9 @@ Item {
     readonly property bool showVolume: !layoutB.compact && layoutB.width >= tokens.bpCompact
     readonly property bool showSpeed: !layoutB.compact && layoutB.width >= tokens.bpTransport
     readonly property bool showTracks: !layoutB.compact && layoutB.width >= tokens.bpTransportWide
+    // 画面比例入口比倍速高一档：B 的走带行在 660 宽时倍速已是「刚好放下」，
+    // 再挤一枚 32px 的按钮就会把最后一枚图标顶出窗口右缘（2026-12-18 实测半截可见）。
+    readonly property bool showAspect: !layoutB.compact && layoutB.width >= tokens.bpTransportWide
 
     EmptyState {
         // 面板打开时隐藏：布局槽位 z 高于覆盖面板，否则空态卡会浮在面板上。
@@ -616,6 +619,15 @@ Item {
                 onClicked: win.action("toggleMute")
             }
             SpeedMenu { visible: layoutB.showSpeed }
+            // 画面比例：非自动档点亮，提示画面已被改过。
+            IconButton {
+                visible: layoutB.showAspect
+                label: qsTr("画面比例")
+                icon: layoutB.iconBase + "aspect.svg"
+                active: player.aspectRatio !== "" && player.aspectRatio !== "auto"
+                actionId: "showAspectMenu"
+                onClicked: win.action("showAspectMenu")
+            }
             IconButton {
                 visible: layoutB.showTracks
                 label: qsTr("音轨：%1 条").arg(player.audioTracks.length)

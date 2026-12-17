@@ -188,17 +188,34 @@ qt_add_resources(Palune "app_resources"
         qml/library/MediaLibraryEmpty.qml
         resources/trust/update.pub
         resources/trust/test-update.pub
+        resources/icons/audio-track.svg
+        resources/icons/chapters.svg
         resources/icons/chevron-down.svg
         resources/icons/chevron-up.svg
         resources/icons/close.svg
         resources/icons/folder.svg
+        resources/icons/fullscreen-exit.svg
+        resources/icons/fullscreen.svg
+        resources/icons/library.svg
         resources/icons/load.svg
+        resources/icons/media.svg
+        resources/icons/pause.svg
         resources/icons/pin.svg
+        resources/icons/play.svg
         resources/icons/plus.svg
+        resources/icons/queue.svg
+        resources/icons/repeat.svg
         resources/icons/save.svg
+        resources/icons/seek-back.svg
+        resources/icons/seek-forward.svg
+        resources/icons/settings.svg
         resources/icons/sort.svg
+        resources/icons/speed.svg
+        resources/icons/subtitle.svg
         resources/icons/sync.svg
         resources/icons/trash.svg
+        resources/icons/volume-mute.svg
+        resources/icons/volume.svg
         i18n/palune_en_US.qm
         packaging/palune-256.png
         resources/brand/png/palune-16.png

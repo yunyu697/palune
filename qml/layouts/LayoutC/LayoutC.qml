@@ -12,8 +12,16 @@ Item {
     readonly property bool compact: typeof compactMode !== "undefined" && compactMode.compact
     readonly property bool hasFile: player.filePath !== ""
     readonly property bool overlayAny: typeof uiState !== "undefined" && uiState.overlayOpen
+    // C 的控制条只有一行：进度条有最小宽度，窗口一窄就必须按优先级收按钮，
+    // 否则整行溢出、图标被窗口边缘裁掉（2026-12-18 实测 660 宽时章节图标被切）。
+    // 优先级：播放/±10/进度/静音/设置/全屏 常驻 → 音量条 → 倍速 → 轨道 → 媒体库/队列。
+    readonly property bool showVolume: !layoutC.compact && layoutC.width >= tokens.bpCompact
+    readonly property bool showSpeed: !layoutC.compact && layoutC.width >= tokens.bpTransportWide
+    readonly property bool showTracks: !layoutC.compact && layoutC.width >= tokens.bpWide
+    readonly property bool showPanelEntries: !layoutC.compact && layoutC.width >= tokens.bpTransport
 
     Tokens { id: tokens }
+    readonly property string iconBase: "qrc:/resources/icons/"
 
     EmptyState {
         // 面板打开时不画空态卡：布局槽位 z 高于面板，否则卡片会盖在抽屉上。
@@ -85,14 +93,26 @@ Item {
             anchors.rightMargin: tokens.spaceL
             spacing: tokens.spaceM
 
-            PillButton {
+            IconButton {
+                buttonSize: tokens.ctrlH + 8
+                iconSize: tokens.iconXL
                 label: player.paused ? qsTr("播放") : qsTr("暂停")
-                highlighted: true
+                icon: layoutC.iconBase + (player.paused ? "play.svg" : "pause.svg")
                 actionId: "playPause"
                 onClicked: win.action("playPause")
             }
-            PillButton { label: "-10"; actionId: "seekBack10"; onClicked: win.action("seekBack10") }
-            PillButton { label: "+10"; actionId: "seekForward10"; onClicked: win.action("seekForward10") }
+            IconButton {
+                label: qsTr("后退 10 秒")
+                icon: layoutC.iconBase + "seek-back.svg"
+                actionId: "seekBack10"
+                onClicked: win.action("seekBack10")
+            }
+            IconButton {
+                label: qsTr("前进 10 秒")
+                icon: layoutC.iconBase + "seek-forward.svg"
+                actionId: "seekForward10"
+                onClicked: win.action("seekForward10")
+            }
 
             SeekBar {
                 Layout.fillWidth: true
@@ -105,29 +125,68 @@ Item {
             }
 
             VolumeBar {
-                visible: !layoutC.compact
+                visible: layoutC.showVolume
                 Layout.preferredWidth: 92
                 value: player.muted ? 0 : player.volume
                 onVolumeSet: function (v) { win.action("volumeSet", v) }
             }
-            PillButton {
-                visible: !layoutC.compact
+            IconButton {
                 label: player.muted ? qsTr("取消静音") : qsTr("静音")
+                icon: layoutC.iconBase + (player.muted ? "volume-mute.svg" : "volume.svg")
+                active: player.muted
                 actionId: "toggleMute"
                 onClicked: win.action("toggleMute")
             }
             SpeedMenu {
-                visible: !layoutC.compact
+                visible: layoutC.showSpeed
             }
-            PillButton { visible: !layoutC.compact; label: qsTr("音轨"); actionId: "showAudioMenu"; onClicked: win.action("showTrackMenu", "audio") }
-            PillButton { visible: !layoutC.compact; label: qsTr("字幕"); actionId: "showSubtitleMenu"; onClicked: win.action("showTrackMenu", "subtitle") }
+            IconButton {
+                visible: layoutC.showTracks
+                label: qsTr("音轨：%1 条").arg(player.audioTracks.length)
+                icon: layoutC.iconBase + "audio-track.svg"
+                actionId: "showAudioMenu"
+                onClicked: win.action("showTrackMenu", "audio")
+            }
+            IconButton {
+                visible: layoutC.showTracks
+                label: qsTr("字幕：%1 条").arg(player.subtitleTracks.length)
+                icon: layoutC.iconBase + "subtitle.svg"
+                active: player.subtitleTracks.length > 0
+                actionId: "showSubtitleMenu"
+                onClicked: win.action("showTrackMenu", "subtitle")
+            }
             // A7：无章节也保留入口，只在视觉上压暗；点开由菜单空态文案解释。
-            PillButton { visible: !layoutC.compact; label: qsTr("章节"); opacity: player.chapters.length > 0 ? 1 : 0.55; actionId: "showChapterMenu"; onClicked: win.action("showTrackMenu", "chapters") }
-            PillButton { visible: win.libraryEnabled; label: qsTr("媒体库"); actionId: "openLibrary"; onClicked: win.action("openLibrary") }
-            PillButton { visible: !layoutC.compact; label: qsTr("队列"); actionId: "openQueue"; onClicked: win.action("openQueue") }
-            PillButton { label: qsTr("设置"); actionId: "openSettings"; onClicked: win.action("openSettings") }
-            PillButton {
-                label: win.fullscreen ? qsTr("还原") : qsTr("全屏")
+            IconButton {
+                visible: layoutC.showTracks
+                label: qsTr("章节：%1 个").arg(player.chapters.length)
+                icon: layoutC.iconBase + "chapters.svg"
+                opacity: player.chapters.length > 0 ? 1 : 0.55
+                actionId: "showChapterMenu"
+                onClicked: win.action("showTrackMenu", "chapters")
+            }
+            IconButton {
+                visible: win.libraryEnabled && layoutC.showPanelEntries
+                label: qsTr("媒体库")
+                icon: layoutC.iconBase + "library.svg"
+                actionId: "openLibrary"
+                onClicked: win.action("openLibrary")
+            }
+            IconButton {
+                visible: layoutC.showPanelEntries
+                label: qsTr("播放队列")
+                icon: layoutC.iconBase + "queue.svg"
+                actionId: "openQueue"
+                onClicked: win.action("openQueue")
+            }
+            IconButton {
+                label: qsTr("设置")
+                icon: layoutC.iconBase + "settings.svg"
+                actionId: "openSettings"
+                onClicked: win.action("openSettings")
+            }
+            IconButton {
+                label: win.fullscreen ? qsTr("退出全屏") : qsTr("全屏")
+                icon: layoutC.iconBase + (win.fullscreen ? "fullscreen-exit.svg" : "fullscreen.svg")
                 actionId: "toggleFullscreen"
                 onClicked: win.action("toggleFullscreen")
             }

@@ -1,2605 +1,3303 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!DOCTYPE TS>
+<!DOCTYPE TS []>
 <TS version="2.1" language="en_US">
-<context>
+  <context>
     <name>EmptyState</name>
     <message>
-        <source>媒体库</source>
-        <translation>Library</translation>
+      <location filename="../qml/components/EmptyState.qml" line="84" />
+      <source>媒体库</source>
+      <translation>Library</translation>
     </message>
     <message>
-        <source>将视频拖到这里，或选择一种打开方式</source>
-        <translation>Drop a video here, or pick how to open one</translation>
+      <location filename="../qml/components/EmptyState.qml" line="46" />
+      <source>将视频拖到这里，或选择一种打开方式</source>
+      <translation>Drop a video here, or pick how to open one</translation>
     </message>
     <message>
-        <source>还没有播放记录：打开一个视频后，这里会记住你上次看到哪。</source>
-        <translation>No playback history yet: once you open a video, this is where we remember where you stopped.</translation>
+      <location filename="../qml/components/EmptyState.qml" line="57" />
+      <source>还没有播放记录：打开一个视频后，这里会记住你上次看到哪。</source>
+      <translation>No playback history yet: once you open a video, this is where we remember where you stopped.</translation>
     </message>
     <message>
-        <source>打开文件</source>
-        <translation>Open file</translation>
+      <location filename="../qml/components/EmptyState.qml" line="65" />
+      <source>打开文件</source>
+      <translation>Open file</translation>
     </message>
     <message>
-        <source>打开文件夹</source>
-        <translation>Open folder</translation>
+      <location filename="../qml/components/EmptyState.qml" line="72" />
+      <source>打开文件夹</source>
+      <translation>Open folder</translation>
     </message>
     <message>
-        <source>继续上次</source>
-        <translation>Resume</translation>
+      <location filename="../qml/components/EmptyState.qml" line="111" />
+      <source>继续上次</source>
+      <translation>Resume</translation>
     </message>
     <message>
-        <source>设置</source>
-        <translation>Settings</translation>
+      <location filename="../qml/components/EmptyState.qml" line="77" />
+      <source>设置</source>
+      <translation>Settings</translation>
     </message>
-</context>
-<context>
+  </context>
+  <context>
     <name>LayoutA</name>
     <message>
-        <source>全屏</source>
-        <translation>Fullscreen</translation>
+      <location filename="../qml/layouts/LayoutA/LayoutA.qml" line="234" />
+      <source>全屏</source>
+      <translation>Fullscreen</translation>
     </message>
     <message>
-        <source>取消静音</source>
-        <translation>Unmute</translation>
+      <location filename="../qml/layouts/LayoutA/LayoutA.qml" line="166" />
+      <source>取消静音</source>
+      <translation>Unmute</translation>
     </message>
     <message>
-        <source>媒体库</source>
-        <translation>Library</translation>
+      <location filename="../qml/layouts/LayoutA/LayoutA.qml" line="146" />
+      <source>后退 10 秒</source>
+      <translation>Back 10 seconds</translation>
     </message>
     <message>
-        <source>字幕 </source>
-        <translation>Subtitles </translation>
+      <location filename="../qml/layouts/LayoutA/LayoutA.qml" line="152" />
+      <source>前进 10 秒</source>
+      <translation>Forward 10 seconds</translation>
     </message>
     <message>
-        <source>播放</source>
-        <translation>Play</translation>
+      <location filename="../qml/layouts/LayoutA/LayoutA.qml" line="180" />
+      <source>A-B 循环中，点击取消</source>
+      <translation>A-B repeat on - click to cancel</translation>
     </message>
     <message>
-        <source>暂停</source>
-        <translation>Pause</translation>
+      <location filename="../qml/layouts/LayoutA/LayoutA.qml" line="189" />
+      <source>音轨：%1 条</source>
+      <translation>Audio tracks: %1</translation>
     </message>
     <message>
-        <source>未打开文件</source>
-        <translation>No file</translation>
+      <location filename="../qml/layouts/LayoutA/LayoutA.qml" line="196" />
+      <source>字幕：%1 条</source>
+      <translation>Subtitles: %1</translation>
     </message>
     <message>
-        <source>章节</source>
-        <translation>Chapters</translation>
+      <location filename="../qml/layouts/LayoutA/LayoutA.qml" line="207" />
+      <source>章节：%1 个</source>
+      <translation>Chapters: %1</translation>
     </message>
     <message>
-        <source>设置</source>
-        <translation>Settings</translation>
+      <location filename="../qml/layouts/LayoutA/LayoutA.qml" line="215" />
+      <source>媒体库</source>
+      <translation>Library</translation>
     </message>
     <message>
-        <source>退出全屏</source>
-        <translation>Exit fullscreen</translation>
+      <location filename="../qml/layouts/LayoutA/LayoutA.qml" line="222" />
+      <source>播放队列</source>
+      <translation>Play queue</translation>
     </message>
     <message>
-        <source>队列</source>
-        <translation>Queue</translation>
+      <source>字幕 </source>
+      <translation type="vanished">Subtitles </translation>
     </message>
     <message>
-        <source>静音</source>
-        <translation>Mute</translation>
+      <location filename="../qml/layouts/LayoutA/LayoutA.qml" line="140" />
+      <source>播放</source>
+      <translation>Play</translation>
     </message>
     <message>
-        <source>音轨 </source>
-        <translation>Audio </translation>
+      <location filename="../qml/layouts/LayoutA/LayoutA.qml" line="140" />
+      <source>暂停</source>
+      <translation>Pause</translation>
     </message>
     <message>
-        <source>章节 </source>
-        <translation>Chapters </translation>
+      <location filename="../qml/layouts/LayoutA/LayoutA.qml" line="81" />
+      <source>未打开文件</source>
+      <translation>No file</translation>
     </message>
     <message>
-        <source>A-B 循环中</source>
-        <translation>A-B looping</translation>
+      <source>章节</source>
+      <translation type="vanished">Chapters</translation>
     </message>
-</context>
-<context>
+    <message>
+      <location filename="../qml/layouts/LayoutA/LayoutA.qml" line="228" />
+      <source>设置</source>
+      <translation>Settings</translation>
+    </message>
+    <message>
+      <location filename="../qml/layouts/LayoutA/LayoutA.qml" line="234" />
+      <source>退出全屏</source>
+      <translation>Exit fullscreen</translation>
+    </message>
+    <message>
+      <source>队列</source>
+      <translation type="vanished">Queue</translation>
+    </message>
+    <message>
+      <location filename="../qml/layouts/LayoutA/LayoutA.qml" line="166" />
+      <source>静音</source>
+      <translation>Mute</translation>
+    </message>
+    <message>
+      <source>音轨 </source>
+      <translation type="vanished">Audio </translation>
+    </message>
+    <message>
+      <source>章节 </source>
+      <translation type="vanished">Chapters </translation>
+    </message>
+    <message>
+      <source>A-B 循环中</source>
+      <translation type="vanished">A-B looping</translation>
+    </message>
+  </context>
+  <context>
     <name>LayoutB</name>
     <message>
-        <source> · 字幕 </source>
-        <translation> · subtitles </translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="211" />
+      <source> · 字幕 </source>
+      <translation> · subtitles </translation>
     </message>
     <message>
-        <source>HDR </source>
-        <translation>HDR </translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="528" />
+      <source>HDR </source>
+      <translation>HDR </translation>
     </message>
     <message>
-        <source>↑</source>
-        <translation>↑</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="309" />
+      <source>↑</source>
+      <translation>↑</translation>
     </message>
     <message>
-        <source>↓</source>
-        <translation>↓</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="319" />
+      <source>↓</source>
+      <translation>↓</translation>
     </message>
     <message>
-        <source>保存</source>
-        <translation>Save</translation>
+      <source>保存</source>
+      <translation type="vanished">Save</translation>
     </message>
     <message>
-        <source>全屏</source>
-        <translation>Fullscreen</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="133" />
+      <source>全屏</source>
+      <translation>Fullscreen</translation>
     </message>
     <message>
-        <source>取消静音</source>
-        <translation>Unmute</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="594" />
+      <source>后退 10 秒</source>
+      <translation>Back 10 seconds</translation>
     </message>
     <message>
-        <source>媒体</source>
-        <translation>Media</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="600" />
+      <source>前进 10 秒</source>
+      <translation>Forward 10 seconds</translation>
     </message>
     <message>
-        <source>媒体信息</source>
-        <translation>Media info</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="612" />
+      <source>取消静音</source>
+      <translation>Unmute</translation>
     </message>
     <message>
-        <source>媒体库</source>
-        <translation>Library</translation>
+      <source>媒体</source>
+      <translation type="vanished">Media</translation>
     </message>
     <message>
-        <source>字幕</source>
-        <translation>Subtitles</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="183" />
+      <source>媒体信息</source>
+      <translation>Media info</translation>
     </message>
     <message>
-        <source>字幕 </source>
-        <translation>Subtitles </translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="96" />
+      <source>媒体库</source>
+      <translation>Library</translation>
     </message>
     <message>
-        <source>工作台</source>
-        <translation>Workbench</translation>
+      <source>字幕</source>
+      <translation type="vanished">Subtitles</translation>
     </message>
     <message>
-        <source>排序</source>
-        <translation>Sort</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="540" />
+      <source>字幕 </source>
+      <translation>Subtitles </translation>
     </message>
     <message>
-        <source>播放</source>
-        <translation>Play</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="552" />
+      <source>工作台</source>
+      <translation>Workbench</translation>
     </message>
     <message>
-        <source>播放队列 %1</source>
-        <translation>Play queue %1</translation>
+      <source>排序</source>
+      <translation type="vanished">Sort</translation>
     </message>
     <message>
-        <source>时长 </source>
-        <translation>Duration </translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="588" />
+      <source>播放</source>
+      <translation>Play</translation>
     </message>
     <message>
-        <source>时长 —</source>
-        <translation>Duration —</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="247" />
+      <source>播放队列 %1</source>
+      <translation>Play queue %1</translation>
     </message>
     <message>
-        <source>暂停</source>
-        <translation>Pause</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="86" />
+      <source>当前媒体</source>
+      <translation>Now playing</translation>
     </message>
     <message>
-        <source>最近打开</source>
-        <translation>Recent</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="102" />
+      <source>播放队列</source>
+      <translation>Play queue</translation>
     </message>
     <message>
-        <source>添加</source>
-        <translation>Add</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="205" />
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="546" />
+      <source>时长 </source>
+      <translation>Duration </translation>
     </message>
     <message>
-        <source>清空</source>
-        <translation>Clear</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="205" />
+      <source>时长 —</source>
+      <translation>Duration —</translation>
     </message>
     <message>
-        <source>硬解 </source>
-        <translation>HW decode </translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="254" />
+      <source>添加文件</source>
+      <translation>Add file</translation>
     </message>
     <message>
-        <source>章节</source>
-        <translation>Chapters</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="255" />
+      <source>按名称排序</source>
+      <translation>Sort by name</translation>
     </message>
     <message>
-        <source>解码 </source>
-        <translation>Decode </translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="256" />
+      <source>保存队列</source>
+      <translation>Save queue</translation>
     </message>
     <message>
-        <source>解码 —</source>
-        <translation>Decode —</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="257" />
+      <source>载入队列</source>
+      <translation>Load queue</translation>
     </message>
     <message>
-        <source>设置</source>
-        <translation>Settings</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="588" />
+      <source>暂停</source>
+      <translation>Pause</translation>
     </message>
     <message>
-        <source>载入</source>
-        <translation>Load</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="621" />
+      <source>音轨：%1 条</source>
+      <translation>Audio tracks: %1</translation>
     </message>
     <message>
-        <source>退出全屏</source>
-        <translation>Exit fullscreen</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="628" />
+      <source>字幕：%1 条</source>
+      <translation>Subtitles: %1</translation>
     </message>
     <message>
-        <source>速度 </source>
-        <translation>Speed </translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="637" />
+      <source>章节：%1 个</source>
+      <translation>Chapters: %1</translation>
     </message>
     <message>
-        <source>速度 —</source>
-        <translation>Speed —</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="382" />
+      <source>最近打开</source>
+      <translation>Recent</translation>
     </message>
     <message>
-        <source>队列</source>
-        <translation>Queue</translation>
+      <source>添加</source>
+      <translation type="vanished">Add</translation>
     </message>
     <message>
-        <source>队列为空：打开文件、拖入多个文件，或点「添加」</source>
-        <translation>Queue is empty: open a file, drop multiple files, or click "Add"</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="362" />
+      <source>清空</source>
+      <translation>Clear</translation>
     </message>
     <message>
-        <source>静音</source>
-        <translation>Mute</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="506" />
+      <source>硬解 </source>
+      <translation>HW decode </translation>
     </message>
     <message>
-        <source>音轨</source>
-        <translation>Audio</translation>
+      <source>章节</source>
+      <translation type="vanished">Chapters</translation>
     </message>
     <message>
-        <source>音轨 </source>
-        <translation>Audio </translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="218" />
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="499" />
+      <source>解码 </source>
+      <translation>Decode </translation>
     </message>
     <message>
-        <source>音轨 — · 字幕 —</source>
-        <translation>Audio — · subtitles —</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="219" />
+      <source>解码 —</source>
+      <translation>Decode —</translation>
     </message>
     <message>
-        <source>确认清空整个播放队列？此操作不可撤销。</source>
-        <translation>Clear the whole play queue? This cannot be undone.</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="127" />
+      <source>设置</source>
+      <translation>Settings</translation>
     </message>
     <message>
-        <source>取消</source>
-        <translation>Cancel</translation>
+      <source>载入</source>
+      <translation type="vanished">Load</translation>
     </message>
     <message>
-        <source>清空队列</source>
-        <translation>Clear queue</translation>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="133" />
+      <source>退出全屏</source>
+      <translation>Exit fullscreen</translation>
     </message>
-</context>
-<context>
+    <message>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="227" />
+      <source>速度 </source>
+      <translation>Speed </translation>
+    </message>
+    <message>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="228" />
+      <source>速度 —</source>
+      <translation>Speed —</translation>
+    </message>
+    <message>
+      <source>队列</source>
+      <translation type="vanished">Queue</translation>
+    </message>
+    <message>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="262" />
+      <source>队列为空：打开文件、拖入多个文件，或点「添加」</source>
+      <translation>Queue is empty: open a file, drop multiple files, or click "Add"</translation>
+    </message>
+    <message>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="612" />
+      <source>静音</source>
+      <translation>Mute</translation>
+    </message>
+    <message>
+      <source>音轨</source>
+      <translation type="vanished">Audio</translation>
+    </message>
+    <message>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="211" />
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="534" />
+      <source>音轨 </source>
+      <translation>Audio </translation>
+    </message>
+    <message>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="212" />
+      <source>音轨 — · 字幕 —</source>
+      <translation>Audio — · subtitles —</translation>
+    </message>
+    <message>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="348" />
+      <source>确认清空整个播放队列？此操作不可撤销。</source>
+      <translation>Clear the whole play queue? This cannot be undone.</translation>
+    </message>
+    <message>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="358" />
+      <source>取消</source>
+      <translation>Cancel</translation>
+    </message>
+    <message>
+      <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="376" />
+      <source>清空队列</source>
+      <translation>Clear queue</translation>
+    </message>
+  </context>
+  <context>
     <name>LayoutC</name>
     <message>
-        <source>全屏</source>
-        <translation>Fullscreen</translation>
+      <location filename="../qml/layouts/LayoutC/LayoutC.qml" line="188" />
+      <source>全屏</source>
+      <translation>Fullscreen</translation>
     </message>
     <message>
-        <source>取消静音</source>
-        <translation>Unmute</translation>
+      <location filename="../qml/layouts/LayoutC/LayoutC.qml" line="134" />
+      <source>取消静音</source>
+      <translation>Unmute</translation>
     </message>
     <message>
-        <source>媒体库</source>
-        <translation>Library</translation>
+      <location filename="../qml/layouts/LayoutC/LayoutC.qml" line="105" />
+      <source>后退 10 秒</source>
+      <translation>Back 10 seconds</translation>
     </message>
     <message>
-        <source>字幕</source>
-        <translation>Subtitles</translation>
+      <location filename="../qml/layouts/LayoutC/LayoutC.qml" line="111" />
+      <source>前进 10 秒</source>
+      <translation>Forward 10 seconds</translation>
     </message>
     <message>
-        <source>播放</source>
-        <translation>Play</translation>
+      <location filename="../qml/layouts/LayoutC/LayoutC.qml" line="145" />
+      <source>音轨：%1 条</source>
+      <translation>Audio tracks: %1</translation>
     </message>
     <message>
-        <source>暂停</source>
-        <translation>Pause</translation>
+      <location filename="../qml/layouts/LayoutC/LayoutC.qml" line="152" />
+      <source>字幕：%1 条</source>
+      <translation>Subtitles: %1</translation>
     </message>
     <message>
-        <source>章节</source>
-        <translation>Chapters</translation>
+      <location filename="../qml/layouts/LayoutC/LayoutC.qml" line="161" />
+      <source>章节：%1 个</source>
+      <translation>Chapters: %1</translation>
     </message>
     <message>
-        <source>设置</source>
-        <translation>Settings</translation>
+      <location filename="../qml/layouts/LayoutC/LayoutC.qml" line="169" />
+      <source>媒体库</source>
+      <translation>Library</translation>
     </message>
     <message>
-        <source>还原</source>
-        <translation>Restore</translation>
+      <location filename="../qml/layouts/LayoutC/LayoutC.qml" line="176" />
+      <source>播放队列</source>
+      <translation>Play queue</translation>
     </message>
     <message>
-        <source>队列</source>
-        <translation>Queue</translation>
+      <location filename="../qml/layouts/LayoutC/LayoutC.qml" line="188" />
+      <source>退出全屏</source>
+      <translation>Exit fullscreen</translation>
     </message>
     <message>
-        <source>静音</source>
-        <translation>Mute</translation>
+      <source>字幕</source>
+      <translation type="vanished">Subtitles</translation>
     </message>
     <message>
-        <source>音轨</source>
-        <translation>Audio</translation>
+      <location filename="../qml/layouts/LayoutC/LayoutC.qml" line="99" />
+      <source>播放</source>
+      <translation>Play</translation>
     </message>
-</context>
-<context>
+    <message>
+      <location filename="../qml/layouts/LayoutC/LayoutC.qml" line="99" />
+      <source>暂停</source>
+      <translation>Pause</translation>
+    </message>
+    <message>
+      <source>章节</source>
+      <translation type="vanished">Chapters</translation>
+    </message>
+    <message>
+      <location filename="../qml/layouts/LayoutC/LayoutC.qml" line="182" />
+      <source>设置</source>
+      <translation>Settings</translation>
+    </message>
+    <message>
+      <source>还原</source>
+      <translation type="vanished">Restore</translation>
+    </message>
+    <message>
+      <source>队列</source>
+      <translation type="vanished">Queue</translation>
+    </message>
+    <message>
+      <location filename="../qml/layouts/LayoutC/LayoutC.qml" line="134" />
+      <source>静音</source>
+      <translation>Mute</translation>
+    </message>
+    <message>
+      <source>音轨</source>
+      <translation type="vanished">Audio</translation>
+    </message>
+  </context>
+  <context>
     <name>LibraryPanel</name>
     <message>
-        <source>%1 季</source>
-        <translation>Season %1</translation>
+      <location filename="../qml/LibraryPanel.qml" line="167" />
+      <source>%1 季</source>
+      <translation>Season %1</translation>
     </message>
     <message>
-        <source>%1 季 · %2 集</source>
-        <translation>Season %1 · Episode %2</translation>
+      <location filename="../qml/LibraryPanel.qml" line="168" />
+      <source>%1 季 · %2 集</source>
+      <translation>Season %1 · Episode %2</translation>
     </message>
     <message>
-        <source>%1 集</source>
-        <translation>%1 episodes</translation>
+      <location filename="../qml/LibraryPanel.qml" line="166" />
+      <source>%1 集</source>
+      <translation>%1 episodes</translation>
     </message>
     <message>
-        <source>← 剧集</source>
-        <translation>← Series</translation>
+      <location filename="../qml/LibraryPanel.qml" line="519" />
+      <source>← 剧集</source>
+      <translation>← Series</translation>
     </message>
     <message>
-        <source>修改日期</source>
-        <translation>Modified</translation>
+      <location filename="../qml/LibraryPanel.qml" line="1158" />
+      <source>修改日期</source>
+      <translation>Modified</translation>
     </message>
     <message>
-        <source>全部</source>
-        <translation>All</translation>
+      <location filename="../qml/LibraryPanel.qml" line="444" />
+      <location filename="../qml/LibraryPanel.qml" line="495" />
+      <source>全部</source>
+      <translation>All</translation>
     </message>
     <message>
-        <source>全部季</source>
-        <translation>All seasons</translation>
+      <location filename="../qml/LibraryPanel.qml" line="540" />
+      <source>全部季</source>
+      <translation>All seasons</translation>
     </message>
     <message>
-        <source>全部服务器</source>
-        <translation>All servers</translation>
+      <location filename="../qml/LibraryPanel.qml" line="223" />
+      <source>全部服务器</source>
+      <translation>All servers</translation>
     </message>
     <message>
-        <source>关闭</source>
-        <translation>Close</translation>
+      <location filename="../qml/LibraryPanel.qml" line="432" />
+      <source>关闭</source>
+      <translation>Close</translation>
     </message>
     <message>
-        <source>列表</source>
-        <translation>List</translation>
+      <location filename="../qml/LibraryPanel.qml" line="694" />
+      <source>列表</source>
+      <translation>List</translation>
     </message>
     <message>
-        <source>刷新</source>
-        <translation>Refresh</translation>
+      <location filename="../qml/LibraryPanel.qml" line="616" />
+      <source>刷新</source>
+      <translation>Refresh</translation>
     </message>
     <message>
-        <source>剧集</source>
-        <translation>Series</translation>
+      <location filename="../qml/LibraryPanel.qml" line="122" />
+      <source>剧集</source>
+      <translation>Series</translation>
     </message>
     <message>
-        <source>加入</source>
-        <translation>Add</translation>
+      <location filename="../qml/LibraryPanel.qml" line="732" />
+      <source>加入</source>
+      <translation>Add</translation>
     </message>
     <message>
-        <source>去设置</source>
-        <translation>Open settings</translation>
+      <location filename="../qml/LibraryPanel.qml" line="621" />
+      <source>去设置</source>
+      <translation>Open settings</translation>
     </message>
     <message>
-        <source>名称</source>
-        <translation>Name</translation>
+      <location filename="../qml/LibraryPanel.qml" line="585" />
+      <location filename="../qml/LibraryPanel.qml" line="1129" />
+      <source>名称</source>
+      <translation>Name</translation>
     </message>
     <message>
-        <source>在设置 → 媒体库中连接 Jellyfin / Emby 后，影片和剧集会出现在这里。</source>
-        <translation>Movies and series will appear here after you connect Jellyfin / Emby in Settings → Library.</translation>
+      <location filename="../qml/LibraryPanel.qml" line="869" />
+      <source>在设置 → 媒体库中连接 Jellyfin / Emby 后，影片和剧集会出现在这里。</source>
+      <translation>Movies and series will appear here after you connect Jellyfin / Emby in Settings → Library.</translation>
     </message>
     <message>
-        <source>大小</source>
-        <translation>Size</translation>
+      <location filename="../qml/LibraryPanel.qml" line="586" />
+      <source>大小</source>
+      <translation>Size</translation>
     </message>
     <message>
-        <source>大小/时长</source>
-        <translation>Size/Duration</translation>
+      <location filename="../qml/LibraryPanel.qml" line="1146" />
+      <source>大小/时长</source>
+      <translation>Size/Duration</translation>
     </message>
     <message>
-        <source>媒体库</source>
-        <translation>Library</translation>
+      <location filename="../qml/LibraryPanel.qml" line="419" />
+      <source>媒体库</source>
+      <translation>Library</translation>
     </message>
     <message>
-        <source>尚未连接媒体服务器</source>
-        <translation>No media server connected</translation>
+      <location filename="../qml/LibraryPanel.qml" line="606" />
+      <source>尚未连接媒体服务器</source>
+      <translation>No media server connected</translation>
     </message>
     <message>
-        <source>已添加 %1 个目录，正在扫描</source>
-        <translation>Added %1 folders, scanning now</translation>
+      <location filename="../qml/LibraryPanel.qml" line="353" />
+      <source>已添加 %1 个目录，正在扫描</source>
+      <translation>Added %1 folders, scanning now</translation>
     </message>
     <message>
-        <source>已添加，正在扫描</source>
-        <translation>Added, scanning now</translation>
+      <location filename="../qml/LibraryPanel.qml" line="326" />
+      <source>已添加，正在扫描</source>
+      <translation>Added, scanning now</translation>
     </message>
     <message>
-        <source>已看 %1/%2 集</source>
-        <translation>Watched %1/%2 episodes</translation>
+      <location filename="../qml/LibraryPanel.qml" line="179" />
+      <source>已看 %1/%2 集</source>
+      <translation>Watched %1/%2 episodes</translation>
     </message>
     <message>
-        <source>已连接服务器</source>
-        <translation>Connected servers</translation>
+      <location filename="../qml/LibraryPanel.qml" line="607" />
+      <source>已连接服务器</source>
+      <translation>Connected servers</translation>
     </message>
     <message>
-        <source>扫描中…</source>
-        <translation>Scanning…</translation>
+      <location filename="../qml/LibraryPanel.qml" line="651" />
+      <source>扫描中…</source>
+      <translation>Scanning…</translation>
     </message>
     <message>
-        <source>把文件夹路径粘贴到这里，例如 D:\Movies 或 \\NAS\Media</source>
-        <translation>Paste a folder path here, e.g. D:/Movies or //NAS/Media</translation>
+      <source>把文件夹路径粘贴到这里，例如 D:\Movies 或 \\NAS\Media</source>
+      <translation type="vanished">Paste a folder path here, e.g. D:/Movies or //NAS/Media</translation>
     </message>
     <message>
-        <source>搜索标题或文件名</source>
-        <translation>Search titles or filenames</translation>
+      <location filename="../qml/LibraryPanel.qml" line="579" />
+      <source>搜索标题或文件名</source>
+      <translation>Search titles or filenames</translation>
     </message>
     <message>
-        <source>日期</source>
-        <translation>Date</translation>
+      <location filename="../qml/LibraryPanel.qml" line="587" />
+      <source>日期</source>
+      <translation>Date</translation>
     </message>
     <message>
-        <source>最近</source>
-        <translation>Recent</translation>
+      <location filename="../qml/LibraryPanel.qml" line="459" />
+      <source>最近</source>
+      <translation>Recent</translation>
     </message>
     <message>
-        <source>最近打开</source>
-        <translation>Recent</translation>
+      <location filename="../qml/LibraryPanel.qml" line="66" />
+      <source>最近打开</source>
+      <translation>Recent</translation>
     </message>
     <message>
-        <source>服务器</source>
-        <translation>Server</translation>
+      <location filename="../qml/LibraryPanel.qml" line="66" />
+      <location filename="../qml/LibraryPanel.qml" line="454" />
+      <location filename="../qml/LibraryPanel.qml" line="993" />
+      <location filename="../qml/LibraryPanel.qml" line="1234" />
+      <source>服务器</source>
+      <translation>Server</translation>
     </message>
     <message>
-        <source>服务器还没有返回影片或剧集。可以点上方「刷新」重试。</source>
-        <translation>The server has not returned any movies or series yet. Click "Refresh" above to retry.</translation>
+      <location filename="../qml/LibraryPanel.qml" line="716" />
+      <source>把文件夹路径粘贴到这里，例如 D:Movies 或 \NASMedia</source>
+      <translation>Paste a folder path here, e.g. D:Movies or \NASMedia</translation>
     </message>
     <message>
-        <source>未开始</source>
-        <translation>Not started</translation>
+      <location filename="../qml/LibraryPanel.qml" line="868" />
+      <source>服务器还没有返回影片或剧集。可以点上方「刷新」重试。</source>
+      <translation>The server has not returned any movies or series yet. Click "Refresh" above to retry.</translation>
     </message>
     <message>
-        <source>本地</source>
-        <translation>Local</translation>
+      <location filename="../qml/LibraryPanel.qml" line="182" />
+      <source>未开始</source>
+      <translation>Not started</translation>
     </message>
     <message>
-        <source>格式</source>
-        <translation>Format</translation>
+      <location filename="../qml/LibraryPanel.qml" line="449" />
+      <source>本地</source>
+      <translation>Local</translation>
     </message>
     <message>
-        <source>正在扫描</source>
-        <translation>Scanning</translation>
+      <location filename="../qml/LibraryPanel.qml" line="1140" />
+      <source>格式</source>
+      <translation>Format</translation>
     </message>
     <message>
-        <source>没有匹配「%1」的条目。</source>
-        <translation>No items matching "%1".</translation>
+      <location filename="../qml/LibraryPanel.qml" line="29" />
+      <source>正在扫描</source>
+      <translation>Scanning</translation>
     </message>
     <message>
-        <source>海报</source>
-        <translation>Poster</translation>
+      <location filename="../qml/LibraryPanel.qml" line="854" />
+      <location filename="../qml/LibraryPanel.qml" line="867" />
+      <source>没有匹配「%1」的条目。</source>
+      <translation>No items matching "%1".</translation>
     </message>
     <message>
-        <source>添加目录</source>
-        <translation>Add folder</translation>
+      <location filename="../qml/LibraryPanel.qml" line="674" />
+      <source>海报</source>
+      <translation>Poster</translation>
     </message>
     <message>
-        <source>清空最近</source>
-        <translation>Clear recent</translation>
+      <location filename="../qml/LibraryPanel.qml" line="635" />
+      <source>添加目录</source>
+      <translation>Add folder</translation>
     </message>
     <message>
-        <source>目录</source>
-        <translation>Folder</translation>
+      <location filename="../qml/LibraryPanel.qml" line="657" />
+      <source>清空最近</source>
+      <translation>Clear recent</translation>
     </message>
     <message>
-        <source>看到 S%1E%2 · %3</source>
-        <translation>Watched S%1E%2 · %3</translation>
+      <location filename="../qml/LibraryPanel.qml" line="1170" />
+      <source>目录</source>
+      <translation>Folder</translation>
     </message>
     <message>
-        <source>第 %1 季</source>
-        <translation>Season %1</translation>
+      <location filename="../qml/LibraryPanel.qml" line="173" />
+      <source>看到 S%1E%2 · %3</source>
+      <translation>Watched S%1E%2 · %3</translation>
     </message>
     <message>
-        <source>粘贴路径</source>
-        <translation>Paste path</translation>
+      <location filename="../qml/LibraryPanel.qml" line="540" />
+      <source>第 %1 季</source>
+      <translation>Season %1</translation>
     </message>
     <message>
-        <source>继续观看 · %1</source>
-        <translation>Continue watching · %1</translation>
+      <location filename="../qml/LibraryPanel.qml" line="641" />
+      <source>粘贴路径</source>
+      <translation>Paste path</translation>
     </message>
     <message>
-        <source>视频</source>
-        <translation>Video</translation>
+      <location filename="../qml/LibraryPanel.qml" line="177" />
+      <source>继续观看 · %1</source>
+      <translation>Continue watching · %1</translation>
     </message>
     <message>
-        <source>还没有最近记录。打开一个文件后会出现在这里。</source>
-        <translation>No recent items yet. Open a file and it will appear here.</translation>
+      <location filename="../qml/LibraryPanel.qml" line="500" />
+      <source>视频</source>
+      <translation>Video</translation>
     </message>
     <message>
-        <source>这个目录已经在媒体库里了</source>
-        <translation>This folder is already in the library</translation>
+      <location filename="../qml/LibraryPanel.qml" line="842" />
+      <source>还没有最近记录。打开一个文件后会出现在这里。</source>
+      <translation>No recent items yet. Open a file and it will appear here.</translation>
     </message>
     <message>
-        <source>这个路径不是一个存在的文件夹</source>
-        <translation>This path is not an existing folder</translation>
+      <location filename="../qml/LibraryPanel.qml" line="328" />
+      <source>这个目录已经在媒体库里了</source>
+      <translation>This folder is already in the library</translation>
     </message>
     <message>
-        <source>这些目录已经在媒体库里了</source>
-        <translation>These folders are already in the library</translation>
+      <location filename="../qml/LibraryPanel.qml" line="330" />
+      <source>这个路径不是一个存在的文件夹</source>
+      <translation>This path is not an existing folder</translation>
     </message>
     <message>
-        <source>重新扫描</source>
-        <translation>Rescan</translation>
+      <location filename="../qml/LibraryPanel.qml" line="355" />
+      <source>这些目录已经在媒体库里了</source>
+      <translation>These folders are already in the library</translation>
     </message>
     <message>
-        <source>音频</source>
-        <translation>Audio</translation>
+      <location filename="../qml/LibraryPanel.qml" line="651" />
+      <source>重新扫描</source>
+      <translation>Rescan</translation>
     </message>
     <message>
-        <source>预览</source>
-        <translation>Preview</translation>
+      <location filename="../qml/LibraryPanel.qml" line="505" />
+      <source>音频</source>
+      <translation>Audio</translation>
     </message>
-</context>
-<context>
+    <message>
+      <location filename="../qml/LibraryPanel.qml" line="1123" />
+      <source>预览</source>
+      <translation>Preview</translation>
+    </message>
+  </context>
+  <context>
     <name>Main</name>
     <message>
-        <source>打开最近</source>
-        <translation>Open recent</translation>
+      <location filename="../qml/Main.qml" line="175" />
+      <source>打开最近</source>
+      <translation>Open recent</translation>
     </message>
     <message>
-        <source>（暂无最近记录）</source>
-        <translation>(No recent items)</translation>
+      <location filename="../qml/Main.qml" line="187" />
+      <source>（暂无最近记录）</source>
+      <translation>(No recent items)</translation>
     </message>
     <message>
-        <source>https://、rtsp://、rtmp:// …</source>
-        <translation>https://, rtsp://, rtmp:// …</translation>
+      <location filename="../qml/Main.qml" line="823" />
+      <source>https://、rtsp://、rtmp:// …</source>
+      <translation>https://, rtsp://, rtmp:// …</translation>
     </message>
     <message>
-        <source>全屏 / 还原</source>
-        <translation>Fullscreen / Restore</translation>
+      <location filename="../qml/Main.qml" line="161" />
+      <source>全屏 / 还原</source>
+      <translation>Fullscreen / Restore</translation>
     </message>
     <message>
-        <source>切换布局</source>
-        <translation>Switch layout</translation>
+      <location filename="../qml/Main.qml" line="222" />
+      <source>切换布局</source>
+      <translation>Switch layout</translation>
     </message>
     <message>
-        <source>取消</source>
-        <translation>Cancel</translation>
+      <location filename="../qml/Main.qml" line="843" />
+      <source>取消</source>
+      <translation>Cancel</translation>
     </message>
     <message>
-        <source>媒体库</source>
-        <translation>Library</translation>
+      <location filename="../qml/Main.qml" line="219" />
+      <source>媒体库</source>
+      <translation>Library</translation>
     </message>
     <message>
-        <source>字幕…</source>
-        <translation>Subtitles…</translation>
+      <location filename="../qml/Main.qml" line="202" />
+      <source>字幕…</source>
+      <translation>Subtitles…</translation>
     </message>
     <message>
-        <source>截图</source>
-        <translation>Screenshot</translation>
+      <location filename="../qml/Main.qml" line="217" />
+      <source>截图</source>
+      <translation>Screenshot</translation>
     </message>
     <message>
-        <source>打开其他文件</source>
-        <translation>Open another file</translation>
+      <location filename="../qml/Main.qml" line="513" />
+      <source>打开其他文件</source>
+      <translation>Open another file</translation>
     </message>
     <message>
-        <source>打开文件…</source>
-        <translation>Open file…</translation>
+      <location filename="../qml/Main.qml" line="168" />
+      <source>打开文件…</source>
+      <translation>Open file…</translation>
     </message>
     <message>
-        <source>打开文件夹…</source>
-        <translation>Open folder…</translation>
+      <location filename="../qml/Main.qml" line="169" />
+      <source>打开文件夹…</source>
+      <translation>Open folder…</translation>
     </message>
     <message>
-        <source>打开网络地址</source>
-        <translation>Open network URL</translation>
+      <location filename="../qml/Main.qml" line="815" />
+      <source>打开网络地址</source>
+      <translation>Open network URL</translation>
     </message>
     <message>
-        <source>打开网络地址…</source>
-        <translation>Open network URL…</translation>
+      <location filename="../qml/Main.qml" line="170" />
+      <source>打开网络地址…</source>
+      <translation>Open network URL…</translation>
     </message>
     <message>
-        <source>播放</source>
-        <translation>Play</translation>
+      <location filename="../qml/Main.qml" line="847" />
+      <source>播放</source>
+      <translation>Play</translation>
     </message>
     <message>
-        <source>播放 / 暂停</source>
-        <translation>Play / Pause</translation>
+      <location filename="../qml/Main.qml" line="154" />
+      <source>播放 / 暂停</source>
+      <translation>Play / Pause</translation>
     </message>
     <message>
-        <source>播放失败</source>
-        <translation>Playback failed</translation>
+      <location filename="../qml/Main.qml" line="498" />
+      <source>播放失败</source>
+      <translation>Playback failed</translation>
     </message>
     <message>
-        <source>播放队列…</source>
-        <translation>Play queue…</translation>
+      <location filename="../qml/Main.qml" line="206" />
+      <source>播放队列…</source>
+      <translation>Play queue…</translation>
     </message>
     <message>
-        <source>添加到队列…</source>
-        <translation>Add to queue…</translation>
+      <location filename="../qml/Main.qml" line="205" />
+      <source>添加到队列…</source>
+      <translation>Add to queue…</translation>
     </message>
     <message>
-        <source>知道了</source>
-        <translation>Got it</translation>
+      <location filename="../qml/Main.qml" line="519" />
+      <source>知道了</source>
+      <translation>Got it</translation>
     </message>
     <message>
-        <source>窗口置顶</source>
-        <translation>Always on top</translation>
+      <location filename="../qml/Main.qml" line="163" />
+      <source>窗口置顶</source>
+      <translation>Always on top</translation>
     </message>
     <message>
-        <source>章节…</source>
-        <translation>Chapters…</translation>
+      <location filename="../qml/Main.qml" line="203" />
+      <source>章节…</source>
+      <translation>Chapters…</translation>
     </message>
     <message>
-        <source>设置</source>
-        <translation>Settings</translation>
+      <location filename="../qml/Main.qml" line="220" />
+      <source>设置</source>
+      <translation>Settings</translation>
     </message>
     <message>
-        <source>退出</source>
-        <translation>Exit</translation>
+      <location filename="../qml/Main.qml" line="224" />
+      <source>退出</source>
+      <translation>Exit</translation>
     </message>
     <message>
-        <source>音轨…</source>
-        <translation>Audio track…</translation>
+      <location filename="../qml/Main.qml" line="201" />
+      <source>音轨…</source>
+      <translation>Audio track…</translation>
     </message>
     <message>
-        <source>上一帧</source>
-        <translation>Previous frame</translation>
+      <location filename="../qml/Main.qml" line="210" />
+      <source>上一帧</source>
+      <translation>Previous frame</translation>
     </message>
     <message>
-        <source>下一帧</source>
-        <translation>Next frame</translation>
+      <location filename="../qml/Main.qml" line="211" />
+      <source>下一帧</source>
+      <translation>Next frame</translation>
     </message>
     <message>
-        <source>A-B 循环</source>
-        <translation>A-B loop</translation>
+      <location filename="../qml/Main.qml" line="213" />
+      <source>A-B 循环</source>
+      <translation>A-B loop</translation>
     </message>
     <message>
-        <source>取消 A-B 循环</source>
-        <translation>Clear A-B loop</translation>
+      <location filename="../qml/Main.qml" line="213" />
+      <source>取消 A-B 循环</source>
+      <translation>Clear A-B loop</translation>
     </message>
     <message>
-        <source>打开截图目录</source>
-        <translation>Open screenshot folder</translation>
+      <location filename="../qml/Main.qml" line="218" />
+      <source>打开截图目录</source>
+      <translation>Open screenshot folder</translation>
     </message>
     <message>
-        <source>从头播放</source>
-        <translation>Play from start</translation>
+      <location filename="../qml/Main.qml" line="157" />
+      <location filename="../qml/Main.qml" line="460" />
+      <source>从头播放</source>
+      <translation>Play from start</translation>
     </message>
     <message>
-        <source>已从 %1 继续</source>
-        <translation>Resumed from %1</translation>
+      <location filename="../qml/Main.qml" line="445" />
+      <source>已从 %1 继续</source>
+      <translation>Resumed from %1</translation>
     </message>
     <message>
-        <source>正在打开视频…</source>
-        <translation>Opening video…</translation>
+      <location filename="../qml/Main.qml" line="707" />
+      <source>正在打开视频…</source>
+      <translation>Opening video…</translation>
     </message>
     <message>
-        <source>正在缓冲…</source>
-        <translation>Buffering…</translation>
+      <location filename="../qml/Main.qml" line="416" />
+      <source>正在缓冲…</source>
+      <translation>Buffering…</translation>
     </message>
     <message>
-        <source>正在缓冲 %1%</source>
-        <translation>Buffering %1%</translation>
+      <location filename="../qml/Main.qml" line="415" />
+      <source>正在缓冲 %1%</source>
+      <translation>Buffering %1%</translation>
     </message>
     <message>
-        <source>正在准备…</source>
-        <translation>Getting ready…</translation>
+      <location filename="../qml/Main.qml" line="707" />
+      <source>正在准备…</source>
+      <translation>Getting ready…</translation>
     </message>
-</context>
-<context>
+  </context>
+  <context>
     <name>MediaLibraryEmpty</name>
     <message>
-        <source>加入</source>
-        <translation>Add</translation>
+      <location filename="../qml/library/MediaLibraryEmpty.qml" line="116" />
+      <source>加入</source>
+      <translation>Add</translation>
     </message>
     <message>
-        <source>媒体库还是空的</source>
-        <translation>Your library is empty</translation>
+      <location filename="../qml/library/MediaLibraryEmpty.qml" line="51" />
+      <source>媒体库还是空的</source>
+      <translation>Your library is empty</translation>
     </message>
     <message>
-        <source>已添加，正在扫描</source>
-        <translation>Added, scanning now</translation>
+      <location filename="../qml/library/MediaLibraryEmpty.qml" line="24" />
+      <source>已添加，正在扫描</source>
+      <translation>Added, scanning now</translation>
     </message>
     <message>
-        <source>或把文件夹拖到这里</source>
-        <translation>or drop a folder here</translation>
+      <location filename="../qml/library/MediaLibraryEmpty.qml" line="84" />
+      <source>或把文件夹拖到这里</source>
+      <translation>or drop a folder here</translation>
     </message>
     <message>
-        <source>把文件夹路径粘贴到这里，例如 D:\Movies 或 \\NAS\Media</source>
-        <translation>Paste a folder path here, e.g. D:/Movies or //NAS/Media</translation>
+      <location filename="../qml/library/MediaLibraryEmpty.qml" line="100" />
+      <source>把文件夹路径粘贴到这里，例如 D:Movies 或 \NASMedia</source>
+      <translation>Paste a folder path here, e.g. D:Movies or \NASMedia</translation>
     </message>
     <message>
-        <source>添加目录</source>
-        <translation>Add folder</translation>
+      <source>把文件夹路径粘贴到这里，例如 D:\Movies 或 \\NAS\Media</source>
+      <translation type="vanished">Paste a folder path here, e.g. D:/Movies or //NAS/Media</translation>
     </message>
     <message>
-        <source>粘贴路径</source>
-        <translation>Paste path</translation>
+      <location filename="../qml/library/MediaLibraryEmpty.qml" line="69" />
+      <source>添加目录</source>
+      <translation>Add folder</translation>
     </message>
     <message>
-        <source>这个目录已经在媒体库里了</source>
-        <translation>This folder is already in the library</translation>
+      <location filename="../qml/library/MediaLibraryEmpty.qml" line="74" />
+      <source>粘贴路径</source>
+      <translation>Paste path</translation>
     </message>
     <message>
-        <source>这个路径不是一个存在的文件夹</source>
-        <translation>This path is not an existing folder</translation>
+      <location filename="../qml/library/MediaLibraryEmpty.qml" line="29" />
+      <source>这个目录已经在媒体库里了</source>
+      <translation>This folder is already in the library</translation>
     </message>
-</context>
-<context>
+    <message>
+      <location filename="../qml/library/MediaLibraryEmpty.qml" line="32" />
+      <source>这个路径不是一个存在的文件夹</source>
+      <translation>This path is not an existing folder</translation>
+    </message>
+  </context>
+  <context>
     <name>Palune</name>
     <message>
-        <source>(截图模式)</source>
-        <translation>(screenshot mode)</translation>
+      <source>(截图模式)</source>
+      <translation type="vanished">(screenshot mode)</translation>
     </message>
     <message>
-        <source>Ed25519 签名校验未通过</source>
-        <translation>Ed25519 signature verification failed</translation>
+      <source>Ed25519 签名校验未通过</source>
+      <translation type="vanished">Ed25519 signature verification failed</translation>
     </message>
     <message>
-        <source>M0 技术验证版：完善全屏与 DPI 切换，修复窗口偏移。</source>
-        <translation>M0 technical preview: fullscreen and DPI switching improvements, window offset fixes.</translation>
+      <source>M0 技术验证版：完善全屏与 DPI 切换，修复窗口偏移。</source>
+      <translation type="vanished">M0 technical preview: fullscreen and DPI switching improvements, window offset fixes.</translation>
     </message>
     <message>
-        <source>M1 只预留内容源接口，未接入服务器。配对入口将在媒体库里程碑开放。</source>
-        <translation>M1 only reserves the content-source interface; no server is connected. Pairing will arrive in the library milestone.</translation>
+      <source>M1 只预留内容源接口，未接入服务器。配对入口将在媒体库里程碑开放。</source>
+      <translation type="vanished">M1 only reserves the content-source interface; no server is connected. Pairing will arrive in the library milestone.</translation>
     </message>
     <message>
-        <source>SHA-256 不匹配：期望 %1，实际 %2</source>
-        <translation>SHA-256 mismatch: expected %1, got %2</translation>
+      <source>SHA-256 不匹配：期望 %1，实际 %2</source>
+      <translation type="vanished">SHA-256 mismatch: expected %1, got %2</translation>
     </message>
     <message>
-        <source>UPD-01 清单中没有适用于 %1/%2 的产物</source>
-        <translation>UPD-01: no artifact for %1/%2 in the manifest</translation>
+      <source>UPD-01 清单中没有适用于 %1/%2 的产物</source>
+      <translation type="vanished">UPD-01: no artifact for %1/%2 in the manifest</translation>
     </message>
     <message>
-        <source>libmpv 缺少导出符号：%1</source>
-        <translation>libmpv is missing export symbols: %1</translation>
+      <source>libmpv 缺少导出符号：%1</source>
+      <translation type="vanished">libmpv is missing export symbols: %1</translation>
     </message>
     <message>
-        <source>mpv 尚未初始化</source>
-        <translation>mpv is not initialized</translation>
+      <source>mpv 尚未初始化</source>
+      <translation type="vanished">mpv is not initialized</translation>
     </message>
     <message>
-        <source>mpv_create 失败</source>
-        <translation>mpv_create failed</translation>
+      <source>mpv_create 失败</source>
+      <translation type="vanished">mpv_create failed</translation>
     </message>
     <message>
-        <source>mpv_initialize 失败：%1</source>
-        <translation>mpv_initialize failed: %1</translation>
+      <source>mpv_initialize 失败：%1</source>
+      <translation type="vanished">mpv_initialize failed: %1</translation>
     </message>
     <message>
-        <source>render API (GL) — 接口已预留，M0 未在本机验证</source>
-        <translation>render API (GL) — interface reserved; not verified locally in M0</translation>
+      <source>render API (GL) — 接口已预留，M0 未在本机验证</source>
+      <translation type="vanished">render API (GL) — interface reserved; not verified locally in M0</translation>
     </message>
     <message>
-        <source>wid + d3d11 + gpu-next（Windows 主路径）</source>
-        <translation>wid + d3d11 + gpu-next (Windows primary path)</translation>
+      <source>wid + d3d11 + gpu-next（Windows 主路径）</source>
+      <translation type="vanished">wid + d3d11 + gpu-next (Windows primary path)</translation>
     </message>
     <message>
-        <source>下载中断，可重试或切换镜像</source>
-        <translation>Download interrupted; retry or switch mirrors</translation>
+      <source>下载中断，可重试或切换镜像</source>
+      <translation type="vanished">Download interrupted; retry or switch mirrors</translation>
     </message>
     <message>
-        <source>下载地址为空</source>
-        <translation>Download URL is empty</translation>
+      <source>下载地址为空</source>
+      <translation type="vanished">Download URL is empty</translation>
     </message>
     <message>
-        <source>下载文件不存在</source>
-        <translation>Downloaded file does not exist</translation>
+      <source>下载文件不存在</source>
+      <translation type="vanished">Downloaded file does not exist</translation>
     </message>
     <message>
-        <source>下载文件句柄已丢失</source>
-        <translation>Download file handle lost</translation>
+      <source>下载文件句柄已丢失</source>
+      <translation type="vanished">Download file handle lost</translation>
     </message>
     <message>
-        <source>不支持的 schemaVersion：%1</source>
-        <translation>Unsupported schemaVersion: %1</translation>
+      <source>不支持的 schemaVersion：%1</source>
+      <translation type="vanished">Unsupported schemaVersion: %1</translation>
     </message>
     <message>
-        <source>主音轨</source>
-        <translation>Main audio</translation>
+      <source>主音轨</source>
+      <translation type="vanished">Main audio</translation>
     </message>
     <message>
-        <source>产物条目不完整：%1/%2</source>
-        <translation>Incomplete artifact entry: %1/%2</translation>
+      <source>产物条目不完整：%1/%2</source>
+      <translation type="vanished">Incomplete artifact entry: %1/%2</translation>
     </message>
     <message>
-        <source>产物缺少签名，拒绝使用未签名安装包</source>
-        <translation>Artifact is unsigned; unsigned installers are rejected</translation>
+      <source>产物缺少签名，拒绝使用未签名安装包</source>
+      <translation type="vanished">Artifact is unsigned; unsigned installers are rejected</translation>
     </message>
     <message>
-        <source>内置公钥不是 32 字节十六进制</source>
-        <translation>Built-in public key is not 32 bytes of hex</translation>
+      <source>内置公钥不是 32 字节十六进制</source>
+      <translation type="vanished">Built-in public key is not 32 bytes of hex</translation>
     </message>
     <message>
-        <source>内置更新公钥不可用</source>
-        <translation>Built-in update public key unavailable</translation>
+      <source>内置更新公钥不可用</source>
+      <translation type="vanished">Built-in update public key unavailable</translation>
     </message>
     <message>
-        <source>剩余 %1 秒</source>
-        <translation>%1 s remaining</translation>
+      <source>剩余 %1 秒</source>
+      <translation type="vanished">%1 s remaining</translation>
     </message>
     <message>
-        <source>即将完成</source>
-        <translation>Finishing up</translation>
+      <source>即将完成</source>
+      <translation type="vanished">Finishing up</translation>
     </message>
     <message>
-        <source>发现新版本 %1（发布于 %2，体积 %3）</source>
-        <translation>New version %1 (released %2, size %3)</translation>
+      <source>发现新版本 %1（发布于 %2，体积 %3）</source>
+      <translation type="vanished">New version %1 (released %2, size %3)</translation>
     </message>
     <message>
-        <source>安装</source>
-        <translation>Install</translation>
+      <source>安装</source>
+      <translation type="vanished">Install</translation>
     </message>
     <message>
-        <source>安装包完整性校验失败，已拒绝安装</source>
-        <translation>Installer integrity check failed; installation rejected</translation>
+      <source>安装包完整性校验失败，已拒绝安装</source>
+      <translation type="vanished">Installer integrity check failed; installation rejected</translation>
     </message>
     <message>
-        <source>安装包签名校验失败：%1</source>
-        <translation>Installer signature verification failed: %1</translation>
+      <source>安装包签名校验失败：%1</source>
+      <translation type="vanished">Installer signature verification failed: %1</translation>
     </message>
     <message>
-        <source>尚未成功获取更新清单</source>
-        <translation>No update manifest has been fetched yet</translation>
+      <source>尚未成功获取更新清单</source>
+      <translation type="vanished">No update manifest has been fetched yet</translation>
     </message>
     <message>
-        <source>尚未检查</source>
-        <translation>Not checked</translation>
+      <source>尚未检查</source>
+      <translation type="vanished">Not checked</translation>
     </message>
     <message>
-        <source>尚未检查更新</source>
-        <translation>No update check yet</translation>
+      <source>尚未检查更新</source>
+      <translation type="vanished">No update check yet</translation>
     </message>
     <message>
-        <source>已下载到 %1，可安装</source>
-        <translation>Downloaded %1, ready to install</translation>
+      <source>已下载到 %1，可安装</source>
+      <translation type="vanished">Downloaded %1, ready to install</translation>
     </message>
     <message>
-        <source>已是最新版本（当前 %1）· 上次检查 %2</source>
-        <translation>Up to date (current %1) · last checked %2</translation>
+      <source>已是最新版本（当前 %1）· 上次检查 %2</source>
+      <translation type="vanished">Up to date (current %1) · last checked %2</translation>
     </message>
     <message>
-        <source>打开文件失败：%1</source>
-        <translation>Could not open the file: %1</translation>
+      <source>打开文件失败：%1</source>
+      <translation type="vanished">Could not open the file: %1</translation>
     </message>
     <message>
-        <source>播放失败：无法解码该文件（样本错误）</source>
-        <translation>Playback failed: cannot decode this file (sample error)</translation>
+      <source>播放失败：无法解码该文件（样本错误）</source>
+      <translation type="vanished">Playback failed: cannot decode this file (sample error)</translation>
     </message>
     <message>
-        <source>无法启动安装程序</source>
-        <translation>Could not start the installer</translation>
+      <source>无法启动安装程序</source>
+      <translation type="vanished">Could not start the installer</translation>
     </message>
     <message>
-        <source>无法读取内置公钥资源：%1</source>
-        <translation>Could not read the built-in public-key resource: %1</translation>
+      <source>无法读取内置公钥资源：%1</source>
+      <translation type="vanished">Could not read the built-in public-key resource: %1</translation>
     </message>
     <message>
-        <source>无法重命名下载文件</source>
-        <translation>Could not rename the downloaded file</translation>
+      <source>无法重命名下载文件</source>
+      <translation type="vanished">Could not rename the downloaded file</translation>
     </message>
     <message>
-        <source>更新</source>
-        <translation>Update</translation>
+      <source>更新</source>
+      <translation type="vanished">Update</translation>
     </message>
     <message>
-        <source>更新服务器返回异常状态</source>
-        <translation>Update server returned an unexpected status</translation>
+      <source>更新服务器返回异常状态</source>
+      <translation type="vanished">Update server returned an unexpected status</translation>
     </message>
     <message>
-        <source>更新清单 sha256 长度不合法</source>
-        <translation>Invalid sha256 length in the update manifest</translation>
+      <source>更新清单 sha256 长度不合法</source>
+      <translation type="vanished">Invalid sha256 length in the update manifest</translation>
     </message>
     <message>
-        <source>更新清单 size 不合法</source>
-        <translation>Invalid size in the update manifest</translation>
+      <source>更新清单 size 不合法</source>
+      <translation type="vanished">Invalid size in the update manifest</translation>
     </message>
     <message>
-        <source>更新清单不是合法 JSON：%1</source>
-        <translation>Update manifest is not valid JSON: %1</translation>
+      <source>更新清单不是合法 JSON：%1</source>
+      <translation type="vanished">Update manifest is not valid JSON: %1</translation>
     </message>
     <message>
-        <source>更新清单无法解析</source>
-        <translation>Update manifest could not be parsed</translation>
+      <source>更新清单无法解析</source>
+      <translation type="vanished">Update manifest could not be parsed</translation>
     </message>
     <message>
-        <source>更新清单版本号不合规：%1</source>
-        <translation>Invalid manifest version: %1</translation>
+      <source>更新清单版本号不合规：%1</source>
+      <translation type="vanished">Invalid manifest version: %1</translation>
     </message>
     <message>
-        <source>更新清单签名校验失败，已拒绝使用</source>
-        <translation>Manifest signature verification failed; update rejected</translation>
+      <source>更新清单签名校验失败，已拒绝使用</source>
+      <translation type="vanished">Manifest signature verification failed; update rejected</translation>
     </message>
     <message>
-        <source>更新清单缺少 artifacts 产物列表</source>
-        <translation>Update manifest is missing the artifacts list</translation>
+      <source>更新清单缺少 artifacts 产物列表</source>
+      <translation type="vanished">Update manifest is missing the artifacts list</translation>
     </message>
     <message>
-        <source>更新清单缺少 payload 对象</source>
-        <translation>Update manifest is missing the payload object</translation>
+      <source>更新清单缺少 payload 对象</source>
+      <translation type="vanished">Update manifest is missing the payload object</translation>
     </message>
     <message>
-        <source>更新清单缺少 signature，拒绝使用未签名清单</source>
-        <translation>Update manifest is missing a signature; unsigned manifests are rejected</translation>
+      <source>更新清单缺少 signature，拒绝使用未签名清单</source>
+      <translation type="vanished">Update manifest is missing a signature; unsigned manifests are rejected</translation>
     </message>
     <message>
-        <source>更新清单缺少 url</source>
-        <translation>Update manifest is missing url</translation>
+      <source>更新清单缺少 url</source>
+      <translation type="vanished">Update manifest is missing url</translation>
     </message>
     <message>
-        <source>更新清单缺少 version</source>
-        <translation>Update manifest is missing version</translation>
+      <source>更新清单缺少 version</source>
+      <translation type="vanished">Update manifest is missing version</translation>
     </message>
     <message>
-        <source>未初始化</source>
-        <translation>Not initialized</translation>
+      <source>未初始化</source>
+      <translation type="vanished">Not initialized</translation>
     </message>
     <message>
-        <source>未找到 libmpv 动态库（libmpv-2.dll / libmpv.so.2 / libmpv.2.dylib）。</source>
-        <translation>libmpv dynamic library not found (libmpv-2.dll / libmpv.so.2 / libmpv.2.dylib).</translation>
+      <source>未找到 libmpv 动态库（libmpv-2.dll / libmpv.so.2 / libmpv.2.dylib）。</source>
+      <translation type="vanished">libmpv dynamic library not found (libmpv-2.dll / libmpv.so.2 / libmpv.2.dylib).</translation>
     </message>
     <message>
-        <source>未找到 libsodium 动态库，无法校验更新签名</source>
-        <translation>libsodium dynamic library not found; cannot verify update signatures</translation>
+      <source>未找到 libsodium 动态库，无法校验更新签名</source>
+      <translation type="vanished">libsodium dynamic library not found; cannot verify update signatures</translation>
     </message>
     <message>
-        <source>未知</source>
-        <translation>Unknown</translation>
+      <source>未知</source>
+      <translation type="vanished">Unknown</translation>
     </message>
     <message>
-        <source>未知发布通道：%1</source>
-        <translation>Unknown release channel: %1</translation>
+      <source>未知发布通道：%1</source>
+      <translation type="vanished">Unknown release channel: %1</translation>
     </message>
     <message>
-        <source>未知更新错误</source>
-        <translation>Unknown update error</translation>
+      <source>未知更新错误</source>
+      <translation type="vanished">Unknown update error</translation>
     </message>
     <message>
-        <source>正在下载 %1 · %2%</source>
-        <translation>Downloading %1 · %2%</translation>
+      <source>正在下载 %1 · %2%</source>
+      <translation type="vanished">Downloading %1 · %2%</translation>
     </message>
     <message>
-        <source>正在安装，完成后将自动重启</source>
-        <translation>Installing; the app will restart automatically</translation>
+      <source>正在安装，完成后将自动重启</source>
+      <translation type="vanished">Installing; the app will restart automatically</translation>
     </message>
     <message>
-        <source>正在检查更新…</source>
-        <translation>Checking for updates…</translation>
+      <source>正在检查更新…</source>
+      <translation type="vanished">Checking for updates…</translation>
     </message>
     <message>
-        <source>没有写入权限或磁盘空间不足</source>
-        <translation>No write permission or not enough disk space</translation>
+      <source>没有写入权限或磁盘空间不足</source>
+      <translation type="vanished">No write permission or not enough disk space</translation>
     </message>
     <message>
-        <source>测试图样打开失败：%1</source>
-        <translation>Could not open the test pattern: %1</translation>
+      <source>测试图样打开失败：%1</source>
+      <translation type="vanished">Could not open the test pattern: %1</translation>
     </message>
     <message>
-        <source>清单架构 %1 / 当前 %2</source>
-        <translation>Manifest architecture %1 / current %2</translation>
+      <source>清单架构 %1 / 当前 %2</source>
+      <translation type="vanished">Manifest architecture %1 / current %2</translation>
     </message>
     <message>
-        <source>清单签名复核失败：%1</source>
-        <translation>Manifest signature re-check failed: %1</translation>
+      <source>清单签名复核失败：%1</source>
+      <translation type="vanished">Manifest signature re-check failed: %1</translation>
     </message>
     <message>
-        <source>直连</source>
-        <translation>Direct</translation>
+      <source>直连</source>
+      <translation type="vanished">Direct</translation>
     </message>
     <message>
-        <source>直连（官方源）</source>
-        <translation>Direct (official source)</translation>
+      <source>直连（官方源）</source>
+      <translation type="vanished">Direct (official source)</translation>
     </message>
     <message>
-        <source>示例影片 %1</source>
-        <translation>Sample video %1</translation>
+      <source>示例影片 %1</source>
+      <translation type="vanished">Sample video %1</translation>
     </message>
     <message>
-        <source>示例影片 · 1080p</source>
-        <translation>Sample video · 1080p</translation>
+      <source>示例影片 · 1080p</source>
+      <translation type="vanished">Sample video · 1080p</translation>
     </message>
     <message>
-        <source>示例影片 · 4K60</source>
-        <translation>Sample video · 4K60</translation>
+      <source>示例影片 · 4K60</source>
+      <translation type="vanished">Sample video · 4K60</translation>
     </message>
     <message>
-        <source>禁止静态链接，请把动态库放在程序目录。</source>
-        <translation>Static linking is not allowed; place the dynamic library next to the executable.</translation>
+      <source>禁止静态链接，请把动态库放在程序目录。</source>
+      <translation type="vanished">Static linking is not allowed; place the dynamic library next to the executable.</translation>
     </message>
     <message>
-        <source>签名或公钥长度不合法</source>
-        <translation>Invalid signature or public-key length</translation>
+      <source>签名或公钥长度不合法</source>
+      <translation type="vanished">Invalid signature or public-key length</translation>
     </message>
     <message>
-        <source>简体中文</source>
-        <translation>Chinese (Simplified)</translation>
+      <source>简体中文</source>
+      <translation type="vanished">Chinese (Simplified)</translation>
     </message>
     <message>
-        <source>网络不可达或请求超时，请检查网络后重试</source>
-        <translation>Network unreachable or request timed out; check your connection and retry</translation>
+      <source>网络不可达或请求超时，请检查网络后重试</source>
+      <translation type="vanished">Network unreachable or request timed out; check your connection and retry</translation>
     </message>
     <message>
-        <source>评论音轨</source>
-        <translation>Commentary</translation>
+      <source>评论音轨</source>
+      <translation type="vanished">Commentary</translation>
     </message>
     <message>
-        <source>该更新包与当前平台或架构不匹配</source>
-        <translation>The update does not match this platform or architecture</translation>
+      <source>该更新包与当前平台或架构不匹配</source>
+      <translation type="vanished">The update does not match this platform or architecture</translation>
     </message>
     <message>
-        <source>还没有媒体库</source>
-        <translation>No library yet</translation>
+      <source>还没有媒体库</source>
+      <translation type="vanished">No library yet</translation>
     </message>
     <message>
-        <source>通道 %1 与预发布版本 %2 不一致</source>
-        <translation>Channel %1 does not match prerelease version %2</translation>
+      <source>通道 %1 与预发布版本 %2 不一致</source>
+      <translation type="vanished">Channel %1 does not match prerelease version %2</translation>
     </message>
     <message>
-        <source>通道 stable 不接受预发布版本 %1</source>
-        <translation>The stable channel does not accept prerelease version %1</translation>
+      <source>通道 stable 不接受预发布版本 %1</source>
+      <translation type="vanished">The stable channel does not accept prerelease version %1</translation>
     </message>
     <message>
-        <source>镜像 A · 华东</source>
-        <translation>Mirror A · East China</translation>
+      <source>镜像 A · 华东</source>
+      <translation type="vanished">Mirror A · East China</translation>
     </message>
     <message>
-        <source>镜像 B · 华南</source>
-        <translation>Mirror B · South China</translation>
+      <source>镜像 B · 华南</source>
+      <translation type="vanished">Mirror B · South China</translation>
     </message>
     <message>
-        <source>镜像地址无效</source>
-        <translation>Invalid mirror URL</translation>
+      <source>镜像地址无效</source>
+      <translation type="vanished">Invalid mirror URL</translation>
     </message>
-</context>
-<context>
+  </context>
+  <context>
     <name>QueuePanel</name>
     <message>
-        <source>…/%1</source>
-        <translation>…/%1</translation>
+      <source>…/%1</source>
+      <translation type="vanished">…/%1</translation>
     </message>
     <message>
-        <source>↑</source>
-        <translation>↑</translation>
+      <source>↑</source>
+      <translation type="vanished">↑</translation>
     </message>
     <message>
-        <source>↓</source>
-        <translation>↓</translation>
+      <source>↓</source>
+      <translation type="vanished">↓</translation>
     </message>
     <message>
-        <source>保存</source>
-        <translation>Save</translation>
+      <source>保存</source>
+      <translation type="vanished">Save</translation>
     </message>
     <message>
-        <source>关闭</source>
-        <translation>Close</translation>
+      <location filename="../qml/QueuePanel.qml" line="153" />
+      <source>关闭</source>
+      <translation>Close</translation>
     </message>
     <message>
-        <source>取消</source>
-        <translation>Cancel</translation>
+      <location filename="../qml/QueuePanel.qml" line="371" />
+      <source>取消</source>
+      <translation>Cancel</translation>
     </message>
     <message>
-        <source>排序</source>
-        <translation>Sort</translation>
+      <source>排序</source>
+      <translation type="vanished">Sort</translation>
     </message>
     <message>
-        <source>播放队列 %1</source>
-        <translation>Play queue %1</translation>
+      <location filename="../qml/QueuePanel.qml" line="136" />
+      <source>播放队列 %1</source>
+      <translation>Play queue %1</translation>
     </message>
     <message>
-        <source>暂无最近记录</source>
-        <translation>No recent items</translation>
+      <location filename="../qml/QueuePanel.qml" line="429" />
+      <source>暂无最近记录</source>
+      <translation>No recent items</translation>
     </message>
     <message>
-        <source>最近打开</source>
-        <translation>Recent</translation>
+      <location filename="../qml/QueuePanel.qml" line="410" />
+      <source>最近打开</source>
+      <translation>Recent</translation>
     </message>
     <message>
-        <source>服务器</source>
-        <translation>Server</translation>
+      <source>服务器</source>
+      <translation type="vanished">Server</translation>
     </message>
     <message>
-        <source>本地文件</source>
-        <translation>Local file</translation>
+      <location filename="../qml/QueuePanel.qml" line="72" />
+      <source>本地文件</source>
+      <translation>Local file</translation>
     </message>
     <message>
-        <source>添加</source>
-        <translation>Add</translation>
+      <source>添加</source>
+      <translation type="vanished">Add</translation>
     </message>
     <message>
-        <source>清空</source>
-        <translation>Clear</translation>
+      <location filename="../qml/QueuePanel.qml" line="375" />
+      <source>清空</source>
+      <translation>Clear</translation>
     </message>
     <message>
-        <source>清空最近</source>
-        <translation>Clear recent</translation>
+      <source>清空最近</source>
+      <translation type="vanished">Clear recent</translation>
     </message>
     <message>
-        <source>清空队列</source>
-        <translation>Clear queue</translation>
+      <location filename="../qml/QueuePanel.qml" line="197" />
+      <source>清空队列</source>
+      <translation>Clear queue</translation>
     </message>
     <message>
-        <source>确认清空整个播放队列？此操作不可撤销。</source>
-        <translation>Clear the entire play queue? This cannot be undone.</translation>
+      <location filename="../qml/QueuePanel.qml" line="361" />
+      <source>确认清空整个播放队列？此操作不可撤销。</source>
+      <translation>Clear the entire play queue? This cannot be undone.</translation>
     </message>
     <message>
-        <source>载入</source>
-        <translation>Load</translation>
+      <source>载入</source>
+      <translation type="vanished">Load</translation>
     </message>
     <message>
-        <source>队列为空：打开文件、拖入多个文件，或点「添加」</source>
-        <translation>Queue is empty: open a file, drop multiple files, or click "Add"</translation>
+      <source>队列为空：打开文件、拖入多个文件，或点「添加」</source>
+      <translation type="vanished">Queue is empty: open a file, drop multiple files, or click "Add"</translation>
     </message>
     <message>
-        <source>网络地址 · %1</source>
-        <translation>Network · %1</translation>
+      <location filename="../qml/QueuePanel.qml" line="70" />
+      <source>网络地址 · %1</source>
+      <translation>Network · %1</translation>
     </message>
     <message>
-        <source>取消固定（点面板外收起）</source>
-        <translation>Unpin (click outside to hide)</translation>
+      <location filename="../qml/QueuePanel.qml" line="144" />
+      <source>取消固定（点面板外收起）</source>
+      <translation>Unpin (click outside to hide)</translation>
     </message>
     <message>
-        <source>固定（常驻，不随点击收起）</source>
-        <translation>Pin (stay open when clicking outside)</translation>
+      <location filename="../qml/QueuePanel.qml" line="145" />
+      <source>固定（常驻，不随点击收起）</source>
+      <translation>Pin (stay open when clicking outside)</translation>
     </message>
     <message>
-        <source>添加文件到队列</source>
-        <translation>Add files to queue</translation>
+      <location filename="../qml/QueuePanel.qml" line="166" />
+      <source>添加文件到队列</source>
+      <translation>Add files to queue</translation>
     </message>
     <message>
-        <source>按名称排序</source>
-        <translation>Sort by name</translation>
+      <location filename="../qml/QueuePanel.qml" line="172" />
+      <source>按名称排序</source>
+      <translation>Sort by name</translation>
     </message>
     <message>
-        <source>保存队列…</source>
-        <translation>Save queue…</translation>
+      <location filename="../qml/QueuePanel.qml" line="177" />
+      <source>保存队列…</source>
+      <translation>Save queue…</translation>
     </message>
     <message>
-        <source>载入队列…</source>
-        <translation>Load queue…</translation>
+      <location filename="../qml/QueuePanel.qml" line="183" />
+      <source>载入队列…</source>
+      <translation>Load queue…</translation>
     </message>
     <message>
-        <source>立即同步监控目录（%1 个）</source>
-        <translation>Sync watched folders now (%1)</translation>
+      <location filename="../qml/QueuePanel.qml" line="191" />
+      <source>立即同步监控目录（%1 个）</source>
+      <translation>Sync watched folders now (%1)</translation>
     </message>
     <message>
-        <source>队列为空：打开文件、拖入多个文件，或点「+」添加</source>
-        <translation>Queue is empty: open a file, drop several files, or click “+” to add</translation>
+      <location filename="../qml/QueuePanel.qml" line="209" />
+      <source>队列为空：打开文件、拖入多个文件，或点「+」添加</source>
+      <translation>Queue is empty: open a file, drop several files, or click “+” to add</translation>
     </message>
     <message>
-        <source>上移</source>
-        <translation>Move up</translation>
+      <location filename="../qml/QueuePanel.qml" line="331" />
+      <source>上移</source>
+      <translation>Move up</translation>
     </message>
     <message>
-        <source>下移</source>
-        <translation>Move down</translation>
+      <location filename="../qml/QueuePanel.qml" line="338" />
+      <source>下移</source>
+      <translation>Move down</translation>
     </message>
     <message>
-        <source>从队列移除</source>
-        <translation>Remove from queue</translation>
+      <location filename="../qml/QueuePanel.qml" line="345" />
+      <source>从队列移除</source>
+      <translation>Remove from queue</translation>
     </message>
     <message>
-        <source>监控中：%1 个文件夹，新文件自动入队、失效文件自动移除</source>
-        <translation>Watching %1 folder(s): new files join the queue, missing files leave it</translation>
+      <location filename="../qml/QueuePanel.qml" line="390" />
+      <source>监控中：%1 个文件夹，新文件自动入队、失效文件自动移除</source>
+      <translation>Watching %1 folder(s): new files join the queue, missing files leave it</translation>
     </message>
     <message>
-        <source>清空最近打开</source>
-        <translation>Clear recent items</translation>
+      <location filename="../qml/QueuePanel.qml" line="419" />
+      <source>清空最近打开</source>
+      <translation>Clear recent items</translation>
     </message>
-</context>
-<context>
+  </context>
+  <context>
     <name>SettingRow</name>
     <message>
-        <source>参数</source>
-        <translation>Config keys</translation>
+      <location filename="../qml/components/SettingRow.qml" line="63" />
+      <source>参数</source>
+      <translation>Config keys</translation>
     </message>
     <message>
-        <source>收起</source>
-        <translation>Hide</translation>
+      <location filename="../qml/components/SettingRow.qml" line="63" />
+      <source>收起</source>
+      <translation>Hide</translation>
     </message>
-</context>
-<context>
+  </context>
+  <context>
     <name>SettingsPanel</name>
     <message>
-        <source>媒体库（可选）</source>
-        <translation>Library (optional)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="479" />
+      <source>媒体库（可选）</source>
+      <translation>Library (optional)</translation>
     </message>
     <message>
-        <source>启用媒体库</source>
-        <translation>Enable media library</translation>
+      <location filename="../qml/SettingsPanel.qml" line="485" />
+      <source>启用媒体库</source>
+      <translation>Enable media library</translation>
     </message>
     <message>
-        <source>媒体库已开启：入口会重新出现，服务器配置沿用之前的</source>
-        <translation>Library enabled: its entry points are back, and your saved servers carry over.</translation>
+      <location filename="../qml/SettingsPanel.qml" line="496" />
+      <source>媒体库已开启：入口会重新出现，服务器配置沿用之前的</source>
+      <translation>Library enabled: its entry points are back, and your saved servers carry over.</translation>
     </message>
     <message>
-        <source>已切回纯本地播放器，服务器配置与凭据都保留，随时可以再打开</source>
-        <translation>Switched back to local-only playback. Servers and credentials are kept, and you can turn the library on at any time.</translation>
+      <location filename="../qml/SettingsPanel.qml" line="497" />
+      <source>已切回纯本地播放器，服务器配置与凭据都保留，随时可以再打开</source>
+      <translation>Switched back to local-only playback. Servers and credentials are kept, and you can turn the library on at any time.</translation>
     </message>
     <message>
-        <source>关掉后不再扫描本地目录、不再连接服务器，界面里也不再出现媒体库入口；已保存的服务器与凭据保留，随时可以再打开</source>
-        <translation>When off, Palune stops scanning local folders and stops connecting to servers, and no library entry is shown anywhere. Saved servers and credentials are kept, so you can turn it back on at any time.</translation>
+      <location filename="../qml/SettingsPanel.qml" line="486" />
+      <source>关掉后不再扫描本地目录、不再连接服务器，界面里也不再出现媒体库入口；已保存的服务器与凭据保留，随时可以再打开</source>
+      <translation>When off, Palune stops scanning local folders and stops connecting to servers, and no library entry is shown anywhere. Saved servers and credentials are kept, so you can turn it back on at any time.</translation>
     </message>
     <message>
-        <source>只想要一个本地播放器时，可以一直关着它：打开文件、拖放、最近记录、字幕与音轨都不受影响。</source>
-        <translation>If you only want a local player, you can leave it off for good: opening files, drag and drop, recent items, subtitles and audio tracks are unaffected.</translation>
+      <location filename="../qml/SettingsPanel.qml" line="504" />
+      <source>只想要一个本地播放器时，可以一直关着它：打开文件、拖放、最近记录、字幕与音轨都不受影响。</source>
+      <translation>If you only want a local player, you can leave it off for good: opening files, drag and drop, recent items, subtitles and audio tracks are unaffected.</translation>
     </message>
     <message>
-        <source> / </source>
-        <translation> / </translation>
+      <location filename="../qml/SettingsPanel.qml" line="1445" />
+      <source> / </source>
+      <translation> / </translation>
     </message>
     <message>
-        <source> · 切换语言需重启 Palune</source>
-        <translation> · Restart Palune to apply</translation>
+      <location filename="../qml/SettingsPanel.qml" line="803" />
+      <source> · 切换语言需重启 Palune</source>
+      <translation> · Restart Palune to apply</translation>
     </message>
     <message>
-        <source> · 渲染路径：</source>
-        <translation> · render path: </translation>
+      <location filename="../qml/SettingsPanel.qml" line="2503" />
+      <source> · 渲染路径：</source>
+      <translation> · render path: </translation>
     </message>
     <message>
-        <source> · 滞回 ±</source>
-        <translation> · hysteresis ±</translation>
+      <location filename="../qml/SettingsPanel.qml" line="654" />
+      <source> · 滞回 ±</source>
+      <translation> · hysteresis ±</translation>
     </message>
     <message>
-        <source> 原生窗口</source>
-        <translation> native window</translation>
+      <location filename="../qml/SettingsPanel.qml" line="832" />
+      <source> 原生窗口</source>
+      <translation> native window</translation>
     </message>
     <message>
-        <source> 处键位冲突（同作用域内相同组合键）</source>
-        <translation> shortcut conflicts (same combo in the same scope)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1436" />
+      <source> 处键位冲突（同作用域内相同组合键）</source>
+      <translation> shortcut conflicts (same combo in the same scope)</translation>
     </message>
     <message>
-        <source> 项）</source>
-        <translation> items)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1411" />
+      <source> 项）</source>
+      <translation> items)</translation>
     </message>
     <message>
-        <source>%1 项</source>
-        <translation>%1 items</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1703" />
+      <source>%1 项</source>
+      <translation>%1 items</translation>
     </message>
     <message>
-        <source>30 秒</source>
-        <translation>30 s</translation>
+      <location filename="../qml/SettingsPanel.qml" line="856" />
+      <source>30 秒</source>
+      <translation>30 s</translation>
     </message>
     <message>
-        <source>60 秒</source>
-        <translation>60 s</translation>
+      <location filename="../qml/SettingsPanel.qml" line="857" />
+      <source>60 秒</source>
+      <translation>60 s</translation>
     </message>
     <message>
-        <source>API Key</source>
-        <translation>API Key</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1842" />
+      <location filename="../qml/SettingsPanel.qml" line="1900" />
+      <source>API Key</source>
+      <translation>API Key</translation>
     </message>
     <message>
-        <source>Arial</source>
-        <translation>Arial</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1111" />
+      <source>Arial</source>
+      <translation>Arial</translation>
     </message>
     <message>
-        <source>BT.2390 色调映射</source>
-        <translation>BT.2390 tone mapping</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2714" />
+      <source>BT.2390 色调映射</source>
+      <translation>BT.2390 tone mapping</translation>
     </message>
     <message>
-        <source>Bilinear</source>
-        <translation>Bilinear</translation>
+      <location filename="../qml/SettingsPanel.qml" line="908" />
+      <source>Bilinear</source>
+      <translation>Bilinear</translation>
     </message>
     <message>
-        <source>EWA Lanczos</source>
-        <translation>EWA Lanczos</translation>
+      <location filename="../qml/SettingsPanel.qml" line="911" />
+      <source>EWA Lanczos</source>
+      <translation>EWA Lanczos</translation>
     </message>
     <message>
-        <source>HDR 色调映射（BT.2390）</source>
-        <translation>HDR tone mapping (BT.2390)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="863" />
+      <source>HDR 色调映射（BT.2390）</source>
+      <translation>HDR tone mapping (BT.2390)</translation>
     </message>
     <message>
-        <source>Jellyfin 用户名</source>
-        <translation>Jellyfin username</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1879" />
+      <source>Jellyfin 用户名</source>
+      <translation>Jellyfin username</translation>
     </message>
     <message>
-        <source>Lanczos</source>
-        <translation>Lanczos</translation>
+      <location filename="../qml/SettingsPanel.qml" line="910" />
+      <source>Lanczos</source>
+      <translation>Lanczos</translation>
     </message>
     <message>
-        <source>Plex 仅支持直连播放（Direct Play），不会转码；播放方式对 Plex 无效。</source>
-        <translation>Plex only supports Direct Play and does not transcode; playback mode has no effect on Plex.</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2151" />
+      <source>Plex 仅支持直连播放（Direct Play），不会转码；播放方式对 Plex 无效。</source>
+      <translation>Plex only supports Direct Play and does not transcode; playback mode has no effect on Plex.</translation>
     </message>
     <message>
-        <source>Plex 登录</source>
-        <translation>Plex sign-in</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1942" />
+      <source>Plex 登录</source>
+      <translation>Plex sign-in</translation>
     </message>
     <message>
-        <source>Segoe UI</source>
-        <translation>Segoe UI</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1112" />
+      <source>Segoe UI</source>
+      <translation>Segoe UI</translation>
     </message>
     <message>
-        <source>Spline36</source>
-        <translation>Spline36</translation>
+      <location filename="../qml/SettingsPanel.qml" line="909" />
+      <source>Spline36</source>
+      <translation>Spline36</translation>
     </message>
     <message>
-        <source>
+      <location filename="../qml/SettingsPanel.qml" line="2509" />
+      <source>
 崩溃：</source>
-        <translation>\nCrash: </translation>
+      <translation>\nCrash: </translation>
     </message>
     <message>
-        <source>
+      <location filename="../qml/SettingsPanel.qml" line="2509" />
+      <source>
 日志：</source>
-        <translation>\nLog: </translation>
+      <translation>\nLog: </translation>
     </message>
     <message>
-        <source>px</source>
-        <translation>px</translation>
+      <location filename="../qml/SettingsPanel.qml" line="654" />
+      <source>px</source>
+      <translation>px</translation>
     </message>
     <message>
-        <source>s · 速度：</source>
-        <translation>s · speed: </translation>
+      <location filename="../qml/SettingsPanel.qml" line="826" />
+      <source>s · 速度：</source>
+      <translation>s · speed: </translation>
     </message>
     <message>
-        <source>「仅远程」表示这台服务器只能用 Plex 中继访问，需要 Plex Pass；在 Plex 服务端打开「远程访问」后可直接连接，不再需要中继。</source>
-        <translation>Remote only means this server is reachable through the Plex Relay, which requires Plex Pass; enable Remote Access on the Plex server to connect directly without the relay.</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2009" />
+      <source>「仅远程」表示这台服务器只能用 Plex 中继访问，需要 Plex Pass；在 Plex 服务端打开「远程访问」后可直接连接，不再需要中继。</source>
+      <translation>Remote only means this server is reachable through the Plex Relay, which requires Plex Pass; enable Remote Access on the Plex server to connect directly without the relay.</translation>
     </message>
     <message>
-        <source>「填充」会同时开启 panscan，即时生效</source>
-        <translation>Fill also enables panscan; applies immediately</translation>
+      <location filename="../qml/SettingsPanel.qml" line="919" />
+      <source>「填充」会同时开启 panscan，即时生效</source>
+      <translation>Fill also enables panscan; applies immediately</translation>
     </message>
     <message>
-        <source>下载目录</source>
-        <translation>Download folder</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2613" />
+      <source>下载目录</source>
+      <translation>Download folder</translation>
     </message>
     <message>
-        <source>不使用代理</source>
-        <translation>No proxy</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2550" />
+      <source>不使用代理</source>
+      <translation>No proxy</translation>
     </message>
     <message>
-        <source>不透明黑</source>
-        <translation>Opaque black</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1139" />
+      <source>不透明黑</source>
+      <translation>Opaque black</translation>
     </message>
     <message>
-        <source>不需要账户也能用：播放、媒体库与设置都在本机完成，不上传任何数据。</source>
-        <translation>No account needed: playback, library and settings all run on this machine; nothing is uploaded.</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1567" />
+      <source>不需要账户也能用：播放、媒体库与设置都在本机完成，不上传任何数据。</source>
+      <translation>No account needed: playback, library and settings all run on this machine; nothing is uploaded.</translation>
     </message>
     <message>
-        <source>主题</source>
-        <translation>Theme</translation>
+      <location filename="../qml/SettingsPanel.qml" line="337" />
+      <source>主题</source>
+      <translation>Theme</translation>
     </message>
     <message>
-        <source>代理地址</source>
-        <translation>Proxy address</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2569" />
+      <source>代理地址</source>
+      <translation>Proxy address</translation>
     </message>
     <message>
-        <source>令牌</source>
-        <translation>Token</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1899" />
+      <source>令牌</source>
+      <translation>Token</translation>
     </message>
     <message>
-        <source>保存并连接</source>
-        <translation>Save and connect</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2033" />
+      <source>保存并连接</source>
+      <translation>Save and connect</translation>
     </message>
     <message>
-        <source>信息</source>
-        <translation>Info</translation>
+      <location filename="../qml/SettingsPanel.qml" line="778" />
+      <source>信息</source>
+      <translation>Info</translation>
     </message>
     <message>
-        <source>全部库</source>
-        <translation>All libraries</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2112" />
+      <source>全部库</source>
+      <translation>All libraries</translation>
     </message>
     <message>
-        <source>全部恢复默认</source>
-        <translation>Restore all defaults</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1452" />
+      <source>全部恢复默认</source>
+      <translation>Restore all defaults</translation>
     </message>
     <message>
-        <source>关于</source>
-        <translation>About</translation>
+      <location filename="../qml/SettingsPanel.qml" line="86" />
+      <source>关于</source>
+      <translation>About</translation>
     </message>
     <message>
-        <source>关联</source>
-        <translation>Associate</translation>
+      <location filename="../qml/SettingsPanel.qml" line="577" />
+      <location filename="../qml/SettingsPanel.qml" line="630" />
+      <source>关联</source>
+      <translation>Associate</translation>
     </message>
     <message>
-        <source>关联格式（视频）</source>
-        <translation>Associated formats (video)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="532" />
+      <source>关联格式（视频）</source>
+      <translation>Associated formats (video)</translation>
     </message>
     <message>
-        <source>关联格式（音频）</source>
-        <translation>Associated formats (audio)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="585" />
+      <source>关联格式（音频）</source>
+      <translation>Associated formats (audio)</translation>
     </message>
     <message>
-        <source>关闭</source>
-        <translation>Close</translation>
+      <location filename="../qml/SettingsPanel.qml" line="186" />
+      <location filename="../qml/SettingsPanel.qml" line="894" />
+      <source>关闭</source>
+      <translation>Close</translation>
     </message>
     <message>
-        <source>关闭字幕</source>
-        <translation>Subtitles off</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1066" />
+      <source>关闭字幕</source>
+      <translation>Subtitles off</translation>
     </message>
     <message>
-        <source>关闭窗口时留在托盘</source>
-        <translation>Keep running in the tray when the window closes</translation>
+      <location filename="../qml/SettingsPanel.qml" line="735" />
+      <source>关闭窗口时留在托盘</source>
+      <translation>Keep running in the tray when the window closes</translation>
     </message>
     <message>
-        <source>关闭（软解）</source>
-        <translation>Off (software decoding)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="843" />
+      <source>关闭（软解）</source>
+      <translation>Off (software decoding)</translation>
     </message>
     <message>
-        <source>其他 Jellyfin</source>
-        <translation>Other Jellyfin</translation>
+      <location filename="../qml/SettingsPanel.qml" line="111" />
+      <source>其他 Jellyfin</source>
+      <translation>Other Jellyfin</translation>
     </message>
     <message>
-        <source>其他 Jellyfin（极空间 / 飞牛）</source>
-        <translation>Other Jellyfin (ZSpace / FeiNiu)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1820" />
+      <source>其他 Jellyfin（极空间 / 飞牛）</source>
+      <translation>Other Jellyfin (ZSpace / FeiNiu)</translation>
     </message>
     <message>
-        <source>列表</source>
-        <translation>List</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2296" />
+      <source>列表</source>
+      <translation>List</translation>
     </message>
     <message>
-        <source>删除</source>
-        <translation>Remove</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1678" />
+      <location filename="../qml/SettingsPanel.qml" line="2071" />
+      <source>删除</source>
+      <translation>Remove</translation>
     </message>
     <message>
-        <source>删除连接</source>
-        <translation>Remove connection</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2046" />
+      <source>删除连接</source>
+      <translation>Remove connection</translation>
     </message>
     <message>
-        <source>别名</source>
-        <translation>Alias</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1762" />
+      <source>别名</source>
+      <translation>Alias</translation>
     </message>
     <message>
-        <source>加载外挂字幕…</source>
-        <translation>Load external subtitles…</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1236" />
+      <source>加载外挂字幕…</source>
+      <translation>Load external subtitles…</translation>
     </message>
     <message>
-        <source>半透明黑</source>
-        <translation>Semi-transparent black</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1138" />
+      <source>半透明黑</source>
+      <translation>Semi-transparent black</translation>
     </message>
     <message>
-        <source>单位 dB（-20…+20），即时生效；关闭时写盘</source>
-        <translation>In dB (-20…+20); applies immediately; written to disk on close</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1388" />
+      <source>单位 dB（-20…+20），即时生效；关闭时写盘</source>
+      <translation>In dB (-20…+20); applies immediately; written to disk on close</translation>
     </message>
     <message>
-        <source>即时生效；debug 仅用于排查，会产生大量日志</source>
-        <translation>Applies immediately; debug is for troubleshooting only and writes a lot of log lines</translation>
+      <location filename="../qml/SettingsPanel.qml" line="772" />
+      <source>即时生效；debug 仅用于排查，会产生大量日志</source>
+      <translation>Applies immediately; debug is for troubleshooting only and writes a lot of log lines</translation>
     </message>
     <message>
-        <source>去隔行</source>
-        <translation>Deinterlace</translation>
+      <location filename="../qml/SettingsPanel.qml" line="886" />
+      <source>去隔行</source>
+      <translation>Deinterlace</translation>
     </message>
     <message>
-        <source>取消</source>
-        <translation>Cancel</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1683" />
+      <location filename="../qml/SettingsPanel.qml" line="1955" />
+      <location filename="../qml/SettingsPanel.qml" line="2067" />
+      <source>取消</source>
+      <translation>Cancel</translation>
     </message>
     <message>
-        <source>取消改键</source>
-        <translation>Cancel rebinding</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1431" />
+      <source>取消改键</source>
+      <translation>Cancel rebinding</translation>
     </message>
     <message>
-        <source>取消静音</source>
-        <translation>Unmute</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1288" />
+      <source>取消静音</source>
+      <translation>Unmute</translation>
     </message>
     <message>
-        <source>只写「打开方式」候选；不修改 .ext 默认值与 UserChoice。取消勾选会撤销已写的键。</source>
-        <translation>Only writes "Open with" candidates; it does not change .ext defaults or UserChoice. Unchecking removes the keys it wrote.</translation>
+      <location filename="../qml/SettingsPanel.qml" line="637" />
+      <source>只写「打开方式」候选；不修改 .ext 默认值与 UserChoice。取消勾选会撤销已写的键。</source>
+      <translation>Only writes "Open with" candidates; it does not change .ext defaults or UserChoice. Unchecking removes the keys it wrote.</translation>
     </message>
     <message>
-        <source>只写入 Palune 自己的 ProgID 与 RegisteredApplications，不伪造 Windows UserChoice；默认程序由你在系统设置里确认。</source>
-        <translation>Only writes Palune's own ProgID and RegisteredApplications; it never fakes Windows UserChoice. Confirm the default app in system settings.</translation>
+      <location filename="../qml/SettingsPanel.qml" line="520" />
+      <source>只写入 Palune 自己的 ProgID 与 RegisteredApplications，不伪造 Windows UserChoice；默认程序由你在系统设置里确认。</source>
+      <translation>Only writes Palune's own ProgID and RegisteredApplications; it never fakes Windows UserChoice. Confirm the default app in system settings.</translation>
     </message>
     <message>
-        <source>只提供 A / B / C 三套布局，不设皮肤或主题包入口。</source>
-        <translation>Only layouts A / B / C are provided; no skin or theme package entry points.</translation>
+      <location filename="../qml/SettingsPanel.qml" line="472" />
+      <source>只提供 A / B / C 三套布局，不设皮肤或主题包入口。</source>
+      <translation>Only layouts A / B / C are provided; no skin or theme package entry points.</translation>
     </message>
     <message>
-        <source>可留空，改用下方「Plex 登录」授权</source>
-        <translation>Leave empty and use the Plex sign-in below instead</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1910" />
+      <source>可留空，改用下方「Plex 登录」授权</source>
+      <translation>Leave empty and use the Plex sign-in below instead</translation>
     </message>
     <message>
-        <source>可选 0 / 30 / 60 秒；0 表示 mpv 默认，下次打开文件生效</source>
-        <translation>0 / 30 / 60 seconds; 0 uses the mpv default, takes effect on the next file</translation>
+      <location filename="../qml/SettingsPanel.qml" line="850" />
+      <source>可选 0 / 30 / 60 秒；0 表示 mpv 默认，下次打开文件生效</source>
+      <translation>0 / 30 / 60 seconds; 0 uses the mpv default, takes effect on the next file</translation>
     </message>
     <message>
-        <source>可选 auto / bilinear / spline36 / lanczos / ewa_lanczos，即时生效</source>
-        <translation>auto / bilinear / spline36 / lanczos / ewa_lanczos; applies immediately</translation>
+      <location filename="../qml/SettingsPanel.qml" line="902" />
+      <source>可选 auto / bilinear / spline36 / lanczos / ewa_lanczos，即时生效</source>
+      <translation>auto / bilinear / spline36 / lanczos / ewa_lanczos; applies immediately</translation>
     </message>
     <message>
-        <source>可选 auto / hardware / off，即时生效（切文件后重新初始化解码器）</source>
-        <translation>auto / hardware / off; applies immediately (the decoder is re-initialized on the next file)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="836" />
+      <source>可选 auto / hardware / off，即时生效（切文件后重新初始化解码器）</source>
+      <translation>auto / hardware / off; applies immediately (the decoder is re-initialized on the next file)</translation>
     </message>
     <message>
-        <source>可选 auto / on / off，即时生效</source>
-        <translation>auto / on / off; applies immediately</translation>
+      <location filename="../qml/SettingsPanel.qml" line="887" />
+      <source>可选 auto / on / off，即时生效</source>
+      <translation>auto / on / off; applies immediately</translation>
     </message>
     <message>
-        <source>可选 auto / stereo / 5.1，即时生效</source>
-        <translation>auto / stereo / 5.1; applies immediately</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1360" />
+      <source>可选 auto / stereo / 5.1，即时生效</source>
+      <translation>auto / stereo / 5.1; applies immediately</translation>
     </message>
     <message>
-        <source>可选 poster / list，即时生效，重启后保持</source>
-        <translation>poster / list; applies immediately and persists across restarts</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2290" />
+      <source>可选 poster / list，即时生效，重启后保持</source>
+      <translation>poster / list; applies immediately and persists across restarts</translation>
     </message>
     <message>
-        <source>可选 stable / beta；beta 通道需仓库先发布测试清单后才有内容</source>
-        <translation>stable / beta; the beta channel only has content after the repository publishes a test manifest</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2522" />
+      <source>可选 stable / beta；beta 通道需仓库先发布测试清单后才有内容</source>
+      <translation>stable / beta; the beta channel only has content after the repository publishes a test manifest</translation>
     </message>
     <message>
-        <source>可选 system / zh_CN / en_US，默认跟随系统，重启后生效</source>
-        <translation>system / zh_CN / en_US; follows the system by default, takes effect after a restart</translation>
+      <location filename="../qml/SettingsPanel.qml" line="787" />
+      <source>可选 system / zh_CN / en_US，默认跟随系统，重启后生效</source>
+      <translation>system / zh_CN / en_US; follows the system by default, takes effect after a restart</translation>
     </message>
     <message>
-        <source>启动与关闭</source>
-        <translation>Startup &amp; shutdown</translation>
+      <location filename="../qml/SettingsPanel.qml" line="681" />
+      <source>启动与关闭</source>
+      <translation>Startup &amp; shutdown</translation>
     </message>
     <message>
-        <source>启动时最大化</source>
-        <translation>Start maximized</translation>
+      <location filename="../qml/SettingsPanel.qml" line="726" />
+      <source>启动时最大化</source>
+      <translation>Start maximized</translation>
     </message>
     <message>
-        <source>启动时自动打开最近播放的文件，默认关</source>
-        <translation>Opens the last played file at startup; off by default</translation>
+      <location filename="../qml/SettingsPanel.qml" line="688" />
+      <source>启动时自动打开最近播放的文件，默认关</source>
+      <translation>Opens the last played file at startup; off by default</translation>
     </message>
     <message>
-        <source>启动时自动检查更新</source>
-        <translation>Check for updates at startup</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2534" />
+      <source>启动时自动检查更新</source>
+      <translation>Check for updates at startup</translation>
     </message>
     <message>
-        <source>在线</source>
-        <translation>Online</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1659" />
+      <source>在线</source>
+      <translation>Online</translation>
     </message>
     <message>
-        <source>填充</source>
-        <translation>Fill</translation>
+      <location filename="../qml/SettingsPanel.qml" line="929" />
+      <source>填充</source>
+      <translation>Fill</translation>
     </message>
     <message>
-        <source>声道</source>
-        <translation>Channels</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1359" />
+      <source>声道</source>
+      <translation>Channels</translation>
     </message>
     <message>
-        <source>外观</source>
-        <translation>Appearance</translation>
+      <location filename="../qml/SettingsPanel.qml" line="331" />
+      <source>外观</source>
+      <translation>Appearance</translation>
     </message>
     <message>
-        <source>天</source>
-        <translation>days</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2398" />
+      <source>天</source>
+      <translation>days</translation>
     </message>
     <message>
-        <source>媒体库</source>
-        <translation>Library</translation>
+      <location filename="../qml/SettingsPanel.qml" line="86" />
+      <location filename="../qml/SettingsPanel.qml" line="2104" />
+      <location filename="../qml/SettingsPanel.qml" line="2172" />
+      <source>媒体库</source>
+      <translation>Library</translation>
     </message>
     <message>
-        <source>媒体库：</source>
-        <translation>Library: </translation>
+      <location filename="../qml/SettingsPanel.qml" line="2445" />
+      <source>媒体库：</source>
+      <translation>Library: </translation>
     </message>
     <message>
-        <source>媒体服务器（Jellyfin / Emby / Plex）</source>
-        <translation>Media server (Jellyfin / Emby / Plex)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1577" />
+      <source>媒体服务器（Jellyfin / Emby / Plex）</source>
+      <translation>Media server (Jellyfin / Emby / Plex)</translation>
     </message>
     <message>
-        <source>字体</source>
-        <translation>Font</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1101" />
+      <source>字体</source>
+      <translation>Font</translation>
     </message>
     <message>
-        <source>字号</source>
-        <translation>Font size</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1074" />
+      <source>字号</source>
+      <translation>Font size</translation>
     </message>
     <message>
-        <source>字号 %1 · 描边 %2px · 底部安全距 %3%</source>
-        <translation>Font size %1 · outline %2px · bottom safe distance %3%</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2705" />
+      <source>字号 %1 · 描边 %2px · 底部安全距 %3%</source>
+      <translation>Font size %1 · outline %2px · bottom safe distance %3%</translation>
     </message>
     <message>
-        <source>字幕</source>
-        <translation>Subtitles</translation>
+      <location filename="../qml/SettingsPanel.qml" line="85" />
+      <source>字幕</source>
+      <translation>Subtitles</translation>
     </message>
     <message>
-        <source>字幕样式</source>
-        <translation>Subtitle style</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1072" />
+      <source>字幕样式</source>
+      <translation>Subtitle style</translation>
     </message>
     <message>
-        <source>字幕编码</source>
-        <translation>Subtitle encoding</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1222" />
+      <source>字幕编码</source>
+      <translation>Subtitle encoding</translation>
     </message>
     <message>
-        <source>字幕轨道</source>
-        <translation>Subtitle tracks</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1028" />
+      <source>字幕轨道</source>
+      <translation>Subtitle tracks</translation>
     </message>
     <message>
-        <source>字幕预览</source>
-        <translation>Subtitle preview</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2678" />
+      <source>字幕预览</source>
+      <translation>Subtitle preview</translation>
     </message>
     <message>
-        <source>字幕预览：字号、颜色、描边、位置按左侧设置实时变化</source>
-        <translation>Subtitle preview: font size, color, outline, and position follow the settings on the left in real time</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1255" />
+      <source>字幕预览：字号、颜色、描边、位置按左侧设置实时变化</source>
+      <translation>Subtitle preview: font size, color, outline, and position follow the settings on the left in real time</translation>
     </message>
     <message>
-        <source>字重</source>
-        <translation>Font weight</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1118" />
+      <source>字重</source>
+      <translation>Font weight</translation>
     </message>
     <message>
-        <source>存储</source>
-        <translation>Storage</translation>
+      <location filename="../qml/SettingsPanel.qml" line="86" />
+      <source>存储</source>
+      <translation>Storage</translation>
     </message>
     <message>
-        <source>宋体</source>
-        <translation>SimSun</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1109" />
+      <source>宋体</source>
+      <translation>SimSun</translation>
     </message>
     <message>
-        <source>密码</source>
-        <translation>Password</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1900" />
+      <location filename="../qml/SettingsPanel.qml" line="1913" />
+      <source>密码</source>
+      <translation>Password</translation>
     </message>
     <message>
-        <source>导入配置（重启生效）…</source>
-        <translation>Import settings (restart required)…</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2427" />
+      <source>导入配置（重启生效）…</source>
+      <translation>Import settings (restart required)…</translation>
     </message>
     <message>
-        <source>导出配置…</source>
-        <translation>Export settings…</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2423" />
+      <source>导出配置…</source>
+      <translation>Export settings…</translation>
     </message>
     <message>
-        <source>将删除该服务器配置与已保存凭据，确认？</source>
-        <translation>This will remove the server configuration and saved credentials. Continue?</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2060" />
+      <source>将删除该服务器配置与已保存凭据，确认？</source>
+      <translation>This will remove the server configuration and saved credentials. Continue?</translation>
     </message>
     <message>
-        <source>就绪</source>
-        <translation>Ready</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2176" />
+      <source>就绪</source>
+      <translation>Ready</translation>
     </message>
     <message>
-        <source>工作台</source>
-        <translation>Workbench</translation>
+      <location filename="../qml/SettingsPanel.qml" line="435" />
+      <source>工作台</source>
+      <translation>Workbench</translation>
     </message>
     <message>
-        <source>工作台：顶部扁平栏 + 右侧常驻检查器，信息密度最高</source>
-        <translation>Workbench: flat top bar with a persistent right inspector, highest information density</translation>
+      <location filename="../qml/SettingsPanel.qml" line="455" />
+      <source>工作台：顶部扁平栏 + 右侧常驻检查器，信息密度最高</source>
+      <translation>Workbench: flat top bar with a persistent right inspector, highest information density</translation>
     </message>
     <message>
-        <source>已保存的服务器</source>
-        <translation>Saved servers</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1595" />
+      <source>已保存的服务器</source>
+      <translation>Saved servers</translation>
     </message>
     <message>
-        <source>已保存的服务器会同时连接，条目汇入同一个媒体库；密码只存在系统凭据存储，不写入配置文件。</source>
-        <translation>Saved servers connect in parallel and merge into one library; passwords live only in the system credential store, never in the config file.</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1580" />
+      <source>已保存的服务器会同时连接，条目汇入同一个媒体库；密码只存在系统凭据存储，不写入配置文件。</source>
+      <translation>Saved servers connect in parallel and merge into one library; passwords live only in the system credential store, never in the config file.</translation>
     </message>
     <message>
-        <source>已关联</source>
-        <translation>Associated</translation>
+      <location filename="../qml/SettingsPanel.qml" line="577" />
+      <location filename="../qml/SettingsPanel.qml" line="630" />
+      <source>已关联</source>
+      <translation>Associated</translation>
     </message>
     <message>
-        <source>常规</source>
-        <translation>General</translation>
+      <location filename="../qml/SettingsPanel.qml" line="653" />
+      <location filename="../qml/SettingsPanel.qml" line="1124" />
+      <source>常规</source>
+      <translation>General</translation>
     </message>
     <message>
-        <source>应用</source>
-        <translation>Apply</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2600" />
+      <source>应用</source>
+      <translation>Apply</translation>
     </message>
     <message>
-        <source>底部位置</source>
-        <translation>Bottom position</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1200" />
+      <source>底部位置</source>
+      <translation>Bottom position</translation>
     </message>
     <message>
-        <source>延迟</source>
-        <translation>Delay</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1186" />
+      <source>延迟</source>
+      <translation>Delay</translation>
     </message>
     <message>
-        <source>开启</source>
-        <translation>On</translation>
+      <location filename="../qml/SettingsPanel.qml" line="893" />
+      <source>开启</source>
+      <translation>On</translation>
     </message>
     <message>
-        <source>强制直连</source>
-        <translation>Force direct play</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2140" />
+      <source>强制直连</source>
+      <translation>Force direct play</translation>
     </message>
     <message>
-        <source>强制硬解</source>
-        <translation>Force hardware decoding</translation>
+      <location filename="../qml/SettingsPanel.qml" line="842" />
+      <source>强制硬解</source>
+      <translation>Force hardware decoding</translation>
     </message>
     <message>
-        <source>强制转码（HLS）</source>
-        <translation>Force transcode (HLS)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2141" />
+      <source>强制转码（HLS）</source>
+      <translation>Force transcode (HLS)</translation>
     </message>
     <message>
-        <source>当前</source>
-        <translation>Current</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1648" />
+      <source>当前</source>
+      <translation>Current</translation>
     </message>
     <message>
-        <source>当前播放</source>
-        <translation>Now playing</translation>
+      <location filename="../qml/SettingsPanel.qml" line="819" />
+      <source>当前播放</source>
+      <translation>Now playing</translation>
     </message>
     <message>
-        <source>当前文件没有内嵌字幕轨道。</source>
-        <translation>This file has no embedded subtitle tracks.</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1060" />
+      <source>当前文件没有内嵌字幕轨道。</source>
+      <translation>This file has no embedded subtitle tracks.</translation>
     </message>
     <message>
-        <source>当前文件没有音频轨道。</source>
-        <translation>This file has no audio tracks.</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1334" />
+      <source>当前文件没有音频轨道。</source>
+      <translation>This file has no audio tracks.</translation>
     </message>
     <message>
-        <source>当前生效：</source>
-        <translation>Currently active: </translation>
+      <location filename="../qml/SettingsPanel.qml" line="800" />
+      <source>当前生效：</source>
+      <translation>Currently active: </translation>
     </message>
     <message>
-        <source>当前默认：</source>
-        <translation>Current default: </translation>
+      <location filename="../qml/SettingsPanel.qml" line="555" />
+      <location filename="../qml/SettingsPanel.qml" line="608" />
+      <source>当前默认：</source>
+      <translation>Current default: </translation>
     </message>
     <message>
-        <source>当前默认：未设置</source>
-        <translation>Current default: not set</translation>
+      <location filename="../qml/SettingsPanel.qml" line="558" />
+      <location filename="../qml/SettingsPanel.qml" line="611" />
+      <source>当前默认：未设置</source>
+      <translation>Current default: not set</translation>
     </message>
     <message>
-        <source>当前：</source>
-        <translation>Current: </translation>
+      <location filename="../qml/SettingsPanel.qml" line="653" />
+      <source>当前：</source>
+      <translation>Current: </translation>
     </message>
     <message>
-        <source>微软雅黑</source>
-        <translation>Microsoft YaHei</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1108" />
+      <source>微软雅黑</source>
+      <translation>Microsoft YaHei</translation>
     </message>
     <message>
-        <source>快捷键</source>
-        <translation>Shortcuts</translation>
+      <location filename="../qml/SettingsPanel.qml" line="86" />
+      <source>快捷键</source>
+      <translation>Shortcuts</translation>
     </message>
     <message>
-        <source>快捷键（共 </source>
-        <translation>Shortcuts (</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1411" />
+      <source>快捷键（共 </source>
+      <translation>Shortcuts (</translation>
     </message>
     <message>
-        <source>恢复上次会话</source>
-        <translation>Restore last session</translation>
+      <location filename="../qml/SettingsPanel.qml" line="687" />
+      <source>恢复上次会话</source>
+      <translation>Restore last session</translation>
     </message>
     <message>
-        <source>截图目录</source>
-        <translation>Screenshot folder</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2621" />
+      <source>截图目录</source>
+      <translation>Screenshot folder</translation>
     </message>
     <message>
-        <source>手动</source>
-        <translation>Manual</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2551" />
+      <source>手动</source>
+      <translation>Manual</translation>
     </message>
     <message>
-        <source>打开媒体库</source>
-        <translation>Open library</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2280" />
+      <source>打开媒体库</source>
+      <translation>Open library</translation>
     </message>
     <message>
-        <source>打开崩溃目录</source>
-        <translation>Open crash folder</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2651" />
+      <source>打开崩溃目录</source>
+      <translation>Open crash folder</translation>
     </message>
     <message>
-        <source>打开文件后自动播放</source>
-        <translation>Autoplay after opening a file</translation>
+      <location filename="../qml/SettingsPanel.qml" line="708" />
+      <source>打开文件后自动播放</source>
+      <translation>Autoplay after opening a file</translation>
     </message>
     <message>
-        <source>打开索引目录</source>
-        <translation>Open index folder</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2284" />
+      <source>打开索引目录</source>
+      <translation>Open index folder</translation>
     </message>
     <message>
-        <source>打开配置目录</source>
-        <translation>Open config folder</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2431" />
+      <location filename="../qml/SettingsPanel.qml" line="2647" />
+      <source>打开配置目录</source>
+      <translation>Open config folder</translation>
     </message>
     <message>
-        <source>拐点 ≈ %1 nits · 10000 nits 输入映射到 %2 nits</source>
-        <translation>Knee ≈ %1 nits · 10000 nits input maps to %2 nits</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2839" />
+      <source>拐点 ≈ %1 nits · 10000 nits 输入映射到 %2 nits</source>
+      <translation>Knee ≈ %1 nits · 10000 nits input maps to %2 nits</translation>
     </message>
     <message>
-        <source>按上限立即清理</source>
-        <translation>Clean up to the limit now</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2410" />
+      <source>按上限立即清理</source>
+      <translation>Clean up to the limit now</translation>
     </message>
     <message>
-        <source>按键中…</source>
-        <translation>Press keys…</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1487" />
+      <source>按键中…</source>
+      <translation>Press keys…</translation>
     </message>
     <message>
-        <source>控制台 → 高级 → API 密钥</source>
-        <translation>Dashboard → Advanced → API Keys</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1912" />
+      <source>控制台 → 高级 → API 密钥</source>
+      <translation>Dashboard → Advanced → API Keys</translation>
     </message>
     <message>
-        <source>描边</source>
-        <translation>Outline</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1172" />
+      <source>描边</source>
+      <translation>Outline</translation>
     </message>
     <message>
-        <source>播放</source>
-        <translation>Play</translation>
+      <location filename="../qml/SettingsPanel.qml" line="85" />
+      <source>播放</source>
+      <translation>Play</translation>
     </message>
     <message>
-        <source>播放中</source>
-        <translation>Playing</translation>
+      <location filename="../qml/SettingsPanel.qml" line="824" />
+      <source>播放中</source>
+      <translation>Playing</translation>
     </message>
     <message>
-        <source>播放方式</source>
-        <translation>Playback mode</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2128" />
+      <source>播放方式</source>
+      <translation>Playback mode</translation>
     </message>
     <message>
-        <source>播放行为</source>
-        <translation>Playback behavior</translation>
+      <location filename="../qml/SettingsPanel.qml" line="937" />
+      <source>播放行为</source>
+      <translation>Playback behavior</translation>
     </message>
     <message>
-        <source>播放速度在退出时写入 [playback] speed，下次启动恢复。</source>
-        <translation>Playback speed is written to [playback] speed on exit and restored on next launch.</translation>
+      <location filename="../qml/SettingsPanel.qml" line="956" />
+      <source>播放速度在退出时写入 [playback] speed，下次启动恢复。</source>
+      <translation>Playback speed is written to [playback] speed on exit and restored on next launch.</translation>
     </message>
     <message>
-        <source>收起</source>
-        <translation>Hide</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1736" />
+      <source>收起</source>
+      <translation>Hide</translation>
     </message>
     <message>
-        <source>改键</source>
-        <translation>Rebind</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1487" />
+      <source>改键</source>
+      <translation>Rebind</translation>
     </message>
     <message>
-        <source>文件：</source>
-        <translation>File: </translation>
+      <location filename="../qml/SettingsPanel.qml" line="820" />
+      <source>文件：</source>
+      <translation>File: </translation>
     </message>
     <message>
-        <source>断点续播</source>
-        <translation>Resume playback</translation>
+      <location filename="../qml/SettingsPanel.qml" line="939" />
+      <source>断点续播</source>
+      <translation>Resume playback</translation>
     </message>
     <message>
-        <source>新建服务器</source>
-        <translation>New server</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1803" />
+      <source>新建服务器</source>
+      <translation>New server</translation>
     </message>
     <message>
-        <source>日志保留天数</source>
-        <translation>Log retention days</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2390" />
+      <source>日志保留天数</source>
+      <translation>Log retention days</translation>
     </message>
     <message>
-        <source>日志级别</source>
-        <translation>Log level</translation>
+      <location filename="../qml/SettingsPanel.qml" line="771" />
+      <source>日志级别</source>
+      <translation>Log level</translation>
     </message>
     <message>
-        <source>时长：</source>
-        <translation>Duration: </translation>
+      <location filename="../qml/SettingsPanel.qml" line="826" />
+      <source>时长：</source>
+      <translation>Duration: </translation>
     </message>
     <message>
-        <source>映射目标峰值</source>
-        <translation>Mapping target peak</translation>
+      <location filename="../qml/SettingsPanel.qml" line="872" />
+      <source>映射目标峰值</source>
+      <translation>Mapping target peak</translation>
     </message>
     <message>
-        <source>暂停</source>
-        <translation>Pause</translation>
+      <location filename="../qml/SettingsPanel.qml" line="824" />
+      <source>暂停</source>
+      <translation>Pause</translation>
     </message>
     <message>
-        <source>更新</source>
-        <translation>Update</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2519" />
+      <source>更新</source>
+      <translation>Update</translation>
     </message>
     <message>
-        <source>更新通道</source>
-        <translation>Update channel</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2521" />
+      <source>更新通道</source>
+      <translation>Update channel</translation>
     </message>
     <message>
-        <source>最小化到托盘，默认关</source>
-        <translation>Minimizes to the tray; off by default</translation>
+      <location filename="../qml/SettingsPanel.qml" line="745" />
+      <source>最小化到托盘，默认关</source>
+      <translation>Minimizes to the tray; off by default</translation>
     </message>
     <message>
-        <source>最小化时隐藏到托盘</source>
-        <translation>Hide to tray when minimized</translation>
+      <location filename="../qml/SettingsPanel.qml" line="744" />
+      <source>最小化时隐藏到托盘</source>
+      <translation>Hide to tray when minimized</translation>
     </message>
     <message>
-        <source>服务器地址</source>
-        <translation>Server address</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1850" />
+      <source>服务器地址</source>
+      <translation>Server address</translation>
     </message>
     <message>
-        <source>未打开</source>
-        <translation>Not opened</translation>
+      <location filename="../qml/SettingsPanel.qml" line="820" />
+      <location filename="../qml/SettingsPanel.qml" line="822" />
+      <source>未打开</source>
+      <translation>Not opened</translation>
     </message>
     <message>
-        <source>未连接</source>
-        <translation>Not connected</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1661" />
+      <location filename="../qml/SettingsPanel.qml" line="2164" />
+      <source>未连接</source>
+      <translation>Not connected</translation>
     </message>
     <message>
-        <source>条目 %1 · 根目录 %2 · 状态：%3</source>
-        <translation>Entry %1 · root %2 · status: %3</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2174" />
+      <source>条目 %1 · 根目录 %2 · 状态：%3</source>
+      <translation>Entry %1 · root %2 · status: %3</translation>
     </message>
     <message>
-        <source>查看许可与开源声明</source>
-        <translation>View licenses and open-source notices</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2643" />
+      <source>查看许可与开源声明</source>
+      <translation>View licenses and open-source notices</translation>
     </message>
     <message>
-        <source>标题：</source>
-        <translation>Title: </translation>
+      <location filename="../qml/SettingsPanel.qml" line="822" />
+      <source>标题：</source>
+      <translation>Title: </translation>
     </message>
     <message>
-        <source>格式应为 host:port，端口范围 1–65535</source>
-        <translation>Expected format is host:port with a port in 1–65535</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2607" />
+      <source>格式应为 host:port，端口范围 1–65535</source>
+      <translation>Expected format is host:port with a port in 1–65535</translation>
     </message>
     <message>
-        <source>检测到 </source>
-        <translation>Detected </translation>
+      <location filename="../qml/SettingsPanel.qml" line="1436" />
+      <source>检测到 </source>
+      <translation>Detected </translation>
     </message>
     <message>
-        <source>楷体</source>
-        <translation>KaiTi</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1110" />
+      <source>楷体</source>
+      <translation>KaiTi</translation>
     </message>
     <message>
-        <source>正在保存并拉取媒体库…</source>
-        <translation>Saving and loading library…</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2037" />
+      <source>正在保存并拉取媒体库…</source>
+      <translation>Saving and loading library…</translation>
     </message>
     <message>
-        <source>正在测试连接…</source>
-        <translation>Testing connection…</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2024" />
+      <source>正在测试连接…</source>
+      <translation>Testing connection…</translation>
     </message>
     <message>
-        <source>正在等待新快捷键…按 Esc 取消</source>
-        <translation>Waiting for a new shortcut… press Esc to cancel</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1425" />
+      <source>正在等待新快捷键…按 Esc 取消</source>
+      <translation>Waiting for a new shortcut… press Esc to cancel</translation>
     </message>
     <message>
-        <source>正在连接…</source>
-        <translation>Connecting…</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2163" />
+      <source>正在连接…</source>
+      <translation>Connecting…</translation>
     </message>
     <message>
-        <source>正式版</source>
-        <translation>Stable</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2527" />
+      <source>正式版</source>
+      <translation>Stable</translation>
     </message>
     <message>
-        <source>沉浸</source>
-        <translation>Immersive</translation>
+      <location filename="../qml/SettingsPanel.qml" line="436" />
+      <source>沉浸</source>
+      <translation>Immersive</translation>
     </message>
     <message>
-        <source>沉浸：左上标题胶囊 + 底部悬浮胶囊，最少干扰</source>
-        <translation>Immersive: floating title pill at the top-left and a floating bottom pill, minimal distraction</translation>
+      <location filename="../qml/SettingsPanel.qml" line="456" />
+      <source>沉浸：左上标题胶囊 + 底部悬浮胶囊，最少干扰</source>
+      <translation>Immersive: floating title pill at the top-left and a floating bottom pill, minimal distraction</translation>
     </message>
     <message>
-        <source>测试版</source>
-        <translation>Beta</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2528" />
+      <source>测试版</source>
+      <translation>Beta</translation>
     </message>
     <message>
-        <source>测试连接</source>
-        <translation>Test connection</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2020" />
+      <source>测试连接</source>
+      <translation>Test connection</translation>
     </message>
     <message>
-        <source>海报墙</source>
-        <translation>Poster wall</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2295" />
+      <source>海报墙</source>
+      <translation>Poster wall</translation>
     </message>
     <message>
-        <source>添加目录…</source>
-        <translation>Add folder…</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2272" />
+      <source>添加目录…</source>
+      <translation>Add folder…</translation>
     </message>
     <message>
-        <source>清理缩略图缓存</source>
-        <translation>Clean thumbnail cache</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2406" />
+      <source>清理缩略图缓存</source>
+      <translation>Clean thumbnail cache</translation>
     </message>
     <message>
-        <source>渲染：libmpv（动态加载）· 输出：</source>
-        <translation>Rendering: libmpv (dynamic) · output: </translation>
+      <location filename="../qml/SettingsPanel.qml" line="832" />
+      <source>渲染：libmpv（动态加载）· 输出：</source>
+      <translation>Rendering: libmpv (dynamic) · output: </translation>
     </message>
     <message>
-        <source>点击「改键」后直接按下新组合键；「解绑」置为空；「默认」删除自定义项。写入 [keys] &lt;动作ID&gt;，即时生效并重启保持。</source>
-        <translation>Click "Rebind" and press the new combination; "Unbind" clears it; "Default" removes the custom entry. Writes [keys] &lt;action ID&gt;; applies immediately and persists across restarts.</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1417" />
+      <source>点击「改键」后直接按下新组合键；「解绑」置为空；「默认」删除自定义项。写入 [keys] &lt;动作ID&gt;，即时生效并重启保持。</source>
+      <translation>Click "Rebind" and press the new combination; "Unbind" clears it; "Default" removes the custom entry. Writes [keys] &lt;action ID&gt;; applies immediately and persists across restarts.</translation>
     </message>
     <message>
-        <source>状态：</source>
-        <translation>Status: </translation>
+      <location filename="../qml/SettingsPanel.qml" line="824" />
+      <location filename="../qml/SettingsPanel.qml" line="2161" />
+      <source>状态：</source>
+      <translation>Status: </translation>
     </message>
     <message>
-        <source>用户名</source>
-        <translation>Username</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1874" />
+      <source>用户名</source>
+      <translation>Username</translation>
     </message>
     <message>
-        <source>用户名 + 密码</source>
-        <translation>Username + password</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1841" />
+      <source>用户名 + 密码</source>
+      <translation>Username + password</translation>
     </message>
     <message>
-        <source>画面比例</source>
-        <translation>Aspect ratio</translation>
+      <location filename="../qml/SettingsPanel.qml" line="918" />
+      <source>画面比例</source>
+      <translation>Aspect ratio</translation>
     </message>
     <message>
-        <source>界面语言</source>
-        <translation>Interface language</translation>
+      <location filename="../qml/SettingsPanel.qml" line="786" />
+      <source>界面语言</source>
+      <translation>Interface language</translation>
     </message>
     <message>
-        <source>留空则显示地址</source>
-        <translation>Leave empty to show the address</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1772" />
+      <source>留空则显示地址</source>
+      <translation>Leave empty to show the address</translation>
     </message>
     <message>
-        <source>登录方式</source>
-        <translation>Sign-in method</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1832" />
+      <source>登录方式</source>
+      <translation>Sign-in method</translation>
     </message>
     <message>
-        <source>白色</source>
-        <translation>White</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1092" />
+      <source>白色</source>
+      <translation>White</translation>
     </message>
     <message>
-        <source>目标峰值 %1 nits，即时生效</source>
-        <translation>Target peak %1 nits, applies immediately</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2721" />
+      <source>目标峰值 %1 nits，即时生效</source>
+      <translation>Target peak %1 nits, applies immediately</translation>
     </message>
     <message>
-        <source>目标峰值在「播放」页修改，这里只预览曲线。</source>
-        <translation>Target peak is set on the Playback page; this is only a curve preview.</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2850" />
+      <source>目标峰值在「播放」页修改，这里只预览曲线。</source>
+      <translation>Target peak is set on the Playback page; this is only a curve preview.</translation>
     </message>
     <message>
-        <source>硬件解码</source>
-        <translation>Hardware decoding</translation>
+      <location filename="../qml/SettingsPanel.qml" line="835" />
+      <source>硬件解码</source>
+      <translation>Hardware decoding</translation>
     </message>
     <message>
-        <source>确认删除</source>
-        <translation>Confirm removal</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1688" />
+      <source>确认删除</source>
+      <translation>Confirm removal</translation>
     </message>
     <message>
-        <source>移除</source>
-        <translation>Remove</translation>
+      <location filename="../qml/SettingsPanel.qml" line="998" />
+      <location filename="../qml/SettingsPanel.qml" line="2327" />
+      <source>移除</source>
+      <translation>Remove</translation>
     </message>
     <message>
-        <source>窗口宽度低于该值切到紧凑布局，即时生效（360–1600）</source>
-        <translation>Switches to the compact layout below this width; applies immediately (360–1600)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="660" />
+      <source>窗口宽度低于该值切到紧凑布局，即时生效（360–1600）</source>
+      <translation>Switches to the compact layout below this width; applies immediately (360–1600)</translation>
     </message>
     <message>
-        <source>立体声</source>
-        <translation>Stereo</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1366" />
+      <source>立体声</source>
+      <translation>Stereo</translation>
     </message>
     <message>
-        <source>等待授权…</source>
-        <translation>Waiting for authorization…</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1941" />
+      <source>等待授权…</source>
+      <translation>Waiting for authorization…</translation>
     </message>
     <message>
-        <source>简体中文</source>
-        <translation>Simplified Chinese</translation>
+      <location filename="../qml/SettingsPanel.qml" line="793" />
+      <location filename="../qml/SettingsPanel.qml" line="801" />
+      <source>简体中文</source>
+      <translation>Simplified Chinese</translation>
     </message>
     <message>
-        <source>类型</source>
-        <translation>Type</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1812" />
+      <source>类型</source>
+      <translation>Type</translation>
     </message>
     <message>
-        <source>粗体</source>
-        <translation>Bold</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1125" />
+      <source>粗体</source>
+      <translation>Bold</translation>
     </message>
     <message>
-        <source>系统集成</source>
-        <translation>System integration</translation>
+      <location filename="../qml/SettingsPanel.qml" line="514" />
+      <source>系统集成</source>
+      <translation>System integration</translation>
     </message>
     <message>
-        <source>索引文件：</source>
-        <translation>Index file: </translation>
+      <location filename="../qml/SettingsPanel.qml" line="2263" />
+      <source>索引文件：</source>
+      <translation>Index file: </translation>
     </message>
     <message>
-        <source>紧凑</source>
-        <translation>Compact</translation>
+      <location filename="../qml/SettingsPanel.qml" line="653" />
+      <source>紧凑</source>
+      <translation>Compact</translation>
     </message>
     <message>
-        <source>紧凑断点</source>
-        <translation>Compact breakpoint</translation>
+      <location filename="../qml/SettingsPanel.qml" line="659" />
+      <source>紧凑断点</source>
+      <translation>Compact breakpoint</translation>
     </message>
     <message>
-        <source>紧凑模式</source>
-        <translation>Compact mode</translation>
+      <location filename="../qml/SettingsPanel.qml" line="647" />
+      <source>紧凑模式</source>
+      <translation>Compact mode</translation>
     </message>
     <message>
-        <source>经典</source>
-        <translation>Classic</translation>
+      <location filename="../qml/SettingsPanel.qml" line="434" />
+      <source>经典</source>
+      <translation>Classic</translation>
     </message>
     <message>
-        <source>经典：顶部悬浮标题条 + 底部双行控制栏，无侧栏</source>
-        <translation>Classic: floating title bar at the top plus a two-row control bar at the bottom, no side panel</translation>
+      <location filename="../qml/SettingsPanel.qml" line="453" />
+      <source>经典：顶部悬浮标题条 + 底部双行控制栏，无侧栏</source>
+      <translation>Classic: floating title bar at the top plus a two-row control bar at the bottom, no side panel</translation>
     </message>
     <message>
-        <source>绿色</source>
-        <translation>Green</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1095" />
+      <source>绿色</source>
+      <translation>Green</translation>
     </message>
     <message>
-        <source>缓存与索引占用</source>
-        <translation>Cache and index usage</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2355" />
+      <source>缓存与索引占用</source>
+      <translation>Cache and index usage</translation>
     </message>
     <message>
-        <source>缓存时长</source>
-        <translation>Cache duration</translation>
+      <location filename="../qml/SettingsPanel.qml" line="849" />
+      <source>缓存时长</source>
+      <translation>Cache duration</translation>
     </message>
     <message>
-        <source>编辑</source>
-        <translation>Edit</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1669" />
+      <source>编辑</source>
+      <translation>Edit</translation>
     </message>
     <message>
-        <source>缩放算法</source>
-        <translation>Scaling algorithm</translation>
+      <location filename="../qml/SettingsPanel.qml" line="901" />
+      <source>缩放算法</source>
+      <translation>Scaling algorithm</translation>
     </message>
     <message>
-        <source>缩略图 %1 · 索引 %2 · 日志 %3 · 配置 %4 · 合计 %5</source>
-        <translation>Thumbnails %1 · index %2 · logs %3 · config %4 · total %5</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2357" />
+      <source>缩略图 %1 · 索引 %2 · 日志 %3 · 配置 %4 · 合计 %5</source>
+      <translation>Thumbnails %1 · index %2 · logs %3 · config %4 · total %5</translation>
     </message>
     <message>
-        <source>缩略图缓存上限</source>
-        <translation>Thumbnail cache limit</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2377" />
+      <source>缩略图缓存上限</source>
+      <translation>Thumbnail cache limit</translation>
     </message>
     <message>
-        <source>网络代理</source>
-        <translation>Network proxy</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2543" />
+      <source>网络代理</source>
+      <translation>Network proxy</translation>
     </message>
     <message>
-        <source>背景</source>
-        <translation>Background</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1131" />
+      <source>背景</source>
+      <translation>Background</translation>
     </message>
     <message>
-        <source>自动</source>
-        <translation>Auto</translation>
+      <location filename="../qml/SettingsPanel.qml" line="841" />
+      <location filename="../qml/SettingsPanel.qml" line="892" />
+      <location filename="../qml/SettingsPanel.qml" line="907" />
+      <location filename="../qml/SettingsPanel.qml" line="924" />
+      <location filename="../qml/SettingsPanel.qml" line="1228" />
+      <source>自动</source>
+      <translation>Auto</translation>
     </message>
     <message>
-        <source>自动加载外挂字幕</source>
-        <translation>Load external subtitles automatically</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1213" />
+      <source>自动加载外挂字幕</source>
+      <translation>Load external subtitles automatically</translation>
     </message>
     <message>
-        <source>自动播放下一集</source>
-        <translation>Autoplay next episode</translation>
+      <location filename="../qml/SettingsPanel.qml" line="948" />
+      <source>自动播放下一集</source>
+      <translation>Autoplay next episode</translation>
     </message>
     <message>
-        <source>自动（优先直连）</source>
-        <translation>Auto (prefer direct)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2139" />
+      <source>自动（优先直连）</source>
+      <translation>Auto (prefer direct)</translation>
     </message>
     <message>
-        <source>自动（原样）</source>
-        <translation>Auto (as-is)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1365" />
+      <source>自动（原样）</source>
+      <translation>Auto (as-is)</translation>
     </message>
     <message>
-        <source>自动（系统默认）</source>
-        <translation>Auto (system default)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1349" />
+      <source>自动（系统默认）</source>
+      <translation>Auto (system default)</translation>
     </message>
     <message>
-        <source>行距</source>
-        <translation>Line spacing</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1159" />
+      <source>行距</source>
+      <translation>Line spacing</translation>
     </message>
     <message>
-        <source>解码与渲染</source>
-        <translation>Decoding &amp; rendering</translation>
+      <location filename="../qml/SettingsPanel.qml" line="831" />
+      <source>解码与渲染</source>
+      <translation>Decoding &amp; rendering</translation>
     </message>
     <message>
-        <source>解绑</source>
-        <translation>Unbind</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1491" />
+      <source>解绑</source>
+      <translation>Unbind</translation>
     </message>
     <message>
-        <source>警告</source>
-        <translation>Warning</translation>
+      <location filename="../qml/SettingsPanel.qml" line="779" />
+      <source>警告</source>
+      <translation>Warning</translation>
     </message>
     <message>
-        <source>许可与诊断</source>
-        <translation>Licenses &amp; diagnostics</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2639" />
+      <source>许可与诊断</source>
+      <translation>Licenses &amp; diagnostics</translation>
     </message>
     <message>
-        <source>设为默认播放器…</source>
-        <translation>Set as default player…</translation>
+      <location filename="../qml/SettingsPanel.qml" line="527" />
+      <source>设为默认播放器…</source>
+      <translation>Set as default player…</translation>
     </message>
     <message>
-        <source>设置</source>
-        <translation>Settings</translation>
+      <location filename="../qml/SettingsPanel.qml" line="163" />
+      <source>设置</source>
+      <translation>Settings</translation>
     </message>
     <message>
-        <source>诊断</source>
-        <translation>Diagnostics</translation>
+      <location filename="../qml/SettingsPanel.qml" line="765" />
+      <source>诊断</source>
+      <translation>Diagnostics</translation>
     </message>
     <message>
-        <source>详情</source>
-        <translation>Details</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1736" />
+      <source>详情</source>
+      <translation>Details</translation>
     </message>
     <message>
-        <source>调试</source>
-        <translation>Debug</translation>
+      <location filename="../qml/SettingsPanel.qml" line="777" />
+      <source>调试</source>
+      <translation>Debug</translation>
     </message>
     <message>
-        <source>账户</source>
-        <translation>Account</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1563" />
+      <source>账户</source>
+      <translation>Account</translation>
     </message>
     <message>
-        <source>贴合视频比例</source>
-        <translation>Fit window to video</translation>
+      <location filename="../qml/SettingsPanel.qml" line="717" />
+      <source>贴合视频比例</source>
+      <translation>Fit window to video</translation>
     </message>
     <message>
-        <source>跟随系统</source>
-        <translation>Follow system</translation>
+      <location filename="../qml/SettingsPanel.qml" line="792" />
+      <location filename="../qml/SettingsPanel.qml" line="2549" />
+      <source>跟随系统</source>
+      <translation>Follow system</translation>
     </message>
     <message>
-        <source>跟随系统（当前界面文案）</source>
-        <translation>Follow system (current UI language)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="802" />
+      <source>跟随系统（当前界面文案）</source>
+      <translation>Follow system (current UI language)</translation>
     </message>
     <message>
-        <source>输入 0–10000 nits（虚线=不压缩）</source>
-        <translation>Enter 0–10000 nits (dashed = no compression)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2833" />
+      <source>输入 0–10000 nits（虚线=不压缩）</source>
+      <translation>Enter 0–10000 nits (dashed = no compression)</translation>
     </message>
     <message>
-        <source>输出</source>
-        <translation>Output</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1341" />
+      <source>输出</source>
+      <translation>Output</translation>
     </message>
     <message>
-        <source>输出设备</source>
-        <translation>Output device</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1343" />
+      <source>输出设备</source>
+      <translation>Output device</translation>
     </message>
     <message>
-        <source>还没有添加视频目录。点击「添加目录…」后会扫描并生成缩略图。</source>
-        <translation>No video folders yet. Click "Add folder…" to scan and generate thumbnails.</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2304" />
+      <source>还没有添加视频目录。点击「添加目录…」后会扫描并生成缩略图。</source>
+      <translation>No video folders yet. Click "Add folder…" to scan and generate thumbnails.</translation>
     </message>
     <message>
-        <source>这是一行用于校准字号与描边的字幕预览</source>
-        <translation>This is a subtitle preview for calibrating font size and outline</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2696" />
+      <source>这是一行用于校准字号与描边的字幕预览</source>
+      <translation>This is a subtitle preview for calibrating font size and outline</translation>
     </message>
     <message>
-        <source>连接失败</source>
-        <translation>Connection failed</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1661" />
+      <source>连接失败</source>
+      <translation>Connection failed</translation>
     </message>
     <message>
-        <source>连接这台</source>
-        <translation>Connect to this one</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1989" />
+      <source>连接这台</source>
+      <translation>Connect to this one</translation>
     </message>
     <message>
-        <source>退出前二次确认，默认关</source>
-        <translation>Asks for confirmation before quitting; off by default</translation>
+      <location filename="../qml/SettingsPanel.qml" line="754" />
+      <source>退出前二次确认，默认关</source>
+      <translation>Asks for confirmation before quitting; off by default</translation>
     </message>
     <message>
-        <source>退出前确认</source>
-        <translation>Confirm before exit</translation>
+      <location filename="../qml/SettingsPanel.qml" line="753" />
+      <source>退出前确认</source>
+      <translation>Confirm before exit</translation>
     </message>
     <message>
-        <source>选择…</source>
-        <translation>Choose…</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2616" />
+      <location filename="../qml/SettingsPanel.qml" line="2624" />
+      <source>选择…</source>
+      <translation>Choose…</translation>
     </message>
     <message>
-        <source>透明</source>
-        <translation>Transparent</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1137" />
+      <source>透明</source>
+      <translation>Transparent</translation>
     </message>
     <message>
-        <source>通用</source>
-        <translation>General</translation>
+      <location filename="../qml/SettingsPanel.qml" line="85" />
+      <source>通用</source>
+      <translation>General</translation>
     </message>
     <message>
-        <source>配置目录：</source>
-        <translation>Config folder: </translation>
+      <location filename="../qml/SettingsPanel.qml" line="2369" />
+      <source>配置目录：</source>
+      <translation>Config folder: </translation>
     </message>
     <message>
-        <source>配置：</source>
-        <translation>Config: </translation>
+      <location filename="../qml/SettingsPanel.qml" line="2509" />
+      <source>配置：</source>
+      <translation>Config: </translation>
     </message>
     <message>
-        <source>重建媒体库索引</source>
-        <translation>Rebuild library index</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2416" />
+      <source>重建媒体库索引</source>
+      <translation>Rebuild library index</translation>
     </message>
     <message>
-        <source>重新打开授权页</source>
-        <translation>Reopen authorization page</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1950" />
+      <source>重新打开授权页</source>
+      <translation>Reopen authorization page</translation>
     </message>
     <message>
-        <source>重新扫描</source>
-        <translation>Rescan</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2276" />
+      <source>重新扫描</source>
+      <translation>Rescan</translation>
     </message>
     <message>
-        <source>重试连接</source>
-        <translation>Retry</translation>
+      <source>重试连接</source>
+      <translation type="vanished">Retry</translation>
     </message>
     <message>
-        <source>取消扫描</source>
-        <translation>Cancel scan</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2254" />
+      <source>取消扫描</source>
+      <translation>Cancel scan</translation>
     </message>
     <message>
-        <source>缩略图 %1 / %2</source>
-        <translation>Thumbnails %1 / %2</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2247" />
+      <source>缩略图 %1 / %2</source>
+      <translation>Thumbnails %1 / %2</translation>
     </message>
     <message>
-        <source>已发现 %1 项，正在整理…</source>
-        <translation>Found %1 items, organizing…</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2248" />
+      <source>已发现 %1 项，正在整理…</source>
+      <translation>Found %1 items, organizing…</translation>
     </message>
     <message>
-        <source>重试这台</source>
-        <translation>Retry this one</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1747" />
+      <source>重试这台</source>
+      <translation>Retry this one</translation>
     </message>
     <message>
-        <source>正在检查…</source>
-        <translation>Checking…</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1657" />
+      <source>正在检查…</source>
+      <translation>Checking…</translation>
     </message>
     <message>
-        <source>最后检查 %1</source>
-        <translation>Checked %1</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1708" />
+      <source>最后检查 %1</source>
+      <translation>Checked %1</translation>
     </message>
     <message>
-        <source>错误</source>
-        <translation>Error</translation>
+      <location filename="../qml/SettingsPanel.qml" line="780" />
+      <source>错误</source>
+      <translation>Error</translation>
     </message>
     <message>
-        <source>阴影</source>
-        <translation>Shadow</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1145" />
+      <source>阴影</source>
+      <translation>Shadow</translation>
     </message>
     <message>
-        <source>青色</source>
-        <translation>Cyan</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1094" />
+      <source>青色</source>
+      <translation>Cyan</translation>
     </message>
     <message>
-        <source>静音</source>
-        <translation>Mute</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1288" />
+      <source>静音</source>
+      <translation>Mute</translation>
     </message>
     <message>
-        <source>音量</source>
-        <translation>Volume</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1274" />
+      <source>音量</source>
+      <translation>Volume</translation>
     </message>
     <message>
-        <source>音量与静音状态在退出时写入 [audio] volume / muted，下次启动恢复。</source>
-        <translation>Volume and mute state are written to [audio] volume / muted on exit and restored on next launch.</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1293" />
+      <source>音量与静音状态在退出时写入 [audio] volume / muted，下次启动恢复。</source>
+      <translation>Volume and mute state are written to [audio] volume / muted on exit and restored on next launch.</translation>
     </message>
     <message>
-        <source>音频</source>
-        <translation>Audio</translation>
+      <location filename="../qml/SettingsPanel.qml" line="85" />
+      <source>音频</source>
+      <translation>Audio</translation>
     </message>
     <message>
-        <source>音频增益</source>
-        <translation>Audio gain</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1387" />
+      <source>音频增益</source>
+      <translation>Audio gain</translation>
     </message>
     <message>
-        <source>音频延迟</source>
-        <translation>Audio delay</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1373" />
+      <source>音频延迟</source>
+      <translation>Audio delay</translation>
     </message>
     <message>
-        <source>音频轨道</source>
-        <translation>Audio tracks</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1302" />
+      <source>音频轨道</source>
+      <translation>Audio tracks</translation>
     </message>
     <message>
-        <source>颜色</source>
-        <translation>Color</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1086" />
+      <source>颜色</source>
+      <translation>Color</translation>
     </message>
     <message>
-        <source>黄色</source>
-        <translation>Yellow</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1093" />
+      <source>黄色</source>
+      <translation>Yellow</translation>
     </message>
     <message>
-        <source>默认</source>
-        <translation>Default</translation>
+      <location filename="../qml/SettingsPanel.qml" line="855" />
+      <location filename="../qml/SettingsPanel.qml" line="1107" />
+      <location filename="../qml/SettingsPanel.qml" line="1499" />
+      <source>默认</source>
+      <translation>Default</translation>
     </message>
     <message>
-        <source>默认 0</source>
-        <translation>0 by default</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1146" />
+      <source>默认 0</source>
+      <translation>0 by default</translation>
     </message>
     <message>
-        <source>默认 0.0s，即时生效；正值为字幕推迟</source>
-        <translation>0.0s by default; applies immediately; positive values delay the subtitles</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1187" />
+      <source>默认 0.0s，即时生效；正值为字幕推迟</source>
+      <translation>0.0s by default; applies immediately; positive values delay the subtitles</translation>
     </message>
     <message>
-        <source>默认 0.0s；音画不同步时微调，即时生效</source>
-        <translation>0.0s by default; fine-tune when audio and video drift apart; applies immediately</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1374" />
+      <source>默认 0.0s；音画不同步时微调，即时生效</source>
+      <translation>0.0s by default; fine-tune when audio and video drift apart; applies immediately</translation>
     </message>
     <message>
-        <source>默认 0.5，即时生效</source>
-        <translation>0.5 by default; applies immediately</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1160" />
+      <source>默认 0.5，即时生效</source>
+      <translation>0.5 by default; applies immediately</translation>
     </message>
     <message>
-        <source>默认 1.0，即时生效</source>
-        <translation>1.0 by default; applies immediately</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1173" />
+      <source>默认 1.0，即时生效</source>
+      <translation>1.0 by default; applies immediately</translation>
     </message>
     <message>
-        <source>默认 1000 nits，即时生效</source>
-        <translation>1000 nits by default; applies immediately</translation>
+      <location filename="../qml/SettingsPanel.qml" line="873" />
+      <source>默认 1000 nits，即时生效</source>
+      <translation>1000 nits by default; applies immediately</translation>
     </message>
     <message>
-        <source>默认 14 天；修改后立即清理一次，启动时再清理</source>
-        <translation>14 days by default; cleans up once after the change and again at startup</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2391" />
+      <source>默认 14 天；修改后立即清理一次，启动时再清理</source>
+      <translation>14 days by default; cleans up once after the change and again at startup</translation>
     </message>
     <message>
-        <source>默认 15，即时生效</source>
-        <translation>15 by default; applies immediately</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1075" />
+      <source>默认 15，即时生效</source>
+      <translation>15 by default; applies immediately</translation>
     </message>
     <message>
-        <source>默认 2000 MB；下次扫描结束时按最旧优先淘汰</source>
-        <translation>2000 MB by default; the oldest thumbnails are evicted when the next scan finishes</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2378" />
+      <source>默认 2000 MB；下次扫描结束时按最旧优先淘汰</source>
+      <translation>2000 MB by default; the oldest thumbnails are evicted when the next scan finishes</translation>
     </message>
     <message>
-        <source>默认关（下次启动生效）</source>
-        <translation>Off by default (takes effect on the next start)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="727" />
+      <source>默认关（下次启动生效）</source>
+      <translation>Off by default (takes effect on the next start)</translation>
     </message>
     <message>
-        <source>默认关；托盘菜单「退出」始终真正退出</source>
-        <translation>Off by default; Quit in the tray menu always exits</translation>
+      <location filename="../qml/SettingsPanel.qml" line="736" />
+      <source>默认关；托盘菜单「退出」始终真正退出</source>
+      <translation>Off by default; Quit in the tray menu always exits</translation>
     </message>
     <message>
-        <source>默认关；播完当前文件后顺序播放下一个同目录文件</source>
-        <translation>Off by default; after the current file ends, plays the next file in the same folder</translation>
+      <location filename="../qml/SettingsPanel.qml" line="949" />
+      <source>默认关；播完当前文件后顺序播放下一个同目录文件</source>
+      <translation>Off by default; after the current file ends, plays the next file in the same folder</translation>
     </message>
     <message>
-        <source>默认常规</source>
-        <translation>Regular by default</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1119" />
+      <source>默认常规</source>
+      <translation>Regular by default</translation>
     </message>
     <message>
-        <source>默认开</source>
-        <translation>On by default</translation>
+      <location filename="../qml/SettingsPanel.qml" line="709" />
+      <source>默认开</source>
+      <translation>On by default</translation>
     </message>
     <message>
-        <source>默认开（模糊匹配同名字幕）</source>
-        <translation>On by default (fuzzy-matches subtitles with the same name)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1214" />
+      <source>默认开（模糊匹配同名字幕）</source>
+      <translation>On by default (fuzzy-matches subtitles with the same name)</translation>
     </message>
     <message>
-        <source>默认开；关闭后不再自动跳回上次位置</source>
-        <translation>On by default; when off, playback no longer resumes at the last position</translation>
+      <location filename="../qml/SettingsPanel.qml" line="940" />
+      <source>默认开；关闭后不再自动跳回上次位置</source>
+      <translation>On by default; when off, playback no longer resumes at the last position</translation>
     </message>
     <message>
-        <source>默认开；关闭时交给 mpv 选映射算法</source>
-        <translation>On by default; when off, mpv picks the tone-mapping algorithm</translation>
+      <location filename="../qml/SettingsPanel.qml" line="864" />
+      <source>默认开；关闭时交给 mpv 选映射算法</source>
+      <translation>On by default; when off, mpv picks the tone-mapping algorithm</translation>
     </message>
     <message>
-        <source>默认开；启动 3 秒后静默检查，只提示下载，不自动安装</source>
-        <translation>On by default; checks silently 3 seconds after startup, only offers the download, never installs</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2535" />
+      <source>默认开；启动 3 秒后静默检查，只提示下载，不自动安装</source>
+      <translation>On by default; checks silently 3 seconds after startup, only offers the download, never installs</translation>
     </message>
     <message>
-        <source>默认开；宽度不变，按视频宽高比调整窗口高度（最大化/全屏时不生效）</source>
-        <translation>On by default; keeps the width and fits the height to the video aspect ratio (ignored when maximized or fullscreen)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="718" />
+      <source>默认开；宽度不变，按视频宽高比调整窗口高度（最大化/全屏时不生效）</source>
+      <translation>On by default; keeps the width and fits the height to the video aspect ratio (ignored when maximized or fullscreen)</translation>
     </message>
     <message>
-        <source>默认白，即时生效</source>
-        <translation>White by default; applies immediately</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1087" />
+      <source>默认白，即时生效</source>
+      <translation>White by default; applies immediately</translation>
     </message>
     <message>
-        <source>默认自动检测；乱码时手动指定</source>
-        <translation>Auto-detected by default; pick the encoding manually when the text is garbled</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1223" />
+      <source>默认自动检测；乱码时手动指定</source>
+      <translation>Auto-detected by default; pick the encoding manually when the text is garbled</translation>
     </message>
     <message>
-        <source>默认视图</source>
-        <translation>Default view</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2289" />
+      <source>默认视图</source>
+      <translation>Default view</translation>
     </message>
     <message>
-        <source>默认贴底 8%，即时生效</source>
-        <translation>8% from the bottom by default; applies immediately</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1201" />
+      <source>默认贴底 8%，即时生效</source>
+      <translation>8% from the bottom by default; applies immediately</translation>
     </message>
     <message>
-        <source>默认跟随系统，即时生效；列表由 mpv 提供</source>
-        <translation>Follows the system by default; applies immediately; the list comes from mpv</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1344" />
+      <source>默认跟随系统，即时生效；列表由 mpv 提供</source>
+      <translation>Follows the system by default; applies immediately; the list comes from mpv</translation>
     </message>
     <message>
-        <source>默认跟随系统；对纯文本字幕生效，ASS 仍按自带样式</source>
-        <translation>Follows the system by default; applies to plain-text subtitles, ASS keeps its own styling</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1102" />
+      <source>默认跟随系统；对纯文本字幕生效，ASS 仍按自带样式</source>
+      <translation>Follows the system by default; applies to plain-text subtitles, ASS keeps its own styling</translation>
     </message>
     <message>
-        <source>默认跟随系统；手动时填 host:port，仅作用于更新检查与下载</source>
-        <translation>Follows the system by default; manual mode takes host:port and only affects update checks and downloads</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2544" />
+      <source>默认跟随系统；手动时填 host:port，仅作用于更新检查与下载</source>
+      <translation>Follows the system by default; manual mode takes host:port and only affects update checks and downloads</translation>
     </message>
     <message>
-        <source>默认透明</source>
-        <translation>Transparent by default</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1132" />
+      <source>默认透明</source>
+      <translation>Transparent by default</translation>
     </message>
     <message>
-        <source>（</source>
-        <translation>(</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1444" />
+      <source>（</source>
+      <translation>(</translation>
     </message>
     <message>
-        <source>（仅远程，需 Plex Pass）</source>
-        <translation> (remote only, requires Plex Pass)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1982" />
+      <source>（仅远程，需 Plex Pass）</source>
+      <translation> (remote only, requires Plex Pass)</translation>
     </message>
     <message>
-        <source>（未绑定）</source>
-        <translation> (unbound)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1481" />
+      <source>（未绑定）</source>
+      <translation> (unbound)</translation>
     </message>
     <message>
-        <source>（静音）</source>
-        <translation> (muted)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1282" />
+      <source>（静音）</source>
+      <translation> (muted)</translation>
     </message>
     <message>
-        <source>）：</source>
-        <translation>): </translation>
+      <location filename="../qml/SettingsPanel.qml" line="1444" />
+      <source>）：</source>
+      <translation>): </translation>
     </message>
     <message>
-        <source>打开</source>
-        <translation>Open</translation>
+      <location filename="../qml/SettingsPanel.qml" line="2628" />
+      <source>打开</source>
+      <translation>Open</translation>
     </message>
     <message>
-        <source>启动时显示媒体库</source>
-        <translation>Show media library on startup</translation>
+      <location filename="../qml/SettingsPanel.qml" line="696" />
+      <source>启动时显示媒体库</source>
+      <translation>Show media library on startup</translation>
     </message>
     <message>
-        <source>默认关；打开软件直接进海报墙（需已连接服务器或有目录）</source>
-        <translation>Off by default; open straight into the poster wall (needs a server or a folder)</translation>
+      <location filename="../qml/SettingsPanel.qml" line="698" />
+      <source>默认关；打开软件直接进海报墙（需已连接服务器或有目录）</source>
+      <translation>Off by default; open straight into the poster wall (needs a server or a folder)</translation>
     </message>
     <message>
-        <source>默认关；媒体库当前已关闭，先在「通用 → 媒体库（可选）」里启用</source>
-        <translation>Off by default; the media library is disabled right now — enable it under General → Media library (optional) first</translation>
+      <location filename="../qml/SettingsPanel.qml" line="699" />
+      <source>默认关；媒体库当前已关闭，先在「通用 → 媒体库（可选）」里启用</source>
+      <translation>Off by default; the media library is disabled right now — enable it under General → Media library (optional) first</translation>
     </message>
     <message>
-        <source>播放队列</source>
-        <translation>Play queue</translation>
+      <location filename="../qml/SettingsPanel.qml" line="963" />
+      <source>播放队列</source>
+      <translation>Play queue</translation>
     </message>
     <message>
-        <source>监控播放文件夹</source>
-        <translation>Watch playback folders</translation>
+      <location filename="../qml/SettingsPanel.qml" line="965" />
+      <source>监控播放文件夹</source>
+      <translation>Watch playback folders</translation>
     </message>
     <message>
-        <source>开启后每分钟对齐一次：目录里新增的文件自动入队，已删除的文件自动出队</source>
-        <translation>When on, Palune re-syncs every minute: new files join the queue, deleted files leave it</translation>
+      <location filename="../qml/SettingsPanel.qml" line="966" />
+      <source>开启后每分钟对齐一次：目录里新增的文件自动入队，已删除的文件自动出队</source>
+      <translation>When on, Palune re-syncs every minute: new files join the queue, deleted files leave it</translation>
     </message>
     <message>
-        <source>还没有监控目录。加一个之后，这个目录下的新片会自动进播放队列。</source>
-        <translation>No watched folder yet. Add one and new files in it will join the play queue automatically.</translation>
+      <location filename="../qml/SettingsPanel.qml" line="975" />
+      <source>还没有监控目录。加一个之后，这个目录下的新片会自动进播放队列。</source>
+      <translation>No watched folder yet. Add one and new files in it will join the play queue automatically.</translation>
     </message>
     <message>
-        <source>添加文件夹…</source>
-        <translation>Add folder…</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1008" />
+      <source>添加文件夹…</source>
+      <translation>Add folder…</translation>
     </message>
     <message>
-        <source>立即同步</source>
-        <translation>Sync now</translation>
+      <location filename="../qml/SettingsPanel.qml" line="1012" />
+      <source>立即同步</source>
+      <translation>Sync now</translation>
     </message>
-</context>
-<context>
+  </context>
+  <context>
     <name>TrackMenu</name>
     <message>
-        <source>上一章</source>
-        <translation>Previous chapter</translation>
+      <location filename="../qml/TrackMenu.qml" line="191" />
+      <source>上一章</source>
+      <translation>Previous chapter</translation>
     </message>
     <message>
-        <source>下一章</source>
-        <translation>Next chapter</translation>
+      <location filename="../qml/TrackMenu.qml" line="197" />
+      <source>下一章</source>
+      <translation>Next chapter</translation>
     </message>
     <message>
-        <source>关闭字幕</source>
-        <translation>Subtitles off</translation>
+      <location filename="../qml/TrackMenu.qml" line="273" />
+      <source>关闭字幕</source>
+      <translation>Subtitles off</translation>
     </message>
     <message>
-        <source>加载字幕文件…</source>
-        <translation>Load subtitle file…</translation>
+      <location filename="../qml/TrackMenu.qml" line="280" />
+      <source>加载字幕文件…</source>
+      <translation>Load subtitle file…</translation>
     </message>
     <message>
-        <source>外挂</source>
-        <translation>External</translation>
+      <location filename="../qml/TrackMenu.qml" line="147" />
+      <source>外挂</source>
+      <translation>External</translation>
     </message>
     <message>
-        <source>字幕</source>
-        <translation>Subtitles</translation>
+      <location filename="../qml/TrackMenu.qml" line="63" />
+      <source>字幕</source>
+      <translation>Subtitles</translation>
     </message>
     <message>
-        <source>当前文件没有可选轨道</source>
-        <translation>This file has no selectable tracks</translation>
+      <location filename="../qml/TrackMenu.qml" line="101" />
+      <source>当前文件没有可选轨道</source>
+      <translation>This file has no selectable tracks</translation>
     </message>
     <message>
-        <source>当前文件没有章节</source>
-        <translation>This file has no chapters</translation>
+      <location filename="../qml/TrackMenu.qml" line="100" />
+      <source>当前文件没有章节</source>
+      <translation>This file has no chapters</translation>
     </message>
     <message>
-        <source>章节</source>
-        <translation>Chapters</translation>
+      <location filename="../qml/TrackMenu.qml" line="64" />
+      <location filename="../qml/TrackMenu.qml" line="131" />
+      <source>章节</source>
+      <translation>Chapters</translation>
     </message>
     <message>
-        <source>章节 </source>
-        <translation>Chapters </translation>
+      <source>章节 </source>
+      <translation type="vanished">Chapters </translation>
     </message>
     <message>
-        <source>字号</source>
-        <translation>Font size</translation>
+      <location filename="../qml/TrackMenu.qml" line="225" />
+      <source>字号</source>
+      <translation>Font size</translation>
     </message>
     <message>
-        <source>描边</source>
-        <translation>Outline</translation>
+      <location filename="../qml/TrackMenu.qml" line="230" />
+      <source>描边</source>
+      <translation>Outline</translation>
     </message>
     <message>
-        <source>底部位置</source>
-        <translation>Bottom position</translation>
+      <location filename="../qml/TrackMenu.qml" line="235" />
+      <source>底部位置</source>
+      <translation>Bottom position</translation>
     </message>
     <message>
-        <source>第 %1/%2 章</source>
-        <translation>Chapter %1/%2</translation>
+      <location filename="../qml/TrackMenu.qml" line="206" />
+      <source>第 %1/%2 章</source>
+      <translation>Chapter %1/%2</translation>
     </message>
     <message>
-        <source>音轨</source>
-        <translation>Audio</translation>
+      <location filename="../qml/TrackMenu.qml" line="62" />
+      <source>音轨</source>
+      <translation>Audio</translation>
     </message>
     <message>
-        <source>默认</source>
-        <translation>Default</translation>
+      <location filename="../qml/TrackMenu.qml" line="146" />
+      <source>默认</source>
+      <translation>Default</translation>
     </message>
-</context>
-<context>
+  </context>
+  <context>
     <name>UpdateSection</name>
     <message>
-        <source>上次检查：</source>
-        <translation>Last checked: </translation>
+      <location filename="../qml/UpdateSection.qml" line="29" />
+      <source>上次检查：</source>
+      <translation>Last checked: </translation>
     </message>
     <message>
-        <source>下载通道 · 当前：</source>
-        <translation>Download channel · current: </translation>
+      <location filename="../qml/UpdateSection.qml" line="104" />
+      <source>下载通道 · 当前：</source>
+      <translation>Download channel · current: </translation>
     </message>
     <message>
-        <source>仅下载</source>
-        <translation>Download only</translation>
+      <location filename="../qml/UpdateSection.qml" line="218" />
+      <source>仅下载</source>
+      <translation>Download only</translation>
     </message>
     <message>
-        <source>使用中</source>
-        <translation>In use</translation>
+      <location filename="../qml/UpdateSection.qml" line="155" />
+      <source>使用中</source>
+      <translation>In use</translation>
     </message>
     <message>
-        <source>发布 </source>
-        <translation>Released </translation>
+      <location filename="../qml/UpdateSection.qml" line="81" />
+      <source>发布 </source>
+      <translation>Released </translation>
     </message>
     <message>
-        <source>取消下载</source>
-        <translation>Cancel download</translation>
+      <location filename="../qml/UpdateSection.qml" line="234" />
+      <source>取消下载</source>
+      <translation>Cancel download</translation>
     </message>
     <message>
-        <source>安装</source>
-        <translation>Install</translation>
+      <location filename="../qml/UpdateSection.qml" line="223" />
+      <source>安装</source>
+      <translation>Install</translation>
     </message>
     <message>
-        <source>当前版本 </source>
-        <translation>Current version </translation>
+      <location filename="../qml/UpdateSection.qml" line="23" />
+      <source>当前版本 </source>
+      <translation>Current version </translation>
     </message>
     <message>
-        <source>打开主页</source>
-        <translation>Open homepage</translation>
+      <location filename="../qml/UpdateSection.qml" line="43" />
+      <source>打开主页</source>
+      <translation>Open homepage</translation>
     </message>
     <message>
-        <source>新版本 </source>
-        <translation>New version </translation>
+      <location filename="../qml/UpdateSection.qml" line="75" />
+      <source>新版本 </source>
+      <translation>New version </translation>
     </message>
     <message>
-        <source>更新</source>
-        <translation>Update</translation>
+      <location filename="../qml/UpdateSection.qml" line="212" />
+      <source>更新</source>
+      <translation>Update</translation>
     </message>
     <message>
-        <source>检查中…</source>
-        <translation>Checking…</translation>
+      <location filename="../qml/UpdateSection.qml" line="37" />
+      <source>检查中…</source>
+      <translation>Checking…</translation>
     </message>
     <message>
-        <source>检查更新</source>
-        <translation>Check for updates</translation>
+      <location filename="../qml/UpdateSection.qml" line="37" />
+      <source>检查更新</source>
+      <translation>Check for updates</translation>
     </message>
     <message>
-        <source>重试</source>
-        <translation>Retry</translation>
+      <location filename="../qml/UpdateSection.qml" line="229" />
+      <source>重试</source>
+      <translation>Retry</translation>
     </message>
     <message>
-        <source>镜像只影响下载速度；SHA-256 与 Ed25519 签名校验始终基于内置公钥，不依赖镜像。</source>
-        <translation>Mirrors only affect download speed; SHA-256 and Ed25519 verification always use the built-in public key and never depend on the mirror.</translation>
+      <location filename="../qml/UpdateSection.qml" line="109" />
+      <source>镜像只影响下载速度；SHA-256 与 Ed25519 签名校验始终基于内置公钥，不依赖镜像。</source>
+      <translation>Mirrors only affect download speed; SHA-256 and Ed25519 verification always use the built-in public key and never depend on the mirror.</translation>
     </message>
-</context>
+  </context>
 </TS>

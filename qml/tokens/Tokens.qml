@@ -129,6 +129,9 @@ QtObject {
     readonly property int knobSize: 9
     readonly property int seekH: 24
     readonly property int seekLabelW: 52
+    // 进度条轨道的最小可读长度（除两侧时间标签之外）：低于这个长度就别再挤同行按钮，
+    // 该收的是可收的按钮，不是进度条。
+    readonly property int seekTrackMin: 120
     readonly property int volumeW: 120
     readonly property int speedMenuW: 160
     readonly property int trackHitH: 18
@@ -194,6 +197,11 @@ QtObject {
     readonly property int bpShort: 520
     readonly property int bpCompact: 720
     readonly property int bpWide: 900
+    // 控制条专用断点：图标化后一排按钮的总宽比文字按钮时代窄一截，
+    // 但"能放下音量条"和"能放下音轨/字幕/章节"之间仍差一档，单独给两档值，
+    // 免得各个布局各写一个裸数字（D6 禁止裸写断点）。
+    readonly property int bpTransport: 620
+    readonly property int bpTransportWide: 820
     readonly property int bpRoomy: 1100
     readonly property int bpTiny: 320
 

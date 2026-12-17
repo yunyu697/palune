@@ -16,12 +16,19 @@ Item {
     readonly property bool overlayAny: typeof uiState !== "undefined" && uiState.overlayOpen
     readonly property real barWidth: width - tokens.spaceM * 2
                                        - (layoutA.libraryOpen ? tokens.libraryDockReserve : 0)
-    readonly property bool showSecondary: layoutA.barWidth >= 820 && !layoutA.compact
+    // 图标化后每枚按钮从 ~72px 收到 32px，阈值必须按新的最小行宽重算：
+    // 常驻动作（播放/±10s/静音/倍速/设置/全屏）约 340px，音量条再占 110px，
+    // 三个轨道入口各 32px、媒体库与队列各 32px。旧值 820/860/960 是文字按钮时代的，
+    // 按旧值会在 660 宽窗口里把音轨/字幕/章节全藏掉——那是"功能像不存在"的观感问题。
+    readonly property bool showSecondary: layoutA.barWidth >= tokens.bpTransport && !layoutA.compact
     // 轨道菜单先收，面板入口后收；设置与全屏永远保留。
-    readonly property bool showTrackButtons: layoutA.barWidth >= 960 && !layoutA.compact
-    readonly property bool showPanelButtons: layoutA.barWidth >= 860 && !layoutA.compact
+    readonly property bool showTrackButtons: layoutA.barWidth >= tokens.bpTransport && !layoutA.compact
+    readonly property bool showPanelButtons: layoutA.barWidth >= tokens.bpShort && !layoutA.compact
     // 设计稿 §1.5：A 的空态隐藏标题条与控制条，只留空态卡。
     readonly property bool hasFile: player.filePath !== ""
+
+    // 控制条：图标按钮 + 悬停提示（文字只做动态提示，不再常驻占位）。
+    readonly property string iconBase: "qrc:/resources/icons/"
 
     Tokens { id: tokens }
 
@@ -126,14 +133,27 @@ Item {
                 Layout.fillWidth: true
                 spacing: tokens.spaceM
 
-                PillButton {
+                IconButton {
+                    // 播放/暂停是控制条的主动作：比其它图标大一号，靠尺寸而不是加底色区分主次。
+                    buttonSize: tokens.ctrlH + 8
+                    iconSize: tokens.iconXL
                     label: player.paused ? qsTr("播放") : qsTr("暂停")
-                    highlighted: true
+                    icon: layoutA.iconBase + (player.paused ? "play.svg" : "pause.svg")
                     actionId: "playPause"
                     onClicked: win.action("playPause")
                 }
-                PillButton { label: "-10s"; actionId: "seekBack10"; onClicked: win.action("seekBack10") }
-                PillButton { label: "+10s"; actionId: "seekForward10"; onClicked: win.action("seekForward10") }
+                IconButton {
+                    label: qsTr("后退 10 秒")
+                    icon: layoutA.iconBase + "seek-back.svg"
+                    actionId: "seekBack10"
+                    onClicked: win.action("seekBack10")
+                }
+                IconButton {
+                    label: qsTr("前进 10 秒")
+                    icon: layoutA.iconBase + "seek-forward.svg"
+                    actionId: "seekForward10"
+                    onClicked: win.action("seekForward10")
+                }
 
                 VolumeBar {
                     visible: layoutA.showSecondary
@@ -142,8 +162,10 @@ Item {
                     value: player.muted ? 0 : player.volume
                     onVolumeSet: function (v) { win.action("volumeSet", v) }
                 }
-                PillButton {
+                IconButton {
                     label: player.muted ? qsTr("取消静音") : qsTr("静音")
+                    icon: layoutA.iconBase + (player.muted ? "volume-mute.svg" : "volume.svg")
+                    active: player.muted
                     actionId: "toggleMute"
                     onClicked: win.action("toggleMute")
                 }
@@ -153,40 +175,64 @@ Item {
                 SpeedMenu {}
                 // A-B 循环进行中才出现：这条按钮本身就是「现在在循环」的状态灯，
                 // 点一下就是取消，不需要再去找快捷键。
-                PillButton {
+                IconButton {
                     visible: player.abLoopB >= 0
-                    label: qsTr("A-B 循环中")
-                    highlighted: true
+                    label: qsTr("A-B 循环中，点击取消")
+                    icon: layoutA.iconBase + "repeat.svg"
+                    active: true
                     actionId: "abLoopClear"
                     onClicked: win.action("abLoopClear")
                 }
                 // 收起的入口仍可从右键菜单进入（音轨/字幕/章节/媒体库/播放队列）。
-                PillButton {
+                IconButton {
                     visible: layoutA.showTrackButtons
-                    label: qsTr("音轨 ") + player.audioTracks.length
+                    label: qsTr("音轨：%1 条").arg(player.audioTracks.length)
+                    icon: layoutA.iconBase + "audio-track.svg"
                     actionId: "showAudioMenu"
                     onClicked: win.action("showTrackMenu", "audio")
                 }
-                PillButton {
+                IconButton {
                     visible: layoutA.showTrackButtons
-                    label: qsTr("字幕 ") + player.subtitleTracks.length
+                    label: qsTr("字幕：%1 条").arg(player.subtitleTracks.length)
+                    icon: layoutA.iconBase + "subtitle.svg"
+                    // 有字幕轨时点亮：一条状态，不用再读数字。
+                    active: player.subtitleTracks.length > 0
                     actionId: "showSubtitleMenu"
                     onClicked: win.action("showTrackMenu", "subtitle")
                 }
                 // A7：无章节不再藏按钮（藏起来等于告诉用户「这播放器没有章节功能」）。
-                // 按钮常显、标签带章数，点开由菜单空态文案解释「当前文件没有章节」。
-                PillButton {
+                // 按钮常显、提示语带章数，点开由菜单空态文案解释「当前文件没有章节」。
+                IconButton {
                     visible: layoutA.showTrackButtons
-                    label: qsTr("章节 ") + player.chapters.length
+                    label: qsTr("章节：%1 个").arg(player.chapters.length)
+                    icon: layoutA.iconBase + "chapters.svg"
                     opacity: player.chapters.length > 0 ? 1 : 0.55
                     actionId: "showChapterMenu"
                     onClicked: win.action("showTrackMenu", "chapters")
                 }
-                PillButton { visible: layoutA.showPanelButtons && win.libraryEnabled; label: qsTr("媒体库"); actionId: "openLibrary"; onClicked: win.action("openLibrary") }
-                PillButton { visible: layoutA.showPanelButtons; label: qsTr("队列"); actionId: "openQueue"; onClicked: win.action("openQueue") }
-                PillButton { label: qsTr("设置"); actionId: "openSettings"; onClicked: win.action("openSettings") }
-                PillButton {
+                IconButton {
+                    visible: layoutA.showPanelButtons && win.libraryEnabled
+                    label: qsTr("媒体库")
+                    icon: layoutA.iconBase + "library.svg"
+                    actionId: "openLibrary"
+                    onClicked: win.action("openLibrary")
+                }
+                IconButton {
+                    visible: layoutA.showPanelButtons
+                    label: qsTr("播放队列")
+                    icon: layoutA.iconBase + "queue.svg"
+                    actionId: "openQueue"
+                    onClicked: win.action("openQueue")
+                }
+                IconButton {
+                    label: qsTr("设置")
+                    icon: layoutA.iconBase + "settings.svg"
+                    actionId: "openSettings"
+                    onClicked: win.action("openSettings")
+                }
+                IconButton {
                     label: win.fullscreen ? qsTr("退出全屏") : qsTr("全屏")
+                    icon: layoutA.iconBase + (win.fullscreen ? "fullscreen-exit.svg" : "fullscreen.svg")
                     actionId: "toggleFullscreen"
                     onClicked: win.action("toggleFullscreen")
                 }

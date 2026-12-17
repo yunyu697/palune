@@ -31,6 +31,12 @@ Item {
     readonly property bool techFull: layoutB.width >= tokens.bpRoomy
 
     Tokens { id: tokens }
+    readonly property string iconBase: "qrc:/resources/icons/"
+    // 走带行同样只有一行：进度条有最小宽度，行内放不下时必须按优先级收按钮，
+    // 否则最后一个轨道图标会被窗口右边缘切掉（2026-12-18 实测 660 宽时复现）。
+    readonly property bool showVolume: !layoutB.compact && layoutB.width >= tokens.bpCompact
+    readonly property bool showSpeed: !layoutB.compact && layoutB.width >= tokens.bpTransport
+    readonly property bool showTracks: !layoutB.compact && layoutB.width >= tokens.bpTransportWide
 
     EmptyState {
         // 面板打开时隐藏：布局槽位 z 高于覆盖面板，否则空态卡会浮在面板上。
@@ -75,21 +81,27 @@ Item {
             }
             Rectangle { width: 1; height: 20; color: tokens.border }
 
-            PillButton {
-                label: qsTr("媒体")
-                highlighted: layoutB.inspectorTab === "media"
+            // 页签也是按钮：图标 + 悬停提示，选中态用图标底色而不是加粗文字。
+            IconButton {
+                label: qsTr("当前媒体")
+                // 用「画面」而不是播放三角：控制条里已经有一个播放键，
+                // 同一个窗口出现两个三角会让人分不清哪个是播放。
+                icon: layoutB.iconBase + "media.svg"
+                active: layoutB.inspectorTab === "media"
                 actionId: "openFile"
                 onClicked: layoutB.inspectorTab = "media"
             }
-            PillButton {
+            IconButton {
                 visible: !layoutB.compact && win.libraryEnabled
                 label: qsTr("媒体库")
+                icon: layoutB.iconBase + "library.svg"
                 actionId: "openLibrary"
                 onClicked: win.action("openLibrary")
             }
-            PillButton {
-                label: qsTr("队列")
-                highlighted: layoutB.inspectorTab === "queue"
+            IconButton {
+                label: qsTr("播放队列")
+                icon: layoutB.iconBase + "queue.svg"
+                active: layoutB.inspectorTab === "queue"
                 actionId: "openQueue"
                 onClicked: layoutB.inspectorTab = "queue"
             }
@@ -110,14 +122,16 @@ Item {
 
             Item { Layout.fillWidth: true }
 
-            PillButton {
+            IconButton {
                 visible: !layoutB.compact
                 label: qsTr("设置")
+                icon: layoutB.iconBase + "settings.svg"
                 actionId: "openSettings"
                 onClicked: win.action("openSettings")
             }
-            PillButton {
+            IconButton {
                 label: win.fullscreen ? qsTr("退出全屏") : qsTr("全屏")
+                icon: layoutB.iconBase + (win.fullscreen ? "fullscreen-exit.svg" : "fullscreen.svg")
                 actionId: "toggleFullscreen"
                 onClicked: win.action("toggleFullscreen")
             }
@@ -236,10 +250,11 @@ Item {
                         font.letterSpacing: tokens.trackingS
                     }
                     Item { Layout.fillWidth: true }
-                    PillButton { label: qsTr("添加"); onClicked: win.action("addToQueue") }
-                    PillButton { label: qsTr("排序"); onClicked: queue.sortByName() }
-                    PillButton { label: qsTr("保存"); onClicked: win.action("saveQueue") }
-                    PillButton { label: qsTr("载入"); onClicked: win.action("loadQueue") }
+                    // 队列页的四个行内动作：图标 + 悬停提示（文字只做提示，不再占行宽）。
+                    IconButton { buttonSize: 24; iconSize: tokens.iconM; label: qsTr("添加文件"); icon: layoutB.iconBase + "plus.svg"; onClicked: win.action("addToQueue") }
+                    IconButton { buttonSize: 24; iconSize: tokens.iconM; label: qsTr("按名称排序"); icon: layoutB.iconBase + "sort.svg"; onClicked: queue.sortByName() }
+                    IconButton { buttonSize: 24; iconSize: tokens.iconM; label: qsTr("保存队列"); icon: layoutB.iconBase + "save.svg"; onClicked: win.action("saveQueue") }
+                    IconButton { buttonSize: 24; iconSize: tokens.iconM; label: qsTr("载入队列"); icon: layoutB.iconBase + "load.svg"; onClicked: win.action("loadQueue") }
                 }
                 Text {
                     visible: queue.count === 0
@@ -567,30 +582,64 @@ Item {
                 abB: player.abLoopB
                 onSeekRequested: function (value) { win.action("seekTo", value) }
             }
-            PillButton {
+            IconButton {
+                buttonSize: tokens.ctrlH + 8
+                iconSize: tokens.iconXL
                 label: player.paused ? qsTr("播放") : qsTr("暂停")
-                highlighted: true
+                icon: layoutB.iconBase + (player.paused ? "play.svg" : "pause.svg")
                 actionId: "playPause"
                 onClicked: win.action("playPause")
             }
-            PillButton { label: "-10s"; actionId: "seekBack10"; onClicked: win.action("seekBack10") }
-            PillButton { label: "+10s"; actionId: "seekForward10"; onClicked: win.action("seekForward10") }
+            IconButton {
+                label: qsTr("后退 10 秒")
+                icon: layoutB.iconBase + "seek-back.svg"
+                actionId: "seekBack10"
+                onClicked: win.action("seekBack10")
+            }
+            IconButton {
+                label: qsTr("前进 10 秒")
+                icon: layoutB.iconBase + "seek-forward.svg"
+                actionId: "seekForward10"
+                onClicked: win.action("seekForward10")
+            }
             VolumeBar {
-                visible: !layoutB.compact
+                visible: layoutB.showVolume
                 Layout.preferredWidth: 90
                 value: player.muted ? 0 : player.volume
                 onVolumeSet: function (v) { win.action("volumeSet", v) }
             }
-            PillButton {
+            IconButton {
                 label: player.muted ? qsTr("取消静音") : qsTr("静音")
+                icon: layoutB.iconBase + (player.muted ? "volume-mute.svg" : "volume.svg")
+                active: player.muted
                 actionId: "toggleMute"
                 onClicked: win.action("toggleMute")
             }
-            SpeedMenu {}
-            PillButton { visible: !layoutB.compact; label: qsTr("音轨"); actionId: "showAudioMenu"; onClicked: win.action("showTrackMenu", "audio") }
-            PillButton { visible: !layoutB.compact; label: qsTr("字幕"); actionId: "showSubtitleMenu"; onClicked: win.action("showTrackMenu", "subtitle") }
+            SpeedMenu { visible: layoutB.showSpeed }
+            IconButton {
+                visible: layoutB.showTracks
+                label: qsTr("音轨：%1 条").arg(player.audioTracks.length)
+                icon: layoutB.iconBase + "audio-track.svg"
+                actionId: "showAudioMenu"
+                onClicked: win.action("showTrackMenu", "audio")
+            }
+            IconButton {
+                visible: layoutB.showTracks
+                label: qsTr("字幕：%1 条").arg(player.subtitleTracks.length)
+                icon: layoutB.iconBase + "subtitle.svg"
+                active: player.subtitleTracks.length > 0
+                actionId: "showSubtitleMenu"
+                onClicked: win.action("showTrackMenu", "subtitle")
+            }
             // A7：无章节也保留入口，只在视觉上压暗；点开由菜单空态文案解释。
-            PillButton { visible: !layoutB.compact; label: qsTr("章节"); opacity: player.chapters.length > 0 ? 1 : 0.55; actionId: "showChapterMenu"; onClicked: win.action("showTrackMenu", "chapters") }
+            IconButton {
+                visible: layoutB.showTracks
+                label: qsTr("章节：%1 个").arg(player.chapters.length)
+                icon: layoutB.iconBase + "chapters.svg"
+                opacity: player.chapters.length > 0 ? 1 : 0.55
+                actionId: "showChapterMenu"
+                onClicked: win.action("showTrackMenu", "chapters")
+            }
         }
     }
 

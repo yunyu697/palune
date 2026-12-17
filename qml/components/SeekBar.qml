@@ -22,6 +22,12 @@ Item {
 
     implicitHeight: tokens.seekH
     Layout.preferredHeight: tokens.seekH
+    // 最小宽度是硬约束：进度条本身没有 implicitWidth，和图标按钮并排时会被压到 0 宽，
+    // 左右两个时间标签（定宽 seekLabelW、锚在两端）就会溢出到相邻图标上——
+    // 2026-12-18 主题 C 的「↻ 图标压着 00:00」就是这么来的。宁可让同行其它项收起，
+    // 也不能让进度条被挤成 0。
+    implicitWidth: tokens.seekLabelW * 2 + tokens.spaceM * 2 + tokens.seekTrackMin
+    Layout.minimumWidth: implicitWidth
 
     readonly property real ratio: seek.duration > 0
         ? Math.min(1, Math.max(0, seek.position / seek.duration)) : 0

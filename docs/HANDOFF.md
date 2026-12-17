@@ -2,11 +2,11 @@
 
 > **维护约定**：本文件是项目唯一的交接入口。每个 RC / 里程碑结束必须更新 §2（仓库状态）与 §3（待办），改名或新增文档时同步 §6.1 的索引；**改完先 `git add` 再提交**——它曾因长期未入库，从 RC2 起失同步到 RC4 才补齐。
 
-> 生成时间：2026-12-17（RC10 候选：VERSION 已升、代码与证据已就位，等待构建→门禁→出包→验装→发版）
+> 生成时间：2026-12-17（RC10 已发版：Release run `49939049725` 7/7 全绿，`update-rc` 指针已指向 RC10）
 > 仓库：https://github.com/yunyu697/palune （main）
 > 当前版本：`VERSION` = `1.0.0-RC10`
-> 最新 tag：`1.0.0-RC9`（prerelease，含 Windows 安装包 + 签名 `latest.json`）；更新指针 release `update-rc`（prerelease，资产只有 `latest.json`，已指向 RC9）
-> 上一 tag：`1.0.0-RC8` → `ab94707`
+> 最新 tag：`1.0.0-RC10`（prerelease，含 Windows 安装包 + 签名 `latest.json`）；更新指针 release `update-rc`（prerelease，资产只有 `latest.json`，已指向 RC10）
+> 上一 tag：`1.0.0-RC9` → `8691395`
 > 1.0.0 正式版目标日期：**2026-12-22**（RC5 观察一周，期间只做缺陷修复，不再加功能）
 
 ---
@@ -15,8 +15,8 @@
 
 ## 1. 这轮交接最重要的事（给接手人的 30 秒速览）
 
-1. **RC9 已发布且 7/7 全绿**（Release run `49836593872`，commit `8691395`）：win NSIS + MSI、macOS dmg、Linux AppImage + deb + rpm 三平台资产齐全，`update-rc` 指针已覆盖为 RC9，更新链路实测「官方源 404 → 预发布通道 200 签名通过 → uptodate」。prerelease=true，`releases/latest` 仍为 404。
-2. **RC10 候选已就位、待发**：空态补解释句（UI-11）、`osd-level=0` 关掉 mpv 自绘提示（UI-14）、媒体库开关两态 toast（不做二次确认）、runbook 基线跟上 RC10、走查每场景独立配置目录。冻结期范围决策落文 `docs/MAINPATH-1.0.md` §6.1：B2/B4 作冻结例外纳入 1.0。
+1. **RC10 已发布且 7/7 全绿**（Release run `49939049725`，commit `5389e42`）：win NSIS + MSI、macOS dmg、Linux AppImage + deb + rpm 三平台资产齐全；`update-rc` 指针覆盖为 3,706 B（sha256 `8f3f3864…`），公开回拉一致，更新链路实测「官方源 404 → 预发布通道 200 签名通过 → 已是最新」。prerelease=true，`releases/latest` 仍为 404。
+2. **RC10 内容**：空态补解释句（UI-11）、`osd-level=0` 关掉 mpv 自绘提示（UI-14）、媒体库开关两态 toast（不做二次确认）、走查每场景独立配置目录（修掉「空态截图拍到上一个场景记录」）。冻结期范围决策落文 `docs/MAINPATH-1.0.md` §6.1：B2/B4 作冻结例外纳入 1.0。
 3. **1.0.0 正式版还差什么**：剩余项分三类——(a) 只能等实机（11 项，见 `docs/manual-acceptance.md`）；(b) 已批准未开工的缺陷补齐（B4 服务器逐台状态、B2 海报墙骨架、UI-08 周期刷新、B5 扫描取消）；(c) 明确推到 1.1（A5 三布局控制条收敛、UI-02 层级归属、B3 详情层续集、`sub-ass-override` 开关）。**生产签名按产品决策不做**（A3 已关闭），1.0.0 以测试密钥形态发布。
 
 ---

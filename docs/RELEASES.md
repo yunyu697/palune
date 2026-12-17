@@ -388,3 +388,29 @@ stable 之前的轮转步骤（未开始）：
 - **本机包比 RC8 大 5.26 MB 已查实原因**：本次本机 `windeployqt`（Qt 6.8.3）额外部署 `bin\dxil.dll` 与 `bin\dxcompiler.dll`（D3D12 RHI 编译器）；用 7z 逐项比对 RC8/RC9 两包，文件清单仅新增这两项、同名文件体积零变化。默认渲染后端仍是 D3D11，D3D12 未启用；CI（Qt 6.9.3）产物未带这两个文件，故 CI exe 只比 RC8 大 16,830 B。
 - 已知偏差同 RC7/RC8：本机 CPack 无 WiX，MSI 由 CI 出；本机 zip 与 CI exe 体积差异属打包目标不同，功能同源同提交。
 - 无实机测试条件：验证为静默安装 + 命令行 `--update-check` 探针 + 应用内抓图，未做真机点击走查。
+
+## 11.10 1.0.0-RC10（2026-12-17）
+
+关掉媒体库之后的体验收口版。不加功能、不改结构，只补三处「关掉媒体库还像不像一个纯本地播放器」的毛刺，另修一条会污染证据的走查缺陷。
+
+| 项 | 结果 |
+| --- | --- |
+| 版本 | `VERSION` = `1.0.0-RC10`；提交 `5389e42`，tag `1.0.0-RC10`（annotated） |
+| 代码 | `a9c38e7 fix(ui): 空态补解释句、关库给 toast、关掉 mpv 自绘 OSD (UI-11/UI-14)`、`5389e42 chore(release): 1.0.0-RC10` |
+| CI | Release 工作流 7/7 全绿，run `49939049725`；main CI run `49939039914` 成功（7m45s） |
+| CI 资产 | win exe 65,602,412 · win msi 87,727,498 · macos dmg 69,985,024 · AppImage 125,164,024 · deb 109,090,696 · rpm 133,162,008 · `latest.json` 3,706 B |
+| 本机包 | `dist\Palune-1.0.0-RC10-win-x64.zip` 69,240,381 B，sha256 `8e82350f3a4fdc0f8611b14a22c1a9a1a5bfdc55f7bee17a9201b9cfc653a723`；内含 exe 69,677,278 B，sha256 `43be491cf303f905072e11f7a21ee8e328fee1b74bb85c00408d3cca504612e8` |
+| 本机包上传 | `https://aka.doubaocdn.com/s/xeRFTX0FCe`，回拉 200、字节 69,240,381 与 sha256 双核对一致 |
+| 验装 | `verify_windows_install.ps1` verdict PASS：安装 → 首窗 777 ms → qml-check 24 文件退出码 0 → 卸载三处清除 |
+| 清单 | CI 生成并签名（keyId `palune-test`）；`update-rc` 指针已覆盖为 3,706 B（sha256 `8f3f38643f6ba3ca7d9d39732651d978fe531dba73e8131894dd85eafb060d20`），`gh` 回拉与公开 URL 回拉各一次，字节与 sha256 均一致 |
+| 更新链路实测 | 官方源首个尝试 HTTP 404 → 预发布通道 200、签名校验通过（3,706 B，sha256 同上）→ 远端 `1.0.0-RC10`、本地 `1.0.0-RC10`，`已是最新` |
+| 门禁 | 静态 7/7 全 0（含 `check_version`），`ctest` 15/15（15.99 s） |
+| 走查 | 全链 59 场景 exit 0、「0 个未拿到截图」；冷启动 interactive 767–1086 ms（阈 1500 ms） |
+| 证据 | `docs/evidence/mainpath-rc10-2026-12-17/chain-H/`（4 张空态原图）、`.../full/`（全链截图）、`.../osd/osd-level.txt`（`mpv 选项 osd-level=0` 日志） |
+
+流程偏差与说明：
+
+- **本机包 vs CI exe 差 4.07 MB**：同 RC9 已查实的原因——本机 Qt 6.8.3 的 `windeployqt` 多部署 `bin\dxil.dll` + `bin\dxcompiler.dll`；CI（Qt 6.9.3）不带。
+- **toast 无截图**：媒体库开关的两态提示是瞬态，走查只能拍稳态；本版按「代码级证据」记录（`SettingsPanel.qml` 的 `onToggled` 内联调用），台账已注明，不冒充「已验证」。
+- 已知偏差同 RC7–RC9：本机 CPack 无 WiX，MSI 由 CI 出。
+- 无实机测试条件：验证为静默安装 + 命令行 `--update-check` 探针 + 应用内抓图，未做真机点击走查。

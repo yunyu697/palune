@@ -15,7 +15,7 @@ Item {
     property string label: ""          // 无障碍名 + 悬停提示（图标按钮没有文字，必须有它）
     property string icon: ""
     property string actionId: ""
-    property bool active: false        // 常驻/已选中的状态（例如"已固定"）
+    property bool active: false        // 常驻/已选中的状态（例如「已固定」）
     property bool danger: false
     // 默认按控件高度走；紧凑场景可传更小的 24 档（热区仍是 32，靠 hitPad 外扩）。
     property int buttonSize: tokens.ctrlH

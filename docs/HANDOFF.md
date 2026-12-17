@@ -39,11 +39,13 @@
 ### 3.1 Git
 
 ```
-HEAD:       031cc93 fix(qml): 侧栏宽度公式下沉到 Tokens.queueDockWidthAt
+HEAD:       a970bc7 feat(queue): 播放队列改右侧浮窗 + 按文件夹分组 + 目录监控，按钮换 SVG 图标
 origin/main 同 HEAD（同步）
 工作区：    干净（仅 gitignored 的 dist/）
 
-1.0.0 之后进 main 的 commit（tag 之后的修复，未重指 tag）:
+1.0.0 之后进 main 的 commit（tag 之后的修复与 1.1 第一批，未重指 tag）:
+  a970bc7 feat(queue): 队列改浮窗 + 分组 + 目录监控 + SVG 图标按钮（1.1 第一批）
+  3e59d9a docs(handoff): 快照更新到 031cc93，证据 README 补下沉后复测表
   031cc93 fix(qml): 宽度公式下沉到 Tokens.queueDockWidthAt（修 CI 的 qmllint missing-property）
   8fa3961 fix(i18n): 补 LayoutB 队列确认块三条文案（修 CI 的 i18n 完整性检查）
   acf0d04 docs(handoff): Git 快照更新到 eb8fc0c（队列侧栏）
@@ -129,10 +131,22 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 |---|---|
 | 播放/章节 | 章节归属统一（MpvClient.chapterIndexAt 0.5s 容差）、章节刻度可点、Ctrl+Shift+C 章节菜单、倍速预设、关于页显示真实 mpv 版本 |
 | 媒体库 | 来源页签、最近条目、类型筛选、剧集聚合、Series 主图、表头排序；非 Windows 用 ffmpeg 生成缩略图 |
-| 播放队列 | 队列行来源信息、清空确认、最近区自适应；**2026-12-17：A/C 由整窗覆盖卡改为右侧停靠侧栏并挤压画面**（B 改为切自带检查器的队列页），见 §5.10 与 `docs/evidence/queue-dock-2026-12-17/` |
+| 播放队列 | 队列行来源信息、清空确认、最近区自适应；2026-12-17 先做过「右侧停靠 + 挤压画面」（`eb8fc0c`，已作废），**现行是右侧浮窗**：不缩画面、按文件夹分组、可固定常驻、未固定时点面板外收起，另有「监控播放文件夹」自动增删，见 §3.4a 与 `docs/evidence/queue-float-2026-12-17/` |
 | 媒体服务器 | **多服务器并行聚合**、**Plex PIN 登录**（创建→授权→轮询→列表→保存）、令牌按服务器隔离、播放方式对 Plex 置灰、别名、库筛选、删除回退 |
 | 桌面 | 托盘菜单（播放/暂停/上一首/下一首/最近/设置）、窗口圆角单一来源、退出语义、更新下载取消/手动代理 |
 | 自动化 | `--ui-actions name:value`、设置页截图桩数据、多平台静默安装自检脚本 |
+
+### 3.4a 1.1 第一批（2026-12-17，`a970bc7`）
+
+| 诉求 | 实现 | 取证 |
+|---|---|---|
+| 按钮改 SVG 图标 | `qml/components/IconButton.qml` + `resources/icons/` 11 个 SVG；`sourceSize = iconSize × Screen.devicePixelRatio`，32×32 热区外扩，`Accessible.name` 与 ToolTip 同源 | `docs/evidence/queue-float-2026-12-17/f-A-1440.png` |
+| 播放列表改浮窗 | `QueuePanel.qml` 整篇重写：右侧浮窗，`floatWidth = min(360, width-2*spaceXL, width*0.5)`，距顶部胶囊/底部控制条各留白；删 `setVideoInsets` 让位、`queueDockReserve`、A/C 的 `horizontalCenterOffset` | 同上 |
+| 固定常驻 | `prefs.queuePinned`（`[queue] pinned`）；未固定时 `Main.qml` 的 `queueDismissLayer` 接住面板外点击 → 收起；固定后点外不收起（gcu 实测两条语义） | `f-A-1440-pinned.png` |
+| 按文件夹分组 | 组头 `folder` 图标 + 目录名 + 条数；本地路径取父目录、URL 取主机名 | `f-A-1440.png`（Season 01 / samples 两组） |
+| 监控播放文件夹 | `src/ui/QueueFolderWatcher`：60 s 对齐（启动 2.5 s 错峰），新增入队、失效出队，跳过 `.` 开头 / `@eaDir` / `#recycle` / `$RECYCLE.BIN` / `System Volume Information` 等，单目录上限 5000；设置「播放」页有独立「播放队列」区块（开关 + 目录增删 + 立即同步） | `watch-probe.log`、`f-settings-playscroll.png` |
+
+同轮修掉的两个真坑：`PlayQueue::normalizePath` 把盘符路径当 URL 转义成 `d:%5CUsers%5C...`（**资源管理器拖入同样会撞**），以及目录监控用 `PlayQueue::append()` 返回值当条数（它返回的是首项下标）。两条都补了单测，本机 ctest 16/16。
 
 ### 3.5 本地构建环境
 
@@ -141,7 +155,7 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 | 本机构建 Qt | **6.8.3 MSVC**（有 dual Qt：6.8.3 本机 + CI 用 6.9.3） |
 | ctest | 完整路径：`"C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\ctest.exe"` |
 | 本机构建命令 | `cmake --build build --config Release --target Palune -- /m` |
-| 本地 ctest | 15/15 通过（version / manifest / settings / theme / media / core / actions / playqueue / adapter_live / preferences / media_server / single_instance / file_associations / subtitle_autoselect / qml_check） |
+| 本地 ctest | 16/16 通过（version / manifest / settings / theme / media / core / actions / playqueue / adapter_live / preferences / media_server / single_instance / file_associations / subtitle_autoselect / queuewatch / qml_check） |
 | NSIS | 本机无 WiX/MSI 工具链，MSI 由 CI 产出；NSIS 脚本 `packaging/windows/` 可用，但本地没验证过 |
 | 依赖 | `third_party/libmpv/libmpv-2.dll`、`third_party/libsodium/libsodium.dll`（源码树里需放置，否则构建时跳过部署） |
 
@@ -309,6 +323,25 @@ L1 组件（`qml/components/`）不得 import L2 布局；L2 布局（`qml/layou
 **约束三：新增用户可见文案必须同一次提交补 `i18n/palune_en_US.ts`。** 本轮的「清空队列 / 取消 / 确认清空整个播放队列？此操作不可撤销。」三条只写进了 QML，本机 `ctest 15/15` 全绿（`qml_check` 不查翻译），CI 的「i18n 完整性检查」`check_i18n.py` 直接红：`缺少翻译 3 处`，整条静态检查 job 连带 skipped 掉设计令牌与动作一致性两步。提交前本地跑一遍 `python tools\ci\check_i18n.py`（约 1 秒）比等 CI 快得多。
 
 **约束四：不要跨 `Loader.item` 读自定义属性。** 壳层原来写 `queueLoader.item.dockWidth` 下发内缩，`qmllint`（CI 是 Qt 6.9.3）判 `missing-property`：`Main.qml:115 Member "dockWidth" not found on type "QObject"`，Windows job 的「QML 静态门禁」直接红，而本机 Qt 6.8.3 的 `qmllint` 不报（版本差异）。修法是把宽度公式下沉成 `Tokens.queueDockWidthAt(winWidth, compact)`，侧栏与壳层读同一个函数——顺带给 `check_design_tokens.py` 的 D5 加了「`Tokens.qml` 里的 `function` 也算已声明」，否则函数式令牌会被判「未在 Tokens.qml 声明」。
+
+### 5.11 队列改浮窗后，§5.10 只剩「约束二/三/四」还有效（2026-12-17）
+
+§5.10 的约束一（内缩几何）与配套规则①（侧栏打开时停 `chromeHideTimer`）**随浮窗一起作废**：浮窗不占画面，
+`setVideoInsets` 与 `queueDockReserve` 已从 A/C 删除；`chromeHideTimer` 也不再因队列常开而停——
+浮窗自己按 `topReserve`/`bottomReserve` 避开胶囊与控制条，控制条该走就走。约束二/三/四仍然成立。
+
+本轮新增的四条坑（详见 `project-pitfalls` 台账 DT/WT 条目）：
+
+1. **`ScrollBar is not a type`**：`QueuePanel.qml` 用了 `ScrollBar` 却没 `import QtQuick.Controls.Basic`，
+   整个浮窗不渲染，而 `qmllint`「未发现结构性错误」、三条静态门禁全绿、截图看像「面板没打开」。
+   已补 `tools/ci/check_qml_imports.py`（用 Controls 类型却缺 import 就红），进 ci/release。
+2. **假滚动截图**：`SettingsWindow::scrollContentTo()` 往根项 `setProperty("contentScrollY", …)`，
+   根项没这个属性 → 静默失败，「滚到底再截一张」其实没滚，图却"正常"。已加 `property alias contentScrollY`，
+   并新增 `PALUNE_SHOT_SETTINGS_SCROLL_AFTER=<px>`（切页后再滚）。
+3. **`QTEST_MAIN` 会挂住**：`tst_queuewatch` 用 `QTEST_MAIN` 时 CI 无 GUI 会话卡死在事件循环，改 `QTEST_GUILESS_MAIN`。
+4. **盘符路径不是 URL**：`PlayQueue::normalizePath` 原来把 `QVariant` 一律当 `QUrl` 解析，`D:\x y\片.mkv`
+   被转义成 `d:%5Cx%20y%5C片.mkv`（打不开）。资源管理器拖入、目录监控、右键加入队列都会撞。
+   现在先认盘符/UNC 再走 `QDir::cleanPath`，载入时还顺手还原旧版本存下的 `d:%5C...` 死条目。
 
 ### 6. 仓库资产速查
 

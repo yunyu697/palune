@@ -18,12 +18,21 @@ namespace palune {
 
 namespace {
 
+QString localPath(const QString &text)
+{
+    // 不用 QDir::fromNativeSeparators：它在非 Windows 宿主上是空操作，
+    // 于是 `D:\...` 会带着反斜杠进队列（CI 的 Linux 单测就是这么红的）。
+    QString path = text;
+    path.replace(QLatin1Char('\\'), QLatin1Char('/'));
+    return path;
+}
+
 QString normalizePath(const QVariant &value)
 {
     if (value.canConvert<QUrl>()) {
         const QUrl url = value.toUrl();
         if (url.isValid() && url.isLocalFile())
-            return QDir::cleanPath(QDir::fromNativeSeparators(url.toLocalFile()));
+            return QDir::cleanPath(localPath(url.toLocalFile()));
         // 单字母 scheme 不是 URL，是 Windows 盘符（`D:\...` / `D:/...`）；放行给下面的本地路径分支。
         if (url.isValid() && !url.scheme().isEmpty() && url.scheme().size() > 1)
             return url.toString();
@@ -32,12 +41,14 @@ QString normalizePath(const QVariant &value)
     // 旧版把盘符路径当 URL 存成了 `c:%5CUsers%5C...`；读回时还原，否则这条永远是打不开的死条目。
     static const QRegularExpression escapedDrivePath(QStringLiteral("^[A-Za-z]:%5C"));
     if (escapedDrivePath.match(text).hasMatch())
-        return QDir::cleanPath(QDir::fromNativeSeparators(QUrl::fromPercentEncoding(text.toUtf8())));
+        return QDir::cleanPath(localPath(QUrl::fromPercentEncoding(text.toUtf8())));
     // Windows 本地路径（盘符或 UNC 共享）一律不当 URL 解析。否则 QUrl 会把反斜杠转义成
     // `%5C`，队列里就出现打不开的 `d:%5CUsers%5C...`——资源管理器拖入和目录监控都会撞上。
+    if (text.startsWith(QStringLiteral("\\\\")))
+        return localPath(text); // UNC：保留开头两条斜杠，不做 cleanPath 折叠
     static const QRegularExpression drivePath(QStringLiteral("^[A-Za-z]:[\\\\/]"));
-    if (drivePath.match(text).hasMatch() || text.startsWith(QStringLiteral("\\\\")))
-        return QDir::cleanPath(QDir::fromNativeSeparators(text));
+    if (drivePath.match(text).hasMatch())
+        return QDir::cleanPath(localPath(text));
     return text;
 }
 

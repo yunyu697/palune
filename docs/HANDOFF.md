@@ -39,12 +39,18 @@
 ### 3.1 Git
 
 ```
-HEAD:       a1d1a3a chore(release): 1.1.0                ← tag `1.1.0`（annotated）打在这里
+HEAD:       71b2eb1 feat(ui): 控制条按钮图标化…（1.1 第二批）
 origin/main 同 HEAD（同步）
 工作区：    干净（仅 gitignored 的 dist/）
 
+1.1 第二批（2026-12-18）:
+  71b2eb1 feat(ui): 控制条按钮图标化，进度条加最小宽度，断点统一走令牌
+  0a55cf3 fix(window): 窗口几何收敛到可用区，并关掉系统那圈 1px 边线
+
 1.1.0 这批进 main 的 commit:
-  a1d1a3a chore(release): 1.1.0（VERSION / CHANGELOG / README / release-notes）
+  ef1477b docs(release): 修正 1.1.0 本机 zip 的体积与 sha256
+  c2a1f43 docs(release): 1.1.0 本机打包与验装结论
+  a1d1a3a chore(release): 1.1.0（VERSION / CHANGELOG / README / release-notes）← tag `1.1.0`
   31b9ba7 fix(queue): 路径归一化不依赖宿主平台；IconButton 注释触发硬编码门禁
   a970bc7 feat(queue): 队列改浮窗 + 分组 + 目录监控 + SVG 图标按钮（1.1 第一批）
   3e59d9a docs(handoff): 快照更新到 031cc93，证据 README 补下沉后复测表
@@ -163,6 +169,17 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 | 监控播放文件夹 | `src/ui/QueueFolderWatcher`：60 s 对齐（启动 2.5 s 错峰），新增入队、失效出队，跳过 `.` 开头 / `@eaDir` / `#recycle` / `$RECYCLE.BIN` / `System Volume Information` 等，单目录上限 5000；设置「播放」页有独立「播放队列」区块（开关 + 目录增删 + 立即同步） | `watch-probe.log`、`f-settings-playscroll.png` |
 
 同轮修掉的两个真坑：`PlayQueue::normalizePath` 把盘符路径当 URL 转义成 `d:%5CUsers%5C...`（**资源管理器拖入同样会撞**），以及目录监控用 `PlayQueue::append()` 返回值当条数（它返回的是首项下标）。两条都补了单测，本机 ctest 16/16。
+
+### 3.4b 1.1 第二批（2026-12-18，`0a55cf3` + `71b2eb1`）
+
+| 诉求 | 实现 | 取证 |
+|---|---|---|
+| 按钮图标化推广到控制条 | 控制条、B 顶栏页签、B 队列页行内动作全部改 `IconButton` + SVG；新增 17 枚 24×24 图标（`play/pause/seek-back/seek-forward/volume/volume-mute/speed/repeat/audio-track/subtitle/chapters/library/queue/settings/fullscreen/fullscreen-exit/media`），文字只留悬停提示；播放/暂停大一号（36/24）区分主次 | `C:\palune-shot\icons-A/B/C.png`（660×500 三主题，非紧凑档） |
+| 图标化连带两处布局缺陷 | `SeekBar` 补 `implicitWidth = seekLabelW*2 + spaceM*2 + seekTrackMin(120)`；A/B/C 走带行按宽度分级收按钮（音量条→倍速→轨道→面板入口），窄窗不再切掉末尾图标 | 同上（C 单行「↻ 压着 00:00」消失、B 660 宽章节图标不再被切） |
+| 主窗/设置窗「显示逻辑」| 恢复几何改为「≥480×320 且可见面积比 ≥0.6」才采纳并 clamp（`src/window/WindowFit.h`）；设置窗 `fitToScreen()`（24px 边距、设计尺寸当上限）在构造/`reposition`/`refreshForTheme` 三处收敛 | 修前主窗 `660x500 @ -271,-135`、设置窗 `1020x660 @ 0,0`（可用区 640×432）；修后 `Palune 设置 592x384 @ 24,24`、`Palune 640x432 @ 0,0` 全部在屏内 |
+| 设置窗圆角白边 | 两条成因一起修：`windowMode` 下 QML 卡片 `radius: 0`（只让 DWM 裁圆角），`applySystemChrome` 一律 `DWMWA_COLOR_NONE` 关掉系统 1px 边线 | `sw-pw.png`（修前四角透明）→ `sw2-pw.png`（修后四角即面板色 `13,14,17`） |
+
+门禁 6 项全绿（design_tokens 24 文件/156 令牌、hardcoded 0、i18n 590↔667 全 finished、qml_imports 25、action_parity 三布局 11+3、layers tokens1/components12/layouts3/qml25），ctest 16/16（22.01 s）。
 
 ### 3.5 本地构建环境
 
@@ -291,6 +308,8 @@ L1 组件（`qml/components/`）不得 import L2 布局；L2 布局（`qml/layou
 ### 5.5 Windows 无边框窗口（§4.1 保持有效）
 
 `WS_THICKFRAME` + `SetWindowSubclass` 接管 NCCALCSIZE 系列消息。修复前症状：窗口正中空心矩形、边缘浅色圆角框、最大化时框变直角。修复文件 `src/window/OverlayWindow.cpp`。
+
+圆角和边线只有一个来源，别再让 QML 也画一遍：`windowMode` 下卡片 `radius: 0`，轮廓交给 DWM；`applySystemChrome()` 一律下发 `DWMWA_COLOR_NONE`(0xFFFFFFFE)。实测（Win11 26300、`WS_POPUP`）`DWMWA_BORDER_COLOR`(34) **可写**（Set 回 `S_OK`，Get 回 `E_INVALIDARG`=0x80070057 只是不支持读），但给任何具体颜色都会比内容底色亮一档，整圈看起来就是「白边」——那圈白边不是圆角半径不一致造成的。取证用 `PrintWindow(hwnd,hdc,2)` 逐像素读四角颜色。
 
 ### 5.6 签名密钥
 

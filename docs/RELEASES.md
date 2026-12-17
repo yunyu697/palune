@@ -505,7 +505,7 @@ stable 之前的轮转步骤（未开始）：
 | 发布元数据 | `isPrerelease=false`、`isDraft=false`；`releases/latest` → `1.1.0` |
 | CI 资产 | win exe 65,621,693 / win msi 87,752,074 / macos arm64 dmg 70,008,116 / AppImage 125,200,888 / deb 109,125,032 / rpm 133,182,864 / `latest.json` 3,631 B / `SHA256SUMS` 1,003 B |
 | `SHA256SUMS` 核对 | 6/6 与 Release asset `digest` 一致（AppImage `b9be958b…`、deb `60e6abb3…`、rpm `67c988ba…`、dmg `dc8796b3…`、exe `818134a7…`、msi `0bcd1264…`） |
-| 本机产物 | `Palune-1.1.0-win-x64.exe` 64,456,224 B，sha256 `07a3cb52ee343dc8faffa24271e8346d46176cb6e1bf49f866531b1a11fe5be4`；zip 64,006,970 B，sha256 `db2e7c5223c69a2d5094f1656cd7e45ec219dd7d9cd7336ce07dd0bd29448e86` |
+| 本机产物 | `Palune-1.1.0-win-x64.exe` 64,456,224 B，sha256 `07a3cb52ee343dc8faffa24271e8346d46176cb6e1bf49f866531b1a11fe5be4`；zip 64,006,960 B，sha256 `1f107d59bab5ebfa02ace1d896e52e4f64fc52ad491de8b87b42ee11e9091290`（内层即该 exe，扁平结构无 `dist\` 前缀；上传后回下 64,006,960 B、sha 一致、内层解压 sha 与 dist 一致） |
 | 验装 | `verify_windows_install.ps1` verdict **PASS**（安装树 / 快捷方式 / 启动 / QML 25 文件 / 卸载），`--version` 回 `Palune 1.1.0` |
 | 更新清单 | `releases/latest/download/latest.json` 200、3,631 B、sha256 `46a9e3d3f3ba2fdf23127c53b2f15b3f9aa081c7e3603c283aec0a407fc13212`、`payload.version=1.1.0`、`channel=stable` |
 | 更新链路实测 | `--update-check` 指向同一份线上清单：`state=uptodate`、`availableVersion=1.1.0`、签名校验通过、`manifestAttempts[0].sha256` 与线上一致（`docs/evidence/release-1.1.0-2026-12-17/update-probe-1.1.0.json`） |

@@ -2,10 +2,10 @@
 
 > **维护约定**：本文件是项目唯一的交接入口。每个 RC / 里程碑结束必须更新 §2（仓库状态）与 §3（待办），改名或新增文档时同步 §6.1 的索引；**改完先 `git add` 再提交**——它曾因长期未入库，从 RC2 起失同步到 RC4 才补齐。
 
-> 生成时间：2026-12-16（RC6 已由 CI run `49708363140` 7/7 全绿发布为 prerelease，三平台资产齐全；自动更新已能在 RC 期发现新版本）
+> 生成时间：2026-12-17（RC10 候选：VERSION 已升、代码与证据已就位，等待构建→门禁→出包→验装→发版）
 > 仓库：https://github.com/yunyu697/palune （main）
-> 当前版本：`VERSION` = `1.0.0-RC9`
-> 最新 tag：`1.0.0-RC9`（prerelease，含 Windows 安装包 + 签名 `latest.json`）；更新指针 release `update-rc`（prerelease，资产只有 `latest.json`）
+> 当前版本：`VERSION` = `1.0.0-RC10`
+> 最新 tag：`1.0.0-RC9`（prerelease，含 Windows 安装包 + 签名 `latest.json`）；更新指针 release `update-rc`（prerelease，资产只有 `latest.json`，已指向 RC9）
 > 上一 tag：`1.0.0-RC8` → `ab94707`
 > 1.0.0 正式版目标日期：**2026-12-22**（RC5 观察一周，期间只做缺陷修复，不再加功能）
 
@@ -15,9 +15,9 @@
 
 ## 1. 这轮交接最重要的事（给接手人的 30 秒速览）
 
-1. **RC5 已发布且 7/7 全绿**。Release run `49575076851` 的六安装包（win NSIS + MSI、macOS dmg、Linux AppImage + deb + rpm）与七个附带资产共 13 个；本机下载 `SHA256SUMS` 与 GitHub 资产 digest 逐条比对 **6/6 一致**，`latest.json` 的 `payload.version` = `1.0.0-RC5`。prerelease=true、isDraft=false，`releases/latest` 仍为 404。**第三方触发过程有偏差**：前两次 macOS job 在 `macos-latest` 排队 15 分钟未获 runner 被取消（同 run 的 Windows/Linux 正常），**没有重指 tag**，只重跑同一 run，第三次全绿——详见 §5.8。
-2. **体验收口做完了**。12 场景走查挖出的 17 条摩擦（P0 5 条 + P1 12 条）全部落地：面板不再盖控制条、添加目录支持拖入与粘贴路径、三主题动作位置由 `qml/shell/action_map.json` 单源约束并进 CI、轨道行给可读名、队列分组与最近列表按后缀过滤、服务器卡片用文字写状态并把失败详情折叠。证据链在 `docs/evidence/experience-audit/2026-12-15*/`。
-3. **1.0.0 正式版还差什么**：只剩不影响发版判断的项——画面比例写入、在线字幕搜索、商标检索、macOS/Linux 真机视觉验证、宽屏机侧截图（本机显示器未接入，分辨率提不上去）。**生产签名按产品决策不做**（A3 已关闭），1.0.0 以测试密钥形态发布。
+1. **RC9 已发布且 7/7 全绿**（Release run `49836593872`，commit `8691395`）：win NSIS + MSI、macOS dmg、Linux AppImage + deb + rpm 三平台资产齐全，`update-rc` 指针已覆盖为 RC9，更新链路实测「官方源 404 → 预发布通道 200 签名通过 → uptodate」。prerelease=true，`releases/latest` 仍为 404。
+2. **RC10 候选已就位、待发**：空态补解释句（UI-11）、`osd-level=0` 关掉 mpv 自绘提示（UI-14）、媒体库开关两态 toast（不做二次确认）、runbook 基线跟上 RC10、走查每场景独立配置目录。冻结期范围决策落文 `docs/MAINPATH-1.0.md` §6.1：B2/B4 作冻结例外纳入 1.0。
+3. **1.0.0 正式版还差什么**：剩余项分三类——(a) 只能等实机（11 项，见 `docs/manual-acceptance.md`）；(b) 已批准未开工的缺陷补齐（B4 服务器逐台状态、B2 海报墙骨架、UI-08 周期刷新、B5 扫描取消）；(c) 明确推到 1.1（A5 三布局控制条收敛、UI-02 层级归属、B3 详情层续集、`sub-ass-override` 开关）。**生产签名按产品决策不做**（A3 已关闭），1.0.0 以测试密钥形态发布。
 
 ---
 

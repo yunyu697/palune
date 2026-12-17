@@ -178,6 +178,7 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 | 图标化连带两处布局缺陷 | `SeekBar` 补 `implicitWidth = seekLabelW*2 + spaceM*2 + seekTrackMin(120)`；A/B/C 走带行按宽度分级收按钮（音量条→倍速→轨道→面板入口），窄窗不再切掉末尾图标 | 同上（C 单行「↻ 压着 00:00」消失、B 660 宽章节图标不再被切） |
 | 主窗/设置窗「显示逻辑」| 恢复几何改为「≥480×320 且可见面积比 ≥0.6」才采纳并 clamp（`src/window/WindowFit.h`）；设置窗 `fitToScreen()`（24px 边距、设计尺寸当上限）在构造/`reposition`/`refreshForTheme` 三处收敛 | 修前主窗 `660x500 @ -271,-135`、设置窗 `1020x660 @ 0,0`（可用区 640×432）；修后 `Palune 设置 592x384 @ 24,24`、`Palune 640x432 @ 0,0` 全部在屏内 |
 | 设置窗圆角白边 | 两条成因一起修：`windowMode` 下 QML 卡片 `radius: 0`（只让 DWM 裁圆角），`applySystemChrome` 一律 `DWMWA_COLOR_NONE` 关掉系统 1px 边线 | `sw-pw.png`（修前四角透明）→ `sw2-pw.png`（修后四角即面板色 `13,14,17`） |
+| A1 画面比例入口 | 控制条加图标按钮 + 全局档位弹层（自动 / 16:9 / 4:3 / 21:9 / 1:1 / 填充），选中档强调色+圆点、非自动档按钮点亮；弹层贴控制条上沿、实心底；B 的入口放 `bpTransportWide` 档 | 实跑 `setAspectRatio:4:3` 日志「画面比例设为 4:3」，弹层选中 4:3 与按钮点亮同帧 |
 
 门禁 6 项全绿（design_tokens 24 文件/156 令牌、hardcoded 0、i18n 590↔667 全 finished、qml_imports 25、action_parity 三布局 11+3、layers tokens1/components12/layouts3/qml25），ctest 16/16（22.01 s）。
 

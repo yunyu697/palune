@@ -89,8 +89,10 @@ jobs:
       - name: 构建
         run: cmake --build build --config Release --parallel 4
 
-      - name: 单元测试
-        run: ctest --test-dir build -C Release --output-on-failure -R "version|manifest"
+      - name: 全部单元测试
+        # 发版门必须与 ci.yml 同口径：1.0.0 时这里只跑「版本 + 清单」两条用例，
+        # 结果 Release 7/7 全绿、main 上 Linux 端一条用例红，红单测就这样混过了发版。
+        run: ctest --test-dir build -C Release --output-on-failure
 
       - name: QML 静态门禁（qmllint）
         shell: pwsh
@@ -167,13 +169,13 @@ jobs:
       - name: 构建
         run: cmake --build build --config Release --parallel 4
 
-      - name: 单元测试
+      - name: 全部单元测试
         run: |
           set -euo pipefail
           # 测试二进制在 build/，UpdateCrypto 只按「可执行文件同目录 / 系统库名」找 libsodium；
           # brew 的 dylib 不在 dyld 默认搜索路径，先放到同目录再跑用例。
           cp third_party/libsodium/libsodium.dylib build/
-          ctest --test-dir build -C Release --output-on-failure -R "version|manifest"
+          ctest --test-dir build -C Release --output-on-failure
 
       - name: 打包（dmg）
         run: bash tools/release/package_macos.sh
@@ -224,8 +226,8 @@ jobs:
       - name: 构建
         run: cmake --build build --config Release --parallel 4
 
-      - name: 单元测试
-        run: ctest --test-dir build -C Release --output-on-failure -R "version|manifest"
+      - name: 全部单元测试
+        run: ctest --test-dir build -C Release --output-on-failure
 
       - name: 打包（AppImage + deb + rpm）
         run: bash tools/release/package_linux.sh

@@ -489,6 +489,6 @@ stable 之前的轮转步骤（未开始）：
 流程偏差与说明：
 
 - **打 tag 后才露出 Linux 单测红**：main CI run `49979426531` 在 RC12 文档提交上失败，`TestMedia::scanCancelStopsAndRescanStillWorks` 在 Linux 判 `service.scanning()` 为假。根因是测试在赌「扫描进行中」这个瞬态：启动首扫是 600 ms 后异步起跑，800 个空文件在 Linux 上几十毫秒扫完，`QTRY` 第一次轮询已经落在扫描结束之后。处置：改为「先等首扫完成 → 手动 `rescan()`（同步置位）→ cancel → 再 rescan 要求扫满」，并重做反证（注释掉 abort 复位 → 用例 231 s 超时失败）。**该修正只动测试文件，不影响 1.0.0 产物**，作为 tag 之后的 `1be650c` 提交进 main，未重指 tag（发版单 §7 口径）。
-- **Release 工作流不跑全量单测**：它只跑 `-R "version|manifest"`，所以 Linux 单测红没有阻塞 1.0.0 发布——这一点要让读者知道：**「Release 绿」不等于「单测全绿」**，两者是不同 run。
+- **Release 工作流不跑全量单测**：它只跑 `-R "version|manifest"`，所以 Linux 单测红没有阻塞 1.0.0 发布——这一点要让读者知道：**「Release 绿」不等于「单测全绿」**，两者是不同 run。**2026-12-17 已改**：`release.yml` 三平台一律跑全量 `ctest`，与 `ci.yml` 同口径；后续任何版本红一条用例就发不出去。
 - **正式版没有实机验证**：更新演练是「线上清单 + 本地静态服务 + `--update-check`」，不是真的在旧版本客户端里点「检查更新 → 下载 → 重启」。
 - 生产签名按既定决策不做；macOS / Linux 无真机视觉验证；`docs/manual-acceptance.md` 11 项与媒体库门控的进程级取证仍待实机。

@@ -39,9 +39,14 @@
 ### 3.1 Git
 
 ```
-HEAD:       1.0.0 正式版发版提交（`git log --oneline -3` 核对）
+HEAD:       27b0f75 docs(release): 补 1.0.0 发版记录（RELEASES 11.13）与更新探针原文
 origin/main 同 HEAD（同步）
-工作区：    干净
+工作区：    干净（仅 gitignored 的 dist/）
+
+1.0.0 之后的三条 commit（tag 之后进 main，未重指 tag）:
+  1be650c test(media): 扫描取消用例不再赌「扫描瞬态」被轮询捕获
+  b873429 chore(release): 1.0.0            ← tag `1.0.0` 打在这里
+  27b0f75 docs(release): RELEASES 11.13 + 更新探针原文
 
 tag 历史（远端，RC 期全部 prerelease）:
   1.0.0-alpha1 … alpha10
@@ -64,13 +69,30 @@ tag 历史（远端，RC 期全部 prerelease）:
 |---|---|---|
 | RC12 release run `49977860730` | **7/7 全绿** | 版本校验 / Windows / Linux / macOS / 清单与校验和 / 发布 / 匿名可访问 |
 | RC11 release run `49949061785` | **7/7 全绿** | 同上口径 |
-| 1.0.0 release run | 见 `gh run list --limit 3` | 正式版 `prerelease=false`，接管 `releases/latest` |
+| 1.0.0 release run `49992699417` | **7/7 全绿** | 正式版 `prerelease=false`，接管 `releases/latest` |
+| main CI `49994441470`（`27b0f75`） | **6/6 全绿** | 分层 / 版本 / 覆盖率 / macOS / Linux / Windows；含 `1be650c` 修好的扫描取消用例 |
+| RC12 release run `49977860730` | **7/7 全绿** | 版本校验 / Windows / Linux / macOS / 清单与校验和 / 发布 / 匿名可访问 |
+| RC11 release run `49949061785` | **7/7 全绿** | 同上口径 |
+| `49979426531`（1.0.0 前的 main） | 5/6 | Linux 端 `TestMedia::scanCancelStopsAndRescanStillWorks` 红：断言「扫描进行中」而首扫是 600 ms 后异步起跑（`1be650c` 已修，见 DT-935） |
 | `46922994940`（RC4 release） | **7/7 全绿** | 上述 + 清单签名 + 发布 + 匿名断言（`releases/download/1.0.0-RC4/latest.json` 匿名 GET 200，三个主产物匿名 HEAD 200） |
 | `46933261784`（覆盖率红那次） | 5/6 | 覆盖率 65%，后来 f398cc1/5ee4e75 先把单测环境红修了，a22bd4f 把覆盖率推过门槛 |
 
 CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。发布二进制以 CI 产物为准。
 
-### 3.3 远程 Release（RC5，最新）
+> **发版门缺口（2026-12-17 已补）**：`release.yml` 三平台原本只跑 `ctest -R "version|manifest"`，全量单测不在发版门上——1.0.0 就是这样带着一条 Linux 红用例发出去的（Release 7/7 绿，main 5/6 红）。现在三平台一律跑全量 `ctest`，与 `ci.yml` 同口径。**Release 绿不再等于「只要一个任务绿」。**
+
+### 3.3 远程 Release（1.0.0，最新）
+
+- URL：https://github.com/yunyu697/palune/releases/tag/1.0.0
+- `prerelease=false`、`isDraft=false`，**`releases/latest` 已指向 1.0.0**（RC 期该地址一直是 404）
+- **6 安装包**：`win-x64.exe` 65,605,344 B；`win-x64.msi` 87,731,594 B；`macos-arm64.dmg` 69,948,853 B；`linux-x86_64.AppImage` 125,168,120 B；`.deb` 109,096,070 B；`.rpm` 133,160,329 B
+- **7 附带资产**：`latest.json`（3,631 B，sha `42da6d2d…`）、`SHA256SUMS`（1,003 B）、`build-record.json`、`windows-install-evidence.json`、`install-launch.json`、`install-qml-check.json`、`qmllint.txt`
+- 核对：`SHA256SUMS` 6/6 与各资产 `digest` 一致；`latest.json` 的 `payload.version=1.0.0`；本机 `--update-check` 命中同一份清单 → `state=uptodate`、签名校验通过
+- 本机产物：`dist\Palune-1.0.0-win-x64.exe` 64,439,888 B `ac16dd29…`、`.zip` 63,990,808 B `6a7306c7…`，静默验装 PASS
+- 更新通道：`update-rc` 指针同步覆盖为 1.0.0，保留作回退；主源已是 `releases/latest/download/latest.json`
+- 发布说明：`docs/release-notes/1.0.0.md`
+
+### 3.3a 远程 Release（RC5，历史）
 
 - URL：https://github.com/yunyu697/palune/releases/tag/1.0.0-RC5
 - `prerelease=true`，`isDraft=false`，`releases/latest` 仍为 **404**
@@ -120,6 +142,11 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 
 ## 4. 未完成 / 待办 / 已知问题
 
+> **1.0.0 已发布（2026-12-17），本节口径改为「发版之后」**：剩下的分三条线，别混在一起读。
+> ① **1.0.x 补丁线** —— 只收缺陷，流程照 `docs/runbook-1.0.0.md`，`VERSION` 进 `1.0.1`。
+> ② **实机取证线** —— 自动化证不了的项，见 `docs/manual-acceptance.md`（11 项）与 `docs/MAINPATH-1.0.md` §2.5 第 2/3/4 条（关库进程级无出站 / 重启后配置仍在 / 面板打开时关库）。
+> ③ **1.1 范围线** —— 新功能与结构改造，见 `docs/MAINPATH-1.0.md` §6.1 + 本节的 A1/A2 两条。
+
 ### P0 — 体验走查阻塞项（2026-12-15，Windows RC4 构建，12 场景全抓到图、无崩溃）
 
 完整清单与证据见 `docs/evidence/experience-audit/2026-12-15/FINDINGS.md`（17 条），驱动脚本 `tools/qa/run_experience_audit.ps1`。**这五条会直接挡住新用户第一次使用**，且都属布局与文案调整，不动播放内核：
@@ -150,28 +177,30 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 
 **视觉复核待补**：宽屏（≥`bpWide` / ≥`bpRoomy`）机侧图——本机显示适配器只报 640x480 且 `EnumDisplaySettings` 返回 0 个模式（显示器未接入），所有宽屏档位目前只有代码与门禁保障。显示器接回后按 `run_experience_audit.ps1 -Only 'E2|D1' -ShotWidth 1440 -ShotHeight 900` 补拍。
 
-### P0 — 影响 1.0.0 正式发布
+### P0 — 功能缺口（原标「影响 1.0.0 发布」，实际已延到 1.1）
 
 | # | 待办 | 现状 | 怎么做 |
 |---|---|---|---|
-| A1 | **画面比例（video-aspect）** | FEATURE-GAP 标"没有"，全仓未命中 video-aspect 写入 | MpvClient 加 setAspectRatio，WindowController 加 action 分发（已有 legacyIds 通路），设置页加 6 档（auto/16:9/4:3/21:9/1:1/fill）。小成本，可在 1.0.0 前做完 |
-| A2 | **在线字幕搜索** | FEATURE-GAP 标"没有"，全仓无字幕站点 API | 找 1-2 个开放字幕 API（OpenSubtitles / Shooter / SubHD），搜索→下载→落盘→自动加载链路。大成本，需独立发版 |
-| A3 | **生产签名** | **已关闭：不做（2026-12-15 产品决策）**。1.0.0 继续用 `palune-test` 测试密钥发布，不购买代码签名证书 | 若将来要进商店或被杀软误报逼到墙角，再单独启动：买 Authenticode + macOS notarization，并验证切密钥不影响已装用户的更新下载 |
-| A4 | **CHANGELOG.md** | **已完成**（`ab079f1` 建立，RC5 补到 `[1.0.0-RC5]`），按版本倒序写到 RC5，早期 alpha 只标 tag 无 Release 的口径也写清了 | 每次发版前补当轮条目，别的不用动 |
+| A1 | **画面比例（video-aspect）** | **未做**，全仓无 `video-aspect` 写入。1.0.0 冻结期按「不加功能」口径没进，已顺延（此前表格写「可在 1.0.0 前做完」已作废） | 1.1 第一批候补。MpvClient 加 setAspectRatio，WindowController 加 action 分发（已有 legacyIds 通路），设置页加 6 档（auto/16:9/4:3/21:9/1:1/fill）。小成本 |
+| A2 | **在线字幕搜索** | **未做**，全仓无字幕站点 API | 1.1 独立里程碑：1-2 个开放字幕 API（OpenSubtitles / Shooter / SubHD），搜索→下载→落盘→自动加载链路。大成本，需独立发版 |
+| A3 | **生产签名** | **已关闭：不做（2026-12-15 产品决策）**。1.0.0 使用 `palune-test` 测试密钥发布 | 若将来要进商店或被杀软误报逼到墙角，再单独启动：买 Authenticode + macOS notarization，并验证切密钥不影响已装用户的更新下载 |
+| A4 | **CHANGELOG.md** | **已完成**（`ab079f1` 建立；1.0.0 已合并为 `## [1.0.0]` 段） | 每次发版前补当轮条目，别的不用动 |
 | A5 | **商标检索状态确认** | 文档写"未完成"但没后续跟进记录 | CN / US / EU 第 9 类。确认是否真的没做，做了的话把结果存进 docs/ |
-| A6 | **macOS / Linux 真机验证** | 所有 CI 跑过但"实机双击能不能装、有没有圆角、托盘有没有图标"都没查 | 找 Mac 机器手动装 dmg、开一次关一次看圆角、退出看菜单图标；Linux 装一下 AppImage 看文件关联。2-3 小时能做完 |
+| A6 | **macOS / Linux 真机验证** | 所有 CI 跑过但"实机双击能不能装、有没有圆角、托盘有没有图标"都没查；1.0.0 的真机勾选仍空 | 找 Mac 机器手动装 dmg、开一次关一次看圆角、退出看菜单图标；Linux 装一下 AppImage 看文件关联。2-3 小时能做完；结论回填 `docs/manual-acceptance.md` |
 
-### P1 — 重要但不阻断 1.0.0
+### P1 — 重要但不阻断（已按 1.0.0 发版后的实际状态校正）
 
 | # | 待办 | 现状 |
 |---|---|---|
 | B1 | **Plex 真机全链路** | PIN 登录起点 CI Mock 测过，分区/续播/timeline/scrobble 也测过，但真实 Plex 账号+服务器没走一遍。特别是"Plex Pass Required" 那条分支（只返回远程地址的服务器标需 Plex Pass） |
 | B2 | **客户端多公钥支持** | 审计发现 update.pub 和 test-update.pub 内容相同，但客户端是否支持同时放两个公钥未验证。生产签名后这个变成必做 |
-| B3 | **截图功能** | FEATURE-GAP §5 标"没有" |
-| B4 | **字幕字体样式 P0 残缺** | SETTINGS-GAP 标字幕字体族/字重/背景框/阴影/行距缺失 |
-| B5 | **MediaLibraryService 覆盖率到 80%** | 当前 66%，还差 PIN polling 成功保存、真实 URL resolvePlaybackUrl 还原、错误归因（网络/401/404/证书） |
+| B3 | **截图功能** | **已完成**（走查批次 9，chain-I 6 场景含落盘帧像素比对）。原表「FEATURE-GAP §5 标没有」已作废 |
+| B4 | **字幕字体样式** | **已完成**，不是残缺：`Preferences` 有 `subtitleFontFamily/Weight/Background/Shadow/Spacing`，`MpvClient.cpp:548-557` 下发 `sub-font/sub-bold/sub-back-color/sub-shadow-offset/sub-spacing`，设置页 `SettingsPanel.qml:1041-1104` 有控件且带实时预览；字号/描边/底部位置另在字幕菜单（`TrackMenu`，批次 12）。SETTINGS-GAP 的这条描述已过期 |
+| B5 | **MediaLibraryService 覆盖率到 80%** | 门槛已过、未到 80%；还差 PIN polling 成功保存、真实 URL resolvePlaybackUrl 还原、错误归因（网络/401/404/证书）。当前值以 CI 覆盖率产物为准，别抄旧数字（旧文写 66%） |
 | B6 | **Qt 版本收敛** | 本机 6.8.3 / CI 6.9.3。要么装 6.9.3 收敛，要么 CI 加 6.8.3 job 形成矩阵 |
 | B7 | **更新清单版本解析只认 `1.0.0` 与 `-alphaN`** —— **已于 2026-12-16 修复** | `src/update/Version.cpp` 原来只允许 `MAJOR.MINOR.PATCH[-alphaN]`，且不带后缀时硬性要求等于 `1.0.0`（M0 开发期遗留规则，非产品决策）。后果是 1.0.0 之后任何 `1.0.1` 清单都被 `UPD-003` 拒绝。已改为支持 `alpha\|beta\|RC`、正式版不限定 `1.0.0`、版本序按 alpha < beta < RC < 正式版比较；`tools/version/check_version.py` 同步去掉同一限制；`tst_version` 重写覆盖补丁版/次版本/RC 序号/阶段排序。复验：`python tools\qa\update_drill.py`，`1.0.1/1.1.0/RC6` → `available`、`0.9.9`/同号 → `uptodate`、篡改 → `UPD-004`。证据 `docs/evidence/update-drill-2026-12-16/after-fix/` |
+
+> **编号撞车提醒**：本节 B3/B4/B5 与 `docs/MAINPATH-1.0.md` 的 B1–B5（媒体库主链路）**不是同一套编号**。MAINPATH 的 B2 = 海报墙、B4 = 服务器逐台状态，均已完成并进了 1.0.0；引用时请带文档名。
 
 ### P2 — 技术债与清理
 
@@ -383,17 +412,17 @@ Get-Process tst_media_server -ErrorAction SilentlyContinue | Stop-Process -Force
 
 ---
 
-## 8. 接手人第一周建议（按顺序）
+## 8. 接手人第一周建议（1.0.0 之后，按顺序）
 
-1. **跑一遍完整发版 checklist**（§5.1）：改 VERSION 到 `1.0.0-RC6` 或直接走 `1.0.0`（走完整条门禁链）→ 6 个静态门禁 → ctest → check_exe_deps → 确认能 clean build。这是熟悉仓库最快的方式。
-2. **验证 Remote Release 确实全在**：`gh release view 1.0.0-RC5` → 数清楚 6 个安装包 + 7 个附带资产 → 下载 latest.json 跑 `python tools/release/verify_manifest.py` → SHA256SUMS 对一遍。
-3. **补 P0 功能缺口**：画面比例（工作量最小，1-2 天）→ CHANGELOG.md（半天）→ 确认商标检索状态（1 天查文档 + 决策）。在线字幕搜索是大成本，可以独立作为一个里程碑。
-4. **真机验证**：找 Mac 装 dmg、Linux 装 AppImage，拍 1-2 张真机截图补到 docs/release-notes/1.0.0-RC5.md。
-5. **决定生产签名时间表**：买证书 + 配置 CI Secret 是实质性外部采购，得早动手。客户端多公钥支持要先验证。
-6. **更新本 HANDOFF 的 §2（repo state）**：RC4 完成后到正式 1.0.0 之间应该每完成一个里程碑更新一次。
+1. **先把实机取证补掉**：`docs/manual-acceptance.md` 里本机就能勾的 6 项（打开许可 / 外部字幕关联 / 托盘退出 / 缺 `qwindows.dll` 的中文提示 / 安全软件拦截安装 / 安装→启动→卸载 / 构建树双击运行），加 `docs/MAINPATH-1.0.md` §2.5 第 2/3/4 条（关库后无出站、重启后配置仍在、面板打开时关库）与「关库后完整放完一部片」。这些是自动化天然证不了的，拖最久。
+2. **验证 1.0.0 的 Release 确实齐**：`gh release view 1.0.0` → 6 安装包 + 7 附带资产 → `python tools/release/verify_manifest.py` → `SHA256SUMS` 逐条对 asset digest。已做过一遍（见 §3.3），复跑只为确认链路没腐化。
+3. **1.0.x 补丁线走一遍**（熟悉仓库最快）：照 `docs/runbook-1.0.0.md` 把 `VERSION` 提到 `1.0.1` → configure 刷新 `CPackConfig.cmake` → 全量 `ctest` → 六门禁 → `check_version` → 出包 → tag。注意 `release.yml` 现在跑全量单测，红一条就发不出去。
+4. **宽屏机侧图**：显示器接回后 `tools/qa/run_experience_audit.ps1 -Only 'E2|D1' -ShotWidth 1440 -ShotHeight 900`，补 `bpWide` / `bpRoomy` 两档的视觉证据（目前只有代码与门禁保障）。
+5. **1.1 第一批**：画面比例（A1）→ 字幕样式在菜单内的收口 → B3 详情层「继续第 N 集」；其余按 `docs/MAINPATH-1.0.md` §6.1。
+6. **每完成一个里程碑更新本文件 §2（repo state）**——它有过失同步的黑历史，别重演。
 
 ---
 
 ## 9. 一句话总结
 
-> Palune 在 2026-12-15 发布 **1.0.0-RC5**：17 条体验走查问题全部清零，三平台 7/7 全绿，六安装包与 `SHA256SUMS`、GitHub digest 逐条一致，prerelease 不接管 latest。**1.0.0 正式版定在 2026-12-22**，期间只做缺陷修复；剩余未做的是画面比例、在线字幕搜索、商标检索、macOS/Linux 真机视觉验证与宽屏截图（生产签名按决策不做）。发版流程、验签、6 道静态门禁、15 项 ctest 均已跑通。
+> Palune 于 **2026-12-17 发布 1.0.0 正式版**（tag `1.0.0` → `b873429`，Release run `49992699417` 7/7，`prerelease=false`，`releases/latest` 接管，`SHA256SUMS` 6/6 与资产 digest 一致）。内容线 = RC12 的 B2 海报墙固定 2:3 + 三态骨架 / B5 扫描进度与取消，加 RC11 的 B4 服务器逐台状态，冻结期未加新功能。发版后发现并修好一条 Linux 单测假红（`1be650c`，DT-935），main 现 6/6 全绿；`release.yml` 从此跑全量单测。**仍未取证的是纯实机项**（11 项人工验收、关库进程级三条、宽屏截图）；**1.1 才做**的是画面比例、在线字幕搜索、A5 动作收敛、UI-02 层级归属、B3 续集闭环、`sub-ass-override` 开关。

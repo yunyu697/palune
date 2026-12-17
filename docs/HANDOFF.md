@@ -39,11 +39,15 @@
 ### 3.1 Git
 
 ```
-HEAD:       27b0f75 docs(release): 补 1.0.0 发版记录（RELEASES 11.13）与更新探针原文
+HEAD:       eb8fc0c feat(queue): 播放队列改为右侧停靠侧栏并挤压画面
 origin/main 同 HEAD（同步）
 工作区：    干净（仅 gitignored 的 dist/）
 
-1.0.0 之后的三条 commit（tag 之后进 main，未重指 tag）:
+1.0.0 之后进 main 的 commit（tag 之后的修复，未重指 tag）:
+  eb8fc0c feat(queue): 队列改右侧侧栏 + 挤压画面（A/C）、B 切检查器队列页
+  c13511d docs(acceptance): 门控第 4 条单列成一项人工验收
+  7abc877 test(gate): 媒体库门控进程级取证（假 Jellyfin 对照）+ 关库播完整片
+  98f2c8a chore(ci): 发版门改跑全量单测；docs: 校正 1.0.0 后的交接与待办口径
   1be650c test(media): 扫描取消用例不再赌「扫描瞬态」被轮询捕获
   b873429 chore(release): 1.0.0            ← tag `1.0.0` 打在这里
   27b0f75 docs(release): RELEASES 11.13 + 更新探针原文

@@ -167,7 +167,11 @@ Item {
         }
         MenuItem { text: qsTr("打开文件…"); onTriggered: win.action("openFile") }
         MenuItem { text: qsTr("打开文件夹…"); onTriggered: win.action("openFolder") }
-        MenuItem { text: qsTr("打开网络地址…"); onTriggered: win.action("openUrl") }
+        MenuItem { text: qsTr("打开路径或地址…"); onTriggered: win.action("openUrl") }
+        MenuItem {
+            text: qsTr("粘贴路径并打开")
+            onTriggered: win.action("pastePath")
+        }
         // 「打开最近」留在播放器这一层：它曾经只挂在媒体库的页签里，
         // 关掉媒体库后本地用户就失去了唯一的「上次看到哪儿」。
         Menu {
@@ -353,10 +357,41 @@ Item {
     // 在深色界面下就是四角/四边那圈很浅的白边，且与原生 Region 的裁切边界不重合。
 
     DropArea {
+        id: dropArea
         anchors.fill: parent
         onDropped: function (drop) {
             if (drop.hasUrls && drop.urls.length > 0)
                 win.handleDrop(drop.urls)
+        }
+    }
+
+    // 拖动进入时的落点提示：以前把文件拖到窗口上完全没反应，用户不知道松手会做什么。
+    // 提示只在拖动期间显示，不占布局；边框用 accent，和「可点击」的强调色同一口径。
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: tokens.spaceS
+        visible: dropArea.containsDrag
+        color: "transparent"
+        radius: tokens.radiusM
+        border.width: tokens.strokeFocus
+        border.color: tokens.accent
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: dropHint.implicitWidth + tokens.spaceXXL * 2
+            height: dropHint.implicitHeight + tokens.spaceL * 2
+            radius: tokens.radiusL
+            color: tokens.layerSolid
+            border.width: tokens.stroke
+            border.color: tokens.borderStrong
+
+            Text {
+                id: dropHint
+                anchors.centerIn: parent
+                text: qsTr("松手加入播放队列")
+                color: tokens.text
+                font.pixelSize: tokens.fontBodyL
+            }
         }
     }
 
@@ -369,7 +404,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: tokens.toastInset
         width: toastLabel.implicitWidth + 36
-        height: 36
+        height: tokens.ctrlHXXL
         radius: tokens.radiusL
         color: tokens.layerPopover
         border.width: tokens.stroke
@@ -397,7 +432,7 @@ Item {
         visible: root.cacheBuffering && root.hasFile
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: tokens.toastInset + tokens.space3XL
+        anchors.bottomMargin: tokens.toastInset + tokens.ctrlHXXL + tokens.spaceM
         height: tokens.minHit
         width: bufferRow.implicitWidth + tokens.spaceXXL * 2
         radius: height / 2
@@ -421,14 +456,15 @@ Item {
     }
 
     // 续播提示：打开文件时若真的从上次位置接着放，给一条能撤销的提示。
-    // 位置放在提示条上方一格，避免和 toast 撞在一起；10 秒后自动收起。
+    // 纵向位置必须让开 toast 整条高度（原来只让了 24，胶囊和 toast 压在一起，
+    // 「已加入队列：3 个文件」会盖住「已从 00:07 继续」）；10 秒后自动收起。
     Rectangle {
         id: resumeChip
         z: 2
         visible: win.resumeNoticePosition > 0 && !bufferChip.visible
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: tokens.toastInset + tokens.space3XL
+        anchors.bottomMargin: tokens.toastInset + tokens.ctrlHXXL + tokens.spaceM
         height: tokens.minHit
         width: resumeRow.implicitWidth + tokens.spaceXXL * 2
         radius: height / 2
@@ -803,7 +839,8 @@ Item {
         id: aspectPopup
     }
 
-    // 打开网络地址：Ctrl+U 或右键菜单进入，确认后交给 C++ 判定协议并入队播放。
+    // 打开路径或地址：Ctrl+U 或右键菜单进入。既收网络地址，也收本地文件/文件夹路径
+    // （一行一个，可以用资源管理器「复制为路径」直接粘进来）。
     Dialog {
         id: urlDialog
         parent: Overlay.overlay
@@ -821,7 +858,7 @@ Item {
         contentItem: Column {
             spacing: tokens.spaceL
             Text {
-                text: qsTr("打开网络地址")
+                text: qsTr("打开路径或地址")
                 color: tokens.text
                 font.pixelSize: tokens.fontSubtitle
                 font.weight: Font.DemiBold
@@ -829,7 +866,7 @@ Item {
             TextField {
                 id: urlField
                 width: parent.width
-                placeholderText: qsTr("https://、rtsp://、rtmp:// …")
+                placeholderText: qsTr("文件夹路径或网络地址…")
                 color: tokens.text
                 placeholderTextColor: tokens.borderStrong
                 selectByMouse: true
@@ -841,22 +878,30 @@ Item {
                     border.color: urlField.activeFocus ? tokens.accentBorder : tokens.stateHover
                 }
                 onAccepted: {
-                    win.openUrl(text)
+                    win.openPathOrUrl(text)
                     urlDialog.close()
                 }
+            }
+            Text {
+                width: parent.width
+                text: qsTr("本地文件、文件夹或网络地址都可以；一行一个。文件夹会连同子文件夹一起收进队列。")
+                color: tokens.textMuted
+                font.pixelSize: tokens.fontCaption
+                wrapMode: Text.Wrap
             }
             Row {
                 spacing: tokens.spaceM
                 anchors.right: parent.right
-                Button {
-                    text: qsTr("取消")
+                PillButton {
+                    label: qsTr("取消")
                     onClicked: urlDialog.close()
                 }
-                Button {
-                    text: qsTr("播放")
+                PillButton {
+                    label: qsTr("打开")
+                    highlighted: true
                     enabled: urlField.text.trim() !== ""
                     onClicked: {
-                        win.openUrl(urlField.text)
+                        win.openPathOrUrl(urlField.text)
                         urlDialog.close()
                     }
                 }

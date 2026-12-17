@@ -817,19 +817,18 @@
 <context>
     <name>Main</name>
     <message>
-        <location filename="../qml/Main.qml" line="175"/>
+        <location filename="../qml/Main.qml" line="179"/>
         <source>打开最近</source>
         <translation>Open recent</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="187"/>
+        <location filename="../qml/Main.qml" line="191"/>
         <source>（暂无最近记录）</source>
         <translation>(No recent items)</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="832"/>
         <source>https://、rtsp://、rtmp:// …</source>
-        <translation>https://, rtsp://, rtmp:// …</translation>
+        <translation type="vanished">https://, rtsp://, rtmp:// …</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="161"/>
@@ -837,32 +836,52 @@
         <translation>Fullscreen / Restore</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="222"/>
+        <location filename="../qml/Main.qml" line="226"/>
         <source>切换布局</source>
         <translation>Switch layout</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="852"/>
+        <location filename="../qml/Main.qml" line="861"/>
+        <source>打开路径或地址</source>
+        <translation>Open path or address</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="869"/>
+        <source>文件夹路径或网络地址…</source>
+        <translation>Folder path or network address…</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="887"/>
+        <source>本地文件、文件夹或网络地址都可以；一行一个。文件夹会连同子文件夹一起收进队列。</source>
+        <translation>A local file, a folder or a network address all work; one per line. Folders bring their subfolders along into the queue.</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="896"/>
         <source>取消</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="219"/>
+        <location filename="../qml/Main.qml" line="223"/>
         <source>媒体库</source>
         <translation>Library</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="202"/>
+        <location filename="../qml/Main.qml" line="206"/>
         <source>字幕…</source>
         <translation>Subtitles…</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="217"/>
+        <location filename="../qml/Main.qml" line="221"/>
         <source>截图</source>
         <translation>Screenshot</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="513"/>
+        <location filename="../qml/Main.qml" line="391"/>
+        <source>松手加入播放队列</source>
+        <translation>Drop to add to the queue</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="549"/>
         <source>打开其他文件</source>
         <translation>Open another file</translation>
     </message>
@@ -877,19 +896,16 @@
         <translation>Open folder…</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="824"/>
         <source>打开网络地址</source>
-        <translation>Open network URL</translation>
+        <translation type="vanished">Open network URL</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="170"/>
         <source>打开网络地址…</source>
-        <translation>Open network URL…</translation>
+        <translation type="vanished">Open network URL…</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="856"/>
         <source>播放</source>
-        <translation>Play</translation>
+        <translation type="vanished">Play</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="154"/>
@@ -897,22 +913,22 @@
         <translation>Play / Pause</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="498"/>
+        <location filename="../qml/Main.qml" line="534"/>
         <source>播放失败</source>
         <translation>Playback failed</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="206"/>
+        <location filename="../qml/Main.qml" line="210"/>
         <source>播放队列…</source>
         <translation>Play queue…</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="205"/>
+        <location filename="../qml/Main.qml" line="209"/>
         <source>添加到队列…</source>
         <translation>Add to queue…</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="519"/>
+        <location filename="../qml/Main.qml" line="555"/>
         <source>知道了</source>
         <translation>Got it</translation>
     </message>
@@ -922,78 +938,93 @@
         <translation>Always on top</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="203"/>
+        <location filename="../qml/Main.qml" line="207"/>
         <source>章节…</source>
         <translation>Chapters…</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="220"/>
+        <location filename="../qml/Main.qml" line="224"/>
         <source>设置</source>
         <translation>Settings</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="224"/>
+        <location filename="../qml/Main.qml" line="228"/>
         <source>退出</source>
         <translation>Exit</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="201"/>
+        <location filename="../qml/Main.qml" line="205"/>
         <source>音轨…</source>
         <translation>Audio track…</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="210"/>
+        <location filename="../qml/Main.qml" line="170"/>
+        <source>打开路径或地址…</source>
+        <translation>Open path or address…</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="172"/>
+        <source>粘贴路径并打开</source>
+        <translation>Paste path and open</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="214"/>
         <source>上一帧</source>
         <translation>Previous frame</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="211"/>
+        <location filename="../qml/Main.qml" line="215"/>
         <source>下一帧</source>
         <translation>Next frame</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="213"/>
+        <location filename="../qml/Main.qml" line="217"/>
         <source>A-B 循环</source>
         <translation>A-B loop</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="213"/>
+        <location filename="../qml/Main.qml" line="217"/>
         <source>取消 A-B 循环</source>
         <translation>Clear A-B loop</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="218"/>
+        <location filename="../qml/Main.qml" line="222"/>
         <source>打开截图目录</source>
         <translation>Open screenshot folder</translation>
     </message>
     <message>
+        <location filename="../qml/Main.qml" line="900"/>
+        <source>打开</source>
+        <translation>Open</translation>
+    </message>
+    <message>
         <location filename="../qml/Main.qml" line="157"/>
-        <location filename="../qml/Main.qml" line="460"/>
+        <location filename="../qml/Main.qml" line="496"/>
         <source>从头播放</source>
         <translation>Play from start</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="445"/>
+        <location filename="../qml/Main.qml" line="481"/>
         <source>已从 %1 继续</source>
         <translation>Resumed from %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="711"/>
+        <location filename="../qml/Main.qml" line="747"/>
         <source>正在打开视频…</source>
         <translation>Opening video…</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="416"/>
+        <location filename="../qml/Main.qml" line="451"/>
         <source>正在缓冲…</source>
         <translation>Buffering…</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="415"/>
+        <location filename="../qml/Main.qml" line="450"/>
         <source>正在缓冲 %1%</source>
         <translation>Buffering %1%</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="711"/>
+        <location filename="../qml/Main.qml" line="747"/>
         <source>正在准备…</source>
         <translation>Getting ready…</translation>
     </message>

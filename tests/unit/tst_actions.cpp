@@ -36,7 +36,7 @@ private slots:
     void tableHasUniqueActions()
     {
         ActionRegistry registry;
-        QCOMPARE(registry.count(), 57);
+        QCOMPARE(registry.count(), 58);
         QStringList ids;
         for (const QVariant &item : registry.actions()) {
             const QVariantMap entry = item.toMap();
@@ -51,7 +51,7 @@ private slots:
             QVERIFY(keys.contains(QStringLiteral("macos")));
             QVERIFY(keys.contains(QStringLiteral("linux")));
         }
-        QCOMPARE(ids.size(), 57);
+        QCOMPARE(ids.size(), 58);
         QCOMPARE(ids.removeDuplicates(), 0);
     }
 

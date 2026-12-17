@@ -29,6 +29,8 @@ add_library(palune_core STATIC
     src/app/FileAssociations.cpp
     src/app/FileAssociations.h
     src/media/MediaSuffixes.h
+    src/window/DropPaths.cpp
+    src/window/DropPaths.h
     src/mpv/MpvClient.cpp
     src/mpv/MpvClient.h
     src/settings/Settings.cpp
@@ -601,6 +603,11 @@ add_executable(tst_queuewatch tests/unit/tst_queuewatch.cpp)
 target_link_libraries(tst_queuewatch PRIVATE palune_core Qt6::Test)
 add_test(NAME queuewatch COMMAND tst_queuewatch)
 
+# 拖入目录 / 粘贴路径：递归展开、自然序、去重、上限、引号与 file:// 解析。
+add_executable(tst_droppaths tests/unit/tst_droppaths.cpp)
+target_link_libraries(tst_droppaths PRIVATE palune_core Qt6::Test)
+add_test(NAME droppaths COMMAND tst_droppaths)
+
 # 内嵌字幕自动选中 + 截图标志：纯逻辑必跑，真机部分缺 libmpv/样本时跳过。
 add_executable(tst_subtitle_autoselect tests/unit/tst_subtitle_autoselect.cpp)
 target_link_libraries(tst_subtitle_autoselect PRIVATE palune_core Qt6::Test)
@@ -612,7 +619,8 @@ set_tests_properties(subtitle_autoselect PROPERTIES ENVIRONMENT
 # CRT、qt.conf、运行时库。它们和 Palune.exe 同目录，同样会被直接双击。
 foreach(_tst_target tst_version tst_manifest tst_settings tst_theme tst_media tst_core
                      tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server
-                     tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch)
+                     tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
+                     tst_droppaths)
     palune_deploy_dependencies(${_tst_target})
 endforeach()
 
@@ -628,7 +636,8 @@ if(WIN32 AND Python3_Interpreter_FOUND)
     add_dependencies(check_exe_deps Palune
                      tst_version tst_manifest tst_settings tst_theme tst_media tst_core
                      tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server
-                     tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch)
+                     tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
+                     tst_droppaths)
 endif()
 
 # QML 启动自检：逐个加载 qrc 里的 QML，任何“属性名写错/类型缺失”都会让

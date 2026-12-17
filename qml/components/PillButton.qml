@@ -9,6 +9,8 @@ Rectangle {
     property string label: ""
     property bool highlighted: false
     property string actionId: ""
+    // 禁用态：文案转次级色、不响应点击。对话框里的「打开」在输入为空时要能表达「还没到那一步」。
+    property bool enabled: true
     signal clicked()
 
     readonly property bool restorable: actionId !== ""
@@ -17,13 +19,14 @@ Rectangle {
     implicitWidth: labelText.implicitWidth + (compact ? 18 : 26)
     implicitHeight: compact ? tokens.ctrlH : tokens.ctrlHL
     radius: tokens.radiusS
-    color: highlighted
+    opacity: enabled ? 1.0 : 0.55
+    color: highlighted && enabled
            ? tokens.accentSoft
-           : (hoverArea.containsMouse ? tokens.stateHover : tokens.stateRest)
+           : (hoverArea.containsMouse && enabled ? tokens.stateHover : tokens.stateRest)
     border.width: activeFocus ? tokens.strokeFocus : tokens.stroke
     border.color: activeFocus ? tokens.accent
-                              : (highlighted ? tokens.accent : tokens.border)
-    activeFocusOnTab: restorable
+                              : (highlighted && enabled ? tokens.accent : tokens.border)
+    activeFocusOnTab: restorable && enabled
 
     Tokens { id: tokens }
 
@@ -31,7 +34,7 @@ Rectangle {
         id: labelText
         anchors.centerIn: parent
         text: btn.label
-        color: btn.highlighted ? tokens.accent : tokens.text
+        color: btn.highlighted && btn.enabled ? tokens.accent : tokens.text
         font.pixelSize: tokens.fontM
     }
 
@@ -41,6 +44,8 @@ Rectangle {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: {
+            if (!btn.enabled)
+                return
             btn.forceActiveFocus()
             btn.clicked()
         }

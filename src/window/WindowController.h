@@ -138,8 +138,13 @@ public:
     void jumpChapter(int delta);
     // 播放中直接加载外挂字幕，不再要求用户跳到设置页。
     Q_INVOKABLE void openSubtitleFile();
-    // 拖放统一入口：区分媒体 / 字幕 / 网络地址，多文件全部入队。
+    // 拖放统一入口：区分媒体 / 字幕 / 网络地址，目录递归展开，多文件全部入队。
     Q_INVOKABLE void handleDrop(const QVariantList &urls);
+    // 粘贴路径或地址：一行一个，支持资源管理器「复制为路径」（带引号）、file:// 与网络地址。
+    // 只有一条网络地址时直接替换队列并播放，其余按拖放语义处理。
+    Q_INVOKABLE void openPathOrUrl(const QString &text);
+    // 剪贴板 → openPathOrUrl；主窗口 Ctrl+V 走这里。
+    Q_INVOKABLE void pasteFromClipboard();
     // 打开网络地址：http/https/rtsp/rtmp 等直接交给 mpv。
     Q_INVOKABLE void openUrl(const QString &url);
     // 队列相关：追加文件、保存/载入 .json 队列。
@@ -234,6 +239,8 @@ private:
     qint64 m_lastInputAt = 0;
     int m_idlePrewarmTries = 0;
     bool eventFilter(QObject *watched, QEvent *event) override;
+    // 焦点是否落在文本输入上：Ctrl+V 粘贴路径只在「没在输入」时接管。
+    bool focusIsTextInput() const;
     void saveWindowState();
     void rememberFile(const QString &path);
     void playSibling(int delta);

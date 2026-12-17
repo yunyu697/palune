@@ -1,5 +1,6 @@
 #include "window/WindowController.h"
 
+#include "window/DropPaths.h"
 #include "window/WindowFit.h"
 
 #include "core/AppPaths.h"
@@ -25,6 +26,7 @@
 #include "window/SystemChrome.h"
 
 #include <QCoreApplication>
+#include <QClipboard>
 #include <QEventLoop>
 #include <QDir>
 #include <functional>
@@ -34,6 +36,11 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QKeyEvent>
+#include <QLineEdit>
+#include <QPlainTextEdit>
+#include <QSet>
+#include <QTextEdit>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickItem>
@@ -51,13 +58,7 @@
 namespace palune {
 
 namespace {
-const QStringList kMediaSuffixes = {
-    QStringLiteral("mp4"), QStringLiteral("mkv"), QStringLiteral("mov"), QStringLiteral("webm"),
-    QStringLiteral("avi"), QStringLiteral("ts"), QStringLiteral("m2ts"), QStringLiteral("flv"),
-    QStringLiteral("wmv"), QStringLiteral("mpg"), QStringLiteral("mpeg"), QStringLiteral("ogv"),
-    QStringLiteral("m4a"), QStringLiteral("mp3"), QStringLiteral("flac"), QStringLiteral("wav"),
-    QStringLiteral("aac"), QStringLiteral("opus")
-};
+const QStringList &kMediaSuffixes = mediaSuffixes();
 
 bool isMediaFile(const QFileInfo &info)
 {
@@ -86,31 +87,6 @@ QString clockText(double seconds)
     return h > 0 ? QStringLiteral("%1:%2").arg(h).arg(tail) : tail;
 }
 
-QStringList expandMediaPaths(const QVariantList &urls, QVariantList *sidecarSubtitles)
-{
-    QStringList media;
-    for (const QVariant &value : urls) {
-        const QUrl url = value.toUrl();
-        const QString path = url.isLocalFile() ? url.toLocalFile() : value.toString();
-        if (path.isEmpty())
-            continue;
-        const QFileInfo info(path);
-        if (info.isDir()) {
-            const QFileInfoList entries = QDir(path).entryInfoList(QDir::Files, QDir::Name);
-            for (const QFileInfo &entry : entries) {
-                if (isMediaFile(entry))
-                    media << entry.absoluteFilePath();
-            }
-        } else if (isSubtitleFile(info) && sidecarSubtitles) {
-            sidecarSubtitles->append(info.absoluteFilePath());
-        } else if (path.contains(QStringLiteral("://"))) {
-            media << path;
-        } else if (info.exists() || isMediaFile(info)) {
-            media << info.absoluteFilePath();
-        }
-    }
-    return media;
-}
 } // namespace
 
 WindowController::WindowController(MpvClient *player,
@@ -392,7 +368,35 @@ bool WindowController::eventFilter(QObject *watched, QEvent *event)
     default:
         break;
     }
+    if (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress) {
+        // 主窗口 Ctrl+V 直接「粘贴路径就播」：从资源管理器复制文件/文件夹后不用先点「打开」。
+        // 前提是焦点不在任何文本输入上——否则会把用户正在输入框里粘的字吃掉。
+        auto *keyEvent = static_cast<QKeyEvent *>(event);
+        if (keyEvent->matches(QKeySequence::Paste) && !focusIsTextInput()) {
+            if (event->type() == QEvent::ShortcutOverride)
+                event->accept();
+            else
+                pasteFromClipboard();
+            return true;
+        }
+    }
     return QObject::eventFilter(watched, event);
+}
+
+bool WindowController::focusIsTextInput() const
+{
+    QObject *focus = QGuiApplication::focusObject();
+    if (!focus)
+        return false;
+    // QLineEdit / QTextEdit / QML TextInput / TextField 都在这两类里：
+    // 前者按 QObject 类型判，后者靠 QML 输入元素暴露的 inputMethod 属性识别。
+    if (qobject_cast<QLineEdit *>(focus) || qobject_cast<QTextEdit *>(focus)
+        || qobject_cast<QPlainTextEdit *>(focus))
+        return true;
+    if (focus->inherits("QQuickTextInput") || focus->inherits("QQuickTextField")
+        || focus->inherits("QQuickTextEdit") || focus->inherits("QQuickTextArea"))
+        return true;
+    return false;
 }
 
 void WindowController::dismissResumeNotice()
@@ -1485,15 +1489,27 @@ void WindowController::openSubtitleFile()
 
 void WindowController::handleDrop(const QVariantList &urls)
 {
-    QVariantList subtitles;
-    const QStringList media = expandMediaPaths(urls, &subtitles);
-    for (const QVariant &subtitle : subtitles)
-        m_player->addSubtitleFile(subtitle.toString());
+    const DropExpansion expansion = expandDropUrls(urls);
+    for (const QString &subtitle : expansion.subtitles)
+        m_player->addSubtitleFile(subtitle);
+    const QStringList media = expansion.media;
     if (media.isEmpty()) {
-        if (!subtitles.isEmpty()) {
-            emit uiActionRequested(QStringLiteral("notice"), QStringLiteral("已加载外挂字幕"));
+        if (!expansion.subtitles.isEmpty()) {
+            emit uiActionRequested(
+                QStringLiteral("notice"),
+                QStringLiteral("已加载外挂字幕：%1 条").arg(expansion.subtitles.size()));
+        } else if (expansion.directories > 0) {
+            // 目录里没有媒体是最常见的一次「拖错了」：说清是哪个目录，别让用户以为程序没反应。
+            const QString name = QFileInfo(urls.isEmpty() ? QString()
+                                                          : urls.first().toString()).fileName();
+            emit uiActionRequested(
+                QStringLiteral("notice"),
+                name.isEmpty()
+                    ? QStringLiteral("这个文件夹里没有可播放的媒体文件")
+                    : QStringLiteral("「%1」里没有可播放的媒体文件").arg(name));
         } else {
-            emit uiActionRequested(QStringLiteral("notice"), QStringLiteral("拖入的内容里没有可播放的媒体"));
+            emit uiActionRequested(QStringLiteral("notice"),
+                                   QStringLiteral("拖入的内容里没有可播放的媒体"));
         }
         return;
     }
@@ -1504,14 +1520,92 @@ void WindowController::handleDrop(const QVariantList &urls)
     if (idle) {
         m_queue->setUrls(queueUrls, 0);
         beginQueuePlayback(media.first());
+        if (media.size() > 1)
+            emit uiActionRequested(QStringLiteral("notice"),
+                                   QStringLiteral("已加入队列：%1 个文件").arg(media.size()));
         return;
     }
     // 正在播放时只追加，不打断当前播放；这与「拖放替换当前播放」的旧行为相反。
+    const int before = m_queue->count();
     const int first = m_queue->append(queueUrls);
-    if (first >= 0) {
-        emit uiActionRequested(QStringLiteral("notice"),
-                               QStringLiteral("已加入队列：%1 个文件").arg(media.size()));
+    if (first < 0) {
+        emit uiActionRequested(QStringLiteral("notice"), QStringLiteral("这些文件已经在队列里"));
+        return;
     }
+    const int added = m_queue->count() - before;
+    QString notice = QStringLiteral("已加入队列：%1 个文件").arg(added);
+    if (expansion.directories > 0) {
+        // 目录数只统计「真正收了文件的那些文件夹」，否则 Season 01/Season 02 两个目录
+        // 会连同 media2、Show 两层中间目录一起报成 4 个，看着像多捡了东西。
+        QSet<QString> folders;
+        const QVariantList items = m_queue->items();
+        for (int i = first; i < items.size(); ++i) {
+            const QString path =
+                items.at(i).toMap().value(QStringLiteral("path")).toString();
+            if (!path.isEmpty() && !isRemoteUrl(path))
+                folders.insert(QFileInfo(path).absolutePath());
+        }
+        if (!folders.isEmpty())
+            notice += QStringLiteral("（来自 %1 个文件夹）").arg(folders.size());
+    }
+    if (expansion.skipped > 0)
+        notice += QStringLiteral("，另有 %1 个超出上限未收").arg(expansion.skipped);
+    emit uiActionRequested(QStringLiteral("notice"), notice);
+}
+
+void WindowController::openPathOrUrl(const QString &text)
+{
+    const QStringList parts = splitPastedPaths(text);
+    if (parts.isEmpty()) {
+        emit uiActionRequested(QStringLiteral("notice"), QStringLiteral("剪贴板里没有可用的路径"));
+        return;
+    }
+    // 单条网络地址：用户的意图是「打开这个」，替换队列并立刻播放。
+    // 本地路径/目录则按拖放语义：空闲就播，正在播就追加——可预期，也不会打断在看的东西。
+    if (parts.size() == 1 && isRemoteUrl(parts.front())) {
+        m_queue->setUrls(QVariantList{parts.front()}, 0);
+        beginQueuePlayback(parts.front());
+        return;
+    }
+    QVariantList urls;
+    int missing = 0;
+    for (const QString &part : parts) {
+        if (isRemoteUrl(part)) {
+            urls.append(part);
+            continue;
+        }
+        const QString local = QUrl(part).isLocalFile() ? QUrl(part).toLocalFile() : part;
+        if (QFileInfo::exists(local))
+            urls.append(local);
+        else
+            ++missing;
+    }
+    if (urls.isEmpty()) {
+        emit uiActionRequested(
+            QStringLiteral("notice"),
+            missing > 0 ? QStringLiteral("路径不存在：%1").arg(parts.front())
+                        : QStringLiteral("没有可识别的路径"));
+        return;
+    }
+    handleDrop(urls);
+    if (missing > 0)
+        emit uiActionRequested(QStringLiteral("notice"),
+                               QStringLiteral("%1 条路径不存在，已跳过").arg(missing));
+}
+
+void WindowController::pasteFromClipboard()
+{
+    const QString text = QGuiApplication::clipboard()->text();
+    if (text.trimmed().isEmpty()) {
+        // 「剪贴板是空的」和「剪贴板被别的进程占着读不到」在用户看来是一回事，
+        // 都表现为按了 Ctrl+V 没反应，所以提示里两种原因一起说。
+        Log::warn(QStringLiteral("Ctrl+V：剪贴板没有可用文本（或正被其它程序占用）"));
+        emit uiActionRequested(QStringLiteral("notice"),
+                               QStringLiteral("剪贴板里没有可用路径（或正被其它程序占用）"));
+        return;
+    }
+    Log::info(QStringLiteral("Ctrl+V：粘贴 %1 字符").arg(text.size()));
+    openPathOrUrl(text);
 }
 
 void WindowController::openUrl(const QString &url)
@@ -1519,13 +1613,9 @@ void WindowController::openUrl(const QString &url)
     const QString trimmed = url.trimmed();
     if (trimmed.isEmpty())
         return;
-    if (!trimmed.contains(QStringLiteral("://"))) {
-        emit uiActionRequested(QStringLiteral("notice"),
-                               QStringLiteral("地址需要带协议前缀，例如 https:// 或 rtsp://"));
-        return;
-    }
-    m_queue->setUrls(QVariantList{trimmed}, 0);
-    beginQueuePlayback(trimmed);
+    // 命令行的第二实例转发与「打开路径或地址」对话框都走这里：
+    // 现在既接受网络地址，也接受本地文件/目录（粘贴或手输的落地路径）。
+    openPathOrUrl(trimmed);
 }
 
 void WindowController::appendFilesDialog()
@@ -1720,6 +1810,8 @@ void WindowController::action(const QString &name, const QVariant &value)
         QStringLiteral("openSettings"), QStringLiteral("closeSettings"),
         // 截图自动化：钉窗口尺寸必须留在 C++，QML 壳层没有这个能力。
         QStringLiteral("setWindowSize"),
+        // 粘贴/自动化：文本路径展开（递归、自然序）只在 C++ 里有。
+        QStringLiteral("openPath"), QStringLiteral("pastePath"),
     };
     if (!m_actions->has(name) && !kLegacyIds.contains(name)) {
         emit uiActionRequested(name, value);
@@ -1940,6 +2032,10 @@ void WindowController::action(const QString &name, const QVariant &value)
         CrashBreadcrumb::record(QStringLiteral("截图：%1").arg(saved));
     } else if (name == QLatin1String("openUrl")) {
         emit uiActionRequested(QStringLiteral("openUrlDialog"), QVariant());
+    } else if (name == QLatin1String("openPath")) {
+        openPathOrUrl(value.toString());
+    } else if (name == QLatin1String("pastePath")) {
+        pasteFromClipboard();
     } else if (name == QLatin1String("addToQueue")) {
         appendFilesDialog();
     } else if (name == QLatin1String("clearQueue")) {

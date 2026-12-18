@@ -14,6 +14,9 @@ ColumnLayout {
     readonly property color mutedColor: tokens.textMuted
     readonly property color lineColor: tokens.border
 
+    // 截图/自检用：把下载通道下拉打开（正常由点胶囊触发）。
+    function openChannelMenu() { channelPopup.open() }
+
     // 常驻：当前版本 + 检查更新 + 打开主页
     RowLayout {
         Layout.fillWidth: true
@@ -94,80 +97,177 @@ ColumnLayout {
         }
     }
 
-    // 镜像列表（仅作为下载通道，完整性校验与镜像无关）
+    // 下载通道：收进下拉。列表里只留「标题 + 测速」，网址只在选中那一行出现。
+    // 为什么要收：通道从 1 条变 6 条之后，常驻列表把「更新」按钮挤到屏幕外，
+    // 而每行那句长网址只有排障时才有人看，平时纯属噪声。
     ColumnLayout {
+        id: channelBox
         visible: updater.updateAvailable
         Layout.fillWidth: true
         spacing: tokens.spaceS
 
-        Text {
-            text: qsTr("下载通道 · 当前：") + updater.mirrorName
-            color: root.mutedColor
-            font.pixelSize: tokens.fontSmall
+        readonly property var current: {
+            const list = updater.mirrors
+            const i = updater.mirrorIndex
+            return (list && i >= 0 && i < list.length) ? list[i] : null
         }
-        Text {
-            text: qsTr("镜像只影响下载速度；SHA-256 与 Ed25519 签名校验始终基于内置公钥，不依赖镜像。")
-            color: tokens.textFaint
-            font.pixelSize: tokens.fontCaption
-            wrapMode: Text.WordWrap
+
+        function probeText(entry) {
+            if (!entry)
+                return ""
+            return entry.probe ? entry.probe : qsTr("未测")
+        }
+
+        RowLayout {
             Layout.fillWidth: true
-        }
+            spacing: tokens.spaceM
 
-        Repeater {
-            model: updater.mirrors
-            delegate: Rectangle {
-                id: mirrorRow
-                required property int index
-                required property var modelData
-                Layout.fillWidth: true
-                implicitHeight: 36
+            Text {
+                text: qsTr("下载通道")
+                color: root.textColor
+                font.pixelSize: tokens.fontBody
+            }
+
+            Item { Layout.fillWidth: true }
+
+            // 与 PillButton 同形（radiusS / stateRest / stroke / fontM），只是允许文字省略：
+            // 窄窗下「proxy.gitwarp.com 加速 · 27.9 s」比可用宽度长，胶囊不能跟着撑破布局。
+            Rectangle {
+                id: channelPill
+                implicitWidth: Math.min(pillLabel.implicitWidth + tokens.spaceXXL,
+                                        channelBox.width * 0.68)
+                implicitHeight: tokens.ctrlH
                 radius: tokens.radiusS
-                color: index === updater.mirrorIndex ? tokens.accentFaint : tokens.stateRest
+                color: pillArea.containsMouse ? tokens.stateHover : tokens.stateRest
                 border.width: tokens.stroke
-                border.color: index === updater.mirrorIndex ? root.accent : root.lineColor
+                border.color: tokens.border
+                activeFocusOnTab: true
 
-                RowLayout {
+                Text {
+                    id: pillLabel
                     anchors.fill: parent
-                    anchors.leftMargin: tokens.spaceL
-                    anchors.rightMargin: tokens.spaceL
-                    spacing: tokens.spaceM
-
-                    Rectangle {
-                        width: 8
-                        height: 8
-                        radius: tokens.radiusXS
-                        color: mirrorRow.index === updater.mirrorIndex ? root.accent : tokens.textFaint
-                    }
-                    Text {
-                        text: mirrorRow.modelData.name
-                        color: root.textColor
-                        font.pixelSize: tokens.fontBody
-                    }
-                    Text {
-                        text: mirrorRow.modelData.url
-                        color: root.mutedColor
-                        font.pixelSize: tokens.fontCaption
-                        elide: Text.ElideMiddle
-                        Layout.fillWidth: true
-                    }
-                    Text {
-                        visible: mirrorRow.index === updater.mirrorIndex
-                        text: qsTr("使用中")
-                        color: root.accent
-                        font.pixelSize: tokens.fontCaption
-                    }
+                    anchors.leftMargin: tokens.spaceM
+                    anchors.rightMargin: tokens.spaceM
+                    text: (channelBox.current ? channelBox.current.name : "")
+                          + "  ·  " + channelBox.probeText(channelBox.current) + "  ▾"
+                    color: tokens.text
+                    font.pixelSize: tokens.fontM
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
                 }
 
                 MouseArea {
+                    id: pillArea
                     anchors.fill: parent
+                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: updater.selectMirror(mirrorRow.index)
+                    onClicked: {
+                        channelPill.forceActiveFocus()
+                        channelPopup.open()
+                    }
+                }
+            }
+        }
+
+        // 网址：只跟着当前选择走一行，不进下拉列表。
+        Text {
+            Layout.fillWidth: true
+            text: channelBox.current ? channelBox.current.url : ""
+            color: tokens.textFaint
+            font.pixelSize: tokens.fontCaption
+            elide: Text.ElideMiddle
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: qsTr("测速为实测的 2 MiB 安装包分段下载耗时，越短越快；镜像只影响下载速度，SHA-256 与 Ed25519 签名校验始终基于内置公钥。")
+            color: tokens.textFaint
+            font.pixelSize: tokens.fontCaption
+            wrapMode: Text.WordWrap
+        }
+    }
+
+    Popup {
+        id: channelPopup
+        // 挂在胶囊上而不是整块通道区：通道区含网址与说明两行，按它的高度算 y 会把这两行盖住。
+        parent: channelPill
+        x: channelPill.width - width
+        // 默认在胶囊下方展开；下方放不下（窄窗里通道行常贴底）就翻到胶囊上方，避免菜单被窗口底边裁掉。
+        y: {
+            const gap = tokens.spaceS
+            const winH = channelPill.Window.window ? channelPill.Window.window.height : 900
+            const pillBottom = channelPill.mapToItem(null, 0, channelPill.height).y
+            return (pillBottom + gap + height > winH)
+                    ? -(height + gap)
+                    : channelPill.height + gap
+        }
+        width: Math.max(240, Math.min(360, Math.round(channelBox.width * 0.52)))
+        padding: tokens.spaceS
+        modal: true
+        dim: false
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        background: Rectangle {
+            color: tokens.layerPopover
+            radius: tokens.radiusM
+            border.width: tokens.stroke
+            border.color: tokens.border
+        }
+
+        contentItem: ColumnLayout {
+            width: channelPopup.availableWidth
+            spacing: tokens.spaceHair
+
+            Repeater {
+                model: updater.mirrors
+                delegate: Rectangle {
+                    id: channelRow
+                    required property int index
+                    required property var modelData
+                    readonly property bool selected: index === updater.mirrorIndex
+
+                    Layout.fillWidth: true
+                    implicitHeight: tokens.ctrlH
+                    radius: tokens.radiusS
+                    color: rowArea.containsMouse || selected ? tokens.stateHover : "transparent"
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: tokens.spaceM
+                        anchors.rightMargin: tokens.spaceM
+                        spacing: tokens.spaceM
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: channelRow.modelData.name
+                            color: channelRow.selected ? tokens.accent : tokens.text
+                            font.pixelSize: tokens.fontS
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            text: channelBox.probeText(channelRow.modelData)
+                            color: channelRow.selected ? tokens.accent : tokens.textMuted
+                            font.pixelSize: tokens.fontCaption
+                        }
+                    }
+
+                    MouseArea {
+                        id: rowArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            updater.selectMirror(channelRow.index)
+                            channelPopup.close()
+                        }
+                    }
                 }
             }
         }
     }
 
-    // 下载进度
+        // 下载进度
     ColumnLayout {
         visible: updater.state === "downloading"
         Layout.fillWidth: true

@@ -94,6 +94,12 @@ Item {
     // 否则从长页（存储/关于）滚下来再切到短页，新页的第一个标题就贴在裁切边上。
     property alias contentScrollY: contentFlick.contentY
 
+    // 截图/自检用：翻到「关于」页并打开下载通道下拉，取证看得到展开态。
+    function openUpdateChannels() {
+        panelRoot.page = 7
+        updateSection.openChannelMenu()
+    }
+
     // 页签 = 稳定 key + 内部页号。页签索引不等于内部页号：媒体库关掉时整项从
     // 页签里摘掉，但内容页仍按原页号（visible: page === 5）判断，所以每项自带 page。
     // 按 index 直接切页的老写法在「动态少一页」时必然错位（点存储会开媒体库）。
@@ -2761,6 +2767,7 @@ Item {
                             }
                         }
                         UpdateSection {
+                            id: updateSection
                             Layout.fillWidth: true
                         }
 

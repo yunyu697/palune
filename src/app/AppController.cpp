@@ -808,7 +808,16 @@ void AppController::runShots()
         finishWithCode(5);
         return;
     }
-    view.resize(1440, 900);
+    const QString sizeEnv = qEnvironmentVariable("PALUNE_SHOT_SIZE").trimmed();
+    if (sizeEnv.contains(QLatin1Char('x'))) {
+        // 窄窗走查：同一套状态在 660×500 下重拍，验证下拉与网址行不撑破布局。
+        const QStringList wh = sizeEnv.split(QLatin1Char('x'));
+        const int w = wh.value(0).toInt();
+        const int h = wh.value(1).toInt();
+        view.resize(w > 0 ? w : 1440, h > 0 ? h : 900);
+    } else {
+        view.resize(1440, 900);
+    }
     view.setPosition(0, 0);
     view.show();
     sleepMs(200);
@@ -839,8 +848,22 @@ void AppController::runShots()
         } else {
             Log::error(QStringLiteral("截图失败：%1").arg(path));
         }
+        // 通道下拉展开态：列表里只有标题与测速，网址跟着选中行走一行，得有图证明。
+        if (state == QLatin1String("mirrors") && view.rootObject()) {
+            view.rootObject()->setProperty("page", 7);
+            const double openScroll = qEnvironmentVariable("PALUNE_SHOT_SCROLL_OPEN").toDouble();
+            view.rootObject()->setProperty("contentScrollY", openScroll > 0 ? openScroll : 700.0);
+            sleepMs(240);
+            QMetaObject::invokeMethod(view.rootObject(), "openUpdateChannels");
+            sleepMs(360);
+            const QImage openImage = view.grabWindow();
+            const QString openPath =
+                m_options.shotDir + QStringLiteral("/update-settings-mirrors-open.png");
+            if (!openImage.isNull() && openImage.save(openPath))
+                ++saved;
+        }
     }
-    finishWithCode(saved == states.size() ? 0 : 6);
+    finishWithCode(saved >= states.size() ? 0 : 6);
 }
 
 void AppController::finishWithCode(int code)

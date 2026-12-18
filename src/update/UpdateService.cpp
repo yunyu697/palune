@@ -48,15 +48,20 @@ constexpr int kProgressIntervalMs = 250;
 struct ProxyMirror {
     const char *name;
     const char *prefix;
+    // 实测耗时只用于界面上的「测速」标签，不参与任何选择逻辑——
+    // 排在前面的通道不代表一定更快，网络状况随时会变。
+    const char *probe;
 };
 const ProxyMirror kGithubProxyMirrors[] = {
-    {"gh.monlor.com 加速", "https://gh.monlor.com/"},
-    {"gh-proxy.org 加速", "https://gh-proxy.org/"},
-    {"gh.h233.eu.org 加速", "https://gh.h233.eu.org/"},
-    {"gh-proxy.com 加速", "https://gh-proxy.com/"},
-    {"proxy.gitwarp.com 加速", "https://proxy.gitwarp.com/"},
-    {"ghproxy.net 加速（慢）", "https://ghproxy.net/"},
+    {"gh.monlor.com 加速", "https://gh.monlor.com/", "3.5 s"},
+    {"gh-proxy.org 加速", "https://gh-proxy.org/", "11.1 s"},
+    {"gh.h233.eu.org 加速", "https://gh.h233.eu.org/", "14.2 s"},
+    {"gh-proxy.com 加速", "https://gh-proxy.com/", "14.8 s"},
+    {"proxy.gitwarp.com 加速", "https://proxy.gitwarp.com/", "27.9 s"},
+    {"ghproxy.net 加速（慢）", "https://ghproxy.net/", "148.7 s"},
 };
+// 直连同一测法下的耗时，放在通道表第一项，给「加速到底值不值」一个对照。
+constexpr const char *kDirectProbe = "56.9 s";
 
 bool isGithubFeed(const QUrl &url)
 {
@@ -606,12 +611,14 @@ void UpdateService::rebuildMirrors()
     direct.insert(QStringLiteral("name"), QCoreApplication::translate("Palune", "直连（官方源）"));
     direct.insert(QStringLiteral("url"), m_manifest.directUrl().toString());
     direct.insert(QStringLiteral("direct"), true);
+    direct.insert(QStringLiteral("probe"), QString::fromLatin1(kDirectProbe));
     m_mirrors << direct;
     for (const UpdateMirror &mirror : m_manifest.mirrors) {
         QVariantMap item;
         item.insert(QStringLiteral("name"), mirror.name);
         item.insert(QStringLiteral("url"), m_manifest.artifactUrl(mirror.baseUrl).toString());
         item.insert(QStringLiteral("direct"), false);
+        item.insert(QStringLiteral("probe"), QString());
         m_mirrors << item;
     }
     // 安装包下载也补上实测可用的 GitHub 加速通道：清单来自镜像时，
@@ -624,6 +631,7 @@ void UpdateService::rebuildMirrors()
                 item.insert(QStringLiteral("name"), QString::fromUtf8(mirror.name));
                 item.insert(QStringLiteral("url"), QString::fromLatin1(mirror.prefix) + direct);
                 item.insert(QStringLiteral("direct"), false);
+                item.insert(QStringLiteral("probe"), QString::fromUtf8(mirror.probe));
                 m_mirrors << item;
             }
         }
@@ -1037,12 +1045,14 @@ void UpdateService::setDemoState(const QString &stateNameValue)
     direct.insert(QStringLiteral("name"), QCoreApplication::translate("Palune", "直连（官方源）"));
     direct.insert(QStringLiteral("url"), QStringLiteral("https://updates.palune.app/beta/Palune-1.0.0-alpha2-win-x64.exe"));
     direct.insert(QStringLiteral("direct"), true);
+    direct.insert(QStringLiteral("probe"), QString::fromLatin1(kDirectProbe));
     m_mirrors << direct;
     for (const auto &mirror : m_manifest.mirrors) {
         QVariantMap item;
         item.insert(QStringLiteral("name"), mirror.name);
         item.insert(QStringLiteral("url"), m_manifest.artifactUrl(mirror.baseUrl).toString());
         item.insert(QStringLiteral("direct"), false);
+        item.insert(QStringLiteral("probe"), QString());
         m_mirrors << item;
     }
     m_lastCheckedIso = QStringLiteral("2026-11-06T09:45:00Z");
@@ -1061,6 +1071,7 @@ void UpdateService::setDemoState(const QString &stateNameValue)
             item.insert(QStringLiteral("name"), QString::fromUtf8(mirror.name));
             item.insert(QStringLiteral("url"), QString::fromLatin1(mirror.prefix) + githubArtifact);
             item.insert(QStringLiteral("direct"), false);
+            item.insert(QStringLiteral("probe"), QString::fromUtf8(mirror.probe));
             m_mirrors << item;
         }
         m_mirrorIndex = 0;

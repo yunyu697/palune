@@ -399,10 +399,23 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 5. **整轮检查超时 45 s → 75 s**：单源 15 s，直连 + 预发布 + 3 条加速正好 5 次尝试；再长就只是让网络差的用户干等。
 6. **取证钩子**：截图动作表新增 `checkUpdate` 与 `selectUpdateMirror:<i>`；`--ui-shot` 的更新状态 dump 多一个 `mirrors` 态（直连 + 清单镜像 + 6 条加速，共 9 行），并自动翻到「关于」页再滚动取图——更新分区在关于页底部，留在通用页拍到的只是外观设置。
 
-**取证**（`docs/evidence/update-mirrors-2026-12-18/`）：`mirror-probe.json`（21 条候选的接受/拒绝清单与耗时）、`raw-probe.json`（原始探针输出）、`settings-update-channels.png`（9 行通道表）。
+**取证**（`docs/evidence/update-mirrors-2026-12-18/`）：`mirror-probe.json`（21 条候选的接受/拒绝清单与耗时）、`raw-probe.json`（原始探针输出）、`settings-update-channels.png` / `settings-update-channels-menu.png`（1440×900 下拉收起/展开）、`settings-update-channels-660.png` / `settings-update-channels-menu-660.png`（660×500 窄窗同两态）。
+
+#### 3.4n.1 通道表改成下拉（2026-12-18，同日二改）
+
+9 行平铺的通道表把「关于」页撑成了一张清单，用户的原话是「很丑」。改法：
+
+1. **收起态只留一行**：左「下载通道」标签，右侧一枚与 `PillButton` 同形的胶囊（`radiusS` / `stateRest` / `stateHover` / `stroke` / `fontM`），文字是「通道名 · 测速 ▾」。胶囊宽度 `min(文字宽 + spaceXXL, 通道区宽 × 0.68)` 且 `ElideRight`——660 窄窗下 `proxy.gitwarp.com 加速 · 27.9 s` 会撑破布局。
+2. **网址从常驻改成按需**：胶囊下一行 `fontCaption` + `textFaint` + `ElideMiddle` 只显示**当前选中项**的 `url`，切换才变。列表里一个网址都不出现，只留「名称 + 测速」两列——用户要的就是这个，网址是多长一截、看一眼就知道在哪，不需要天天摆在屏上。
+3. **下拉挂胶囊不挂整块通道区**：`parent: channelPill`。挂在 `channelBox` 上时 `y: channelBox.height` 会按整块（含网址行、说明行）算高度，弹层正好盖住这两行。
+4. **窄窗自动翻转**：`y` 是绑定——`pill 底边 + 菜单高 > 窗口高` 就改成 `-(height + gap)` 从胶囊上方展开。660×500 里通道行通常贴底，不翻转会被窗口底边裁掉半截（已实拍两态验证）。
+5. **测速的来源写在行下**：「测速为实测的 2 MiB 安装包分段下载耗时，越短越快；镜像只影响下载速度，SHA-256 与 Ed25519 签名校验始终基于内置公钥。」——数码要交代出处，信任边界也要留在明面上。
+6. 探针耗时走 `ProxyMirror` 新增的第三个字段 `probe`（纯界面标签，不参与选择逻辑），`kDirectProbe = "56.9 s"` 作直连基线；清单镜像无测速，回落 `qsTr("未测")`。
+7. 取证：`SettingsPanel.openUpdateChannels()` → `UpdateSection.openChannelMenu()`。**QML 函数必须定义在根节点上**，写在 `channelBox` 里 C++ `invokeMethod` 会报 `is not a function`（踩过一次）。`--ui-shot` 的 `mirrors` 态顺势多存一张展开图，并新增 `PALUNE_SHOT_SIZE`（`WxH`）把同一态在窄窗里重拍一遍。
+
 **实跑证据**：官方直连与预发布通道双双 `Connection closed` 的这一次检查里，客户端自动切到 `gh.monlor.com` 取到 3631 B 清单并通过验签（日志 `清单来源结果「gh.monlor.com 加速」ok`）——这不是构造的场景，是配置这台机器的网络当次真实发生的事。
 
-门禁 8 项全绿、`ctest` 22/22（新增 `update`）、`check_exe_deps` 22 个 exe 完整、i18n 0 缺失 0 未完成。
+**门禁**（下拉改完后重跑）：8 项全绿、`ctest` 22/22、`check_exe_deps` 22 个 exe 完整、i18n「QML qsTr 引用 623 / TS 条目 731 / 0 缺失 0 未完成」、`--qml-check` 30 个文件 0 失败。
 
 **没做的**：镜像表仍然硬编码在 `kGithubProxyMirrors`。更耐久的做法是把这份表放进发布清单的 `mirrors` 字段（`rebuildMirrors()` 本来就认），这样换镜像不用发版；但清单要签名，得在发版流程里补一步，留到下次发版一并处理。
 

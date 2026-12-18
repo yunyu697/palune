@@ -1130,7 +1130,7 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("字体")
-                            hint: qsTr("默认跟随系统；对纯文本字幕生效，ASS 仍按自带样式")
+                            hint: qsTr("默认跟随系统；纯文本字幕生效，ASS 看下一条")
                             tech: "[sub] fontFamily"
                             SettingCycle {
                                 current: prefs.subtitleFontFamily
@@ -1143,6 +1143,23 @@ Item {
                                     { label: qsTr("Segoe UI"), value: "Segoe UI" }
                                 ]
                                 onPicked: function (v) { prefs.subtitleFontFamily = v }
+                            }
+                        }
+                        // ASS/SSA 自带排版（字体、位置、特效）与上面的样式谁说了算。
+                        // 默认跟随文件：字幕组的排版（双语、OP、特效）原样保留；
+                        // 嫌某部片字幕太小时才切「统一我的样式」。
+                        SettingRow {
+                            label: qsTr("ASS 样式")
+                            hint: qsTr("默认跟随文件（字幕组的排版与特效原样保留）；「统一我的样式」用上面的字号/颜色/描边盖掉文件样式表，但位置仍按文件；「只要文字」连位置一并丢")
+                            tech: "[sub] assOverride → sub-ass-override"
+                            SettingCycle {
+                                current: prefs.subtitleAssOverride
+                                options: [
+                                    { label: qsTr("跟随文件"), value: "no" },
+                                    { label: qsTr("统一我的样式"), value: "force" },
+                                    { label: qsTr("只要文字"), value: "strip" }
+                                ]
+                                onPicked: function (v) { prefs.subtitleAssOverride = v }
                             }
                         }
                         SettingRow {

@@ -715,13 +715,15 @@ void AppController::runP0Probe()
         // 3) 字幕样式：字体族/字重/背景/阴影/行距一次写入后逐项回读。
         player.setSubtitleStyle(20, QStringLiteral("#ffeedd"), 2.0, 94,
                                 QStringLiteral("Microsoft YaHei"), QStringLiteral("bold"),
-                                QStringLiteral("#80000000"), 2.0, 0.8);
+                                QStringLiteral("#80000000"), 2.0, 0.8,
+                                QStringLiteral("force"));
         QJsonObject style;
         const QStringList styleKeys = {
             QStringLiteral("sub-font"), QStringLiteral("sub-bold"),
             QStringLiteral("sub-back-color"), QStringLiteral("sub-shadow-offset"),
             QStringLiteral("sub-spacing"), QStringLiteral("sub-font-size"),
-            QStringLiteral("sub-border-size"), QStringLiteral("sub-pos")};
+            QStringLiteral("sub-border-size"), QStringLiteral("sub-pos"),
+            QStringLiteral("sub-ass-override")};
         for (const QString &key : styleKeys)
             style.insert(key, player.propertyString(key));
         report.insert(QStringLiteral("subtitleStyle"), style);
@@ -748,7 +750,8 @@ void AppController::runP0Probe()
         const bool styleOk = style.value(QStringLiteral("sub-font")).toString()
                 == QLatin1String("Microsoft YaHei")
             && style.value(QStringLiteral("sub-bold")).toString() == QLatin1String("yes")
-            && nearValue(style.value(QStringLiteral("sub-spacing")).toString(), 0.8);
+            && nearValue(style.value(QStringLiteral("sub-spacing")).toString(), 0.8)
+            && style.value(QStringLiteral("sub-ass-override")).toString() == QLatin1String("force");
         const bool chapterOk = !chapters.isEmpty();
         report.insert(QStringLiteral("checks"),
                       QJsonObject{{QStringLiteral("chapters"), chapterOk},
@@ -2815,7 +2818,8 @@ void AppController::runPreferencesProbe(const QString &path)
             QStringLiteral("sub-font-size"), QStringLiteral("sub-color"),
             QStringLiteral("sub-border-size"), QStringLiteral("sub-pos"),
             QStringLiteral("sub-delay"), QStringLiteral("sub-auto"),
-            QStringLiteral("sub-codepage"), QStringLiteral("audio-delay"),
+            QStringLiteral("sub-codepage"), QStringLiteral("sub-ass-override"),
+            QStringLiteral("audio-delay"),
             QStringLiteral("audio-channels"), QStringLiteral("hwdec"),
             QStringLiteral("cache-secs"), QStringLiteral("tone-mapping"),
             QStringLiteral("target-peak"), QStringLiteral("deinterlace"),

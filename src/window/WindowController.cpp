@@ -673,7 +673,8 @@ bool WindowController::start(int width, int height)
         // firstFrame 拖到 2.8s，所以挪到 8s。
         QTimer::singleShot(8000, this, [this]() { tryPrewarmWhenIdle(); });
     });
-    // 走查钩子：字幕样式取证。形如 "字号;描边;位置"（"34;3.0;20"）。
+    // 走查钩子：字幕样式取证。形如 "字号;描边;位置"（"34;3.0;20"），
+    // 第四段可选，写 sub-ass-override 的四态之一（"20;1.0;8;force"）。
     // A6 要证明「改样式 → 画面变了」，就得有同一帧、两种样式的对照图；
     // 只影响带隔离配置目录的 QA 运行，不传这个变量就完全不动。
     if (m_preferences) {
@@ -686,6 +687,8 @@ bool WindowController::start(int width, int height)
                 m_preferences->setSubtitleOutline(parts.value(1).trimmed().toDouble());
             if (!parts.value(2).trimmed().isEmpty())
                 m_preferences->setSubtitlePosition(parts.value(2).trimmed().toInt());
+            if (!parts.value(3).trimmed().isEmpty())
+                m_preferences->setSubtitleAssOverride(parts.value(3).trimmed());
         }
     }
     // 播放器属性（硬解/缓存/字幕/音频/通道）在 mpv 建好之后统一作用一次。
@@ -711,8 +714,8 @@ bool WindowController::start(int width, int height)
         // 走查探针：把启动期真正落到 mpv 的属性读回来，避免「日志写了值就当已生效」。
         if (m_player && qEnvironmentVariableIsSet("PALUNE_SETTINGS_PROBE")) {
             QStringList probe;
-            for (const char *key : {"hwdec", "cache", "sub-font-size", "sub-pos", "audio-channels",
-                                    "volume", "speed"}) {
+            for (const char *key : {"hwdec", "cache", "sub-font-size", "sub-pos", "sub-ass-override",
+                                    "audio-channels", "volume", "speed"}) {
                 probe << QString::fromLatin1(key) + QLatin1Char('=')
                              + m_player->propertyString(QString::fromLatin1(key));
             }

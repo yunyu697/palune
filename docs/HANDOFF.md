@@ -364,6 +364,29 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 
 拍这张图踩了两个坑：`--ui-actions` 用 `openSettingsPage:2:<scrollY>` 定位，`scrollY` 估小了拍不到新表单（300 停在字重、780 停在「加载外挂字幕…」，980 才到位）；另有一处 `panelRoot.textFaint` 写错（根节点上没有这个属性，应为 `tokens.textFaint`），日志报 `Unable to assign [undefined] to QColor`，颜色实际回落到黑色，肉眼在小字上几乎看不出来——这类 undefined 颜色只能靠日志抓。
 
+### 3.4m 1.1.1 第二批 A7：ASS 样式归属（2026-12-18）
+
+到这一批之前，「字幕样式」这套设置对 ASS/SSA 到底管不管用是笔糊涂账：`MpvClient::setSubtitleStyle` 注释里写着「`sub-ass-override` 保持 mpv 默认（yes）」，于是有人改了字号、某部片没变，只能猜是「ASS 自带样式」还是「设置没落下去」。这一批把它变成看得见的开关。
+
+**先说结论（实测，不是照文档抄的）**：mpv 的 `sub-ass-override` 在 720p 纯样式样片上，`yes` 与 `no` 的渲染**完全一致**——`yes` 只对「没有样式表的行」用用户样式，带样式表的 ASS 一律按文件走。真正有可感知差异的只有 `force`（样式的字号/颜色/描边换成用户的，**位置仍按文件排版**）与 `strip`（连位置一起丢，只剩文字）。所以界面只给三档，不做 `yes` 那一档——点了没反应比不给选项更糟。
+
+1. **配置项**：`[sub] assOverride` ∈ `no|force|strip`，默认 `no`（跟随文件）。老配置里的 `yes` 或任何写坏的值一律按 `no` 处理——理由就是上面那条实测：`yes` 与 `no` 在带样式表的字幕上画面一样，迁移不改任何人的观感。
+2. **下发**：`MpvClient::setSubtitleStyle` 多一个 `assOverride` 参数，写 `sub-ass-override`，并把这一档打进「字幕样式」那行日志（`… ASS force`）。运行中改档对已加载的 ASS 立即生效，不需要重开文件。
+3. **设置页**：字幕分区「字体」之后加一行「ASS 样式」，`SettingCycle` 三档：跟随文件 / 统一我的样式 / 只要文字。说明里写明默认值与两种强势档的边界（统一我的样式保留文件排版，只要文字连位置都丢），也顺带把上一行「字体」的说明改成「纯文本字幕生效，ASS 看下一条」——原来那句「ASS 仍按自带样式」在这条出现之前是无法验证的断言。
+4. **取证钩子**：`PALUNE_SHOT_SUB_STYLE` 从「字号;描边;位置」扩成可选第四段 `sub-ass-override`；`PALUNE_SETTINGS_PROBE` 与 `--p1-probe` 的属性回读都加了 `sub-ass-override`，避免「日志写了值就当已生效」。
+
+**取证**（`docs/evidence/ass-override-2026-12-18/`）：造了 1280×720 纯样式样片（两条 Dialogue 分属两个样式：黄 130 底部粗体、紫 60 顶部细体），以及一份带逐行标签的样片（`{\fs140\c&H0000FF&}` 大红字顶部）。
+
+- `ass-follow-file.png`：跟随文件 —— 黄 130 与紫 60 各自原样。
+- `ass-unify-mine.png`：统一我的样式 —— 两条都变成设置里的白 72，**位置仍是文件的上/下**（这就是「保留排版」的实证）。
+- `ass-text-only.png`：只要文字 —— 两条都成白 72 挤在底部（`sub-pos`），文件的位置也没了。
+- `ass-inline-tags-survive.png`：**边界**——逐行标签（`\fs`、`\c`）连 `force` 也压不住，这行大红字在「统一我的样式」下依旧。要连它一起统一，只有「只要文字」。这条写进文档就是为了不再让人以为 `force` 是万能的。
+- `settings-ass-row-B.png`：660×500 B 皮肤字幕页，新行与三档文案。
+
+门禁 8 项全绿、`--qml-check` 通过、`ctest` 21/21、`check_exe_deps` 21 个 exe 完整、i18n 585 源串 / 0 未完成。
+
+未覆盖：窗口截图（`--ui-capture`）在无头窗口站上拍不到视频画面与字幕（画面区全黑），字幕取证只能走 `mpv screenshot-to-file`（`--ui-actions screenshot` + `PALUNE_SHOT_SCREENSHOT_DIR`）；宽窗档仍未实拍。
+
 
 ### 3.5 本地构建环境
 

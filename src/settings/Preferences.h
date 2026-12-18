@@ -78,6 +78,12 @@ class Preferences : public QObject
                    NOTIFY preferencesChanged)
     Q_PROPERTY(double subtitleSpacing READ subtitleSpacing WRITE setSubtitleSpacing
                    NOTIFY preferencesChanged)
+    // ASS/SSA 内嵌样式与上面这套「字幕样式」谁说了算（对应 mpv 的 sub-ass-override）。
+    // no=跟随文件（默认）；force=字号/颜色/描边统一成设置里的值，位置仍按文件的排版；
+    // strip=连位置一起丢掉，只留文字。纯文本字幕（srt 等）没有样式，三态都一样按设置渲染。
+    // mpv 还有个 yes 档，实测对带样式表的 ASS 与 no 完全一致，不单独暴露，见 Preferences.cpp。
+    Q_PROPERTY(QString subtitleAssOverride READ subtitleAssOverride
+                   WRITE setSubtitleAssOverride NOTIFY preferencesChanged)
 
     // 截图保存目录：默认 图片/Palune，可改；播放器截图落到这里。
     Q_PROPERTY(QString screenshotDir READ screenshotDir WRITE setScreenshotDir
@@ -191,6 +197,8 @@ public:
     void setSubtitleShadow(double value);
     double subtitleSpacing() const { return m_subtitleSpacing; }
     void setSubtitleSpacing(double value);
+    QString subtitleAssOverride() const { return m_subtitleAssOverride; }
+    void setSubtitleAssOverride(const QString &value);
     QString screenshotDir() const { return m_screenshotDir; }
     void setScreenshotDir(const QString &value);
 
@@ -319,6 +327,8 @@ private:
     QString m_subtitleBackground = QStringLiteral("#00000000");
     double m_subtitleShadow = 0.0;
     double m_subtitleSpacing = 0.5;
+    // 默认 no = 跟随文件，与 1.1.x 的画面一致（mpv 的 yes 对带样式的 ASS 等同于 no，实测见台账）。
+    QString m_subtitleAssOverride = QStringLiteral("no");
     QString m_screenshotDir;
 
     QString m_audioDevice = QStringLiteral("auto");

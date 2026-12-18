@@ -530,11 +530,18 @@ bool MpvClient::setStringProperty(const char *name, const char *value)
 void MpvClient::setSubtitleStyle(int fontSize, const QString &color, double outline,
                                  int positionPercent, const QString &fontFamily,
                                  const QString &fontWeight, const QString &background,
-                                 double shadowOffset, double lineSpacing)
+                                 double shadowOffset, double lineSpacing,
+                                 const QString &assOverride)
 {
     // mpv 的 sub-font-size 以 720p 为基准（默认 55），界面上的 15 对应约 54。
-    // 文本字幕（srt/ass）由 libass 渲染，sub-ass-override 保持 mpv 默认（yes），
-    // 即用这里的样式覆盖 ASS 默认样式；写成 no 会让字号/描边全部失效。
+    // 文本字幕（srt/ass）都由 libass 渲染；ASS 的样式归属由 sub-ass-override 决定：
+    //   no    = 跟随文件（sub-font-size 等对 ASS 不生效）
+    //   force = 字号/颜色/描边统一成这里的值，位置仍按文件排版
+    //   strip = 连位置一起丢掉，只留文字
+    // mpv 的 yes 对带样式表的 ASS 与 no 完全一样（2026-12-18 纯样式样片实测），不做成档位。
+    // 以前这里固定走 mpv 默认，于是「设置了字号但某部片的字幕没变」只能靠猜。
+    const QString override = assOverride.isEmpty() ? QStringLiteral("no") : assOverride;
+    setStringProperty("sub-ass-override", override.toUtf8().constData());
     const int scaled = qBound(8, qRound(fontSize * 3.6), 200);
     setStringProperty("sub-font-size", QByteArray::number(scaled).constData());
     setStringProperty("sub-color", color.toUtf8().constData());
@@ -557,13 +564,14 @@ void MpvClient::setSubtitleStyle(int fontSize, const QString &color, double outl
     setStringProperty("sub-spacing", QByteArray::number(spacing, 'f', 1).constData());
     // A6：字幕菜单里改样式要能证明「确实写到了 mpv」，而不是只改了界面数字。
     // 一次点击一行，频率等同于用户手速，不需要节流。
-    Log::info(QStringLiteral("字幕样式：字号 %1（sub-font-size %2）描边 %3（%4）底部位置 %5%（sub-pos %6）")
+    Log::info(QStringLiteral("字幕样式：字号 %1（sub-font-size %2）描边 %3（%4）底部位置 %5%（sub-pos %6）ASS %7")
                   .arg(fontSize)
                   .arg(scaled)
                   .arg(outline, 0, 'f', 1)
                   .arg(border)
                   .arg(positionPercent)
-                  .arg(pos));
+                  .arg(pos)
+                  .arg(override));
 }
 
 void MpvClient::setSubtitleDelayAbsolute(double seconds)

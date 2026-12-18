@@ -59,6 +59,7 @@ const QString kSubWeight = QStringLiteral("sub.weight");
 const QString kSubBackground = QStringLiteral("sub.background");
 const QString kSubShadow = QStringLiteral("sub.shadow");
 const QString kSubSpacing = QStringLiteral("sub.spacing");
+const QString kSubAssOverride = QStringLiteral("sub.assOverride");
 const QString kScreenshotDir = QStringLiteral("storage.screenshotDir");
 
 const QString kAudioDevice = QStringLiteral("audio.device");
@@ -78,6 +79,18 @@ const QString kLanguage = QStringLiteral("ui.language");
 const QString kQueuePinned = QStringLiteral("queue.pinned");
 const QString kQueueWatchEnabled = QStringLiteral("queue.watchEnabled");
 const QString kQueueWatchFolders = QStringLiteral("queue.watchFolders");
+
+// ASS 样式归属只认这三个值（mpv 的 sub-ass-override）。
+// 实测（2026-12-18，1280×720 纯样式样片）：mpv 的 yes 对「带样式表的 ASS」与 no 完全一样，
+// 只有当某行没有样式时才用用户样式——做成第三个档位会让人点了没反应，所以只暴露三档。
+// 老的 yes（以及任何写坏的值）一律按 no 处理，画面与 1.1.x 一致。
+const QString normalizeAssOverride(const QString &value)
+{
+    const QString lowered = value.trimmed().toLower();
+    if (lowered == QLatin1String("force") || lowered == QLatin1String("strip"))
+        return lowered;
+    return QStringLiteral("no");
+}
 
 // 递归统计目录字节数（只用于展示占用，忽略符号链接与错误）。
 qint64 dirBytes(const QString &path)
@@ -214,6 +227,8 @@ void Preferences::reload()
     m_subtitleBackground = stringValue(kSubBackground, QStringLiteral("#00000000"));
     m_subtitleShadow = doubleValue(kSubShadow, 0.0);
     m_subtitleSpacing = doubleValue(kSubSpacing, 0.5);
+    m_subtitleAssOverride = normalizeAssOverride(
+        stringValue(kSubAssOverride, QStringLiteral("no")));
     m_screenshotDir = stringValue(kScreenshotDir, defaultScreenshotDir());
 
     m_audioDevice = stringValue(kAudioDevice, QStringLiteral("auto"));
@@ -515,6 +530,16 @@ void Preferences::setSubtitleWeight(const QString &value)
     emit preferencesChanged();
 }
 
+void Preferences::setSubtitleAssOverride(const QString &value)
+{
+    const QString normalized = normalizeAssOverride(value);
+    if (normalized == m_subtitleAssOverride) return;
+    m_subtitleAssOverride = normalized;
+    store(kSubAssOverride, normalized);
+    applySubtitles();
+    emit preferencesChanged();
+}
+
 void Preferences::setSubtitleBackground(const QString &value)
 {
     if (value == m_subtitleBackground) return;
@@ -765,7 +790,8 @@ void Preferences::applySubtitles()
         return;
     m_player->setSubtitleStyle(m_subtitleFontSize, m_subtitleColor, m_subtitleOutline,
                                m_subtitlePosition, m_subtitleFontFamily, m_subtitleWeight,
-                               m_subtitleBackground, m_subtitleShadow, m_subtitleSpacing);
+                               m_subtitleBackground, m_subtitleShadow, m_subtitleSpacing,
+                               m_subtitleAssOverride);
     m_player->setSubtitleDelayAbsolute(m_subtitleDelay);
     m_player->setSubtitleAutoLoad(m_autoLoadSubtitles);
     m_player->setSubtitleEncoding(m_subtitleEncoding);

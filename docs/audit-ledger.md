@@ -292,3 +292,16 @@ B2 与 B5 都是「等的时候什么都看不出来」这一类：格子会跳�
 | `UI-55` | 截图取证补 `openSettingsPage:<page>:<scrollY>` 动作（打开设置→指定页→内容区滚到指定位置），`openStoragePage` 复用它 | `qml/Main.qml` |
 
 教训：功能「在」不等于「可达」——同一个值只能在一个弹层里填，弹层关掉就等于没有入口，用户要换 Key 得先打开一部片子。另一条：把 `panelRoot.xxx` 当属性用之前先确认它挂在根节点上；`undefined` 颜色不会报错崩掉，只是悄悄回落到黑色，小字上肉眼几乎看不出来，只有日志里那行 `Unable to assign [undefined] to QColor` 能抓住它。截图定位也一样，`scrollY` 是估出来的就必须按拍到的画面回代修正，不能假定「差不多就能拍到」。
+
+## 修复批次 23（2026-12-18，A7：ASS 样式归属三档）
+
+| 编号 | 改法 | 证据 |
+|---|---|---|
+| `A7` | 新增 `[sub] assOverride` ∈ `no\|force\|strip`，默认 `no`；老值 `yes` 与写坏的值都归一到 `no`（实测 yes 与 no 在带样式表的 ASS 上画面一致，迁移不改观感） | `ass-follow-file.png` |
+| `A7` | `MpvClient::setSubtitleStyle` 写 `sub-ass-override` 并打进「字幕样式」日志；运行中改档对已加载字幕立即生效 | 日志 `… ASS force` |
+| `A7` | 字幕页「字体」之后加一行「ASS 样式」三档：跟随文件 / 统一我的样式 / 只要文字；「字体」的说明改为「纯文本字幕生效，ASS 看下一条」 | `settings-ass-row-B.png` |
+| `A7` | `PALUNE_SHOT_SUB_STYLE` 增加可选第四段（override 档位）；`PALUNE_SETTINGS_PROBE`、`--p1-probe` 属性回读加入 `sub-ass-override` | 代码 `WindowController.cpp` / `AppController.cpp` |
+| `A7` | 证明三档确有可感知差异：纯样式样片两样式（黄 130 底部 / 紫 60 顶部）→ 统一我的样式变白 72 但位置仍分上下 → 只要文字全挤到底部 | `ass-unify-mine.png`、`ass-text-only.png` |
+| `A7` | 记下边界：逐行标签（`\fs`、`\c`）连 `force` 也压不住，只有 `strip` 能统一。文档写明，避免把 `force` 当万能 | `ass-inline-tags-survive.png` |
+
+教训：照文档枚举做档位会做出「点了没反应」的按钮——mpv 文档列了 `no/yes/scale/force/strip` 五个值，实测 `yes` 与 `no` 在带样式表的 ASS 上渲染完全一致，真正有差别的只有 `force` 与 `strip`。**先拿样片把每一档拍出来，再决定界面上给几档；档位数由可感知差异决定，不由枚举值决定。** 另一条：`force` 改的是「样式表」，逐行标签是事件级覆盖，压不住是设计使然，别把它当缺陷去修。

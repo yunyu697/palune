@@ -88,7 +88,8 @@ Q_INVOKABLE void frameStep(bool forward);
     void setSubtitleStyle(int fontSize, const QString &color, double outline,
                           int positionPercent, const QString &fontFamily = QString(),
                           const QString &fontWeight = QString(), const QString &background = QString(),
-                          double shadowOffset = 0.0, double lineSpacing = 0.0);
+                          double shadowOffset = 0.0, double lineSpacing = 0.0,
+                          const QString &assOverride = QStringLiteral("no"));
     void setSubtitleDelayAbsolute(double seconds);
     void setSubtitleAutoLoad(bool enabled);
     void setSubtitleEncoding(const QString &encoding);

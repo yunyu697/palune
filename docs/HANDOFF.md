@@ -194,6 +194,17 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 
 门禁 8 项全绿（design_tokens 25 文件/160 令牌、hardcoded 0、i18n 599↔683 全 finished、qml_imports 26、action_parity 三布局 12+3、layers tokens1/components13/layouts3/qml26、brand 0、exe_deps 17 个二进制），ctest **17/17**（新增 `droppaths` 10 例；`actions` 动作表随 `pastePath` 增至 58）。
 
+### 3.4d 1.1 第二批 A2 字幕搜索（2026-12-18，`a89fc8d`）
+
+| 诉求 | 实现 | 取证 |
+|---|---|---|
+| 本机有字幕就想挂上 | 字幕菜单「在线搜索…」→ 弹层；本地这一路扫「本片目录 + `configDir/subtitles`」，深度 3、上限 400，按片名打分排序，点一条即 `sub-add select` 挂载 | `sub-loaded.png`（toast「已加载字幕：Interstellar.2014.zh-CN.srt」+ 控制条字幕图标点亮）、日志「外挂字幕已加载」 |
+| 在线字幕 | OpenSubtitles REST v1：`/subtitles` 检索（zh-cn,zh-tw,en）→ `/download` 换临时链接 → 落盘到 `configDir/subtitles`。**必须用户自填 API Key**：匿名配额只放行英文查询，`languages=zh-cn` 一律 403 `You cannot consume this service`，所以不做「看起来能用」的匿名入口 | `sub-search.png`（未配置态，key 输入框就地可填）、`sub-search-key2.png`（无效 key → 状态行「在线字幕源拒绝了这次请求：API Key 无效或配额用完」） |
+| 片名不能让人手打 | `parseMediaName` 支持 `S01E02` / `1x02` / `第 2 季第 3 集` / 「剧名 - 02」四种写法；片名从 `1080p/WEB-DL/x265/中字` 等噪音处截断，年份切开（`Interstellar.2014.2160p` → `Interstellar`，`2012.mkv` 不当年份） | `tst_subtitlesearch` 15 例（含全噪音文件名退回主干、ZIP 结果过滤） |
+| 结果不能白点 | 在线结果过滤 `.zip`；下载后仍判断 ZIP 本地头 `PK\x03\x04`，命中就报「这条字幕是压缩包，暂不支持自动解压」；401/403 归「Key 无效或配额用完」，429 单列限流 | 同上单测 + `sub-search-key2.png` |
+
+门禁 7 项全绿（design_tokens 25 文件/160 令牌、hardcoded 0、i18n 574↔696 全 finished、qml_imports 27、action_parity 12+3、layers tokens1/components13/layouts3/qml27、brand 0），ctest **18/18**（新增 `subtitlesearch` 15 例）。**未验证**：真实 Key 下的在线结果列表与下载（本机没有可用 Key），只验到「请求发出 + 403 文案」这一段。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |

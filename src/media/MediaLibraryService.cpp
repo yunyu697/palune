@@ -1254,6 +1254,38 @@ double MediaLibraryService::remoteResumePosition(const QString &path) const
     return -1.0;
 }
 
+void MediaLibraryService::recordWatchProgress(const QString &path, double positionSeconds,
+                                             double durationSeconds)
+{
+    if (path.isEmpty())
+        return;
+    // 与续播位置同一把钥匙：服务器地址先脱敏，配置目录里不留 api_key。
+    m_watch.record(canonicalPersistUrl(path), positionSeconds, durationSeconds);
+}
+
+void MediaLibraryService::markWatched(const QString &path)
+{
+    if (path.isEmpty())
+        return;
+    m_watch.markFinished(canonicalPersistUrl(path));
+    Log::info(QStringLiteral("观看历史：记为看完 %1").arg(canonicalPersistUrl(path)));
+}
+
+bool MediaLibraryService::watched(const QString &path) const
+{
+    return m_watch.isFinished(canonicalPersistUrl(path));
+}
+
+double MediaLibraryService::localResumeSeconds(const QString &path) const
+{
+    return m_watch.resumeSeconds(canonicalPersistUrl(path));
+}
+
+void MediaLibraryService::flushWatchHistory()
+{
+    m_watch.flush();
+}
+
 MediaLibraryService::ServerSession *MediaLibraryService::sessionFor(const QString &profileId)
 {
     for (ServerSession &session : m_sessions) {
@@ -2014,13 +2046,18 @@ QVariantMap MediaLibraryService::pickSeriesResume(const QVariantList &episodes) 
     QList<Episode> list;
     list.reserve(episodes.size());
     for (const QVariant &raw : episodes) {
-        const QVariantMap map = raw.toMap();
+        QVariantMap map = raw.toMap();
+        const QString path = map.value(QStringLiteral("path")).toString();
+        // 本地观看历史优先：服务器那份 played / resumeSeconds 在没有服务器账号闭环、
+        // 或者被别的客户端改过的时候都不可靠；「这台机器刚把这一集演完了」是更强的事实。
+        if (!path.isEmpty())
+            WatchHistory::applyToEpisode(map, m_watch.entry(canonicalPersistUrl(path)));
         Episode e;
         e.season = map.value(QStringLiteral("season")).toInt();
         e.episode = map.value(QStringLiteral("episode")).toInt();
         e.played = map.value(QStringLiteral("played")).toBool();
         e.resumeSeconds = map.value(QStringLiteral("resumeSeconds")).toDouble();
-        e.path = map.value(QStringLiteral("path")).toString();
+        e.path = path;
         e.title = map.value(QStringLiteral("title")).toString();
         if (e.path.isEmpty())
             continue;

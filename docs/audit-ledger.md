@@ -260,3 +260,15 @@ B2 与 B5 都是「等的时候什么都看不出来」这一类：格子会跳�
 | `UI-53` | 视图切换抽成 `ViewModeToggle`（高度取 `chipH`），两处共用一份实现，钻取层不丢入口 | 代码 + 两张钻取图 |
 
 教训：给界面加「下一层」的时候，上一层留下的控件不会自己让位。660×500 下每多一行 34–40px 的常驻行，集列表就少一格；「这个控件属于哪一层」必须和「这一层还要不要它」一起问。另一条：同一个控件摊成一排（季标签）在宽布局里好看，到了 352px 侧栏会被折行，判定标准应该是「最窄那一档能不能站住」，不是「我这台机器上好不好看」。截图造数也有前提——没有服务器就拍不到这一层，`PALUNE_SHOT_SERIES` 是为此加的开关，造数只走 `--ui-capture` 路径。
+
+## 修复批次 20（2026-12-18，B3 补完：本地观看历史）
+
+| 编号 | 改法 | 证据 |
+|---|---|---|
+| `B3` | 新增 `src/media/WatchHistory`：`configDir/watch-history.json`，一条 = `{seconds, duration, finished, updated}`；每 10 秒节流落盘、`finished` 跃迁立即落盘、4000 条按 `updated` 淘汰、坏 JSON 当空历史 | `tst_watchhistory` 14 例 |
+| `B3` | 「看完」三条判据：贴片尾 `max(1.5s, 2%)`、长片（≥120s）95%、EOF；只认 EOF 会让网络流 / `keep-open` 卡最后一帧的「看完」永远落不下来 | `tailWindowCountsAsFinished`、`longFileAt95PercentCounts`、`eofMarksShortFile` |
+| `B3` | `saveResumePosition()` 同时写设置与历史（同一把钥匙），`endFile(eof)` 直接 `markWatched`，已看完再打开 `m_pendingResume = -1`（从片头开始），退出与析构各 flush | 实机：首播落盘 `finished:true, seconds:5.2`；二次打开日志无「续播到」 |
+| `B3` | `pickSeriesResume` 每集先 `applyToEpisode` 盖本地记录再挑集：**本地优先于服务器**（服务器说没看过、本机刚演完 → 以本机为准） | `applyToEpisodeOverridesServerProgress`；`series-local-watched.png`（服务器 fixture 说 S1E3 看了 15 分钟，界面给「上一集已看完 / 继续 S1E4」） |
+| `B3` | 路径统一过 `canonicalPersistUrl` 再进历史，api_key 不落盘；本地路径转绝对 + 正斜杠，`://` 原样保留 | `urlKeysAreKeptVerbatim` |
+
+教训：把「看完没有」交给服务器，等于把本地播放器的完整度交给一台可能不存在的机器。用户明确要求媒体库可关，那这条链路就必须在关掉媒体库之后仍然自洽——所以判定权在本地，服务器只做兜底。另一条：状态判定不要只认一种信号。「演到 EOF」在理想环境里是对的，在真机上会被渲染背压、`keep-open`、网络流打断；判据要写成「多种信号任一成立」，而不是「等那一个事件」。

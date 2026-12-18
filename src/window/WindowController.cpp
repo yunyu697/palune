@@ -236,6 +236,10 @@ WindowController::WindowController(MpvClient *player,
         connect(m_player, &MpvClient::endFile, this, [this](const QString &reason) {
             if (reason != QLatin1String("eof"))
                 return;
+            // 演到 EOF：这一集在本地就算看完了。不等时长阈值——短片、片尾花絮
+            // 也有「看完」这回事，钻取层的下一集推荐要立刻生效。
+            if (m_library && !m_currentPersistPath.isEmpty())
+                m_library->markWatched(m_currentPersistPath);
             // 剧集连播：用户点的是「继续第 N 集」，看完一集就该接下一集，
             // 不必再去设置里打开「自动播放下一集」（那条是给散装文件用的）。
             const bool sequence = m_playingSequence;
@@ -486,6 +490,10 @@ void WindowController::saveResumePosition(){
         return;
     m_settings->setResumePosition(path, m_player->position());
     m_settings->save();
+    // 观看历史与续播位置同步写：位置能回答「接着看哪儿」，只有历史能回答「看完没看完」。
+    // 纯本地用法没有服务器回报，下一集的推荐全靠这一份。
+    if (m_library)
+        m_library->recordWatchProgress(path, m_player->position(), m_player->duration());
 }
 
 WindowController::~WindowController()
@@ -495,6 +503,8 @@ WindowController::~WindowController()
         && m_player->filePath().contains(QStringLiteral("://"))) {
         m_library->reportRemoteProgress(m_player->filePath(), m_player->position(), true);
     }
+    if (m_library)
+        m_library->flushWatchHistory();
     delete m_settingsWindow;
     m_settingsWindow = nullptr;
     delete m_overlay;
@@ -1169,6 +1179,8 @@ void WindowController::quitApplication()
     if (m_preferences)
         m_preferences->saveSessionState();
     saveResumePosition();
+    if (m_library)
+        m_library->flushWatchHistory();
     saveWindowState();
     CrashBreadcrumb::record(QStringLiteral("用户退出应用"));
     QCoreApplication::quit();
@@ -2316,6 +2328,9 @@ void WindowController::openFile(const QUrl &url)
             m_pendingResume = remote;
     }
     if (m_preferences && !m_preferences->resumePlayback())
+        m_pendingResume = -1.0;
+    // 已经看完的条目再点开：从片头开始，不要把人扔到片尾。
+    if (m_library && m_library->watched(persistPath))
         m_pendingResume = -1.0;
     if (m_pendingResume <= 3.0)
         m_pendingResume = -1.0;

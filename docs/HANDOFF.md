@@ -322,6 +322,25 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 
 未覆盖：本机没有可用的 Jellyfin/Emby/Plex 会话，续播按钮的真实服务器数据只在造数下拍过；「已看完」仍完全依赖服务器回报（Jellyfin 的 userData.Played、Plex 的 viewCount），本地没有按集记录观看完成的能力。宽窗档（≥900）仍未实拍（虚拟屏 660×500 硬限）。
 
+### 3.4k 1.1.1 第二批 B3 补完：本地观看历史（2026-12-18）
+
+§3.4j 留的那句「已看完完全依赖服务器回报」这一轮补掉了。动机是用户的原话：媒体库可以关，关掉之后这个播放器必须是个好用的本地播放器——那么「这一集看完了没有」这件事就不能只有 Jellyfin/Plex 说了算。
+
+1. **一份独立的历史文件**（`src/media/WatchHistory.{h,cpp}` → `configDir/watch-history.json`）：一条记录 = 一个路径的 `{seconds, duration, finished, updated}`。和 `settings.toml` 里那份 `resume.<sha1>` 分工明确——那份只回答「上次停在第几秒」，这份还要回答「看完没看完」。四件事：播放中每 10 秒落一次盘（位置每秒都在动，不能每次都写 JSON）、「看完」是状态跃迁所以立即落盘、超过 4000 条按最久没动过淘汰、坏 JSON 当空历史处理（不能因为一个坏文件起不来）。
+2. **判定口径**（`WatchHistory::looksFinished`）：贴到片尾（最后 1.5 秒 / 2%）就算看完；长片（≥120 秒）另给 95% 的片尾曲余量；短片不套比例，只能靠 EOF。三条都要，因为 EOF 事件不总能到——直播切片、网络流、`keep-open` 卡在最后一帧都可能没有 end-file，只认 EOF 会让「看完了」永远落不下来。重看会清掉 finished（进度跟着新的一遍走），不把「已看完」永久钉死。
+3. **接到播放链路**（`WindowController`）：`saveResumePosition()` 同时写设置和历史（两处同一份事实，只有一个写入口）；`endFile(eof)` 直接 `markWatched`；打开文件时若历史说已看完，`m_pendingResume` 置 -1（从片头开始，不把人扔到片尾）；退出与析构各 flush 一次。
+4. **接进挑集**（`MediaLibraryService::pickSeriesResume`）：每集先把本地记录盖到条目上（`WatchHistory::applyToEpisode`），再走 §3.4j 那套三分支。规则是**本地优先**：服务器说「没看过」而本机刚把这一集演完，以本机为准——这台机器才是用户真在看的地方。路径统一过 `canonicalPersistUrl`，api_key 不落盘。
+5. **单测**：`tests/unit/tst_watchhistory.cpp` 14 例（起点不建记录、尾窗判完、95% 判完、EOF 判短片、重看清 finished、回拖不倒退、JSON 往返、坏文件、URL 原样、盖服务器、无记录不盖、忘记）。
+
+造数：历史文件是人可读的 JSON，截图取证直接往隔离配置目录里种一条「S1E3 已看完」，再 `PALUNE_SHOT_SERIES=1` + `--ui-actions openSeries`。服务器 fixture 说 S1E3 只看了 15 分钟，界面给出的是「上一集已看完 / 继续 S1E4」——本地盖过服务器这件事是拍出来的，不是推出来的。
+
+实机验证（`six.mp4` 6 秒样片，隔离配置目录）：第一次播放到 5.2s 落盘 `finished:true`；第二次打开日志里**没有**「续播到」（已看完从片头开始）。`--ui-capture` 拍到 `docs/evidence/watch-2026-12-18/series-local-watched.png`。
+
+门禁 7 项全绿、`ctest` 21/21（新增 `watchhistory`）、`check_exe_deps` 21 个 exe 完整、i18n 568 源串 / 0 未完成（这一轮没有新增界面文案）。
+
+未覆盖：无头窗口站上播放走不到 EOF（渲染背压把时钟卡在 3 秒左右，详见台账 DT-977），所以 `endFile(eof) → markWatched` 这条只在代码与尾窗判据上覆盖，没有实拍那一帧；宽窗档仍未实拍。
+
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |
@@ -329,7 +348,7 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 | 本机构建 Qt | **6.8.3 MSVC**（有 dual Qt：6.8.3 本机 + CI 用 6.9.3） |
 | ctest | 完整路径：`"C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\ctest.exe"` |
 | 本机构建命令 | `cmake --build build --config Release --target Palune -- /m` |
-| 本地 ctest | 20/20 通过（version / manifest / settings / theme / media / core / actions / playqueue / adapter_live / preferences / media_server / single_instance / file_associations / subtitle_autoselect / queuewatch / droppaths / subtitlesearch / subtitlememory / seriesresume / qml_check） |
+| 本地 ctest | 21/21 通过（version / manifest / settings / theme / media / core / actions / playqueue / adapter_live / preferences / media_server / single_instance / file_associations / subtitle_autoselect / queuewatch / droppaths / subtitlesearch / subtitlememory / seriesresume / watchhistory / qml_check） |
 | NSIS | 本机无 WiX/MSI 工具链，MSI 由 CI 产出；NSIS 脚本 `packaging/windows/` 可用，但本地没验证过 |
 | 依赖 | `third_party/libmpv/libmpv-2.dll`、`third_party/libsodium/libsodium.dll`（源码树里需放置，否则构建时跳过部署） |
 

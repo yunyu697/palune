@@ -13,6 +13,7 @@
 #include <atomic>
 
 #include "media/MediaServerAdapter.h"
+#include "media/WatchHistory.h"
 
 namespace palune {
 
@@ -170,6 +171,16 @@ public:
     Q_INVOKABLE bool reportRemoteProgress(const QString &path, double positionSeconds,
                                           bool stopped = false);
 
+    // 本地观看历史：续播位置只回答「停在第几秒」，历史还要回答「这一集看完了没有」。
+    // 没有服务器时（纯本地用法）续播闭环全靠这一份：演到 EOF 记一次看完，
+    // 下一集才推得出来。path 先过 canonicalPersistUrl，token 不落盘。
+    Q_INVOKABLE void recordWatchProgress(const QString &path, double positionSeconds,
+                                        double durationSeconds);
+    Q_INVOKABLE void markWatched(const QString &path);
+    Q_INVOKABLE bool watched(const QString &path) const;
+    Q_INVOKABLE double localResumeSeconds(const QString &path) const;
+    void flushWatchHistory();
+
     // 持久化 URL 与播放 URL 分离：
     // - canonicalPersistUrl() 把 URL 里的 api_key 换成占位符，队列/最近只保存它；
     // - resolvePlaybackUrl() 在真正播放前用当前会话 token 还原。
@@ -279,6 +290,9 @@ private:
                               const QString &serverName) const;
 
     QList<std::shared_ptr<MediaServerAdapter>> m_adapters;
+    // 本地观看历史：跟着媒体库走（路径归一化、脱敏都在这一层），
+    // 但媒体库关掉也照样能用——纯本地播放器也要记得看到哪儿。
+    WatchHistory m_watch;
     QVariantList m_localItems;
     QVariantList m_remoteItems;
     QList<MediaItem> m_serverItems; // 所有服务器条目的并集（续播/进度回写用）

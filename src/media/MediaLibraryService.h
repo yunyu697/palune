@@ -39,6 +39,7 @@ class MediaLibraryService : public QObject
     Q_PROPERTY(QVariantList localItems READ localItems NOTIFY itemsChanged)
     Q_PROPERTY(QVariantList serverItems READ serverItems NOTIFY itemsChanged)
     Q_PROPERTY(int itemCount READ itemCount NOTIFY itemsChanged)
+    Q_PROPERTY(int watchHistoryCount READ watchHistoryCount NOTIFY watchHistoryChanged)
     Q_PROPERTY(bool scanning READ scanning NOTIFY scanningChanged)
     Q_PROPERTY(QStringList roots READ roots NOTIFY rootsChanged)
     Q_PROPERTY(QString viewMode READ viewMode WRITE setViewMode NOTIFY viewModeChanged)
@@ -179,6 +180,10 @@ public:
     Q_INVOKABLE void markWatched(const QString &path);
     Q_INVOKABLE bool watched(const QString &path) const;
     Q_INVOKABLE double localResumeSeconds(const QString &path) const;
+    // 历史是本机自己的数据，给设置页一个能清掉的入口：清之前先看得出有多少条。
+    int watchHistoryCount() const;
+    // 返回实际清掉的条数；文件立即落盘（不能等 10 秒节流的下一跳）。
+    Q_INVOKABLE int clearWatchHistory();
     void flushWatchHistory();
 
     // 持久化 URL 与播放 URL 分离：
@@ -230,6 +235,7 @@ signals:
     void serverStatusChanged();
     void serverBusyChanged();
     void plexAuthChanged();
+    void watchHistoryChanged();
 
 private:
     void scanInBackground();

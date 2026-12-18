@@ -37,6 +37,7 @@ private slots:
     void applyToEpisodeOverridesServerProgress();
     void applyToEpisodeIgnoresMissingRecord();
     void forgettingRemovesEntry();
+    void clearingWipesHistoryAndPersists();
 };
 
 void TestWatchHistory::openingWithoutWatchingCreatesNothing()
@@ -223,6 +224,30 @@ void TestWatchHistory::forgettingRemovesEntry()
     history.forget(media);
     QCOMPARE(history.count(), 0);
     QVERIFY(history.resumeSeconds(media) == 0.0);
+}
+
+void TestWatchHistory::clearingWipesHistoryAndPersists()
+{
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString file = dir.filePath(QStringLiteral("watch.json"));
+    const QString media = dir.filePath(QStringLiteral("e06.mkv"));
+    WatchHistory history(file);
+    history.record(media, 600.0, 2700.0);
+    history.markFinished(media);
+    QCOMPARE(history.count(), 1);
+
+    // 设置页「清除」走的就是 clear + flush：内存和盘都要干净，
+    // 否则重启一次记录会从磁盘原样回来（等于按钮没生效）。
+    history.clear();
+    history.flush();
+    QCOMPARE(history.count(), 0);
+    QVERIFY(!history.isFinished(media));
+    QVERIFY(history.resumeSeconds(media) == 0.0);
+
+    WatchHistory reopened(file);
+    QCOMPARE(reopened.count(), 0);
+    QVERIFY(!reopened.isFinished(media));
 }
 
 QTEST_GUILESS_MAIN(TestWatchHistory)

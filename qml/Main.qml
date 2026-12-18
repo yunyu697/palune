@@ -694,7 +694,25 @@ Item {
             } else if (name === "openSeason") {
                 // 截图用：打开季菜单，拍下拉形态。
                 if (libraryLoader.item)
-                    libraryLoader.item.openShotSeasonMenu()            } else if (name === "openQueue") {
+                    libraryLoader.item.openShotSeasonMenu()            } else if (name === "openStoragePage") {
+                // 截图用：打开设置并翻到「存储」页，再把内容区滚到 value 指定的位置。
+                // 页切换会把 contentScrollY 复位到 0，所以滚动必须排在换页之后（下一帧）。
+                root.openPanel("settings")
+                const scrollTo = Number(value || 0)
+                const goStorage = function () {
+                    if (!settingsLoader.item)
+                        return
+                    settingsLoader.item.page = 6
+                    Qt.callLater(function () {
+                        if (settingsLoader.item)
+                            settingsLoader.item.contentScrollY = scrollTo
+                    })
+                }
+                if (settingsLoader.item)
+                    goStorage()
+                else
+                    Qt.callLater(goStorage)
+            } else if (name === "openQueue") {
                 root.openPanel("queue")
             } else if (name === "notice") {
                 root.showToast(String(value))

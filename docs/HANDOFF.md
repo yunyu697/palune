@@ -330,13 +330,19 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 2. **判定口径**（`WatchHistory::looksFinished`）：贴到片尾（最后 1.5 秒 / 2%）就算看完；长片（≥120 秒）另给 95% 的片尾曲余量；短片不套比例，只能靠 EOF。三条都要，因为 EOF 事件不总能到——直播切片、网络流、`keep-open` 卡在最后一帧都可能没有 end-file，只认 EOF 会让「看完了」永远落不下来。重看会清掉 finished（进度跟着新的一遍走），不把「已看完」永久钉死。
 3. **接到播放链路**（`WindowController`）：`saveResumePosition()` 同时写设置和历史（两处同一份事实，只有一个写入口）；`endFile(eof)` 直接 `markWatched`；打开文件时若历史说已看完，`m_pendingResume` 置 -1（从片头开始，不把人扔到片尾）；退出与析构各 flush 一次。
 4. **接进挑集**（`MediaLibraryService::pickSeriesResume`）：每集先把本地记录盖到条目上（`WatchHistory::applyToEpisode`），再走 §3.4j 那套三分支。规则是**本地优先**：服务器说「没看过」而本机刚把这一集演完，以本机为准——这台机器才是用户真在看的地方。路径统一过 `canonicalPersistUrl`，api_key 不落盘。
-5. **单测**：`tests/unit/tst_watchhistory.cpp` 14 例（起点不建记录、尾窗判完、95% 判完、EOF 判短片、重看清 finished、回拖不倒退、JSON 往返、坏文件、URL 原样、盖服务器、无记录不盖、忘记）。
+5. **单测**：`tests/unit/tst_watchhistory.cpp` 15 例（起点不建记录、尾窗判完、95% 判完、EOF 判短片、重看清 finished、回拖不倒退、JSON 往返、坏文件、URL 原样、盖服务器、无记录不盖、忘记、清除并落盘）。
 
 造数：历史文件是人可读的 JSON，截图取证直接往隔离配置目录里种一条「S1E3 已看完」，再 `PALUNE_SHOT_SERIES=1` + `--ui-actions openSeries`。服务器 fixture 说 S1E3 只看了 15 分钟，界面给出的是「上一集已看完 / 继续 S1E4」——本地盖过服务器这件事是拍出来的，不是推出来的。
 
 实机验证（`six.mp4` 6 秒样片，隔离配置目录）：第一次播放到 5.2s 落盘 `finished:true`；第二次打开日志里**没有**「续播到」（已看完从片头开始）。`--ui-capture` 拍到 `docs/evidence/watch-2026-12-18/series-local-watched.png`。
 
-门禁 7 项全绿、`ctest` 21/21（新增 `watchhistory`）、`check_exe_deps` 21 个 exe 完整、i18n 568 源串 / 0 未完成（这一轮没有新增界面文案）。
+6. **设置页的清除入口**（`qml/SettingsPanel.qml` 存储页 + `MediaLibraryService::clearWatchHistory/watchHistoryCount`）：历史是纯本地数据，媒体库关着也在记，所以给它一个本地的清除入口——一行 `SettingRow`，右侧「清除」，说明里写明「本机已记 N 条；与服务器无关，媒体库关着也照样记录」，点完在下方回一句「已清除 N 条观看记录」。`watchHistoryCount` 是带 `NOTIFY` 的属性，第一次记下某个文件时才发信号（不跟着每秒位置刷）。清除是状态跃迁，直接 `flush()`，不等节流——否则退出前被杀，记录会从磁盘原样回来。不做二次确认：这一条与「媒体库关闭不二次确认」同一口径，条数已经写在说明里，按钮禁用态就是「没有可清的」。
+
+顺带修了设置浮层在矮窗口下被常驻 chrome 压住的两处（见 `DESIGN-SYSTEM.md` §11.1d）：660×500 下卡片几乎填满高度，`y` 按整窗居中被算到很小，「设置 / 关闭」整行钻到标题栏底下（标题被裁掉一半、关闭键和窗口按钮叠在一起）；底边又伸进控制条里，存储页最后两行（这次新加的观看历史说明、导出配置…）整块被盖住。现在卡片高度按「窗口高 − 标题栏 − 控制条 − 一个 gutter」算，并在这一段里居中。截图取证为此加了 `openStoragePage:<scrollY>` 动作（打开设置→翻到存储页→把内容区滚到指定位置），换页会把 `contentScrollY` 复位，所以滚动排在下一帧。
+
+证据：`docs/evidence/watch-2026-12-18/`（`series-local-watched.png` 钻取层本地盖服务器；`settings-watch-history-B.png` 660×500 存储页滚到观看历史，B；`settings-overlay-B.png` / `settings-overlay-A.png` 两皮肤浮层让位后的整屏）。`tst_watchhistory` 追加 `clearingWipesHistoryAndPersists`（清完内存与盘都干净、重开不复活），本轮 15 例。
+
+门禁 7 项全绿、`ctest` 21/21（新增 `watchhistory`）、`check_exe_deps` 21 个 exe 完整、i18n 568 → 574 源串 / 0 未完成（新增 6 条清除相关文案）。
 
 未覆盖：无头窗口站上播放走不到 EOF（渲染背压把时钟卡在 3 秒左右，详见台账 DT-977），所以 `endFile(eof) → markWatched` 这条只在代码与尾窗判据上覆盖，没有实拍那一帧；宽窗档仍未实拍。
 

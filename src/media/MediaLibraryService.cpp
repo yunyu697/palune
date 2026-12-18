@@ -1260,15 +1260,39 @@ void MediaLibraryService::recordWatchProgress(const QString &path, double positi
     if (path.isEmpty())
         return;
     // 与续播位置同一把钥匙：服务器地址先脱敏，配置目录里不留 api_key。
+    const int before = m_watch.count();
     m_watch.record(canonicalPersistUrl(path), positionSeconds, durationSeconds);
+    // 设置页那条「已记 N 条」只在第一次记下某个文件时变，不必每秒刷。
+    if (m_watch.count() != before)
+        emit watchHistoryChanged();
 }
 
 void MediaLibraryService::markWatched(const QString &path)
 {
     if (path.isEmpty())
         return;
+    const int before = m_watch.count();
     m_watch.markFinished(canonicalPersistUrl(path));
+    if (m_watch.count() != before)
+        emit watchHistoryChanged();
     Log::info(QStringLiteral("观看历史：记为看完 %1").arg(canonicalPersistUrl(path)));
+}
+
+int MediaLibraryService::watchHistoryCount() const
+{
+    return m_watch.count();
+}
+
+int MediaLibraryService::clearWatchHistory()
+{
+    const int removed = m_watch.count();
+    if (removed <= 0)
+        return 0;
+    m_watch.clear();
+    m_watch.flush();  // 清空也是状态跃迁：不能等下一次节流，否则退出前被杀就复活
+    emit watchHistoryChanged();
+    Log::info(QStringLiteral("观看历史：已清除 %1 条").arg(removed));
+    return removed;
 }
 
 bool MediaLibraryService::watched(const QString &path) const

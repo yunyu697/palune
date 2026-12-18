@@ -58,13 +58,30 @@ Item {
                                                                                 : tokens.settingsCardW,
                                                    parent.width - (panelRoot.narrow ? tokens.spaceXL
                                                                                     : tokens.settingsGutter)))
+    // 浮层形态下，标题栏是压在面板上面的一层（它不是面板的一部分）。
+    // 窗口一矮，卡片几乎填满高度、y 就被居中到很小，面板自己的「设置 / 关闭」整行钻到
+    // 标题栏底下（660×500 实测：标题被 PALU 标题条裁掉一半，「关闭」和窗口按钮叠在一起）。
+    // 所以浮层要先让出标题栏高度，再在剩下的区域里居中。
+    readonly property int overlayTop: panelRoot.windowMode || panelRoot.capsulePopup
+                                      ? 0
+                                      : (panelRoot.layoutMode === "B" ? tokens.topBarB
+                                                                      : tokens.topBarHeight)
+    // 底部同理：控制条也是压在浮层上面的常驻 chrome，卡片伸进去就会被它盖掉最后一屏内容
+    // （660×500 实测：新加的「观看历史」说明与「导出配置…」整行都落在控制条底下）。
+    readonly property int overlayBottom: panelRoot.windowMode || panelRoot.capsulePopup
+                                         ? 0
+                                         : (panelRoot.layoutMode === "B" ? tokens.controlBarB
+                                                                        : tokens.transportHeight)
+    readonly property int overlayAvailable: Math.max(0, parent.height - panelRoot.overlayTop
+                                                        - panelRoot.overlayBottom)
     readonly property int cardHeight: panelRoot.windowMode
                                       ? panelRoot.height
                                       : (panelRoot.capsulePopup
                                          ? Math.min(tokens.settingsCardCH, parent.height - tokens.space3XL)
                                          : Math.min(tokens.settingsCardH,
-                                                    parent.height - (panelRoot.narrow ? tokens.spaceXL
-                                                                                      : tokens.settingsGutter)))
+                                                    panelRoot.overlayAvailable
+                                                    - (panelRoot.narrow ? tokens.spaceL
+                                                                        : tokens.settingsGutter)))
     // 窄/矮窗口（480×270 及紧凑断点附近）：页签改横向、内容区可滚动，
     // 避免设置卡片超出窗口造成截断（M2 缩放基线判据）。
     // 独立窗口（windowMode）同样要判：小屏上 Windows 会把 1020×660 压到屏幕尺寸，
@@ -136,7 +153,9 @@ Item {
         x: panelRoot.windowMode ? 0
            : (panelRoot.capsulePopup ? parent.width - width - 16 : (parent.width - width) / 2)
         y: panelRoot.windowMode ? 0
-           : (panelRoot.capsulePopup ? parent.height - height - 16 : (parent.height - height) / 2)
+           : (panelRoot.capsulePopup ? parent.height - height - 16
+                                     : panelRoot.overlayTop
+                                       + Math.max(0, (panelRoot.overlayAvailable - height) / 2))
         // 独立窗口模式不给卡片切角：轮廓统一交给系统窗框（DWM 圆角）。
         // 以前这里用 panelRadius（A 12 / B 8 / C 18），DWM 自己按系统半径（约 8）再裁一次，
         // 两套半径不重合，两者之间那块被 QML 挖掉、又没被 DWM 裁掉的楔形区就露出桌面，
@@ -2341,6 +2360,7 @@ Item {
                         spacing: tokens.spaceM
 
                         property var usage: ({})
+                        property string historyNotice: ""
                         function refreshUsage() { storagePage.usage = prefs.storageUsage() }
                         Component.onCompleted: refreshUsage()
                         onVisibleChanged: if (visible) refreshUsage()
@@ -2416,6 +2436,34 @@ Item {
                                 label: qsTr("重建媒体库索引")
                                 onClicked: { library.rebuildLibraryIndex(); storagePage.refreshUsage() }
                             }
+                        }
+
+                        // 观看历史是纯本地的：媒体库关掉也照记，所以要给它一个本地的清除入口。
+                        SettingRow {
+                            label: qsTr("本地观看历史")
+                            hint: library.watchHistoryCount > 0
+                                  ? qsTr("本机已记 %1 条；与服务器无关，媒体库关着也照样记录")
+                                        .arg(library.watchHistoryCount)
+                                  : qsTr("还没有记录；播放时会记下看到哪儿、是否看完")
+                            tech: "[playback] watchHistory"
+                            PillButton {
+                                label: qsTr("清除")
+                                enabled: library.watchHistoryCount > 0
+                                onClicked: {
+                                    const removed = library.clearWatchHistory()
+                                    storagePage.historyNotice = removed > 0
+                                            ? qsTr("已清除 %1 条观看记录").arg(removed)
+                                            : qsTr("没有可清除的记录")
+                                }
+                            }
+                        }
+                        Text {
+                            visible: storagePage.historyNotice !== ""
+                            text: storagePage.historyNotice
+                            color: panelRoot.accent
+                            font.pixelSize: tokens.fontSmall
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
                         }
                         RowLayout {
                             spacing: tokens.spaceM

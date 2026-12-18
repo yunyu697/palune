@@ -47,12 +47,6 @@ Item {
 
     // 窗口轮廓只由系统圆角决定，系统那圈 1px 边线已在 C++ 里关掉（DWMWA_COLOR_NONE），
     // QML 既不自绘窗口描边，也不再向 C++ 报边框色。
-    onThemeIdChanged: {
-        // 队列不跨主题保留：切到 B 时交给检查器页签，切回 A/C 再按需打开，
-        // 否则两套形态（壳层浮窗 / 布局检查器）会同时出现。
-        if (root.themeId === "B")
-            root.queueDockOpen = false
-    }
 
     // 面板首次打开计时：openPanel → Loader.onLoaded，回写 C++ 供 --panel-timing 取证。
     property string panelTimingName: ""
@@ -61,11 +55,11 @@ Item {
     function openPanel(name) {
         // 队列侧栏：再点一次同一个入口即收起（右键菜单 / 快捷键 / 工具栏按钮同一语义）。
         if (name === "queue") {
-            // B 的右侧检查器自带队列页：切页签，不叠一层盖住画面（由 LayoutB 自己监听动作）。
-            if (root.themeId === "B")
-                return
+            // 三个皮肤同一层：都是右侧 P1 浮窗（UI-02）。B 不再把队列塞进检查器页签。
             if (root.queueDockOpen) {
                 root.queueDockOpen = false
+                if (uiState.overlayName === "queue")
+                    uiState.overlayName = ""
                 return
             }
             if (root.panelTimingName === "") {
@@ -74,6 +68,9 @@ Item {
             }
             root.overlayPanel = ""
             root.queueDockOpen = true
+            // 队列也算「一个面板开着」：B 的检查器靠 overlayAny 让位，
+            // 这样浮窗和检查器不会叠在一起（1.0.0 之后否掉的就是叠层）。
+            uiState.overlayName = "queue"
             return
         }
         if (name !== "" && root.panelTimingName === "") {
@@ -92,10 +89,10 @@ Item {
         uiState.overlayName = ""
     }
 
-    // B 布局的检查器页签由布局自己持有：它直接接 win.uiActionRequested("openQueue") 切页签，
-    // 壳层在 B 下什么都不做（不做运行时能力探测——布局还没挂上时会静默失败）。
-    // 队列在 A/C 下是**浮窗**：不再下发 setVideoInsets、也不再写 queueDockReserve，
-    // 画面保持整幅（1.0.1 试过"停靠挤压"，但面板不是全高，让位后画面右缘多出一条空带）。
+    // 队列在三个皮肤里都是**壳层浮窗**（UI-02 收口）：B 不再把队列塞进检查器页签，
+    // 也不再下发 setVideoInsets、不写 queueDockReserve，画面保持整幅
+    // （1.0.1 试过"停靠挤压"，但面板不是全高，让位后画面右缘多出一条空带；
+    // B 的检查器在浮窗开着时直接让位，不做叠层）。
     function showToast(text) {
         root.toastText = text
         toastTimer.restart()
@@ -289,7 +286,7 @@ Item {
         objectName: "queueDismissLayer"
         anchors.fill: parent
         z: 2
-        visible: root.queueDockOpen && root.themeId !== "B"
+        visible: root.queueDockOpen
                  && typeof prefs !== "undefined" && !prefs.queuePinned
         MouseArea {
             anchors.fill: parent
@@ -628,13 +625,13 @@ Item {
         }
     }
 
-    // 播放队列：A/C 用壳层右侧浮窗（盖在画面上，不挤压视频）；B 由检查器页签承担，这里不显示。
+    // 播放队列：三个皮肤同一形态——壳层右侧浮窗（盖在画面上，不挤压视频）。
     // z=3：必须压在 queueDismissLayer(z=2) 之上，否则"点面板内部"会被当成"点外面"而收起。
     Loader {
         id: queueLoader
         anchors.fill: parent
         z: 3
-        visible: root.queueDockOpen && root.themeId !== "B"
+        visible: root.queueDockOpen
         active: root.queueDockOpen || status === Loader.Ready
         asynchronous: false
         source: "QueuePanel.qml"

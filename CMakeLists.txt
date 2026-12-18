@@ -216,6 +216,7 @@ qt_add_resources(Palune "app_resources"
         resources/icons/play.svg
         resources/icons/plus.svg
         resources/icons/queue.svg
+        resources/icons/recent.svg
         resources/icons/repeat.svg
         resources/icons/save.svg
         resources/icons/seek-back.svg

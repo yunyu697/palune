@@ -18,8 +18,6 @@ Item {
     readonly property bool hasFile: player.filePath !== ""
     readonly property bool overlayAny: typeof uiState !== "undefined" && uiState.overlayOpen
     property string inspectorTab: "media"
-    // 队列清空确认：B 检查器里也必须二次确认（同一动作不能两套安全口径）。
-    property bool confirmClear: false
 
     readonly property int topBarHeight: 52
     readonly property int techBarHeight: layoutB.compact ? 0 : 34
@@ -113,9 +111,19 @@ Item {
             IconButton {
                 label: qsTr("播放队列")
                 icon: layoutB.iconBase + "queue.svg"
-                active: layoutB.inspectorTab === "queue"
                 actionId: "openQueue"
-                onClicked: layoutB.inspectorTab = "queue"
+                // 队列在三个皮肤里都是壳层右侧浮窗（UI-02）：不会再变成「检查器里的一页」，
+                // 所以这一枚不跟检查器页签联动，点它由壳层开浮窗。
+                onClicked: win.action("openQueue")
+            }
+            IconButton {
+                label: qsTr("最近打开")
+                // 时钟 + 指针：「最近」是时间语义，别再复用书签（chapters）那枚，
+                // 否则顶栏会出现两个长得一样的页签。
+                icon: layoutB.iconBase + "recent.svg"
+                active: layoutB.inspectorTab === "recent"
+                // 页签切换是布局内部状态，不是全站动作，所以不登记 actionId（不进 action_map）。
+                onClicked: layoutB.inspectorTab = "recent"
             }
 
             Item { Layout.fillWidth: true }
@@ -244,163 +252,34 @@ Item {
                 Item { Layout.fillHeight: true }
             }
 
-            // 队列页：可编辑播放队列 + 独立的最近打开。
+            // 最近打开页：队列搬去壳层浮窗之后（UI-02），这一页只留「最近打开」。
+            // 保留这条独立列表而不是并进媒体库：媒体库可以被用户关掉，而「上次看到哪儿」
+            // 是本地播放器最常用的一条路，不能跟着媒体库一起消失。
             ColumnLayout {
-                visible: layoutB.inspectorTab === "queue"
+                visible: layoutB.inspectorTab === "recent"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: tokens.spaceS
-                // 344 宽的检查器塞不下「标题 + 五个按钮」：1.0.0 实测「清空」整颗被裁在右边外，
-                // 只剩半个「清」字。标题行只留四个常用动作，清空下沉成单独一行。
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: tokens.spaceXS
-                    Text {
-                        text: qsTr("播放队列 %1").arg(queue.count)
-                        color: tokens.accent
-                        font.pixelSize: tokens.fontS
-                        font.letterSpacing: tokens.trackingS
-                    }
-                    Item { Layout.fillWidth: true }
-                    // 队列页的四个行内动作：图标 + 悬停提示（文字只做提示，不再占行宽）。
-                    IconButton { buttonSize: 24; iconSize: tokens.iconM; label: qsTr("添加文件"); icon: layoutB.iconBase + "plus.svg"; onClicked: win.action("addToQueue") }
-                    IconButton { buttonSize: 24; iconSize: tokens.iconM; label: qsTr("按名称排序"); icon: layoutB.iconBase + "sort.svg"; onClicked: queue.sortByName() }
-                    IconButton { buttonSize: 24; iconSize: tokens.iconM; label: qsTr("保存队列"); icon: layoutB.iconBase + "save.svg"; onClicked: win.action("saveQueue") }
-                    IconButton { buttonSize: 24; iconSize: tokens.iconM; label: qsTr("载入队列"); icon: layoutB.iconBase + "load.svg"; onClicked: win.action("loadQueue") }
+
+                Text {
+                    text: qsTr("最近打开")
+                    color: tokens.accent
+                    font.pixelSize: tokens.fontS
+                    font.letterSpacing: tokens.trackingS
                 }
                 Text {
-                    visible: queue.count === 0
+                    visible: recentList.count === 0
                     Layout.fillWidth: true
-                    text: qsTr("队列为空：打开文件、拖入多个文件，或点「添加」")
+                    text: qsTr("还没有打开过文件：打开一个文件后会出现在这里")
                     color: tokens.textFaint
                     font.pixelSize: tokens.fontS
                     wrapMode: Text.Wrap
                 }
                 ListView {
-                    id: queueList
-                    objectName: "queueListB"
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    clip: true
-                    model: queue.items
-                    spacing: tokens.spaceHair
-                    delegate: Rectangle {
-                        id: queueRow
-                        required property var modelData
-                        required property int index
-                        readonly property bool current: queue.currentIndex === index
-                        width: queueList.width
-                        height: 30
-                        radius: tokens.radiusS
-                        color: current ? tokens.accentSoft
-                                       : (queueHover.containsMouse ? tokens.stateRow : "transparent")
-                        Text {
-                            anchors.fill: parent
-                            anchors.leftMargin: tokens.spaceM
-                            anchors.rightMargin: tokens.space3XL * 2
-                            verticalAlignment: Text.AlignVCenter
-                            text: (current ? "▶ " : "") + modelData.name
-                            color: current ? tokens.accent : tokens.text
-                            font.pixelSize: tokens.fontS
-                            elide: Text.ElideMiddle
-                        }
-                        MouseArea {
-                            id: queueHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: queue.setCurrentIndex(queueRow.index)
-                        }
-                        Row {
-                            anchors.right: parent.right
-                            anchors.rightMargin: tokens.spaceXS
-                            anchors.verticalCenter: parent.verticalCenter
-                            spacing: tokens.spaceHair
-                            visible: queueHover.containsMouse
-                            Text {
-                                text: qsTr("↑")
-                                color: tokens.textMuted
-                                font.pixelSize: tokens.fontS
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: queue.moveUp(queueRow.index)
-                                }
-                            }
-                            Text {
-                                text: qsTr("↓")
-                                color: tokens.textMuted
-                                font.pixelSize: tokens.fontS
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: queue.moveDown(queueRow.index)
-                                }
-                            }
-                            Text {
-                                text: "×"
-                                color: tokens.textMuted
-                                font.pixelSize: tokens.fontS
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: queue.removeAt(queueRow.index)
-                                }
-                            }
-                        }
-                    }
-                }
-                // 清空不可撤销：单独一行贴右 + 二次确认，与壳层侧栏同一口径。
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    visible: layoutB.confirmClear
-                    spacing: tokens.spaceXS
-                    Text {
-                        Layout.fillWidth: true
-                        text: qsTr("确认清空整个播放队列？此操作不可撤销。")
-                        color: tokens.dangerDim
-                        font.pixelSize: tokens.fontS
-                        wrapMode: Text.WordWrap
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: tokens.spaceXS
-                        Item { Layout.fillWidth: true }
-                        PillButton {
-                            label: qsTr("取消")
-                            onClicked: layoutB.confirmClear = false
-                        }
-                        PillButton {
-                            label: qsTr("清空")
-                            highlighted: true
-                            onClicked: {
-                                layoutB.confirmClear = false
-                                queue.clear()
-                            }
-                        }
-                    }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: queue.count > 0 && !layoutB.confirmClear
-                    Item { Layout.fillWidth: true }
-                    PillButton {
-                        label: qsTr("清空队列")
-                        onClicked: layoutB.confirmClear = true
-                    }
-                }
-                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: tokens.border }
-                Text {
-                    text: qsTr("最近打开")
-                    color: tokens.textMuted
-                    font.pixelSize: tokens.fontS
-                    font.letterSpacing: tokens.trackingS
-                }
-                ListView {
                     id: recentList
                     objectName: "recentListB"
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 110
+                    Layout.fillHeight: true
                     clip: true
                     model: win.recentFiles
                     spacing: tokens.spaceHair
@@ -449,7 +328,6 @@ Item {
                 }
             }
         }
-
         // 左边缘拖拽改检查器宽度（紧凑模式固定宽度）
         Rectangle {
             id: resizeHandle
@@ -671,16 +549,8 @@ Item {
         win.setVideoInsets(0, 0, dock.visible ? dock.width + 12 : 0, 0)
     }
 
-    // 壳层「播放队列」入口（右键菜单 / Ctrl+Shift+Q / 工具栏）在 B 里落到检查器页签：
-    // 再叠一层覆盖面板正是用户在 1.0.0 之后否掉的那个设计。
-    // 直接监听 C++ 下发的动作信号，不依赖壳层去探测布局对象。
-    Connections {
-        target: win
-        function onUiActionRequested(name, value) {
-            if (name === "openQueue")
-                layoutB.inspectorTab = "queue"
-        }
-    }
+    // 队列已经不在这里落地了（UI-02：三个皮肤统一由壳层开右侧浮窗），
+    // 所以这里不再监听 openQueue，也不再往检查器切页签——避免同一次点击开两个队列。
 
     Component.onCompleted: layoutB.syncVideoInsets()
     Component.onDestruction: if (typeof win !== "undefined") win.setVideoInsets(0, 0, 0, 0)

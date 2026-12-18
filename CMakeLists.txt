@@ -35,6 +35,8 @@ add_library(palune_core STATIC
     src/subtitle/SubtitleSearch.h
     src/subtitle/SubtitleFinder.cpp
     src/subtitle/SubtitleFinder.h
+    src/subtitle/SubtitleMemory.cpp
+    src/subtitle/SubtitleMemory.h
     src/mpv/MpvClient.cpp
     src/mpv/MpvClient.h
     src/settings/Settings.cpp
@@ -618,6 +620,11 @@ add_executable(tst_subtitlesearch tests/unit/tst_subtitlesearch.cpp)
 target_link_libraries(tst_subtitlesearch PRIVATE palune_core Qt6::Test)
 add_test(NAME subtitlesearch COMMAND tst_subtitlesearch)
 
+# 字幕记忆：片源 → 上次用过的字幕，路径优先、同名同大小兜底，落盘与裁剪。
+add_executable(tst_subtitlememory tests/unit/tst_subtitlememory.cpp)
+target_link_libraries(tst_subtitlememory PRIVATE palune_core Qt6::Test)
+add_test(NAME subtitlememory COMMAND tst_subtitlememory)
+
 # 内嵌字幕自动选中 + 截图标志：纯逻辑必跑，真机部分缺 libmpv/样本时跳过。
 add_executable(tst_subtitle_autoselect tests/unit/tst_subtitle_autoselect.cpp)
 target_link_libraries(tst_subtitle_autoselect PRIVATE palune_core Qt6::Test)
@@ -630,7 +637,7 @@ set_tests_properties(subtitle_autoselect PROPERTIES ENVIRONMENT
 foreach(_tst_target tst_version tst_manifest tst_settings tst_theme tst_media tst_core
                      tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
-                     tst_droppaths tst_subtitlesearch)
+                     tst_droppaths tst_subtitlesearch tst_subtitlememory)
     palune_deploy_dependencies(${_tst_target})
 endforeach()
 
@@ -647,7 +654,7 @@ if(WIN32 AND Python3_Interpreter_FOUND)
                      tst_version tst_manifest tst_settings tst_theme tst_media tst_core
                      tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
-                     tst_droppaths tst_subtitlesearch)
+                     tst_droppaths tst_subtitlesearch tst_subtitlememory)
 endif()
 
 # QML 启动自检：逐个加载 qrc 里的 QML，任何“属性名写错/类型缺失”都会让

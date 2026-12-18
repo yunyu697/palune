@@ -122,6 +122,11 @@ WindowController::WindowController(MpvClient *player,
     });
     connect(m_queue, &PlayQueue::playRequested, this, &WindowController::playQueueIndex);
     m_queue->load(m_queue->persistPath());
+    // 字幕记忆：「这部片上次用过的字幕」。在线下载的字幕落在缓存目录，不在片源同目录，
+    // mpv 的 sidetrack 捡不到，只能靠这条记录挂回来。只记指向关系，不往片库写文件。
+    m_subtitleMemory.setFilePath(
+        QDir(AppPaths::configDir()).filePath(QStringLiteral("subtitle-bindings.json")));
+    m_subtitleMemory.load();
     // 字幕查找：本地目录永远能用，在线源要 prefs 里的 API Key。命中后统一走 addSubtitleFile，
     // 和「加载字幕文件…」是同一条挂载路径，避免两条路出现两种行为。
     m_subtitles = new SubtitleFinder(this);
@@ -129,6 +134,8 @@ WindowController::WindowController(MpvClient *player,
     connect(m_subtitles, &SubtitleFinder::fileReady, this, [this](const QString &path) {
         if (m_player)
             m_player->addSubtitleFile(path);
+        // 用户既然选了这一条，下次同一部片就默认还是它。
+        rememberSubtitle(path);
         emit uiActionRequested(QStringLiteral("notice"),
                                QStringLiteral("已加载字幕：%1").arg(QFileInfo(path).fileName()));
     });
@@ -706,6 +713,8 @@ bool WindowController::start(int width, int height)
     // 首帧覆盖层：视频加载后短延迟，或启动 1.5s 超时后，通知 QML 淡出。
     // 目的：首帧前透明叠加层不会透出下层窗口（瞬态闪烁）。只触发一次。
     if (m_player) {
+        connect(m_player, &MpvClient::fileLoaded, this,
+                &WindowController::attachRememberedSubtitle);
         connect(m_player, &MpvClient::fileLoaded, this, [this]() {
             if (m_startupCoverDone)
                 return;
@@ -1497,8 +1506,38 @@ void WindowController::openSubtitleFile()
     if (file.isEmpty() || !m_player)
         return;
     m_player->addSubtitleFile(file);
+    rememberSubtitle(file);
     emit uiActionRequested(QStringLiteral("notice"),
                            QStringLiteral("已加载字幕：%1").arg(QFileInfo(file).fileName()));
+}
+
+void WindowController::rememberSubtitle(const QString &subtitlePath)
+{
+    const QString media = m_player && !m_player->filePath().isEmpty() ? m_player->filePath()
+                                                                    : m_currentPersistPath;
+    if (media.isEmpty() || subtitlePath.isEmpty())
+        return;
+    if (!m_subtitleMemory.bind(media, subtitlePath))
+        return;
+    QString error;
+    if (!m_subtitleMemory.save(&error))
+        Log::warn(QStringLiteral("字幕记忆写入失败：%1").arg(error));
+}
+
+void WindowController::attachRememberedSubtitle()
+{
+    if (m_pendingRememberedSubtitle.isEmpty())
+        return;
+    const QString subtitle = m_pendingRememberedSubtitle;
+    m_pendingRememberedSubtitle.clear();
+    if (!m_player || !QFileInfo::exists(subtitle))
+        return;
+    m_player->addSubtitleFile(subtitle);
+    // 不说一句用户会以为是 mpv 自己捡到的；说清是「上次用的那条」。
+    emit uiActionRequested(
+        QStringLiteral("notice"),
+        QStringLiteral("已自动加载上次的字幕：%1").arg(QFileInfo(subtitle).fileName()));
+    Log::info(QStringLiteral("自动挂载记忆字幕：%1").arg(subtitle));
 }
 
 void WindowController::handleDrop(const QVariantList &urls)
@@ -2241,6 +2280,10 @@ void WindowController::openFile(const QUrl &url)
         m_pendingResume = -1.0;
     if (m_pendingResume <= 3.0)
         m_pendingResume = -1.0;
+    // 上次给这部片用过的字幕：这里只查，真正挂要等 fileLoaded——mpv 开新文件会把外挂字幕清掉。
+    m_pendingRememberedSubtitle.clear();
+    if (m_preferences && m_preferences->autoLoadSubtitles())
+        m_pendingRememberedSubtitle = m_subtitleMemory.lookup(playablePath);
     if (!m_player->openFile(playablePath)) {
         Log::error(QStringLiteral("打开文件失败：%1").arg(persistPath));
         return;

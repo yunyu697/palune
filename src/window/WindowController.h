@@ -14,6 +14,7 @@ class QTimer;
 #include "window/VideoWindow.h"
 #include "ui/PlayQueue.h"
 #include "subtitle/SubtitleFinder.h"
+#include "subtitle/SubtitleMemory.h"
 
 namespace palune {
 
@@ -255,6 +256,10 @@ private:
     // 打开文件后按 video-params 的 DAR 贴合窗口高度（宽度不变）。
     void scheduleFitToVideo();
     void tryFitToVideo();
+    // 上次给这部片用过的字幕，在 fileLoaded 之后挂回去（mpv 开新文件会清掉外挂字幕）。
+    void attachRememberedSubtitle();
+    // 把「当前片源 → 这条字幕」记下来并落盘。
+    void rememberSubtitle(const QString &subtitlePath);
 
     MpvClient *m_player = nullptr;
     UpdateService *m_updater = nullptr;
@@ -270,6 +275,9 @@ private:
     // 监控播放文件夹（queue.watchFolders）：新文件入队、失效条目移除。
     QueueFolderWatcher *m_queueWatcher = nullptr;
     SubtitleFinder *m_subtitles = nullptr;
+    // 「这部片上次用过的字幕」记忆（configDir/subtitle-bindings.json）。
+    SubtitleMemory m_subtitleMemory;
+    QString m_pendingRememberedSubtitle;
     bool m_playingFromQueue = false;
     VideoWindow *m_video = nullptr;
     OverlayWindow *m_overlay = nullptr;

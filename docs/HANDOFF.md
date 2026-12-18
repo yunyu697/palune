@@ -205,6 +205,20 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 
 门禁 7 项全绿（design_tokens 25 文件/160 令牌、hardcoded 0、i18n 574↔696 全 finished、qml_imports 27、action_parity 12+3、layers tokens1/components13/layouts3/qml27、brand 0），ctest **18/18**（新增 `subtitlesearch` 15 例）。**未验证**：真实 Key 下的在线结果列表与下载（本机没有可用 Key），只验到「请求发出 + 403 文案」这一段。
 
+### 3.4e 1.1 第二批 A2 补：记住选过的字幕（2026-12-18）
+
+| 诉求 | 实现 | 取证 |
+|---|---|---|
+| 换片再换回来别重搜 | `SubtitleMemory`（`src/subtitle/SubtitleMemory.{h,cpp}`）记「片源 → 字幕」，落 `configDir/subtitle-bindings.json`。**只记指向关系，不往片库目录写文件** | `sub-memory.json` 内容 + 日志「自动挂载记忆字幕：…」 |
+| 挂载时机 | `openFile` 里只 `lookup`，真正 `sub-add` 放到 `MpvClient::fileLoaded` —— mpv 开新文件会把外挂字幕清掉，提前挂等于没挂 | `sub-memory.png`（toast「已自动加载上次的字幕：PaluneShow.S01E02.zh-CN.srt」） |
+| 搬目录还认得 | 先按绝对路径命中，未命中再按「文件名 + 字节数」兜一层，命中即把记录改写为新路径；同名不同大小视为另一份文件，不串 | `tst_subtitlememory::lookupFollowsMovedMediaByNameAndSize` |
+| 死记录要自清 | 字幕文件被删（清了缓存目录）→ `lookup` 返回空并就地移除该条；`load` 时统一 `prune`，上限 500 条按最近使用裁剪 | `::forgettingWhenSubtitleIsGone`、`::pruneKeepsNewestUnderCap`；负向取证见下 |
+| 尊重总开关 | `Preferences.autoLoadSubtitles` 关掉就不自动挂（用户明确不想被塞字幕的场景） | `openFile` 里的判断 |
+
+写入点三处，都走 `rememberSubtitle()`：搜索弹层选中结果、菜单「加载字幕文件…」、拖入的字幕仍不记（此时队列里的片源和播放中的片不是一回事，记谁都不对）。
+
+门禁仍 7 项全绿，`ctest` **19/19**（新增 `subtitlememory` 8 例）。取证补两条：本地缓存里的字幕被「选中结果」写进记录（`cfg-submem2/subtitle-bindings.json` 实际落盘）；把该字幕删掉后重开同一部片，`自动挂载记忆字幕` 日志行数为 0，不会挂一条空气。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |
@@ -212,7 +226,7 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 | 本机构建 Qt | **6.8.3 MSVC**（有 dual Qt：6.8.3 本机 + CI 用 6.9.3） |
 | ctest | 完整路径：`"C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\ctest.exe"` |
 | 本机构建命令 | `cmake --build build --config Release --target Palune -- /m` |
-| 本地 ctest | 16/16 通过（version / manifest / settings / theme / media / core / actions / playqueue / adapter_live / preferences / media_server / single_instance / file_associations / subtitle_autoselect / queuewatch / qml_check） |
+| 本地 ctest | 19/19 通过（version / manifest / settings / theme / media / core / actions / playqueue / adapter_live / preferences / media_server / single_instance / file_associations / subtitle_autoselect / queuewatch / droppaths / subtitlesearch / subtitlememory / qml_check） |
 | NSIS | 本机无 WiX/MSI 工具链，MSI 由 CI 产出；NSIS 脚本 `packaging/windows/` 可用，但本地没验证过 |
 | 依赖 | `third_party/libmpv/libmpv-2.dll`、`third_party/libsodium/libsodium.dll`（源码树里需放置，否则构建时跳过部署） |
 

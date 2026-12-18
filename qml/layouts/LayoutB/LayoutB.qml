@@ -27,7 +27,11 @@ Item {
     // （实机表现为「时长 00:0…」「工作台」贴边）。宁可少显示两栏，也不要显示半截。
     readonly property bool techMid: layoutB.width >= tokens.bpWide
     readonly property bool techFull: layoutB.width >= tokens.bpRoomy
-
+    // 技术条整体是否还有内容：一栏都填不出来时整条不出现，而不是显示一排横线。
+    readonly property bool techHasAny: layoutB.hasTech(player.videoCodec) || layoutB.hasTech(player.hwdec)
+                                       || player.videoFps > 0 || player.videoBitrate > 0
+                                       || layoutB.hasTech(player.hdrMode)
+                                       || player.audioTracks.length > 0 || player.subtitleTracks.length > 0
     Tokens { id: tokens }
     readonly property string iconBase: "qrc:/resources/icons/"
     // 走带行同样只有一行：进度条有最小宽度，行内放不下时必须按优先级收按钮，
@@ -63,7 +67,9 @@ Item {
         id: sideBackdrop
         // 与 dock 同步让位：这层是不透明底，留在面板之上会把面板右侧整块盖住。
         visible: uiState.chromeVisible && !layoutB.overlayAny
-        anchors { top: parent.top; right: parent.right; bottom: parent.bottom }
+        anchors { top: parent.top; right: parent.right }
+        anchors.topMargin: layoutB.topBarHeight + 8
+        height: dock.height
         width: layoutB.dockWidth + 12
         color: tokens.layerSolidAlt
     }
@@ -109,14 +115,6 @@ Item {
                 onClicked: win.action("openLibrary")
             }
             IconButton {
-                label: qsTr("播放队列")
-                icon: layoutB.iconBase + "queue.svg"
-                actionId: "openQueue"
-                // 队列在三个皮肤里都是壳层右侧浮窗（UI-02）：不会再变成「检查器里的一页」，
-                // 所以这一枚不跟检查器页签联动，点它由壳层开浮窗。
-                onClicked: win.action("openQueue")
-            }
-            IconButton {
                 label: qsTr("最近打开")
                 // 时钟 + 指针：「最近」是时间语义，别再复用书签（chapters）那枚，
                 // 否则顶栏会出现两个长得一样的页签。
@@ -128,20 +126,14 @@ Item {
 
             Item { Layout.fillWidth: true }
 
-            // 当前文件名单独占中段并居中：之前它和「媒体/队列」并排贴在一起，
-            // 看起来像第四个导航页签，长文件名还会把两侧按钮挤走。
-            Text {
-                Layout.maximumWidth: layoutB.width * tokens.filenameMaxRatio
-                visible: !layoutB.compact && layoutB.hasFile
-                horizontalAlignment: Text.AlignHCenter
-                text: player.title
-                color: tokens.textMuted
-                font.pixelSize: tokens.fontS
-                elide: Text.ElideMiddle
+            // 动作归动作、页签归页签：队列是「开壳层浮窗」的动作，所以放在右侧动作簇，
+            // 不再夹在两个页签中间（那样点它没有任何选中反馈，看着却像第三个页签）。
+            IconButton {
+                label: qsTr("播放队列")
+                icon: layoutB.iconBase + "queue.svg"
+                actionId: "openQueue"
+                onClicked: win.action("openQueue")
             }
-
-            Item { Layout.fillWidth: true }
-
             IconButton {
                 visible: !layoutB.compact
                 label: qsTr("设置")
@@ -175,11 +167,14 @@ Item {
         anchors {
             right: parent.right
             top: parent.top
-            bottom: parent.bottom
             rightMargin: tokens.spaceL
             topMargin: layoutB.topBarHeight + 8
-            bottomMargin: layoutB.techBarHeight + layoutB.controlBarHeight + 16
         }
+        // 高按内容自适应（方案 A）：满高时只有 5～6 行内容，下面整片是空壳，
+        // 看起来像「没加载完」。内容再多也只长到技术条之上的安全线。
+        readonly property real maxDockHeight: parent.height - (layoutB.topBarHeight + 8)
+                                             - (layoutB.techBarHeight + layoutB.controlBarHeight + 16)
+        height: Math.min(maxDockHeight, contentColumn.implicitHeight + tokens.spaceM * 2)
         // 不透明底：alpha 0xf2 会让视频透上来，实机表现为「点击后右栏变透明」。
         color: tokens.layerSolidAlt
         border.width: tokens.stroke
@@ -189,8 +184,13 @@ Item {
         z: 2
 
         ColumnLayout {
-            anchors.fill: parent
-            anchors.margins: tokens.spaceM
+            id: contentColumn
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: parent.top
+                margins: tokens.spaceM
+            }
             spacing: tokens.spaceS
 
             // 媒体页
@@ -249,7 +249,6 @@ Item {
                     color: tokens.textMuted
                     font.pixelSize: tokens.fontS
                 }
-                Item { Layout.fillHeight: true }
             }
 
             // 最近打开页：队列搬去壳层浮窗之后（UI-02），这一页只留「最近打开」。
@@ -258,7 +257,6 @@ Item {
             ColumnLayout {
                 visible: layoutB.inspectorTab === "recent"
                 Layout.fillWidth: true
-                Layout.fillHeight: true
                 spacing: tokens.spaceS
 
                 Text {
@@ -279,7 +277,10 @@ Item {
                     id: recentList
                     objectName: "recentListB"
                     Layout.fillWidth: true
-                    Layout.fillHeight: true
+                    // 自适应高度下面没有可撑的父高度，列表得自己报高度：
+                    // 按内容长，最多 320（约 10 条），空态也留 90 免得塌成一条缝。
+                    Layout.preferredHeight: Math.max(90, Math.min(320, recentList.count * 30
+                                                                            + Math.max(0, recentList.count - 1) * tokens.spaceHair))
                     clip: true
                     model: win.recentFiles
                     spacing: tokens.spaceHair
@@ -369,7 +370,8 @@ Item {
         id: techBar
         // 面板打开时收起：这层是纯信息条（解码/帧率/时长），留在面板上会糊住面板底部，
         // 而底部控制条属于可操作控件，必须留着。
-        visible: uiState.chromeVisible && !layoutB.compact && layoutB.hasFile && !layoutB.overlayAny
+        visible: uiState.chromeVisible && !layoutB.compact && layoutB.hasFile
+                 && layoutB.techHasAny && !layoutB.overlayAny
         height: layoutB.techBarHeight
         anchors {
             left: parent.left
@@ -385,7 +387,10 @@ Item {
             anchors.leftMargin: tokens.spaceXL
             anchors.rightMargin: tokens.spaceXL
             spacing: tokens.spaceXL
+            // 每栏只在真有值时才出现：以前没数据也照样摆一排「—」，整条 34px 的信息条
+            // 实际信息量为零，还混着 ASCII「-」和「—」两种横线（2026-12-18 截图复现）。
             Text {
+                visible: layoutB.hasTech(player.videoCodec)
                 text: qsTr("解码 ") + layoutB.codecShort(player.videoCodec)
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS
@@ -393,20 +398,21 @@ Item {
                 Layout.maximumWidth: 260
             }
             Text {
-                text: qsTr("硬解 ") + layoutB.techValue(player.hwdec)
+                visible: layoutB.hasTech(player.hwdec)
+                text: qsTr("硬解 ") + player.hwdec
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS
                 font.family: "Consolas"
             }
             Text {
-                visible: layoutB.techMid
-                text: player.videoFps > 0 ? player.videoFps.toFixed(3) + " fps" : "—"
+                visible: layoutB.techMid && player.videoFps > 0
+                text: player.videoFps.toFixed(3) + " fps"
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS
                 font.family: "Consolas"
             }
             Text {
-                visible: layoutB.techMid
+                visible: layoutB.techMid && player.videoBitrate > 0
                 text: layoutB.bitrateText(player.videoBitrate)
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS
@@ -414,35 +420,22 @@ Item {
             }
             // 宽屏才摆 HDR / 音轨数 / 字幕数：这三栏是补充信息，挤掉时长与状态更不划算。
             Text {
-                visible: layoutB.techFull
-                text: qsTr("HDR ") + layoutB.techValue(player.hdrMode)
+                visible: layoutB.techFull && layoutB.hasTech(player.hdrMode)
+                text: qsTr("HDR ") + player.hdrMode
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS
             }
             Text {
-                visible: layoutB.techFull
+                visible: layoutB.techFull && player.audioTracks.length > 0
                 text: qsTr("音轨 ") + player.audioTracks.length
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS
             }
             Text {
-                visible: layoutB.techFull
+                visible: layoutB.techFull && player.subtitleTracks.length > 0
                 text: qsTr("字幕 ") + player.subtitleTracks.length
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS
-            }
-            Item { Layout.fillWidth: true }
-            Text {
-                text: qsTr("时长 ") + fmt(player.duration)
-                color: tokens.textFaint
-                font.pixelSize: tokens.fontS
-                font.family: "Consolas"
-            }
-            Text {
-                text: qsTr("工作台")
-                color: tokens.textFaint
-                font.pixelSize: tokens.fontS
-                font.letterSpacing: tokens.trackingS
             }
         }
     }
@@ -561,8 +554,12 @@ Item {
         function onVisibleChanged() { layoutB.syncVideoInsets() }
     }
 
-    function techValue(value) {
-        return value && value !== "" ? value : "—"
+    // 技术条的空值判定：空串和两种占位横线（— / -）都算「没有」，对应字段直接不占位。
+    function hasTech(value) {
+        if (value === undefined || value === null)
+            return false
+        const s = String(value).trim()
+        return s !== "" && s !== "—" && s !== "-"
     }
 
     // player.videoCodec 会给出完整描述（H.264 / AVC / MPEG-4 AVC / ...），

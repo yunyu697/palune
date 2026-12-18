@@ -305,3 +305,16 @@ B2 与 B5 都是「等的时候什么都看不出来」这一类：格子会跳�
 | `A7` | 记下边界：逐行标签（`\fs`、`\c`）连 `force` 也压不住，只有 `strip` 能统一。文档写明，避免把 `force` 当万能 | `ass-inline-tags-survive.png` |
 
 教训：照文档枚举做档位会做出「点了没反应」的按钮——mpv 文档列了 `no/yes/scale/force/strip` 五个值，实测 `yes` 与 `no` 在带样式表的 ASS 上渲染完全一致，真正有差别的只有 `force` 与 `strip`。**先拿样片把每一档拍出来，再决定界面上给几档；档位数由可感知差异决定，不由枚举值决定。** 另一条：`force` 改的是「样式表」，逐行标签是事件级覆盖，压不住是设计使然，别把它当缺陷去修。
+## 修复批次 24（2026-12-18，更新通道：加速镜像 1 → 6 条，修「选了镜像仍直连」）
+
+| 编号 | 改法 | 证据 |
+|---|---|---|
+| `UPD-11` | `selectedArtifactUrl()` 改为直接读通道表当前项的 `url`：旧实现按「清单镜像下标」反推，代理前缀条目一律越界回落到 `directUrl()`，界面显示「使用中」但请求仍打 github.com | `tst_update`（回退旧实现必挂，已实测） |
+| `UPD-11` | 新增只读属性 `downloadUrl()`，把「界面选中的通道」与「真正下载的地址」钉成同一个值；`startDownload()` 落一行「下载通道「X」→ URL」日志便于事后取证 | 日志 + `tst_update` 三条用例 |
+| `UPD-12` | 删除已 NXDOMAIN 的 `ghfast.top`（2026-11-08 曾可用），避免每次检查白等 15 s | `mirror-probe.json` |
+| `UPD-12` | 加速镜像按 2 MiB 安装包分段下载耗时排序：gh.monlor.com / gh-proxy.org / gh.h233.eu.org / gh-proxy.com / proxy.gitwarp.com / ghproxy.net（兜底）。清单侧逐条与直连做 SHA-256 比对，安装包侧查 206 + `MZ` | `mirror-probe.json`、`settings-update-channels.png` |
+| `UPD-12` | 整轮检查超时 45 s → 75 s（单源 15 s，直连 + 预发布 + 3 条加速正好 5 次尝试） | 代码注释 |
+| `UPD-13` | 截图动作加 `checkUpdate` / `selectUpdateMirror:<i>`；`--ui-shot` dump 增 `mirrors` 态（9 行通道表），并自动翻到关于页取图 | `settings-update-channels.png` |
+| `UPD-13` | 新增单测 `tst_update`（选中通道 = 下载通道、直连唯一且首位、代理地址保留原始 GitHub URL），ctest 21 → 22 | `ctest 22/22` |
+
+教训：**「界面上有这一项」和「这一项真的接上了」是两件事**——通道表里三条代理从加进去那天起就没参与过下载，因为它排在清单镜像之后、下标越界后静默回落直连，既不报错也不打日志，界面上还老老实实显示「使用中」。以后凡是「列表里的选择 → 最终请求」，都要有一个把两者钉在一起的判据（这里是 `downloadUrl()` + 单测逐条对账），而不是靠读代码相信它。另一条：镜像不是「文档里有就加」，`ghfast.top` 这种昨天还 200 的地址今天已经 NXDOMAIN，表里每一条都得带实测日期与耗时，否则半年后没人知道它为什么在这儿。

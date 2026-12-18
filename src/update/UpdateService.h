@@ -65,6 +65,8 @@ public:
     QVariantList mirrors() const { return m_mirrors; }
     int mirrorIndex() const { return m_mirrorIndex; }
     QString mirrorName() const;
+    // 当前通道真正会被下载的产物地址（与 mirrors[index].url 始终一致，单测据此对账）。
+    QString downloadUrl() const;
     QString downloadedPath() const { return m_downloadedPath; }
     // 清单多源回退：最终采用来源、该来源 URL、每次尝试的完整记录（用于故障取证）。
     QString manifestSource() const { return m_manifestSource; }

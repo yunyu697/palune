@@ -817,11 +817,20 @@ void AppController::runShots()
 
     const QStringList states = {QStringLiteral("unchecked"), QStringLiteral("uptodate"),
                                 QStringLiteral("available"), QStringLiteral("downloading"),
-                                QStringLiteral("downloaded"), QStringLiteral("error")};
+                                QStringLiteral("downloaded"), QStringLiteral("error"),
+                                QStringLiteral("mirrors")};
     int saved = 0;
     for (const QString &state : states) {
         demo.setDemoState(state);
         sleepMs(220);
+        // 通道表在「关于」页（页号 7）的更新分区里：留在「通用」页取到的只是外观设置，
+        // 等于没拍到。滚动量用 PALUNE_SHOT_SCROLL 覆盖，页长变化时不必重新编译。
+        if (state == QLatin1String("mirrors") && view.rootObject()) {
+            view.rootObject()->setProperty("page", 7);
+            const double scrollY = qEnvironmentVariable("PALUNE_SHOT_SCROLL").toDouble();
+            view.rootObject()->setProperty("contentScrollY", scrollY > 0 ? scrollY : 0.0);
+            sleepMs(260);
+        }
         const QImage image = view.grabWindow();
         const QString path = m_options.shotDir + QStringLiteral("/update-settings-%1.png").arg(state);
         if (!image.isNull() && image.save(path)) {

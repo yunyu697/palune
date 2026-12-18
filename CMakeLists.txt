@@ -561,6 +561,11 @@ add_executable(tst_manifest tests/unit/tst_manifest.cpp)
 target_link_libraries(tst_manifest PRIVATE palune_core Qt6::Test)
 add_test(NAME manifest COMMAND tst_manifest)
 
+# 更新通道：选中的通道必须就是实际下载用的地址（代理镜像曾被回落成直连）。
+add_executable(tst_update tests/unit/tst_update.cpp)
+target_link_libraries(tst_update PRIVATE palune_core Qt6::Test)
+add_test(NAME update COMMAND tst_update)
+
 add_executable(tst_settings tests/unit/tst_settings.cpp)
 target_link_libraries(tst_settings PRIVATE palune_core Qt6::Test)
 add_test(NAME settings COMMAND tst_settings)

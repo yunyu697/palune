@@ -27,22 +27,35 @@
 namespace palune {
 
 namespace {
-constexpr int kCheckTimeoutMs = 45000;          // 整轮检查（含多源切换）总超时
+constexpr int kCheckTimeoutMs = 75000;          // 整轮检查（含多源切换）总超时
+// 单源 15 s，直连 + 预发布 + 3 条加速 = 5 次尝试就能吃满 75 s；
+// 再往上加只会让「网络很差」的用户盯着转圈，索性到此为止。
 // 单个清单来源超时：实测 ghfast.top 冷启动约 13 s（缓存命中约 1.5 s），
 // 低于 15 s 会把可用镜像误判为失败。
 constexpr int kManifestAttemptTimeoutMs = 15000;
 constexpr int kProgressIntervalMs = 250;
 
 // GitHub Releases 公开加速镜像：清单与安装包都可按“前缀 + 原始 GitHub URL”取。
-// 顺序来自 2026-11-08 实测（见 docs/evidence/release-1.0.0-rc/manifest-multisource-probe.json）：
-// ghfast.top 返回 200 且清单签名校验通过；ghproxy.net 在本机出口跳到同一 504，
-// 其余候选 404/429/证书过期/无法解析，未纳入。
+// 顺序是 2026-12-18 本机实测的「安装包 2 MiB 分段下载耗时」升序
+// （见 docs/evidence/update-mirrors-2026-12-18/mirror-probe.json）：
+//   gh.monlor.com 3.5 s < gh-proxy.org 11.1 s < gh.h233.eu.org 14.2 s
+//   < gh-proxy.com 14.8 s < proxy.gitwarp.com 27.9 s < ghproxy.net 148.7 s，
+//   同一条线路直连 github.com 需要 56.9 s。
+// 2026-11-08 起一直在用的 ghfast.top 已在 2026-12-18 变成 NXDOMAIN（解析失败），
+// 继续留在表里只会让每次检查白等一个 15 s 超时，故移除。
+// 镜像只影响「能不能下、下多快」：清单有 ed25519 签名、安装包有 sha256，
+// 内容被篡改的镜像一律过不了校验，因此表里可以放心放第三方通道。
 struct ProxyMirror {
     const char *name;
     const char *prefix;
 };
 const ProxyMirror kGithubProxyMirrors[] = {
-    {"ghfast.top 加速", "https://ghfast.top/"},
+    {"gh.monlor.com 加速", "https://gh.monlor.com/"},
+    {"gh-proxy.org 加速", "https://gh-proxy.org/"},
+    {"gh.h233.eu.org 加速", "https://gh.h233.eu.org/"},
+    {"gh-proxy.com 加速", "https://gh-proxy.com/"},
+    {"proxy.gitwarp.com 加速", "https://proxy.gitwarp.com/"},
+    {"ghproxy.net 加速（慢）", "https://ghproxy.net/"},
 };
 
 bool isGithubFeed(const QUrl &url)
@@ -642,12 +655,18 @@ bool UpdateService::tryNextChannel(const QString &reason)
 
 QUrl UpdateService::selectedArtifactUrl() const
 {
-    if (m_mirrorIndex <= 0)
+    // 通道列表里每一项都自带完整产物地址（直连、清单镜像、GitHub 代理前缀各一条）。
+    // 早期实现只按「清单镜像下标」反推，代理条目一律回落到 directUrl，
+    // 于是界面上选中 ghfast.top 这类加速通道实际仍在直连 github.com。
+    if (m_mirrorIndex < 0 || m_mirrorIndex >= m_mirrors.size())
         return m_manifest.directUrl();
-    const int idx = m_mirrorIndex - 1;
-    if (idx < m_manifest.mirrors.size())
-        return m_manifest.artifactUrl(m_manifest.mirrors.at(idx).baseUrl);
-    return m_manifest.directUrl();
+    const QUrl url(m_mirrors.at(m_mirrorIndex).toMap().value(QStringLiteral("url")).toString());
+    return url.isValid() && !url.isEmpty() ? url : m_manifest.directUrl();
+}
+
+QString UpdateService::downloadUrl() const
+{
+    return selectedArtifactUrl().toString();
 }
 
 QString UpdateService::packageFileName() const
@@ -691,6 +710,7 @@ void UpdateService::startDownload(Action action)
         fail(QStringLiteral("UPD-010"), QCoreApplication::translate("Palune", "下载地址为空"));
         return;
     }
+    Log::info(QStringLiteral("下载通道「%1」→ %2").arg(mirrorName(), url.toString()));
 
     QDir().mkpath(targetDirectory());
     const QString finalPath = targetDirectory() + QLatin1Char('/') + packageFileName();
@@ -1031,6 +1051,28 @@ void UpdateService::setDemoState(const QString &stateNameValue)
     m_speedBytesPerSecond = 3.8 * 1024 * 1024;
     m_received = m_manifest.size * 42 / 100;
     m_downloadedPath = QStringLiteral("C:/Users/User/Downloads/Palune/Palune-1.0.0-alpha2-win-x64.exe");
+    // 取证用：与线上完全一致的通道表（直连 + 清单镜像 + GitHub 加速前缀）。
+    // 只在这个状态追加，其它状态的截图保持原来的三行，避免和既有基线打架。
+    if (stateNameValue == QLatin1String("mirrors")) {
+        const QString githubArtifact = QStringLiteral(
+            "https://github.com/yunyu697/palune/releases/download/1.0.0/Palune-1.0.0-win-x64.exe");
+        for (const ProxyMirror &mirror : kGithubProxyMirrors) {
+            QVariantMap item;
+            item.insert(QStringLiteral("name"), QString::fromUtf8(mirror.name));
+            item.insert(QStringLiteral("url"), QString::fromLatin1(mirror.prefix) + githubArtifact);
+            item.insert(QStringLiteral("direct"), false);
+            m_mirrors << item;
+        }
+        m_mirrorIndex = 0;
+        setState(State::Available);
+        emit manifestChanged();
+        emit mirrorsChanged();
+        emit mirrorChanged();
+        emit progressChanged();
+        emit downloadedPathChanged();
+        emit lastCheckedTextChanged();
+        return;
+    }
     if (stateNameValue == QLatin1String("error")) {
         m_errorCode = QStringLiteral("UPD-006");
         m_errorMessage = readableError(m_errorCode);

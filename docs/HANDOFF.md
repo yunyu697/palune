@@ -388,6 +388,25 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 未覆盖：窗口截图（`--ui-capture`）在无头窗口站上拍不到视频画面与字幕（画面区全黑），字幕取证只能走 `mpv screenshot-to-file`（`--ui-actions screenshot` + `PALUNE_SHOT_SCREENSHOT_DIR`）；宽窗档仍未实拍。
 
 
+### 3.4n 1.1.1 第二批 更新通道：加速镜像从 1 条到 6 条（2026-12-18）
+
+这一批的出发点是一句反馈：可用的加速镜像太少。查下去发现两件事，一件是「真的少」，另一件更难看——**少还不算，选中的镜像根本没被用上**。
+
+1. **缺陷**：`selectedArtifactUrl()` 原来按「清单镜像下标」反推地址（`m_mirrorIndex - 1 < m_manifest.mirrors.size()`），而 GitHub 代理前缀是追加在清单镜像之后的，下标必然越界，于是 `startDownload()` 拿到的永远是 `directUrl()`。结果是界面上选 ghfast.top、界面上显示「使用中」，网络请求仍旧直连 github.com。现在改成直接读通道表当前项的 `url`，并新增 `downloadUrl()` 只读属性把「界面选中的那条」与「真正下载的那条」钉在一起，`tst_update` 逐条对账（把旧实现放回去，这个用例会挂——已实测）。
+2. **失效的旧镜像**：`ghfast.top` 在 2026-12-18 已经 NXDOMAIN。它留在表里唯一的作用是让每次检查白等一个 15 s 超时，已删除。
+3. **新表按实测排序**（2 MiB 安装包分段下载耗时，同线路直连 56.9 s 作基线）：`gh.monlor.com` 3.5 s、`gh-proxy.org` 11.1 s、`gh.h233.eu.org` 14.2 s、`gh-proxy.com` 14.8 s、`proxy.gitwarp.com` 27.9 s、`ghproxy.net` 148.7 s（保留为兜底，直连 504 时能救回来）。清单侧每一条都与官方直连结果做过 SHA-256 逐字节比对，安装包侧校验 206 + 前两字节 `4D 5A`。
+4. **信任边界没变**：清单走 Ed25519、安装包走 SHA-256，第三方镜像能改的只有速度和可用性，改不了内容。这句写进了镜像列表上方的说明，也写进代码注释——否则「加第三方镜像」看着像在放低安全线。
+5. **整轮检查超时 45 s → 75 s**：单源 15 s，直连 + 预发布 + 3 条加速正好 5 次尝试；再长就只是让网络差的用户干等。
+6. **取证钩子**：截图动作表新增 `checkUpdate` 与 `selectUpdateMirror:<i>`；`--ui-shot` 的更新状态 dump 多一个 `mirrors` 态（直连 + 清单镜像 + 6 条加速，共 9 行），并自动翻到「关于」页再滚动取图——更新分区在关于页底部，留在通用页拍到的只是外观设置。
+
+**取证**（`docs/evidence/update-mirrors-2026-12-18/`）：`mirror-probe.json`（21 条候选的接受/拒绝清单与耗时）、`raw-probe.json`（原始探针输出）、`settings-update-channels.png`（9 行通道表）。
+**实跑证据**：官方直连与预发布通道双双 `Connection closed` 的这一次检查里，客户端自动切到 `gh.monlor.com` 取到 3631 B 清单并通过验签（日志 `清单来源结果「gh.monlor.com 加速」ok`）——这不是构造的场景，是配置这台机器的网络当次真实发生的事。
+
+门禁 8 项全绿、`ctest` 22/22（新增 `update`）、`check_exe_deps` 22 个 exe 完整、i18n 0 缺失 0 未完成。
+
+**没做的**：镜像表仍然硬编码在 `kGithubProxyMirrors`。更耐久的做法是把这份表放进发布清单的 `mirrors` 字段（`rebuildMirrors()` 本来就认），这样换镜像不用发版；但清单要签名，得在发版流程里补一步，留到下次发版一并处理。
+
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |

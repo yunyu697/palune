@@ -735,6 +735,14 @@ Item {
             } else if (name === "searchSubtitles") {
                 // 字幕搜索也走全局单件：布局与字幕菜单只发动作，自动化也能直接打开取图。
                 subtitleSearch.open()
+            } else if (name === "checkUpdate") {
+                // 走查钩子：直接触发一轮更新检查，取证时不必手点「检查更新」。
+                if (typeof updater !== "undefined")
+                    updater.checkForUpdates()
+            } else if (name === "selectUpdateMirror") {
+                // 走查钩子：按序号切换下载通道，验证代理镜像是否真的被用于下载。
+                if (typeof updater !== "undefined")
+                    updater.selectMirror(Number(value || 0))
             }
         }
         function onFullscreenChanged() {

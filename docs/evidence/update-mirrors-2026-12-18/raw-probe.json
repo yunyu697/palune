@@ -1,0 +1,128 @@
+[
+  {
+    "prefix": "https://gh-proxy.com/",
+    "manifest": "same",
+    "manifestMs": 1413,
+    "artifact": 206,
+    "artifactMs": 14797,
+    "bytes": 2097152,
+    "magic": "MZ"
+  },
+  {
+    "prefix": "https://ghproxy.net/",
+    "manifest": "same",
+    "manifestMs": 13379,
+    "artifact": 206,
+    "artifactMs": 148687,
+    "bytes": 2097152,
+    "magic": "MZ"
+  },
+  {
+    "prefix": "https://proxy.gitwarp.com/",
+    "manifest": "same",
+    "manifestMs": 965,
+    "artifact": 206,
+    "artifactMs": 27913,
+    "bytes": 2097152,
+    "magic": "MZ"
+  },
+  {
+    "prefix": "https://gh-proxy.org/",
+    "manifest": "same",
+    "manifestMs": 1023,
+    "artifact": 206,
+    "artifactMs": 11143,
+    "bytes": 2097152,
+    "magic": "MZ"
+  },
+  {
+    "prefix": "https://ghproxy.1888866.xyz/",
+    "manifest": "ERR:Response status code does not indicate success: 52",
+    "manifestMs": 0,
+    "artifact": "",
+    "artifactMs": 0,
+    "bytes": 0,
+    "magic": ""
+  },
+  {
+    "prefix": "https://cf.ghproxy.cc/",
+    "manifest": "ERR:不知道这样的主机。 (cf.ghproxy.cc:443)",
+    "manifestMs": 0,
+    "artifact": "",
+    "artifactMs": 0,
+    "bytes": 0,
+    "magic": ""
+  },
+  {
+    "prefix": "https://gh.6yit.com/",
+    "manifest": "ERR:不知道这样的主机。 (gh.6yit.com:443)",
+    "manifestMs": 0,
+    "artifact": "",
+    "artifactMs": 0,
+    "bytes": 0,
+    "magic": ""
+  },
+  {
+    "prefix": "https://ghproxy.imciel.com/",
+    "manifest": "same",
+    "manifestMs": 954,
+    "artifact": "ERR:Response status code does not indicate success: 403 (Forbidd",
+    "artifactMs": 0,
+    "bytes": 0,
+    "magic": ""
+  },
+  {
+    "prefix": "https://gh.monlor.com/",
+    "manifest": "same",
+    "manifestMs": 919,
+    "artifact": 206,
+    "artifactMs": 3471,
+    "bytes": 2097152,
+    "magic": "MZ"
+  },
+  {
+    "prefix": "https://gh.jasonzeng.dev/",
+    "manifest": "ERR:不知道这样的主机。 (gh.jasonzeng.dev:443)",
+    "manifestMs": 0,
+    "artifact": "",
+    "artifactMs": 0,
+    "bytes": 0,
+    "magic": ""
+  },
+  {
+    "prefix": "https://gh.llkk.cc/",
+    "manifest": "ERR:The request was canceled due to the configured Htt",
+    "manifestMs": 0,
+    "artifact": "",
+    "artifactMs": 0,
+    "bytes": 0,
+    "magic": ""
+  },
+  {
+    "prefix": "https://ghfast.top/",
+    "manifest": "ERR:不知道这样的主机。 (ghfast.top:443)",
+    "manifestMs": 0,
+    "artifact": "",
+    "artifactMs": 0,
+    "bytes": 0,
+    "magic": ""
+  },
+  {
+    "prefix": "https://api.ghproxy.dev/",
+    "manifest": "ERR:不知道这样的主机。 (api.ghproxy.dev:443)",
+    "manifestMs": 0,
+    "artifact": "",
+    "artifactMs": 0,
+    "bytes": 0,
+    "magic": ""
+  },
+  {
+    "prefix": "https://gh-proxy.eu.org/",
+    "manifest": "same",
+    "manifestMs": 2916,
+    "artifact": 206,
+    "artifactMs": 57892,
+    "bytes": 2097152,
+    "magic": "MZ"
+  }
+]

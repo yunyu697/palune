@@ -48,3 +48,6 @@ _scratch/
 qa/cfg-*/
 qa/shots-*/
 qa/w*.png
+
+# --qml-check 的产物（每次本地跑都会在仓库根落一份）
+qml-check.json

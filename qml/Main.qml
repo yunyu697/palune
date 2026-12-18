@@ -57,12 +57,14 @@ Item {
     function openSettingsAt(page, scrollY) {
         root.openPanel("settings")
         const go = function () {
-            if (!settingsLoader.item)
+            const settings = settingsLoader.item as SettingsPanel
+            if (!settings)
                 return
-            settingsLoader.item.page = page
+            settings.page = page
             Qt.callLater(function () {
-                if (settingsLoader.item)
-                    settingsLoader.item.contentScrollY = scrollY
+                const again = settingsLoader.item as SettingsPanel
+                if (again)
+                    again.contentScrollY = scrollY
             })
         }
         if (settingsLoader.item)
@@ -703,8 +705,9 @@ Item {
                 // 截图用：进媒体库并钻到第一部剧，拍续播按钮。
                 root.openPanel("library")
                 const drill = function () {
-                    if (libraryLoader.item)
-                        libraryLoader.item.openShotSeries()
+                    const panel = libraryLoader.item as LibraryPanel
+                    if (panel)
+                        panel.openShotSeries()
                 }
                 if (libraryLoader.item)
                     drill()
@@ -712,8 +715,10 @@ Item {
                     Qt.callLater(drill)
             } else if (name === "openSeason") {
                 // 截图用：打开季菜单，拍下拉形态。
-                if (libraryLoader.item)
-                    libraryLoader.item.openShotSeasonMenu()            } else if (name === "openStoragePage") {
+                const seasonPanel = libraryLoader.item as LibraryPanel
+                if (seasonPanel)
+                    seasonPanel.openShotSeasonMenu()
+            } else if (name === "openStoragePage") {
                 // 截图用：打开设置并翻到「存储」页，再把内容区滚到 value 指定的位置。
                 root.openSettingsAt(6, Number(value || 0))
             } else if (name === "openSettingsPage") {

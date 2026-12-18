@@ -281,3 +281,14 @@ B2 与 B5 都是「等的时候什么都看不出来」这一类：格子会跳�
 | `UI-54` | 截图取证补 `openStoragePage:<scrollY>` 动作（打开设置→存储页→滚到指定位置）；换页会复位 `contentScrollY`，滚动排在下一帧 | 代码 `qml/Main.qml` |
 
 教训：浮层不是「铺满窗口的一块布」，它是夹在两层常驻 chrome 中间的一张卡。用整窗高度算居中，窗口一矮就必然把标题送给标题栏、把最后两行送给控制条；这两处都表现为「内容被裁」，而内容区其实一直能滚——所以别急着调 padding 或改内容，先看「算高度的时候有没有把 chrome 当成内容区」。另一条：新加一行常驻信息时，顺手问一句「它有没有一个可撤销/可清除的入口」——本地数据只进不出，用久了就是一团看不见的包袱。
+
+## 修复批次 22（2026-12-18，A2 补完：设置页 OpenSubtitles Key 表单）
+
+| 编号 | 改法 | 证据 |
+|---|---|---|
+| `A2` | 字幕页「加载外挂字幕…」之后加「在线字幕源」段：分隔线 + 标题 + Key 输入框 + 右侧「保存」+ 状态行（已配置 / 还没有配 Key，写明 opensubtitles.com 免费注册）+ 明文说明「Key 存在 `[sub] openSubtitlesApiKey`，与弹层同一个值」 | `docs/evidence/sub-key-2026-12-18/settings-sub-key-B.png`（660×500、B、字幕页滚到底） |
+| `A2` | Key 走 `keyDraft` 草稿 + 「保存」提交，不直接绑属性：避免逐字符写 `settings.toml`、避免边打边 `trim` 导致光标回跳；按钮可用态 = 「草稿 ≠ 已存」，灰着即无改动 | `qml/SettingsPanel.qml` |
+| `A2` | `Component.onCompleted` 与 `onVisibleChanged` 双处 `syncKeyDraft()`：弹层改过 Key 再进设置页不会看到过期草稿 | `qml/SettingsPanel.qml` |
+| `UI-55` | 截图取证补 `openSettingsPage:<page>:<scrollY>` 动作（打开设置→指定页→内容区滚到指定位置），`openStoragePage` 复用它 | `qml/Main.qml` |
+
+教训：功能「在」不等于「可达」——同一个值只能在一个弹层里填，弹层关掉就等于没有入口，用户要换 Key 得先打开一部片子。另一条：把 `panelRoot.xxx` 当属性用之前先确认它挂在根节点上；`undefined` 颜色不会报错崩掉，只是悄悄回落到黑色，小字上肉眼几乎看不出来，只有日志里那行 `Unable to assign [undefined] to QColor` 能抓住它。截图定位也一样，`scrollY` 是估出来的就必须按拍到的画面回代修正，不能假定「差不多就能拍到」。

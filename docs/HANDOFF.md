@@ -346,6 +346,24 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 
 未覆盖：无头窗口站上播放走不到 EOF（渲染背压把时钟卡在 3 秒左右，详见台账 DT-977），所以 `endFile(eof) → markWatched` 这条只在代码与尾窗判据上覆盖，没有实拍那一帧；宽窗档仍未实拍。
 
+### 3.4l 1.1.1 第二批 A2 补完：设置页里的 OpenSubtitles Key（2026-12-18）
+
+§3.4h 把在线字幕做完了，但 Key 只有一个入口——字幕搜索弹层里那个输入框。弹层关掉就再也找不到，用户想换 Key 得先打开一部片子、叫出弹层，这属于「功能在但不可达」。
+
+现在字幕页在「加载外挂字幕…」之后多了一段「在线字幕源」：分隔线 → 标题 → Key 输入框（占位「OpenSubtitles API Key（留空则只用本地字幕）」）+ 右侧「保存」→ 一行状态（已配置 / 还没有配 Key，中文里直接写 opensubtitles.com 免费注册）→ 一行小字说明「Key 明文保存在设置文件的 `[sub] openSubtitlesApiKey` 里；这里与字幕弹层填的是同一个值」。
+
+三个细节：
+
+1. **草稿态**：输入框不直接绑 `prefs.openSubtitleApiKey`，走 `keyDraft` 草稿 + 「保存」提交。直接绑会在每敲一个字符时就写一次 `settings.toml`；而且 Key 是会被 `trim` 的，边打边 trim 会出现光标往回跳的手感。「保存」按钮的可用态就是「草稿 ≠ 已存」，所以按钮灰着＝没改动可提交，不用另写「已保存」提示。
+2. **两处同步**：`Component.onCompleted` 与 `onVisibleChanged` 都 `syncKeyDraft()`，让「弹层里改过 Key → 再进设置页」看到的是新值，不会显示一份过期的草稿。
+3. **同一个值**：写入走 `Preferences::setOpenSubtitleApiKey`（已有实现，内部 trim + `prefsChanged`），弹层与设置页读写同一条 key，不存在两份 Key 谁生效的问题。
+
+证据：`docs/evidence/sub-key-2026-12-18/settings-sub-key-B.png`（660×500、B、字幕页滚到底：分隔线 + 「在线字幕源」+ 占位输入框 + 灰态「保存」+ 「还没有配 Key」状态行 + 明文说明）。
+
+门禁 8 项全绿、`--qml-check` 通过、`ctest` 21/21、`check_exe_deps` 21 个 exe 完整、i18n 574 → 580 源串 / 0 未完成（新增 6 条，另补 SettingsPanel 上下文里缺的「保存」= Save）。
+
+拍这张图踩了两个坑：`--ui-actions` 用 `openSettingsPage:2:<scrollY>` 定位，`scrollY` 估小了拍不到新表单（300 停在字重、780 停在「加载外挂字幕…」，980 才到位）；另有一处 `panelRoot.textFaint` 写错（根节点上没有这个属性，应为 `tokens.textFaint`），日志报 `Unable to assign [undefined] to QColor`，颜色实际回落到黑色，肉眼在小字上几乎看不出来——这类 undefined 颜色只能靠日志抓。
+
 
 ### 3.5 本地构建环境
 

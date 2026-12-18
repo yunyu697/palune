@@ -1040,9 +1040,21 @@ Item {
 
                     // 2 字幕
                     ColumnLayout {
+                        id: subtitlePage
                         Layout.fillWidth: true
                         visible: panelRoot.page === 2
                         spacing: tokens.spaceM
+
+                        // 表单草稿单独放一份：直接绑 prefs 的话，用户一边打字一边被写回，
+                        // 光标会被拽到末尾；也让「保存」按钮能表达「有没有改动」。
+                        property string keyDraft: ""
+                        function syncKeyDraft() { keyDraft = prefs.openSubtitleApiKey }
+                        function saveKey() {
+                            prefs.openSubtitleApiKey = subtitlePage.keyDraft.trim()
+                            subtitlePage.syncKeyDraft()
+                        }
+                        Component.onCompleted: subtitlePage.syncKeyDraft()
+                        onVisibleChanged: if (visible) subtitlePage.syncKeyDraft()
 
                         Text { text: qsTr("字幕轨道"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
                         ColumnLayout {
@@ -1254,6 +1266,59 @@ Item {
                         PillButton {
                             label: qsTr("加载外挂字幕…")
                             onClicked: prefs.chooseSubtitleFile()
+                        }
+
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
+
+                        // 在线字幕源：以前只能进字幕弹层里填 Key，设置页没有入口，
+                        // 关掉弹层就找不到了。这里给一份同样写给 [sub] openSubtitlesApiKey 的表单。
+                        Text { text: qsTr("在线字幕源"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: tokens.spaceM
+                            TextField {
+                                id: subKeyField
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 30
+                                placeholderText: qsTr("OpenSubtitles API Key（留空则只用本地字幕）")
+                                placeholderTextColor: tokens.textFaint
+                                color: panelRoot.textColor
+                                font.pixelSize: tokens.fontBody
+                                selectByMouse: true
+                                leftPadding: tokens.spaceM
+                                rightPadding: tokens.spaceM
+                                text: subtitlePage.keyDraft
+                                onTextEdited: subtitlePage.keyDraft = text
+                                onAccepted: subtitlePage.saveKey()
+                                background: Rectangle {
+                                    radius: tokens.radiusS
+                                    color: tokens.stateRest
+                                    border.width: tokens.stroke
+                                    border.color: subKeyField.activeFocus ? panelRoot.accent : panelRoot.lineColor
+                                }
+                            }
+                            PillButton {
+                                label: qsTr("保存")
+                                enabled: subtitlePage.keyDraft.trim() !== prefs.openSubtitleApiKey
+                                opacity: enabled ? 1 : 0.5
+                                onClicked: subtitlePage.saveKey()
+                            }
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: prefs.openSubtitleApiKey !== ""
+                                  ? qsTr("已配置 Key：字幕弹层里可以直接搜在线字幕")
+                                  : qsTr("还没有配 Key：现在只能搜本地字幕。Key 在 opensubtitles.com 免费注册")
+                            color: panelRoot.mutedColor
+                            font.pixelSize: tokens.fontSmall
+                            wrapMode: Text.WordWrap
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: qsTr("Key 明文保存在设置文件的 [sub] openSubtitlesApiKey 里；这里与字幕弹层填的是同一个值")
+                            color: tokens.textFaint
+                            font.pixelSize: tokens.fontCaption
+                            wrapMode: Text.WordWrap
                         }
 
                         Rectangle {

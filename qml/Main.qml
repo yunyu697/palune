@@ -52,6 +52,25 @@ Item {
     property string panelTimingName: ""
     property double panelTimingStart: 0
 
+    // 截图/走查专用：打开设置并停在第 page 页，再把内容区滚到 scrollY。
+    // 页切换会把 contentScrollY 复位到 0，所以滚动必须排在换页之后的下一帧。
+    function openSettingsAt(page, scrollY) {
+        root.openPanel("settings")
+        const go = function () {
+            if (!settingsLoader.item)
+                return
+            settingsLoader.item.page = page
+            Qt.callLater(function () {
+                if (settingsLoader.item)
+                    settingsLoader.item.contentScrollY = scrollY
+            })
+        }
+        if (settingsLoader.item)
+            go()
+        else
+            Qt.callLater(go)
+    }
+
     function openPanel(name) {
         // 队列侧栏：再点一次同一个入口即收起（右键菜单 / 快捷键 / 工具栏按钮同一语义）。
         if (name === "queue") {
@@ -696,22 +715,11 @@ Item {
                 if (libraryLoader.item)
                     libraryLoader.item.openShotSeasonMenu()            } else if (name === "openStoragePage") {
                 // 截图用：打开设置并翻到「存储」页，再把内容区滚到 value 指定的位置。
-                // 页切换会把 contentScrollY 复位到 0，所以滚动必须排在换页之后（下一帧）。
-                root.openPanel("settings")
-                const scrollTo = Number(value || 0)
-                const goStorage = function () {
-                    if (!settingsLoader.item)
-                        return
-                    settingsLoader.item.page = 6
-                    Qt.callLater(function () {
-                        if (settingsLoader.item)
-                            settingsLoader.item.contentScrollY = scrollTo
-                    })
-                }
-                if (settingsLoader.item)
-                    goStorage()
-                else
-                    Qt.callLater(goStorage)
+                root.openSettingsAt(6, Number(value || 0))
+            } else if (name === "openSettingsPage") {
+                // 截图用：value 形如 "2:220"（页号:滚动位置），页号见 SettingsPanel.pageKeys。
+                const parts = String(value || "0").split(":")
+                root.openSettingsAt(Number(parts[0] || 0), Number(parts[1] || 0))
             } else if (name === "openQueue") {
                 root.openPanel("queue")
             } else if (name === "notice") {

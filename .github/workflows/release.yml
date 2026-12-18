@@ -271,7 +271,18 @@ jobs:
           CHANNEL: ${{ needs.version.outputs.channel }}
         run: |
           set -euo pipefail
-          NOTES="$(git log -1 --pretty=%s)"
+          # 更新提示里的说明优先取 docs/release-notes/<VERSION>.md 的正文首段（跳过标题与发布日期行），
+          # 没有再退回 tag 指向提交的主题——否则客户端会把 "fix(qml): …" 这类提交信息当发行说明弹给用户。
+          NOTES_FILE="docs/release-notes/${VERSION}.md"
+          NOTES=""
+          if [ -f "$NOTES_FILE" ]; then
+            NOTES="$(awk 'BEGIN{RS=""} !/^#/ && !/^发布日期/ && length($0)>0 {print; exit}' "$NOTES_FILE" | tr '\n' ' ')"
+          fi
+          if [ -z "$NOTES" ]; then
+            NOTES="$(git log -1 --pretty=%s)"
+          fi
+          NOTES="${NOTES:0:280}"
+          echo "更新说明：$NOTES"
           python tools/release/gen_manifest.py \
             --dist dist \
             --version "$VERSION" \

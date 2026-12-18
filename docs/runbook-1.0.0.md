@@ -68,6 +68,20 @@ foreach ($s in 'check_layers','check_brand_terms','check_hardcoded_text','check_
 
 推完立刻看 run：`gh run list --limit 2`。**tag 一旦推上去就不再重指**——见 §7 回退。
 
+### 4.1 唯一例外：Release 因为代码缺陷整轮红、一个资产都没产出
+
+2026-12-18 的 1.1.1 撞过一次：tag `1.1.1` 推上去后 Windows 的 `qmllint` 门禁与 Linux 的三个单测直接红，Release run 结束时 `releases/tag/1.1.1` 不存在、没有任何产物。这种情况按下面走（**只允许一次**）：
+
+1. 在 `main` 上把缺陷修掉，推到 `origin/main`，等 `CI` 三平台全绿（`gh run view <id> --json jobs`，Windows / Linux / macOS 三行都是 success）。
+2. 删远端 tag、按绿灯提交重打：`git push origin :refs/tags/1.1.1` → `git tag -d 1.1.1` → `git tag -a 1.1.1 -m "Palune 1.1.1" <绿灯提交>` → `git push origin 1.1.1`。
+3. 重跑后照 §6 核对，并在 `docs/HANDOFF.md` 记下「首轮红的原因、重指后的 tag 对象号」。
+
+只要 Release 里已经出现任何一个资产（哪怕只是 `latest.json`），就**不再适用本例外**，改走 §7 的补丁版。
+
+### 4.2 tag 生成后本机包要不要重打
+
+tag 指向的提交与本机出包用的提交必须同一个。本机包若早于 tag，重打一次并更新交付里的内外双 sha256；行为没变的也要更新哈希，否则「哈希对不上 tag」会被后来的核对当成篡改。
+
 ## 5. 盯 run（约 40 ~ 60 分钟）
 
 ```powershell

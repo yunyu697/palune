@@ -342,3 +342,15 @@ B2 与 B5 都是「等的时候什么都看不出来」这一类：格子会跳�
 | `UI-51` | `DESIGN-SYSTEM.md` §11 `U-01` 与 §13.2 的 B 常驻数字按代码更正为 52 + 82 = 134（原记 84 + 82 = 166 是顶栏层级改造前的旧结构），仍超 90 预算 44，成因不变 | 同上 + `LayoutB.qml` |
 
 教训：**「拍不出来」要先分清是产品拍不出来，还是取图命令没用对**。宽屏档被记成「虚拟屏硬限」挂了三天，实际一次 `--ui-size 1440x900` 就出了图；A 皮肤那个「纯黑」也不是主题坏了，是 chrome 在播放中按设计自动隐藏、默认 2600 ms 取图太晚。取证失败时先量「产物到底多大、里面有没有内容」，再改产品。
+
+## 修复批次 27（2026-12-18，1.1.1 发布：首轮 CI 三红 → 修完重指 tag）
+
+| 编号 | 改法 | 证据 |
+|---|---|---|
+| `CI-01` | `Main.qml` 里 `libraryLoader.item` / `settingsLoader.item` 四处访问补 `as LibraryPanel` / `as SettingsPanel` 类型转换，不再在 `QObject` 上直接调方法（Qt 6.9 的 qmllint 报 `missing-property`，6.8.3 不报） | Release `50282924853` 红 → CI `50287107250` 三平台全绿 |
+| `CI-02` | `update` / `subtitlememory` / `seriesresume` 三个单测改 `QTEST_GUILESS_MAIN`：它们不需要平台插件，无显示的 Linux CI 上原本 `QTEST_MAIN` 直接 abort | 同上；Linux job 由红转绿 |
+| `REL-32` | 首轮 Release 无任何资产产出 → 按 `runbook` §4.1 例外删远端 tag、按绿灯提交 `9102dd6` 重打（tag 对象 `de24003`）；Release `50289381999` 全绿，`1.1.1` 非 draft/非 prerelease，`releases/latest` = `1.1.1`，资产 14 个 | `gh release view 1.1.1`、`gh api releases/latest` |
+| `REL-32` | CI 机侧 `install-launch.json` `verdict=PASS`、`windowReadyMs=656`、`theme=A`；本机按 tag 重打 exe `69,773,449 B` / `46da402e…`、zip `69,341,800 B` / `0afc0f2a…`，静默验装 `verify-111b` 退出码 0 | `docs/HANDOFF.md §3.4p` |
+| `REL-33` | `latest.json` 的 `notes` 改为优先取 `docs/release-notes/<VERSION>.md` 正文首段，退回提交主题作为兜底（1.1.1 已签发的清单不回改，下一版生效） | `.github/workflows/release.yml` 生成清单步骤 |
+
+教训：**「本机全绿」不是通行证**。本机 Qt 6.8.3 + Windows 平台插件把两处真缺陷都遮住了：qmllint 版本差异、`QTEST_MAIN` 对平台插件的隐式依赖。涉及 QML 或新增单测的改动，先让 CI 三平台跑一遍再决定发不发。

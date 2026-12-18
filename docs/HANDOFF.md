@@ -39,7 +39,7 @@
 ### 3.1 Git
 
 ```
-HEAD:       b19482e docs(handoff)…（1.1.1 已打 tag 并触发 Release）
+HEAD:       ef48838/9102dd6 之后（1.1.1 已发布，tag 对象 de24003；详细提交见 git log）
 origin/main 同 HEAD（同步）
 工作区：    干净（仅 gitignored 的 dist/）
 
@@ -434,6 +434,20 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 
 **没做的**：没有打 tag、没有推 CI。本机只出 Windows 安装器与 zip，macOS / Linux 三平台资产要 tag 触发 CI 才有；`U-01` 的双层合并（把 B 的页签并进控制条）仍是 1.2 的结构活，不是补丁版该碰的。
 
+### 3.4p 1.1.1 发布：首轮 CI 三红 → 修完重指 tag（2026-12-18）
+
+tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种最费时间的红。记录完整经过，避免下次再从零排查。
+
+1. **首轮红在哪**：tag `1.1.1`（指向 `b19482e`）触发 Release `50282924853`。Windows 打包在 `qmllint` 门禁挂掉——`Main.qml:641` 报 `Member "episodeSequence" not found on type "QObject"`：`libraryLoader.item` 的静态类型是 `QObject`，接不上 `LibraryPanel.qml` 里的方法；**本机 Qt 6.8.3 的 qmllint 不报这一条，CI 用的是 6.9.3**。Linux 打包挂在 `update` / `subtitlememory` / `seriesresume` 三个单测上，报 `no Qt platform plugin could be initialized`——这三个用了 `QTEST_MAIN`（要 `QApplication` 和平台插件），无显示的 CI 机器直接 abort；本机 Windows 有平台插件，所以 22/22 全绿掩盖了问题。
+2. **修法**：`libraryLoader.item` / `settingsLoader.item` 四处访问全部补类型转换（`as LibraryPanel` / `as SettingsPanel`），不在 `QObject` 上直接调方法；三个单测改 `QTEST_GUILESS_MAIN`（它们只用 `QVariantMap` / `QDir` / 服务类，不需要 GUI）。修完 `CI 50287107250` 三平台 + 覆盖率全绿。
+3. **重指 tag**：首轮 Release 一个资产都没产出，按新写的 `docs/runbook-1.0.0.md` §4.1 例外条款走——删远端 tag、按绿灯提交 `9102dd6` 重打，新 tag 对象 `de24003`。Release `50289381999` 全绿。
+4. **发布结果**：`1.1.1` 非 draft、非 prerelease，`publishedAt 2026-12-18T12:02:12Z`，`releases/latest` = `1.1.1`；资产 14 个（AppImage / deb / rpm / dmg / exe / msi + `latest.json` / `SHA256SUMS` / `qmllint.txt` / `build-record.json` / `install-launch.json` / `install-qml-check.json` / `windows-install-evidence.json`）。
+5. **CI 机侧装了跑过**：`install-launch.json` 的 `verdict` = `PASS`、`windowReadyMs` = 656（预算 800）、`theme` = `A`、`settingsParseFailed` = `false`——这是匿名下载 → 安装 → 启动 → 卸载链路给出的证据，不是本机替身。
+6. **本机包按 tag 重打**：exe `69,773,449 B` / sha256 `46da402e76afcab6a6a2b0a735b69fe1eb9ba99e36ea1c3a48ce47ab68faa22f`；zip `69,341,800 B` / sha256 `0afc0f2ad24791222b949553b648e375cadb34993c4cfd5358f0976f6e7f5658`。静默验装到 `C:\palune-shot\verify-111b` 退出码 0、`--version` 打印 `Palune 1.1.1`、`--qml-check` 0 失败。
+7. **发现的遗留口径问题**：`latest.json` 的 `notes` 取的是 `git log -1 --pretty=%s`，所以 1.1.1 的更新提示文案是提交主题 `fix(qml): 截图钩子里的 loader.item 访问全部补类型转换…`。已把 `release.yml` 改成优先读 `docs/release-notes/<VERSION>.md` 的正文首段（跳过标题与发布日期行），下一版生效；1.1.1 的清单已签名发布，不回改。
+
+**教训**：本机门禁跑的是 6.8.3，CI 跑的是 6.9.3，**同一份 QML 两套结论**；`ctest 22/22` 在 Windows 上过，不代表 Linux/macOS 能起。要动 QML 或加单测的改动，先看 CI 三平台结论再决定发不发，别把「本机全绿」当通行证。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |
@@ -449,8 +463,8 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 
 ## 4. 未完成 / 待办 / 已知问题
 
-> **1.0.0（2026-12-17）与 1.1.0（2026-12-17）均已发布**：本节口径为「两版之后」。剩下的分三条线，别混在一起读。
-> ① **1.1.x 补丁线** —— 只收缺陷，流程照 `docs/runbook-1.0.0.md`，`VERSION` 进 `1.1.1`。
+> **1.0.0（2026-12-17）、1.1.0（2026-12-17）、1.1.1（2026-12-18）均已发布**：本节口径为「1.1.1 之后」。剩下的分三条线，别混在一起读。
+> ① **1.1.x 补丁线** —— 只收缺陷，流程照 `docs/runbook-1.0.0.md`（含 §4.1 tag 重指的唯一例外），下一版 `VERSION` 进 `1.1.2`。
 > ② **实机取证线** —— 自动化证不了的项，见 `docs/manual-acceptance.md`（11 项）与 `docs/MAINPATH-1.0.md` §2.5 第 2/3/4 条（关库进程级无出站 / 重启后配置仍在 / 面板打开时关库）。
 > ③ **1.1 第二批 / 1.2 范围线** —— A1（画面比例入口）、A2（在线字幕搜索）与 EX-02（拖入目录 / 粘贴路径）等，见 `docs/MAINPATH-1.0.md` §6.1 + 本节 A1/A2 两条。
 

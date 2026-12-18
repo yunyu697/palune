@@ -431,6 +431,10 @@ void AppController::startNormal()
         || !m_options.uiCapture.isEmpty() || !m_options.uiActions.isEmpty()
         || !m_options.uiScreenCapture.isEmpty()) {
         QTimer::singleShot(600, this, [this]() {
+            // 截图造数：PALUNE_SHOT_SERIES=1 时给媒体库塞一部剧，
+            // 用来拍剧集钻取与「继续第 N 集」（正常启动不会触发）。
+            if (qEnvironmentVariableIsSet("PALUNE_SHOT_SERIES") && m_library)
+                m_library->useShotSeriesFixture();
             // 抓图前把窗口钉到固定尺寸：否则截图会跟着上次记忆的窗口大小（或 DPI）
             // 忽大忽小，同一批证据里三张图尺寸都不一样，比对失效。
             if (m_options.uiSize.isValid() && m_windows)
@@ -2891,6 +2895,10 @@ void AppController::runShotMatrix()
     ActionRegistry demoActions;
     Preferences demoPrefs(&demoSettings, nullptr, &demo, &demoCompact, &demoActions);
     MediaLibraryService demoLibrary;
+    // 截图造数：PALUNE_SHOT_SERIES=1 时给媒体库塞一部剧，用来拍剧集钻取与续播按钮。
+    if (qEnvironmentVariableIsSet("PALUNE_SHOT_SERIES"))
+        demoLibrary.useShotSeriesFixture();
+
     ShotPlayer shotPlayer;
     ShotWindow shotWin;
     PlayQueue demoQueue;

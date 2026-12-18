@@ -1937,6 +1937,58 @@ void MediaLibraryService::trimThumbCache()
         : QStringLiteral("缩略图缓存未超过上限 %1 MB").arg(limitMb));
 }
 
+void MediaLibraryService::useShotSeriesFixture()
+{
+    // 一部两季共六集的剧，覆盖续播的三条分支：
+    // S1E1 看完、S1E2 看完、S1E3 看了 15 分钟 → 应该是「继续 S1E3」。
+    ServerSession session;
+    session.profileId = QStringLiteral("shot-server");
+    session.kind = QStringLiteral("jellyfin");
+    session.url = QStringLiteral("http://shot.local:8096");
+    session.account = QStringLiteral("shot");
+    session.alias = QStringLiteral("家庭影音");
+    session.displayName = session.alias;
+
+    struct Row
+    {
+        int season;
+        int episode;
+        bool played;
+        double resumeSeconds;
+        const char *name;
+    };
+    const Row rows[] = {
+        {1, 1, true, 0.0, "第一集 试播"},
+        {1, 2, true, 0.0, "第二集 起因"},
+        {1, 3, false, 900.0, "第三集 转折"},
+        {1, 4, false, 0.0, "第四集 失序"},
+        {2, 1, false, 0.0, "第五集 归途"},
+        {2, 2, false, 0.0, "第六集 收束"},
+    };
+    int index = 0;
+    for (const Row &row : rows) {
+        MediaItem item;
+        item.id = QStringLiteral("shot-%1").arg(++index);
+        item.name = QString::fromUtf8(row.name);
+        item.type = QStringLiteral("episode");
+        item.seriesId = QStringLiteral("shot-series");
+        item.seriesName = QStringLiteral("示例剧集");
+        item.season = row.season;
+        item.episode = row.episode;
+        item.played = row.played;
+        item.resumeSeconds = row.resumeSeconds;
+        item.durationSeconds = 2700.0;
+        item.container = QStringLiteral("mkv");
+        item.streamUrl = QUrl(QStringLiteral("http://shot.local:8096/video/%1").arg(item.id));
+        session.items.append(item);
+    }
+
+    m_sessions.clear();
+    m_sessions.append(session);
+    rebuildRemoteItems();
+    setServerStatus(QStringLiteral("已连接"));
+}
+
 void MediaLibraryService::openLibraryDir()
 {
     QDesktopServices::openUrl(QUrl::fromLocalFile(AppPaths::configDir() + QStringLiteral("/library")));
@@ -1945,6 +1997,95 @@ void MediaLibraryService::openLibraryDir()
 QString MediaLibraryService::indexFile() const
 {
     return AppPaths::configDir() + QStringLiteral("/library/index.json");
+}
+
+QVariantMap MediaLibraryService::pickSeriesResume(const QVariantList &episodes) const
+{
+    struct Episode
+    {
+        int season = 0;
+        int episode = 0;
+        bool played = false;
+        double resumeSeconds = 0.0;
+        QString path;
+        QString title;
+    };
+
+    QList<Episode> list;
+    list.reserve(episodes.size());
+    for (const QVariant &raw : episodes) {
+        const QVariantMap map = raw.toMap();
+        Episode e;
+        e.season = map.value(QStringLiteral("season")).toInt();
+        e.episode = map.value(QStringLiteral("episode")).toInt();
+        e.played = map.value(QStringLiteral("played")).toBool();
+        e.resumeSeconds = map.value(QStringLiteral("resumeSeconds")).toDouble();
+        e.path = map.value(QStringLiteral("path")).toString();
+        e.title = map.value(QStringLiteral("title")).toString();
+        if (e.path.isEmpty())
+            continue;
+        list.append(e);
+    }
+    if (list.isEmpty())
+        return {};
+
+    // 季集顺序：服务器给的顺序不保证（多季混排、上限截断），续播必须按季 + 集排。
+    std::sort(list.begin(), list.end(), [](const Episode &a, const Episode &b) {
+        if (a.season != b.season)
+            return a.season < b.season;
+        if (a.episode != b.episode)
+            return a.episode < b.episode;
+        return a.path < b.path;
+    });
+
+    auto pack = [](const Episode &e, const QString &kind) {
+        QVariantMap out;
+        out.insert(QStringLiteral("kind"), kind);
+        out.insert(QStringLiteral("path"), e.path);
+        out.insert(QStringLiteral("title"), e.title);
+        out.insert(QStringLiteral("season"), e.season);
+        out.insert(QStringLiteral("episode"), e.episode);
+        out.insert(QStringLiteral("seconds"), e.resumeSeconds);
+        return out;
+    };
+
+    // 1) 有「看了一半」的一集：接着进度最靠后的那一集（同分取季集更靠后的）。
+    int resumeIndex = -1;
+    for (int i = 0; i < list.size(); ++i) {
+        const Episode &e = list.at(i);
+        if (e.played || e.resumeSeconds <= 0.0)
+            continue;
+        if (resumeIndex < 0)
+            resumeIndex = i;
+        else if (e.resumeSeconds > list.at(resumeIndex).resumeSeconds
+                 || (e.resumeSeconds == list.at(resumeIndex).resumeSeconds))
+            resumeIndex = i;
+    }
+    if (resumeIndex >= 0)
+        return pack(list.at(resumeIndex), QStringLiteral("resume"));
+
+    // 2) 已看完若干集：给顺序上的下一集；都看完了就找前面跳过没看的，仍没有则 none。
+    int lastPlayed = -1;
+    int firstUnplayed = -1;
+    for (int i = 0; i < list.size(); ++i) {
+        if (list.at(i).played) {
+            lastPlayed = i;
+        } else if (firstUnplayed < 0) {
+            firstUnplayed = i;
+        }
+    }
+    if (lastPlayed >= 0) {
+        if (lastPlayed + 1 < list.size())
+            return pack(list.at(lastPlayed + 1), QStringLiteral("next"));
+        if (firstUnplayed >= 0)
+            return pack(list.at(firstUnplayed), QStringLiteral("next"));
+        QVariantMap out;
+        out.insert(QStringLiteral("kind"), QStringLiteral("none"));
+        return out;
+    }
+
+    // 3) 一集都没看过：从第一集开始（按钮文案与「继续」区分开）。
+    return pack(list.first(), QStringLiteral("first"));
 }
 
 QString MediaLibraryService::thumbDir() const

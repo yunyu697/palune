@@ -616,8 +616,15 @@ Item {
         target: libraryLoader.item
         function onCloseRequested() { root.closePanel() }
         function onFileSelected(path) {
+            // 剧集钻取里点任何一集（含「继续第 N 集」）都按整部剧的顺序播，
+            // 这一集演完自动接下一集；其它条目还是单条打开。
+            const panel = libraryLoader.item
+            const sequence = panel ? panel.episodeSequence(path) : []
             root.closePanel()
-            win.openPath(path)
+            if (sequence.length > 1)
+                win.openSequence(sequence, sequence.indexOf(path))
+            else
+                win.openPath(path)
         }
         function onSettingsRequested() {
             root.closePanel()
@@ -673,7 +680,21 @@ Item {
                 // 媒体库被关闭时收回面板：留一个关掉的面板比不给入口更糟。
                 if (root.overlayPanel === "library")
                     root.closePanel()
-            } else if (name === "openQueue") {
+            } else if (name === "openSeries") {
+                // 截图用：进媒体库并钻到第一部剧，拍续播按钮。
+                root.openPanel("library")
+                const drill = function () {
+                    if (libraryLoader.item)
+                        libraryLoader.item.openShotSeries()
+                }
+                if (libraryLoader.item)
+                    drill()
+                else
+                    Qt.callLater(drill)
+            } else if (name === "openSeason") {
+                // 截图用：打开季菜单，拍下拉形态。
+                if (libraryLoader.item)
+                    libraryLoader.item.openShotSeasonMenu()            } else if (name === "openQueue") {
                 root.openPanel("queue")
             } else if (name === "notice") {
                 root.showToast(String(value))

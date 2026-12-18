@@ -234,13 +234,24 @@ WindowController::WindowController(MpvClient *player,
         });
         // 「自动播放下一集」开启时，优先走播放队列；没有队列才回退到同目录顺序。
         connect(m_player, &MpvClient::endFile, this, [this](const QString &reason) {
-            if (!m_preferences || !m_preferences->autoNext() || reason != QLatin1String("eof"))
+            if (reason != QLatin1String("eof"))
+                return;
+            // 剧集连播：用户点的是「继续第 N 集」，看完一集就该接下一集，
+            // 不必再去设置里打开「自动播放下一集」（那条是给散装文件用的）。
+            const bool sequence = m_playingSequence;
+            if (!sequence && (!m_preferences || !m_preferences->autoNext()))
                 return;
             if (m_queue && m_queue->count() > 1) {
                 const int next = m_queue->currentIndex() + 1;
-                if (next < m_queue->count())
+                if (next < m_queue->count()) {
                     m_queue->setCurrentIndex(next);
-                return;
+                    return;
+                }
+                if (sequence) {
+                    // 已经是最后一集：收尾，别回头去播上一集。
+                    m_playingSequence = false;
+                    return;
+                }
             }
             playSibling(1);
         });
@@ -2243,6 +2254,34 @@ void WindowController::openPath(const QString &path)
     openFile(path.contains(QStringLiteral("://")) ? QUrl(path) : QUrl::fromLocalFile(path));
 }
 
+void WindowController::openSequence(const QVariantList &paths, int index)
+{
+    QStringList list;
+    list.reserve(paths.size());
+    for (const QVariant &raw : paths) {
+        const QString path = raw.toString();
+        if (!path.isEmpty())
+            list.append(path);
+    }
+    if (list.isEmpty())
+        return;
+    const int at = qBound(0, index, list.size() - 1);
+    // 队列里放脱敏路径（和单条打开一致），播放器再还原成可播地址。
+    QVariantList persist;
+    persist.reserve(list.size());
+    for (const QString &path : list)
+        persist.append(m_library ? m_library->canonicalPersistUrl(path) : path);
+    if (m_queue)
+        m_queue->setUrls(persist, at);
+    m_playingSequence = true;
+    // openFile 里看到「不是从队列来的」会把队列重置成单条，这里先按住，
+    // 让它保留整部剧的顺序；播完再把标志还原（后续换集由队列驱动）。
+    const bool wasFromQueue = m_playingFromQueue;
+    m_playingFromQueue = true;
+    openPath(list.at(at));
+    m_playingFromQueue = wasFromQueue;
+}
+
 void WindowController::openFile(const QUrl &url)
 {
     QString path;
@@ -2290,8 +2329,13 @@ void WindowController::openFile(const QUrl &url)
     }
     m_currentPersistPath = persistPath;
     Log::info(QStringLiteral("开始播放：%1").arg(persistPath));
-    if (!m_playingFromQueue && m_queue)
-        m_queue->setUrls(QVariantList{persistPath}, 0);
+    if (!m_playingFromQueue) {
+        // 单条打开（拖入、最近、命令行）：退出剧集连播态，别把上一部剧的顺序
+        // 当成这一条文件的后续。
+        m_playingSequence = false;
+        if (m_queue)
+            m_queue->setUrls(QVariantList{persistPath}, 0);
+    }
     rememberFile(persistPath);
     CrashBreadcrumb::record(QStringLiteral("打开媒体：%1").arg(persistPath));
     updateTitle();

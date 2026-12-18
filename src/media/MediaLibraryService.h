@@ -199,7 +199,13 @@ public:
     Q_INVOKABLE void rebuildLibraryIndex();
     Q_INVOKABLE void trimThumbCache();
     Q_INVOKABLE void openLibraryDir();
-
+    // 截图造数（只在 --ui-capture 路径调用）：塞入一部剧的服务器条目，
+    // 让「剧集钻取 + 继续第 N 集」这一层能被拍到。正常运行不会走到这里。
+    void useShotSeriesFixture();    // 剧集续播（B3）：给「继续第 N 集」挑一集。输入是同一剧集（同一 seriesId/seriesName）
+    // 的条目，输出 { kind, path, title, season, episode, seconds }。
+    // kind：resume = 有未看完的一集（接着这一集）；next = 已看完若干，给顺序上的下一集；
+    //       first = 一集都没看过；none = 全看完或没有可用条目（调用方不显示按钮）。
+    Q_INVOKABLE QVariantMap pickSeriesResume(const QVariantList &episodes) const;
 signals:
     void libraryChanged();
     void enabledChanged();

@@ -163,6 +163,10 @@ public:
     Q_INVOKABLE int queueWatchFolderCount() const;
     // 媒体库条目点击：接受本地绝对路径或已编码的 URL。
     Q_INVOKABLE void openPath(const QString &path);
+    // 剧集连播（B3）：把整部剧的集按顺序放进队列并从 index 开始播。
+    // 走这条路等于用户明确点了「继续第 N 集」，所以演完一集自动接下一集，
+    // 不依赖「自动播放下一集」这个全局偏好（它默认关，单文件播放不该被改行为）。
+    Q_INVOKABLE void openSequence(const QVariantList &paths, int index);
     // 无边框窗口的原生拖拽 / 边缘缩放 / 最大化：交给系统处理，保证与 Snap、多屏 DPI 一致。
     Q_INVOKABLE void startSystemMove();
     Q_INVOKABLE void startSystemResize(int edges);
@@ -279,6 +283,8 @@ private:
     SubtitleMemory m_subtitleMemory;
     QString m_pendingRememberedSubtitle;
     bool m_playingFromQueue = false;
+    // 当前播放是不是一串剧集（openSequence 进入）：结束一集即接下一集。
+    bool m_playingSequence = false;
     VideoWindow *m_video = nullptr;
     OverlayWindow *m_overlay = nullptr;
     SettingsWindow *m_settingsWindow = nullptr;

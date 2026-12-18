@@ -185,6 +185,8 @@ qt_add_resources(Palune "app_resources"
         qml/components/SeekBar.qml
         qml/components/VolumeBar.qml
         qml/components/TransportCapacity.qml
+        qml/components/ViewModeToggle.qml
+        qml/components/SeasonMenu.qml
         qml/components/EmptyState.qml
         qml/components/WindowButtons.qml
         qml/components/SettingRow.qml
@@ -631,6 +633,11 @@ add_test(NAME subtitlememory COMMAND tst_subtitlememory)
 add_executable(tst_subtitle_autoselect tests/unit/tst_subtitle_autoselect.cpp)
 target_link_libraries(tst_subtitle_autoselect PRIVATE palune_core Qt6::Test)
 add_test(NAME subtitle_autoselect COMMAND tst_subtitle_autoselect)
+
+# 剧集续播挑选（B3）：看了一半 → 已看完给下一集 → 全没看从第一集 → 全看完不给按钮。
+add_executable(tst_seriesresume tests/unit/tst_seriesresume.cpp)
+target_link_libraries(tst_seriesresume PRIVATE palune_core Qt6::Test)
+add_test(NAME seriesresume COMMAND tst_seriesresume)
 set_tests_properties(subtitle_autoselect PROPERTIES ENVIRONMENT
     "QT_QPA_PLATFORM=offscreen;PALUNE_CONFIG_DIR=${CMAKE_BINARY_DIR}/qa/cfg-subauto")
 
@@ -639,7 +646,7 @@ set_tests_properties(subtitle_autoselect PROPERTIES ENVIRONMENT
 foreach(_tst_target tst_version tst_manifest tst_settings tst_theme tst_media tst_core
                      tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
-                     tst_droppaths tst_subtitlesearch tst_subtitlememory)
+                     tst_droppaths tst_subtitlesearch tst_subtitlememory tst_seriesresume)
     palune_deploy_dependencies(${_tst_target})
 endforeach()
 
@@ -656,7 +663,7 @@ if(WIN32 AND Python3_Interpreter_FOUND)
                      tst_version tst_manifest tst_settings tst_theme tst_media tst_core
                      tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
-                     tst_droppaths tst_subtitlesearch tst_subtitlememory)
+                     tst_droppaths tst_subtitlesearch tst_subtitlememory tst_seriesresume)
 endif()
 
 # QML 启动自检：逐个加载 qrc 里的 QML，任何“属性名写错/类型缺失”都会让

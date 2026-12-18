@@ -306,6 +306,22 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 
 仍未实拍：宽窗档（≥900）本机虚拟屏 660×500 硬限，`preferredDockWidth` 在宽窗下的表现只能按代码与成本表推断（夹取分支不参与、走原路径，风险低）。
 
+### 3.4j 1.1.1 第二批 B3 剧集续播（2026-12-18）
+
+第二批剩下的「点进一部剧之后没有下一步」这一环，按三层拆开做：
+
+1. **挑集规则进 C++**（`MediaLibraryService::pickSeriesResume`，`Q_INVOKABLE`）：输入同一部剧的条目，输出 `{kind, path, title, season, episode, seconds}`。顺序是「有看了一半的 → 接着进度最靠后那集（resume）；已看完若干 → 顺序上的下一集（next，尾集看完则回落到前面跳过没看的）；一集没看 → 第一集（first）；全看完 → none」。条目先按季 + 集排序，服务器给的顺序不保证（多季混排、上限截断都会打乱）。放在 C++ 是为了能单测：`tests/unit/tst_seriesresume.cpp` 9 例，覆盖三条分支 + 无 path 条目丢弃 + 乱序输入。
+2. **钻取层界面**（`qml/LibraryPanel.qml`）：钻取行下方加续播行（左侧一句「上次看到 15:00 / 上一集已看完 / 这部还没开始看」，右侧主色药丸「继续 S1E3 / 从第 1 集开始」），全看完时整行不出现。同时把这一层的占位收掉：类型页签、服务器状态行、本地目录动作行都让位（660×500 下集列表原本被挤到 30px），海报/列表切换挪进钻取行（新组件 `ViewModeToggle`，高度 `chipH`）。季不再摊一排标签——A 布局 352px 侧栏里 Flow 会折成三行，统一改下拉 `SeasonMenu`（当前季高亮）。
+3. **连播**（`WindowController::openSequence`）：在钻取层点任何一集都把整部剧按季 + 集排进队列并从该集开始播；`m_playingSequence` 为真时 `endFile(eof)` 直接接下一集，**不依赖**设置里的「自动播放下一集」（`playback.autoNext` 默认关，那条是给散装文件用）；最后一集演完就收尾，不回头播上一集；单条打开（拖入 / 最近 / 命令行）会清掉连播态。
+
+截图造数：`PALUNE_SHOT_SERIES=1` + `--ui-actions openSeries`（新增动作）给媒体库塞一部两季六集的剧（S1E1/E2 已看完、S1E3 看了 15 分钟），`openSeason` 打开季菜单。造数只在 `--ui-capture` 路径生效，正常启动不触发。
+
+证据：`docs/evidence/b3-2026-12-18/`（`b3-series-A.png` 660×500 A 布局 352 侧栏、`b3-series-B.png` B 布局、`b3-season-menu.png` 季下拉展开）。
+
+门禁 7 项全绿、`--qml-check` 通过、`ctest` 20/20（新增 `seriesresume`）、`check_exe_deps` 20 个 exe 完整；i18n 568 源串 / 0 未完成（新增 6 条续播文案 + 4 条组件文案）。
+
+未覆盖：本机没有可用的 Jellyfin/Emby/Plex 会话，续播按钮的真实服务器数据只在造数下拍过；「已看完」仍完全依赖服务器回报（Jellyfin 的 userData.Played、Plex 的 viewCount），本地没有按集记录观看完成的能力。宽窗档（≥900）仍未实拍（虚拟屏 660×500 硬限）。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |
@@ -313,7 +329,7 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 | 本机构建 Qt | **6.8.3 MSVC**（有 dual Qt：6.8.3 本机 + CI 用 6.9.3） |
 | ctest | 完整路径：`"C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\ctest.exe"` |
 | 本机构建命令 | `cmake --build build --config Release --target Palune -- /m` |
-| 本地 ctest | 19/19 通过（version / manifest / settings / theme / media / core / actions / playqueue / adapter_live / preferences / media_server / single_instance / file_associations / subtitle_autoselect / queuewatch / droppaths / subtitlesearch / subtitlememory / qml_check） |
+| 本地 ctest | 20/20 通过（version / manifest / settings / theme / media / core / actions / playqueue / adapter_live / preferences / media_server / single_instance / file_associations / subtitle_autoselect / queuewatch / droppaths / subtitlesearch / subtitlememory / seriesresume / qml_check） |
 | NSIS | 本机无 WiX/MSI 工具链，MSI 由 CI 产出；NSIS 脚本 `packaging/windows/` 可用，但本地没验证过 |
 | 依赖 | `third_party/libmpv/libmpv-2.dll`、`third_party/libsodium/libsodium.dll`（源码树里需放置，否则构建时跳过部署） |
 

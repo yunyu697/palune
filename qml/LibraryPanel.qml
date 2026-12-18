@@ -210,7 +210,34 @@ Item {
         seasons.sort(function (a, b) { return a - b })
         return seasons
     }
-    readonly property var serverEpisodes: {
+    // 剧集续播入口（B3）：挑集逻辑在 C++，这里只负责文案与显隐。
+    readonly property var seriesResume: {
+        if (seriesFilter === "" || seriesEpisodes.length === 0 || typeof library === "undefined")
+            return ({})
+        return library.pickSeriesResume(seriesEpisodes)
+    }
+    readonly property string seriesResumeLabel: {
+        const target = seriesResume
+        if (!target || target.kind === undefined || target.kind === "none")
+            return ""
+        if (target.kind === "first")
+            return qsTr("从第 1 集开始")
+        const season = Number(target.season || 0)
+        return season > 0 ? qsTr("继续 S%1E%2").arg(season).arg(Number(target.episode || 0))
+                          : qsTr("继续第 %1 集").arg(Number(target.episode || 1))
+    }
+    // 按钮左边一句解释：为什么是这一集（看到哪儿 / 该看下一集 / 还没开始）。
+    readonly property string seriesResumeHint: {
+        const target = seriesResume
+        if (!target || target.kind === undefined || target.kind === "none")
+            return ""
+        const seconds = Number(target.seconds || 0)
+        if (target.kind === "resume" && seconds > 0)
+            return qsTr("上次看到 %1").arg(clockText(seconds))
+        if (target.kind === "next")
+            return qsTr("上一集已看完")
+        return qsTr("这部还没开始看")
+    }    readonly property var serverEpisodes: {
         let out = []
         for (let i = 0; i < seriesEpisodes.length; ++i) {
             const item = seriesEpisodes[i]
@@ -235,7 +262,50 @@ Item {
                                         : sourceFilter === "server"
                                           ? (seriesFilter === "" ? serverGroups : serverEpisodes)
                                         : library.items
-    onSourceFilterChanged: {
+    // 剧集连播顺序：当前剧的所有集按季 + 集排序，返回可播路径列表。
+    // 点某一集时把整部剧交给播放器排队，演完一集自动接下一集；
+    // 不在剧集里（或只有一集）时返回空，调用方退回单条打开。
+    function episodeSequence(path) {
+        if (seriesFilter === "" || seriesEpisodes.length < 2)
+            return []
+        const eps = seriesEpisodes.slice()
+        eps.sort(function (a, b) {
+            const sa = Number(a.season || 0)
+            const sb = Number(b.season || 0)
+            if (sa !== sb)
+                return sa - sb
+            const ea = Number(a.episode || 0)
+            const eb = Number(b.episode || 0)
+            if (ea !== eb)
+                return ea - eb
+            return String(a.path) < String(b.path) ? -1 : 1
+        })
+        const out = []
+        for (let i = 0; i < eps.length; ++i) {
+            const item = eps[i]
+            if (String(item.path) !== "")
+                out.push(String(item.path))
+        }
+        return out
+    }    // 截图专用：把季菜单打开（--ui-actions openSeason 走这里）。
+    function openShotSeasonMenu() {
+        seasonMenu.openMenu()
+    }
+
+    // 截图专用：直接进到第一部剧的钻取层（--ui-actions openSeries 走这里）。
+    function openShotSeries() {
+        sourceFilter = "server"
+        const groups = serverGroups
+        for (let i = 0; i < groups.length; ++i) {
+            if (groups[i].isGroup) {
+                seriesFilter = groups[i].groupKey
+                seriesTitle = groups[i].title
+                seasonFilter = -1
+                return true
+            }
+        }
+        return false
+    }    onSourceFilterChanged: {
         seriesFilter = ""
         seriesTitle = ""
         seasonFilter = -1
@@ -487,9 +557,10 @@ Item {
             }
 
             // 类型筛选：本地按后缀、服务器统一按视频归类。
+            // 钻取层里全是剧集（只可能是视频），这行纯占位，隐藏掉换集列表的空间。
             RowLayout {
                 Layout.fillWidth: true
-                visible: libraryPanel.filterRelevant
+                visible: libraryPanel.filterRelevant && libraryPanel.seriesFilter === ""
                 spacing: tokens.spaceS
                 PillButton {
                     label: qsTr("全部")
@@ -530,18 +601,41 @@ Item {
                     elide: Text.ElideRight
                     Layout.maximumWidth: libraryPanel.railMode ? 120 : 260
                 }
-                Flow {
+                // 季不再摊成一排标签：A 布局 352px 侧栏里那排会折成两三行（见 SeasonMenu 注释）。
+                SeasonMenu {
+                    id: seasonMenu
+                    panel: libraryPanel
+                }
+                Item { Layout.fillWidth: true }
+                // 工具行在钻取层让位了，视图切换跟上：集列表更适合列表模式，入口不能丢。
+                ViewModeToggle {
+                    panel: libraryPanel
+                }
+            }
+
+// 剧集续播（B3）：进到剧集钻取这一层，右上给一个唯一的「下一步」入口。
+            // 挑集规则在 C++（MediaLibraryService::pickSeriesResume）：看了一半的接着看，
+            // 看完了给顺序上的下一集，全没看从第一集；全看完返回 none，按钮不出现。
+            RowLayout {
+                Layout.fillWidth: true
+                visible: libraryPanel.sourceFilter === "server"
+                         && libraryPanel.seriesFilter !== ""
+                         && libraryPanel.seriesResume.kind !== ""
+                         && libraryPanel.seriesResume.kind !== "none"
+                spacing: tokens.spaceS
+
+                Text {
                     Layout.fillWidth: true
-                    spacing: tokens.spaceS
-                    Repeater {
-                        model: libraryPanel.seasonOptions
-                        delegate: PillButton {
-                            required property int modelData
-                            label: modelData < 0 ? qsTr("全部季") : qsTr("第 %1 季").arg(modelData)
-                            highlighted: libraryPanel.seasonFilter === modelData
-                            onClicked: libraryPanel.seasonFilter = modelData
-                        }
-                    }
+                    text: libraryPanel.seriesResumeHint
+                    color: tokens.textMuted
+                    font.pixelSize: tokens.fontS
+                    elide: Text.ElideRight
+                }
+                PillButton {
+                    objectName: "seriesResume"
+                    label: libraryPanel.seriesResumeLabel
+                    highlighted: true
+                    onClicked: libraryPanel.fileSelected(libraryPanel.seriesResume.path)
                 }
             }
 
@@ -597,7 +691,8 @@ Item {
             // 服务器状态只在「服务器」页签显示：在线/离线、条目数、刷新入口。
             RowLayout {
                 Layout.fillWidth: true
-                visible: libraryPanel.sourceFilter === "server"
+                // 钻取层不显示连接状态与刷新：那两件事属于「服务器列表」这一层。
+                visible: libraryPanel.sourceFilter === "server" && libraryPanel.seriesFilter === ""
                 spacing: tokens.spaceS
                 Text {
                     Layout.fillWidth: true
@@ -626,9 +721,11 @@ Item {
 
             // 目录 + 操作条：空态时由空态卡里的「添加目录」承担，这里不再重复出现
             // （体验走查 EX-03：同一个空态里出现两组「添加目录 / 重新扫描」）。
+            // 钻取层整行让位：添加目录 / 粘贴路径 / 重新扫描 都是本地目录的动作，
+            // 剧集里用不上；视图切换已挪进钻取行，不丢入口。
             RowLayout {
                 Layout.fillWidth: true
-                visible: libraryPanel.filterRelevant
+                visible: libraryPanel.filterRelevant && libraryPanel.seriesFilter === ""
                 spacing: tokens.spaceS
                 PillButton {
                     visible: libraryPanel.sourceFilter !== "recent"
@@ -658,49 +755,9 @@ Item {
                     onClicked: win.clearRecentFiles()
                 }
                 Item { Layout.fillWidth: true }
-                // 视图切换：海报墙 / 列表
-                Row {
-                    spacing: tokens.spaceHair
-                    Rectangle {
-                        width: posterLabel.implicitWidth + 18
-                        height: 26
-                        radius: tokens.radiusS
-                        color: libraryPanel.posterMode ? tokens.accentSoft : tokens.stateRest
-                        border.width: tokens.stroke
-                        border.color: libraryPanel.posterMode ? tokens.accent : tokens.border
-                        Text {
-                            id: posterLabel
-                            anchors.centerIn: parent
-                            text: qsTr("海报")
-                            color: libraryPanel.posterMode ? tokens.accent : tokens.text
-                            font.pixelSize: tokens.fontM
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: library.setViewMode("poster")
-                        }
-                    }
-                    Rectangle {
-                        width: listLabel.implicitWidth + 18
-                        height: 26
-                        radius: tokens.radiusS
-                        color: !libraryPanel.posterMode ? tokens.accentSoft : tokens.stateRest
-                        border.width: tokens.stroke
-                        border.color: !libraryPanel.posterMode ? tokens.accent : tokens.border
-                        Text {
-                            id: listLabel
-                            anchors.centerIn: parent
-                            text: qsTr("列表")
-                            color: !libraryPanel.posterMode ? tokens.accent : tokens.text
-                            font.pixelSize: tokens.fontM
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: library.setViewMode("list")
-                        }
-                    }
+                // 视图切换：海报墙 / 列表（组件化，钻取行也用同一个）
+                ViewModeToggle {
+                    panel: libraryPanel
                 }
             }
 

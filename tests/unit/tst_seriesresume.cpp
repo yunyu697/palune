@@ -156,5 +156,5 @@ void TestSeriesResume::outOfOrderInputIsSortedBySeasonThenEpisode()
     QCOMPARE(picked.value(QStringLiteral("episode")).toInt(), 11);
 }
 
-QTEST_MAIN(TestSeriesResume)
+QTEST_GUILESS_MAIN(TestSeriesResume)
 #include "tst_seriesresume.moc"

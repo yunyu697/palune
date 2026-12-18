@@ -637,7 +637,7 @@ Item {
         function onFileSelected(path) {
             // 剧集钻取里点任何一集（含「继续第 N 集」）都按整部剧的顺序播，
             // 这一集演完自动接下一集；其它条目还是单条打开。
-            const panel = libraryLoader.item
+            const panel = libraryLoader.item as LibraryPanel
             const sequence = panel ? panel.episodeSequence(path) : []
             root.closePanel()
             if (sequence.length > 1)

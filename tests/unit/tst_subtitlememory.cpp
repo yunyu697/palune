@@ -179,5 +179,5 @@ void TestSubtitleMemory::remoteUrlIsKeptVerbatim()
     QCOMPARE(memory.entries().first().mediaPath, url);
 }
 
-QTEST_MAIN(TestSubtitleMemory)
+QTEST_GUILESS_MAIN(TestSubtitleMemory)
 #include "tst_subtitlememory.moc"

@@ -44,6 +44,8 @@
 
 - 三布局动作位置不一致收敛到 `qml/shell/action_map.json`，CI 逐主题核对。
 - 章节图标改书签造型，与字幕图标拉开区分。
+- 剧集钻取取顺序时补类型转换，修 `qmllint` 报 `missing-property`（CI 静态门禁因此红过）。
+- `update` / `subtitlememory` / `seriesresume` 三个单测改用 `QTEST_GUILESS_MAIN`：不再依赖 Qt 平台插件，无显示的 Linux CI 也能起。
 
 ## [1.1.0] — 2026-12-17
 

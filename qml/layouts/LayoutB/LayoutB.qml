@@ -13,7 +13,16 @@ Item {
     // 拖动中的临时宽度；松手后写入 UiStateStore（按主题独立持久化）。
     property real dragWidth: 0
     readonly property int storedWidth: typeof uiState !== "undefined" ? uiState.panelWidth("B") : 344
-    readonly property int dockWidth: layoutB.compact ? 224 : (dragWidth > 0 ? dragWidth : storedWidth)
+    // 检查器宽度：宽窗用用户拖出来的宽度（持久化），窄窗按窗口宽度的 36% 夹取，下限 224。
+    // 以前直接照用拖拽值，660 宽窗口下 320 的侧栏占掉近一半、画面只剩 326（U-05）。
+    // 夹取只影响显示，不改用户存下的宽度：把窗口拉宽回去，仍是他自己那条宽度。
+    readonly property int preferredDockWidth: Math.round(dragWidth > 0 ? dragWidth : storedWidth)
+    readonly property int dockWidth: layoutB.compact
+                                     ? 224
+                                     : (layoutB.width >= tokens.bpWide
+                                        ? preferredDockWidth
+                                        : Math.max(224, Math.min(preferredDockWidth,
+                                                                 layoutB.width * 0.36)))
     readonly property bool shortHeight: layoutB.height < tokens.bpNarrow
     readonly property bool hasFile: player.filePath !== ""
     readonly property bool overlayAny: typeof uiState !== "undefined" && uiState.overlayOpen
@@ -352,13 +361,22 @@ Item {
                     if (!dragging)
                         return
                     const globalX = mapToItem(layoutB, mouse.x, 0).x
-                    layoutB.dragWidth = Math.max(240, Math.min(720,
+                    // 上限跟着「窄窗夹取」走：还能拖的区间必须等于实际能显示的区间，
+                    // 否则窄窗里往左拖却没变化，看着像拖动坏了。
+                    const ceiling = layoutB.width >= tokens.bpWide
+                                    ? 720
+                                    : Math.max(240, layoutB.width * 0.36)
+                    layoutB.dragWidth = Math.max(240, Math.min(ceiling,
                         startWidth + startMouseX - globalX))
                 }
                 onReleased: {
                     dragging = false
-                    if (typeof uiState !== "undefined" && layoutB.dragWidth > 0)
+                    // 松手后清掉临时宽度，让显示回到「持久值 + 窄窗夹取」这一条规则。
+                    // 只在宽窗落盘：窄窗的宽度是夹取出来的，存下去等于把宽窗的侧栏也缩了。
+                    if (typeof uiState !== "undefined" && layoutB.dragWidth > 0
+                            && layoutB.width >= tokens.bpWide)
                         uiState.setPanelWidth("B", layoutB.dragWidth)
+                    layoutB.dragWidth = 0
                 }
                 onCanceled: dragging = false
             }

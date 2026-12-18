@@ -39,7 +39,7 @@
 ### 3.1 Git
 
 ```
-HEAD:       71b2eb1 feat(ui): 控制条按钮图标化…（1.1 第二批）
+HEAD:       48e1ea1 chore(release): 1.1.1 收口…（1.1.1 本机包已出，tag 未打）
 origin/main 同 HEAD（同步）
 工作区：    干净（仅 gitignored 的 dist/）
 
@@ -420,6 +420,20 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 **没做的**：镜像表仍然硬编码在 `kGithubProxyMirrors`。更耐久的做法是把这份表放进发布清单的 `mirrors` 字段（`rebuildMirrors()` 本来就认），这样换镜像不用发版；但清单要签名，得在发版流程里补一步，留到下次发版一并处理。
 
 
+### 3.4o 1.1.1 收口与宽窗取证（2026-12-18）
+
+这一轮把 1.1.0 之后堆着的 24 个提交收成一个可安装的版本，顺手补掉一个挂了很久的空白：**宽屏档从来没有实拍过**。
+
+1. **版本与产物**：`VERSION` → `1.1.1`，重新 configure 后 `Palune.exe --version` 打印 `Palune 1.1.1`（`VERSION` 是 configure 阶段读进构建的，只跑 `--build` 不刷新，见 §2 老账）。本机 CPack 出 `Palune-1.1.1-win-x64.exe` 69,773,604 B、sha256 `1dac22d0af5aa91b0a9521d956011f1c7f6914c5973ec7ee61037d630557cb90`；zip `Palune-1.1.1-win-x64.zip` 69,341,948 B、sha256 `abea8df0edfa1412feabaa186600123fe887fb673d3b86a2a654ba70a9564d62`。**静默验装到 `C:\palune-shot\verify-111` 退出码 0**，装出来的 `bin\Palune.exe --version` 是 `1.1.1`，`--qml-check` 30 个文件 0 失败。
+2. **宽窗取证解禁**：此前记录「虚拟屏 640×480 硬限，宽屏形态拍不出来」。实际上 `--ui-capture` 走的是真实窗口合成，`--ui-size 1440x900` 能出 1440×900（2× DPR → 2880×1800 像素文件）。三皮肤首屏已入库 `docs/evidence/wide-2026-12-18/`：`first-screen-A/B/C.png`。
+3. **A 皮肤取图要早一点**：A 的 chrome 在播放中会自动隐藏（`Main.qml` 的定时器），默认 2600 ms 取图会拍到一片纯黑，看起来像「界面没了」。`PALUNE_SHOT_DELAY=1500` 才拍得到控制条——这不是主题坏了，是取图时机不对。
+4. **`U-01` 数字复核**：B 的顶栏在 1.1.1 的顶栏层级改造里已经从 84 降到 52（`LayoutB.qml` 的常量，不是令牌），SP2 常驻实际 52 + 82 = 134，仍超 900 高窗口的 90 预算 44。`DESIGN-SYSTEM.md` §11 `U-01` 与 §13.2 表已按代码更正；**超预算的成因没变**，B 仍是唯一有第二行常驻的皮肤。
+5. **门禁**：8 项全绿（`check_exe_deps` 22 个 exe 完整、i18n「QML qsTr 623 / TS 731 / 0 缺失」、`--qml-check` 30 文件 0 失败），`ctest` 22/22。
+
+**发版说明**：`docs/release-notes/1.1.1.md` 已按「找片与字幕 / 媒体库与续播 / 界面 / 更新通道 / 修复」分节写完，`CHANGELOG.md` 同步 `## [1.1.1]` 段。
+
+**没做的**：没有打 tag、没有推 CI。本机只出 Windows 安装器与 zip，macOS / Linux 三平台资产要 tag 触发 CI 才有；`U-01` 的双层合并（把 B 的页签并进控制条）仍是 1.2 的结构活，不是补丁版该碰的。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |
@@ -468,7 +482,7 @@ CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。�
 
 **2026-12-15 第五轮已收口，清单清零**：EX-02（媒体库空态与面板都加「粘贴路径」，按 `addRootPath` 的 0/1/2 给三种就地提示）、EX-08（服务器卡片名称行写文字状态"在线/连接失败/未连接"，失败详情默认折成一行摘要、可展开收起，重试按钮常驻）。证据 `docs/evidence/experience-audit/2026-12-15-rc5/`。同轮把走查脚本改成默认跑隔离 profile（`qa/cfg-audit`，`-ConfigDir`/`-KeepConfig` 可调），抓图不再改写本机真实设置。
 
-**视觉复核待补**：宽屏（≥`bpWide` / ≥`bpRoomy`）机侧图——本机显示适配器只报 640x480 且 `EnumDisplaySettings` 返回 0 个模式（显示器未接入），所有宽屏档位目前只有代码与门禁保障。显示器接回后按 `run_experience_audit.ps1 -Only 'E2|D1' -ShotWidth 1440 -ShotHeight 900` 补拍。
+**视觉复核已补（2026-12-18）**：宽屏首屏三皮肤已实拍入库，见 `docs/evidence/wide-2026-12-18/`（`--ui-size 1440x900`，文件 2880×1800 为 2× DPR）；A 皮肤要配 `PALUNE_SHOT_DELAY=1500`，否则播放中 chrome 已自动隐藏，拍到纯黑。仍缺的是宽屏下的**非首屏状态**（面板/弹层/长列表），按需用同一命令逐态补。
 
 ### P0 — 功能缺口（原标「影响 1.0.0 发布」，实际已延到 1.1）
 

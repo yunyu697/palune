@@ -39,7 +39,7 @@
 ### 3.1 Git
 
 ```
-HEAD:       dbaa998 chore(release): 1.1.1 收口…（1.1.1 本机包已出，tag 未打）
+HEAD:       b19482e docs(handoff)…（1.1.1 已打 tag 并触发 Release）
 origin/main 同 HEAD（同步）
 工作区：    干净（仅 gitignored 的 dist/）
 

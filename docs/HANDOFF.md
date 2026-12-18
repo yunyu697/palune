@@ -98,7 +98,7 @@ tag 历史（远端，RC 期全部 prerelease）:
 | `46922994940`（RC4 release） | **7/7 全绿** | 上述 + 清单签名 + 发布 + 匿名断言（`releases/download/1.0.0-RC4/latest.json` 匿名 GET 200，三个主产物匿名 HEAD 200） |
 | `46933261784`（覆盖率红那次） | 5/6 | 覆盖率 65%，后来 f398cc1/5ee4e75 先把单测环境红修了，a22bd4f 把覆盖率推过门槛 |
 
-CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.8.3 MSVC**（Windows）。发布二进制以 CI 产物为准。
+CI Qt 版本 **6.9.3**。本机构建 Qt 版本 **6.9.3 MSVC**（2026-12-19 起与 CI 同版本，见 §3.4q；6.8.3 仅留作历史树）。发布二进制以 CI 产物为准。
 
 > **发版门缺口（2026-12-17 已补）**：`release.yml` 三平台原本只跑 `ctest -R "version|manifest"`，全量单测不在发版门上——1.0.0 就是这样带着一条 Linux 红用例发出去的（Release 7/7 绿，main 5/6 红）。现在三平台一律跑全量 `ctest`，与 `ci.yml` 同口径。**Release 绿不再等于「只要一个任务绿」。**
 
@@ -448,14 +448,25 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 
 **教训**：本机门禁跑的是 6.8.3，CI 跑的是 6.9.3，**同一份 QML 两套结论**；`ctest 22/22` 在 Windows 上过，不代表 Linux/macOS 能起。要动 QML 或加单测的改动，先看 CI 三平台结论再决定发不发，别把「本机全绿」当通行证。
 
+### 3.4q B6 落地：本机 Qt 收敛到 6.9.3（2026-12-19）
+
+**为什么做**：§3.4p 的两处红根因就是版本错位——本机 6.8.3 的 `qmllint` 不报 `Loader.item` 成员访问，CI 的 6.9.3 报。不改版本，本地门禁永远只能当参考。
+
+1. **装法（只装够用的最小 SDK）**：`C:\Qt` 里没有 `MaintenanceTool.exe`，用内置 python + `pip install aqtinstall` 走命令行；官方源全量 SDK 太慢，改成只取 `qtbase` + `qtdeclarative` 两个 7z。清单在 `https://download.qt.io/online/qtsdkrepository/windows_x86/desktop/qt6_693/qt6_693/Updates.xml`（**`qt6_693` 出现两次，少一层就 404**），包在 `.../qt6_693/qt.qt6.693.win64_msvc2022_64/6.9.3-0-202509261208{qtbase,qtdeclarative}.7z`。curl 带 `--proxy http://127.0.0.1:7897` 下到 `C:\palune-shot\qt693`（41.6 MB / 156.6 MB），7-Zip 解包后铺到 `C:\Qt\6.9.3\msvc2022_64`：`bin` 110 个 DLL、`qml`、`lib`、`plugins` 齐，约 1.7 GB。
+2. **镜像实测**：清华 `mirrors.tuna.tsinghua.edu.cn/qt` 结构可用但 `qtdeclarative` 包连续 5 次 SHA-256 与清单不符；中科大 `mirrors.ustc.edu.cn/qtproject` 报 `Failed to locate XML data for Qt version '6.9.3'`；阿里云 / 南大 404。**结论：走官方源 + 本地代理，别指望国内镜像的 6.9.3 包。**
+3. **够不够**：项目只要 Core / Gui / Widgets / Quick / QuickControls2 / Network / Test，`qtbase` + `qtdeclarative` 全覆盖（QuickControls2 在 `qtdeclarative` 内）。`cmake -S . -B build-693 -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:\Qt\6.9.3\msvc2022_64` 一次过，构建出 `Palune 1.1.1`，`ctest 22/22`，`--qml-check` 0 失败，8 项门禁全绿（`check_exe_deps --root build-693\Release` 22 个 exe 依赖完整）。**没有 qtsvg / qttools / qttranslations**：这些只在部署/安装包目标上可能缺件，构建与门禁不受影响。
+4. **门禁收敛**：`tools/release/check_qml.ps1` 的候选顺序改为 `$env:PALUNE_QML_LINT` → `C:\Qt\6.9.3\...` → `C:\Qt\6.8.3\...`，并打印实际版本与路径（低于 6.9 时提示「与 CI 口径不同」）。
+5. **调用方式必须走 Start-Process**：`& qmllint.exe` 在新建目录里会挂住——进程 CPU 只有 0.1 s、窗口标题 `qmllint`、永不返回，一挂几十分钟；`Start-Process … -RedirectStandardOutput/-RedirectStandardError` + `WaitForExit()` 20 秒内正常退出。脚本已改成这条路径（临时文件放 `%TEMP%`，跑完即删）。另：新目录首次执行会被 Defender 首扫卡住几分钟，两次都遇到、等 3–5 分钟自愈，不是文件缺失。
+6. **旧树**：`build\` 仍是 6.8.3 历史构建树（仅供对照），**新工作一律 `build-693`**；`build-693` 的 cache 里记的是 `C:\Qt\6.9.3\msvc2022_64`，换 Qt 路径必须重新 configure。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |
 |---|---|
-| 本机构建 Qt | **6.8.3 MSVC**（有 dual Qt：6.8.3 本机 + CI 用 6.9.3） |
+| 本机构建 Qt | **6.9.3 MSVC**（`C:\Qt\6.9.3\msvc2022_64`，与 CI 同版本，见 §3.4q；6.8.3 留在 `C:\Qt\6.8.3` 但不再作门禁口径） |
 | ctest | 完整路径：`"C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\ctest.exe"` |
-| 本机构建命令 | `cmake --build build --config Release --target Palune -- /m` |
-| 本地 ctest | 21/21 通过（version / manifest / settings / theme / media / core / actions / playqueue / adapter_live / preferences / media_server / single_instance / file_associations / subtitle_autoselect / queuewatch / droppaths / subtitlesearch / subtitlememory / seriesresume / watchhistory / qml_check） |
+| 本机构建命令 | `cmake --build build-693 --config Release --parallel 4`（`build-693` 即 6.9.3 树；旧 `build\` 是 6.8.3 历史树） |
+| 本地 ctest | 22/22 通过（`-C Release --test-dir build-693`） |
 | NSIS | 本机无 WiX/MSI 工具链，MSI 由 CI 产出；NSIS 脚本 `packaging/windows/` 可用，但本地没验证过 |
 | 依赖 | `third_party/libmpv/libmpv-2.dll`、`third_party/libsodium/libsodium.dll`（源码树里需放置，否则构建时跳过部署） |
 
@@ -518,7 +529,7 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 | B3 | **截图功能** | **已完成**（走查批次 9，chain-I 6 场景含落盘帧像素比对）。原表「FEATURE-GAP §5 标没有」已作废 |
 | B4 | **字幕字体样式** | **已完成**，不是残缺：`Preferences` 有 `subtitleFontFamily/Weight/Background/Shadow/Spacing`，`MpvClient.cpp:548-557` 下发 `sub-font/sub-bold/sub-back-color/sub-shadow-offset/sub-spacing`，设置页 `SettingsPanel.qml:1041-1104` 有控件且带实时预览；字号/描边/底部位置另在字幕菜单（`TrackMenu`，批次 12）。SETTINGS-GAP 的这条描述已过期 |
 | B5 | **MediaLibraryService 覆盖率到 80%** | 门槛已过、未到 80%；还差 PIN polling 成功保存、真实 URL resolvePlaybackUrl 还原、错误归因（网络/401/404/证书）。当前值以 CI 覆盖率产物为准，别抄旧数字（旧文写 66%） |
-| B6 | **Qt 版本收敛** | 本机 6.8.3 / CI 6.9.3。要么装 6.9.3 收敛，要么 CI 加 6.8.3 job 形成矩阵 |
+| B6 | **Qt 版本收敛** | **已完成（2026-12-19）**：本机装了 6.9.3 最小 SDK 到 `C:\Qt\6.9.3\msvc2022_64`，`build-693` 构建 + `ctest 22/22` + 8 项门禁全绿；`check_qml.ps1` 优先用 6.9.3 并打印版本。过程与坑见 §3.4q |
 | B7 | **更新清单版本解析只认 `1.0.0` 与 `-alphaN`** —— **已于 2026-12-16 修复** | `src/update/Version.cpp` 原来只允许 `MAJOR.MINOR.PATCH[-alphaN]`，且不带后缀时硬性要求等于 `1.0.0`（M0 开发期遗留规则，非产品决策）。后果是 1.0.0 之后任何 `1.0.1` 清单都被 `UPD-003` 拒绝。已改为支持 `alpha\|beta\|RC`、正式版不限定 `1.0.0`、版本序按 alpha < beta < RC < 正式版比较；`tools/version/check_version.py` 同步去掉同一限制；`tst_version` 重写覆盖补丁版/次版本/RC 序号/阶段排序。复验：`python tools\qa\update_drill.py`，`1.0.1/1.1.0/RC6` → `available`、`0.9.9`/同号 → `uptodate`、篡改 → `UPD-004`。证据 `docs/evidence/update-drill-2026-12-16/after-fix/` |
 
 > **编号撞车提醒**：本节 B3/B4/B5 与 `docs/MAINPATH-1.0.md` 的 B1–B5（媒体库主链路）**不是同一套编号**。MAINPATH 的 B2 = 海报墙、B4 = 服务器逐台状态，均已完成并进了 1.0.0；引用时请带文档名。
@@ -546,7 +557,7 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 5. python tools/ci/check_hardcoded_text.py
 6. python tools/ci/check_design_tokens.py
 7. python tools/ci/check_brand_terms.py
-8. python tools/ci/check_exe_deps.py --root build/Release
+8. python tools/ci/check_exe_deps.py --root build-693/Release
 9. cmake --build build --config Release --target tst_media_server -- /m
 10. ctest --test-dir build -C Release --output-on-failure   ← 15/15
 11. git tag -a "1.0.0-RCx" -m "..."
@@ -707,7 +718,7 @@ python tools/ci/check_i18n.py
 python tools/ci/check_hardcoded_text.py
 python tools/ci/check_design_tokens.py
 python tools/ci/check_brand_terms.py
-python tools/ci/check_exe_deps.py --root build/Release
+python tools/ci/check_exe_deps.py --root build-693/Release
 
 # 构建
 cmake --build build --config Release --target Palune -- /m

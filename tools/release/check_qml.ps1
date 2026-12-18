@@ -17,7 +17,13 @@ if (-not $Qmllint) {
     }
 }
 if (-not $Qmllint -or -not (Test-Path $Qmllint)) {
-    $candidates = @("C:\Qt\6.8.3\msvc2022_64\bin\qmllint.exe")
+    $candidates = @(
+        $env:PALUNE_QML_LINT,
+        "C:\Qt\6.9.3\msvc2022_64\bin\qmllint.exe",
+        # 只装 qmllint 的最小运行时（qtbase + qtdeclarative 解包，约 1.7 GB）
+        "C:\Qt\qmllint-6.9.3\bin\qmllint.exe",
+        "C:\Qt\6.8.3\msvc2022_64\bin\qmllint.exe"
+    )
     if ($env:QT_ROOT) { $candidates += (Join-Path $env:QT_ROOT "bin\qmllint.exe") }
     $Qmllint = $candidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 }
@@ -28,11 +34,41 @@ if (-not $Qmllint) {
 $files = @(Get-ChildItem -Path $QmlDir -Recurse -Filter *.qml -File | ForEach-Object { $_.FullName })
 if ($files.Count -eq 0) { throw "在 $QmlDir 下没有找到 QML 文件" }
 
-# qmllint 把警告写到 stderr；在 Stop 模式下第一行会被当成终止错误，这里临时放宽。
-$previousPreference = $ErrorActionPreference
-$ErrorActionPreference = "Continue"
-$output = & $Qmllint @files 2>&1 | ForEach-Object { "$_" }
-$ErrorActionPreference = $previousPreference
+# 版本必须打出来：CI 是 Qt 6.9.3，本机若还是 6.8.3，结论不能直接当放行依据（见 DT-1002）。
+# 调用一律走 Start-Process + 重定向：直接 `& qmllint` 在某些会话里会挂住（控制台附着问题），
+# 表现为进程 CPU 为 0、窗口标题 qmllint、永不返回，一挂就是几十分钟。
+$stdoutTmp = Join-Path ([IO.Path]::GetTempPath()) ("palune-qmllint-out-{0}.txt" -f $PID)
+$stderrTmp = Join-Path ([IO.Path]::GetTempPath()) ("palune-qmllint-err-{0}.txt" -f $PID)
+
+function Invoke-Qmllint {
+    param([string[]]$Arguments)
+    $proc = Start-Process -FilePath $Qmllint -ArgumentList $Arguments -NoNewWindow -PassThru `
+        -RedirectStandardOutput $stdoutTmp -RedirectStandardError $stderrTmp
+    if (-not $proc.WaitForExit(600000)) {
+        $proc.Kill()
+        throw "qmllint 超时（600 s）：$Qmllint"
+    }
+    $out = @()
+    foreach ($f in @($stdoutTmp, $stderrTmp)) {
+        if (Test-Path $f) { $out += [IO.File]::ReadAllLines($f) }
+    }
+    Remove-TempFiles
+    return , $out
+}
+
+function Remove-TempFiles {
+    foreach ($f in @($stdoutTmp, $stderrTmp)) {
+        if (Test-Path $f) { [IO.File]::Delete($f) }
+    }
+}
+
+$lintVersion = (Invoke-Qmllint -Arguments @('--version') | Select-Object -First 1)
+Write-Output "qmllint: $lintVersion ($Qmllint)"
+if ($lintVersion -notmatch '6\.(9|1\d)') {
+    Write-Output "注意：当前 qmllint 低于 6.9，与 CI 口径不同；`.item` 判据已由本脚本自带的规则兜底"
+}
+
+$output = @(Invoke-Qmllint -Arguments $files)
 if ($OutFile) {
     $parent = Split-Path -Parent $OutFile
     if ($parent -and -not (Test-Path $parent)) {
@@ -49,5 +85,25 @@ if ($problems.Count -gt 0) {
     exit 2
 }
 
-Write-Output "qmllint：$($files.Count) 个文件，未发现结构性错误"
+# 第二条判据，不依赖 qmllint 版本：跨 Loader 的成员访问必须显式转换类型。
+# 背景（DT-1002）：`libraryLoader.item.episodeSequence()` 的静态类型是 QObject，
+# Qt 6.9 的 qmllint 判 missing-property，6.8 不判；同一份代码两套结论，
+# 结果本地全绿、CI 红，一次发版白烧两轮。这里在本地就把它按 `.item.xxx` 抓出来。
+$itemHits = @()
+foreach ($f in $files) {
+    $lineNo = 0
+    foreach ($line in [IO.File]::ReadAllLines($f)) {
+        $lineNo++
+        if ($line -match '\.item\.[A-Za-z_]' -or $line -match '=\s*[A-Za-z_][\w.]*\.item\s*$') {
+            $itemHits += "$(Split-Path $f -Leaf):$($lineNo) $($line.Trim())"
+        }
+    }
+}
+if ($itemHits.Count -gt 0) {
+    $itemHits | ForEach-Object { Write-Output $_ }
+    Write-Output "Loader.item 直接取成员：$($itemHits.Count) 处未做类型转换（改成 `.item as <类型>` 再取）"
+    exit 3
+}
+
+Write-Output "qmllint：$($files.Count) 个文件，未发现结构性错误（Loader.item 成员访问均已显式转换）"
 exit 0

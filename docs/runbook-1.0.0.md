@@ -56,6 +56,20 @@ foreach ($s in 'check_layers','check_brand_terms','check_hardcoded_text','check_
 
 任一处有输出就 `git tag -d 1.0.0` / `git push origin :refs/tags/1.0.0` 清掉再往下走。
 
+### 3.1 硬前置：main 最新提交的 CI 必须全绿
+
+2026-12-18 的教训：本机 8 项门禁全绿、`ctest 22/22`，直接打了 tag，结果 CI 一上来 Windows 的 `qmllint` 与 Linux 的三个单测全红。**本机门禁跑的是 Qt 6.8.3，CI 跑的是 6.9.3，同一份 QML 两套结论**。所以打 tag 之前必须看远端结论，不看本地绿：
+
+```powershell
+gh run list --limit 3 --workflow CI --json headSha,status,conclusion,databaseId
+gh run view <最新 main 的 run-id> --json jobs | ConvertFrom-Json |
+  % { $_.jobs | % { "{0} => {1} {2}" -f $_.name,$_.status,$_.conclusion } }
+```
+
+三行（Windows / Linux / macOS）必须都是 `success`，任何一行不是就先把 `main` 修绿再打 tag。本地 `check_qml.ps1` 已经补了不依赖 Qt 版本的判据（`.item` 成员访问必须显式转换），但 `ctest` 的平台差异只有 CI 能证。
+
+**版本已收敛（2026-12-19）**：本机装了 Qt 6.9.3（`C:\Qt\6.9.3\msvc2022_64`），`check_qml.ps1` 优先用它并在输出里打印版本——跑门禁时先看那行是不是 `qmllint 6.9.3 (…)`，不是就说明还落回了 6.8.3，结论不能当放行依据。本机构建树是 `build-693`（`cmake --build build-693 --config Release --parallel 4`、`ctest -C Release --test-dir build-693`），旧的 `build\` 是 6.8.3 历史树，别再拿它出结论。
+
 ## 4. 打 tag 并推送
 
 ```powershell

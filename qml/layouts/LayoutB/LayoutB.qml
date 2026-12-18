@@ -34,12 +34,21 @@ Item {
     readonly property string iconBase: "qrc:/resources/icons/"
     // 走带行同样只有一行：进度条有最小宽度，行内放不下时必须按优先级收按钮，
     // 否则最后一个轨道图标会被窗口右边缘切掉（2026-12-18 实测 660 宽时复现）。
-    readonly property bool showVolume: !layoutB.compact && layoutB.width >= tokens.bpCompact
-    readonly property bool showSpeed: !layoutB.compact && layoutB.width >= tokens.bpTransport
-    readonly property bool showTracks: !layoutB.compact && layoutB.width >= tokens.bpTransportWide
-    // 画面比例入口比倍速高一档：B 的走带行在 660 宽时倍速已是「刚好放下」，
-    // 再挤一枚 32px 的按钮就会把最后一枚图标顶出窗口右缘（2026-12-18 实测半截可见）。
-    readonly property bool showAspect: !layoutB.compact && layoutB.width >= tokens.bpTransportWide
+    // 容量规则与 A/C 共用一套（TransportCapacity），不再各自定阈值。
+    readonly property bool showVolume: capacity.showVolume
+    readonly property bool showSpeed: capacity.showSpeed
+    readonly property bool showTracks: capacity.showTracks
+    readonly property bool showAspect: capacity.showAspect
+
+    // B 的控制条横跨整窗、右侧检查器不占控制条那一行，所以只要扣两侧内边距、
+    // 进度条最小宽度与常驻动作；不做「宽窗多给一点」的额外补偿。
+    TransportCapacity {
+        id: capacity
+        compact: layoutB.compact
+        freeWidth: Math.max(0, layoutB.width - (layoutB.compact ? tokens.spaceM : tokens.spaceXL) * 2
+                               - (tokens.seekLabelW * 2 + tokens.spaceM * 2 + tokens.seekTrackMin)
+                               - ((tokens.ctrlH + 8) + tokens.ctrlH * 5 + tokens.spaceM * 6))
+    }
 
     EmptyState {
         // 面板打开时隐藏：布局槽位 z 高于覆盖面板，否则空态卡会浮在面板上。
@@ -607,7 +616,7 @@ Item {
             }
             VolumeBar {
                 visible: layoutB.showVolume
-                Layout.preferredWidth: 90
+                Layout.preferredWidth: tokens.transportVolumeW
                 value: player.muted ? 0 : player.volume
                 onVolumeSet: function (v) { win.action("volumeSet", v) }
             }

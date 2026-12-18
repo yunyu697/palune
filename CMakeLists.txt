@@ -184,6 +184,7 @@ qt_add_resources(Palune "app_resources"
         qml/components/AspectPopup.qml
         qml/components/SeekBar.qml
         qml/components/VolumeBar.qml
+        qml/components/TransportCapacity.qml
         qml/components/EmptyState.qml
         qml/components/WindowButtons.qml
         qml/components/SettingRow.qml

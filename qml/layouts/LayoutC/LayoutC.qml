@@ -15,13 +15,27 @@ Item {
     // C 的控制条只有一行：进度条有最小宽度，窗口一窄就必须按优先级收按钮，
     // 否则整行溢出、图标被窗口边缘裁掉（2026-12-18 实测 660 宽时章节图标被切）。
     // 优先级：播放/±10/进度/静音/设置/全屏 常驻 → 音量条 → 倍速 → 轨道 → 媒体库/队列。
-    readonly property bool showVolume: !layoutC.compact && layoutC.width >= tokens.bpCompact
-    readonly property bool showSpeed: !layoutC.compact && layoutC.width >= tokens.bpTransportWide
-    readonly property bool showTracks: !layoutC.compact && layoutC.width >= tokens.bpWide
-    readonly property bool showPanelEntries: !layoutC.compact && layoutC.width >= tokens.bpTransport
+    readonly property bool showVolume: capacity.showVolume
+    readonly property bool showSpeed: capacity.showSpeed
+    readonly property bool showAspect: capacity.showAspect
+    readonly property bool showTracks: capacity.showTracks
+    readonly property bool showPanelEntries: capacity.showPanels
+    // 胶囊自身宽度：封顶 980（紧凑 720）。判断容量必须用胶囊宽度，不是窗口宽度——
+    // 1400 宽窗口里胶囊只有 980，按窗口宽度算会把按钮放进一个塞不下的盒子。
+    readonly property real capsuleW: Math.min(width - (compact ? 24 : 48), compact ? 720 : 980)
 
     Tokens { id: tokens }
     readonly property string iconBase: "qrc:/resources/icons/"
+
+    // 容量账本：单行胶囊里进度条与按钮抢同一行，所以要先扣掉进度条的最小宽度
+    // （时间标签 ×2 + 轨道最小长）和两侧内边距，账面剩下的才是按钮能花的钱。
+    TransportCapacity {
+        id: capacity
+        compact: layoutC.compact
+        freeWidth: Math.max(0, layoutC.capsuleW - tokens.spaceM - tokens.spaceL
+                               - (tokens.seekLabelW * 2 + tokens.spaceM * 2 + tokens.seekTrackMin)
+                               - ((tokens.ctrlH + 8) + tokens.ctrlH * 5 + tokens.spaceM * 6))
+    }
 
     EmptyState {
         // 面板打开时不画空态卡：布局槽位 z 高于面板，否则卡片会盖在抽屉上。
@@ -80,8 +94,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: layoutC.compact ? tokens.spaceL : tokens.space3XL
         height: layoutC.compact ? 44 : tokens.capsuleHeight
-        width: Math.min(parent.width - (layoutC.compact ? 24 : 48),
-                        layoutC.compact ? 720 : 980)
+        width: layoutC.capsuleW
         radius: height / 2
         color: tokens.glass
         border.width: tokens.stroke
@@ -126,7 +139,7 @@ Item {
 
             VolumeBar {
                 visible: layoutC.showVolume
-                Layout.preferredWidth: 92
+                Layout.preferredWidth: tokens.transportVolumeW
                 value: player.muted ? 0 : player.volume
                 onVolumeSet: function (v) { win.action("volumeSet", v) }
             }
@@ -142,7 +155,7 @@ Item {
             }
             // 画面比例：非自动档点亮，提示画面已被改过。
             IconButton {
-                visible: layoutC.showSpeed
+                visible: layoutC.showAspect
                 label: qsTr("画面比例")
                 icon: layoutC.iconBase + "aspect.svg"
                 active: player.aspectRatio !== "" && player.aspectRatio !== "auto"

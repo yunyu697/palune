@@ -16,14 +16,9 @@ Item {
     readonly property bool overlayAny: typeof uiState !== "undefined" && uiState.overlayOpen
     readonly property real barWidth: width - tokens.spaceM * 2
                                        - (layoutA.libraryOpen ? tokens.libraryDockReserve : 0)
-    // 图标化后每枚按钮从 ~72px 收到 32px，阈值必须按新的最小行宽重算：
-    // 常驻动作（播放/±10s/静音/倍速/设置/全屏）约 340px，音量条再占 110px，
-    // 三个轨道入口各 32px、媒体库与队列各 32px。旧值 820/860/960 是文字按钮时代的，
-    // 按旧值会在 660 宽窗口里把音轨/字幕/章节全藏掉——那是"功能像不存在"的观感问题。
-    readonly property bool showSecondary: layoutA.barWidth >= tokens.bpTransport && !layoutA.compact
-    // 轨道菜单先收，面板入口后收；设置与全屏永远保留。
-    readonly property bool showTrackButtons: layoutA.barWidth >= tokens.bpTransport && !layoutA.compact
-    readonly property bool showPanelButtons: layoutA.barWidth >= tokens.bpShort && !layoutA.compact
+    // 常驻动作（播放 40 + 后退/前进/静音/设置/全屏各 32）与它们之间的间距，
+    // 以及给中间弹簧留的最小 0 宽——这是「收按钮之前必须先扣掉的账」。
+    readonly property real permanentWidth: (tokens.ctrlH + 8) + tokens.ctrlH * 5 + tokens.spaceM * 6
     // 设计稿 §1.5：A 的空态隐藏标题条与控制条，只留空态卡。
     readonly property bool hasFile: player.filePath !== ""
 
@@ -31,6 +26,14 @@ Item {
     readonly property string iconBase: "qrc:/resources/icons/"
 
     Tokens { id: tokens }
+
+    // 控制条容量：进度条独占一行，所以它不占同行像素；只需扣掉两侧内边距与常驻动作。
+    TransportCapacity {
+        id: capacity
+        compact: layoutA.compact
+        freeWidth: Math.max(0, layoutA.barWidth - tokens.spaceXXL * 2
+                               - layoutA.permanentWidth - tokens.spaceM * 2)
+    }
 
     EmptyState {
         // 覆盖面板打开时不再画空态卡，否则它会浮在面板之上（布局槽位 z 高于面板）。
@@ -156,8 +159,8 @@ Item {
                 }
 
                 VolumeBar {
-                    visible: layoutA.showSecondary
-                    Layout.preferredWidth: 110
+                    visible: capacity.showVolume
+                    Layout.preferredWidth: tokens.transportVolumeW
                     Layout.alignment: Qt.AlignVCenter
                     value: player.muted ? 0 : player.volume
                     onVolumeSet: function (v) { win.action("volumeSet", v) }
@@ -172,11 +175,11 @@ Item {
 
                 Item { Layout.fillWidth: true }
 
-                SpeedMenu {}
+                SpeedMenu { visible: capacity.showSpeed }
                 // 画面比例：与倍速同属「改变观看方式」的一组，播放中随手可切；
                 // 非自动档点亮，方便一眼看出画面被改过（不然用户会以为是片源问题）。
                 IconButton {
-                    visible: layoutA.showSecondary
+                    visible: capacity.showAspect
                     label: qsTr("画面比例")
                     icon: layoutA.iconBase + "aspect.svg"
                     active: player.aspectRatio !== "" && player.aspectRatio !== "auto"
@@ -195,14 +198,14 @@ Item {
                 }
                 // 收起的入口仍可从右键菜单进入（音轨/字幕/章节/媒体库/播放队列）。
                 IconButton {
-                    visible: layoutA.showTrackButtons
+                    visible: capacity.showTracks
                     label: qsTr("音轨：%1 条").arg(player.audioTracks.length)
                     icon: layoutA.iconBase + "audio-track.svg"
                     actionId: "showAudioMenu"
                     onClicked: win.action("showTrackMenu", "audio")
                 }
                 IconButton {
-                    visible: layoutA.showTrackButtons
+                    visible: capacity.showTracks
                     label: qsTr("字幕：%1 条").arg(player.subtitleTracks.length)
                     icon: layoutA.iconBase + "subtitle.svg"
                     // 有字幕轨时点亮：一条状态，不用再读数字。
@@ -213,7 +216,7 @@ Item {
                 // A7：无章节不再藏按钮（藏起来等于告诉用户「这播放器没有章节功能」）。
                 // 按钮常显、提示语带章数，点开由菜单空态文案解释「当前文件没有章节」。
                 IconButton {
-                    visible: layoutA.showTrackButtons
+                    visible: capacity.showTracks
                     label: qsTr("章节：%1 个").arg(player.chapters.length)
                     icon: layoutA.iconBase + "chapters.svg"
                     opacity: player.chapters.length > 0 ? 1 : 0.55
@@ -221,14 +224,14 @@ Item {
                     onClicked: win.action("showTrackMenu", "chapters")
                 }
                 IconButton {
-                    visible: layoutA.showPanelButtons && win.libraryEnabled
+                    visible: win.libraryEnabled && capacity.showPanels
                     label: qsTr("媒体库")
                     icon: layoutA.iconBase + "library.svg"
                     actionId: "openLibrary"
                     onClicked: win.action("openLibrary")
                 }
                 IconButton {
-                    visible: layoutA.showPanelButtons
+                    visible: capacity.showPanels
                     label: qsTr("播放队列")
                     icon: layoutA.iconBase + "queue.svg"
                     actionId: "openQueue"

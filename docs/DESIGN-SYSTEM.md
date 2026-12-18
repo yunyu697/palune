@@ -82,6 +82,8 @@ Item { anchors.margins: tokens.space3XL }
 | `seekH` | 24 | 进度条组件高度 | 24（滚轮/拖动在整条上生效） |
 | `knobSize` / `trackThickness` | 9 / 2 | 滑杆圆点与轨道 | — |
 | `seekLabelW` / `volumeW` | 52 / 120 | 时间码与音量条宽度 | — |
+| `transportVolumeW` | 110 | 控制条内音量条宽度（三皮肤共用） | 容量账本按同一个值算，否则同窗切皮肤按钮会进出 |
+| `seekTrackMin` | 120 | 进度条轨道最小可读长度 | 单行控制条里低于它就别再挤按钮，收按钮而不是压进度条 |
 
 判定标准（CI 的 D7）：`qml/components` 内控件的 `implicitHeight` 必须是令牌；令牌值 < `minHit` 时，
 文件里必须出现 `anchors.margins: -tokens.hitPad` 作为命中区补偿，否则判红。
@@ -409,6 +411,23 @@ Rectangle {
 ### 13.1 常驻清单：三皮肤 × 元素
 
 高度取 `Tokens.qml` 实测值；`compact` 指宽度低于 `ui.layout.<主题>.compactBelow`（默认 560）。
+
+**控制条容量账本（三皮肤共用，`qml/components/TransportCapacity.qml`）**
+
+同一个按钮在三个皮肤里必须按同一套规则出现或收起，否则用户切皮肤要找一遍。规则只有一条账本：
+
+| 顺序 | 组 | 成本 | 说明 |
+| --- | --- | --- | --- |
+| 常驻 | 播放 / 后退 / 前进 / 静音 / 设置 / 全屏 | `(ctrlH+8) + ctrlH×5 + spaceM×6` | 永远不收 |
+| 1 | 倍速 | `ctrlH + spaceM` | 先付这一档 |
+| 2 | 画面比例 | `ctrlH + spaceM` | |
+| 3 | 音量条 | `transportVolumeW + spaceM` | 静音按钮与滚轮仍可用 |
+| 4 | 音轨 / 字幕 / 章节 | `ctrlH×3 + spaceM×3` | 右键菜单仍有入口 |
+| 5 | 媒体库 / 队列 | `ctrlH×2 + spaceM×2` | 右键菜单仍有入口 |
+
+`freeWidth` 由各皮肤自己量，**不用窗口宽度**：行宽 − 两侧内边距 − 常驻动作 − 同行进度条的最小宽度
+（`seekLabelW×2 + spaceM×2 + seekTrackMin`）。A 的进度条独占一行所以不占同行；B 给右侧检查器让位但控制条横跨整窗；
+C 的胶囊封顶 980，必须用胶囊宽度而不是窗口宽度。后进先出，付不起就停在该档。
 
 **浮层展开位置**：跟随触发按钮所在侧。三皮肤的音轨 / 字幕 / 章节按钮都在控制条右端，菜单贴右下角（右边界留 `spaceXL`×2，底边落在控制条上方），不做窗口水平居中——居中和按钮差出三分之一屏宽，看不出菜单属于哪个按钮。窄窗下左边界夹 `spaceXL`，不得顶出屏幕。
 

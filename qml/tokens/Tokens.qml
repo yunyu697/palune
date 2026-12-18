@@ -133,6 +133,9 @@ QtObject {
     // 该收的是可收的按钮，不是进度条。
     readonly property int seekTrackMin: 120
     readonly property int volumeW: 120
+    // 控制条里的音量条宽度：三布局共用一个值，否则容量账本（TransportCapacity）
+    // 在 A/B/C 里算出来的可用空间不可比，同一个窗口切主题会出现按钮进出。
+    readonly property int transportVolumeW: 110
     readonly property int speedMenuW: 160
     // 画面比例弹层：最大的档位名是「自动（跟随片源）」，比倍速菜单宽一档。
     readonly property int aspectMenuW: 196

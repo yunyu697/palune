@@ -688,6 +688,9 @@ Item {
                 // 画面比例档位：三个布局的控制条都调这一个弹层，
                 // 与音轨/字幕/章节菜单同一条路径（布局只发动作，不自己持有弹层）。
                 aspectPopup.open()
+            } else if (name === "searchSubtitles") {
+                // 字幕搜索也走全局单件：布局与字幕菜单只发动作，自动化也能直接打开取图。
+                subtitleSearch.open()
             }
         }
         function onFullscreenChanged() {
@@ -837,6 +840,11 @@ Item {
     // 画面比例档位弹层：控制条按钮 → win.action("showAspectMenu") → 这里打开。
     AspectPopup {
         id: aspectPopup
+    }
+
+    // 字幕搜索：字幕菜单里的「在线搜索…」打开（本地目录 + OpenSubtitles）。
+    SubtitleSearch {
+        id: subtitleSearch
     }
 
     // 打开路径或地址：Ctrl+U 或右键菜单进入。既收网络地址，也收本地文件/文件夹路径

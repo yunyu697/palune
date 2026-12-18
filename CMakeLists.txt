@@ -31,6 +31,10 @@ add_library(palune_core STATIC
     src/media/MediaSuffixes.h
     src/window/DropPaths.cpp
     src/window/DropPaths.h
+    src/subtitle/SubtitleSearch.cpp
+    src/subtitle/SubtitleSearch.h
+    src/subtitle/SubtitleFinder.cpp
+    src/subtitle/SubtitleFinder.h
     src/mpv/MpvClient.cpp
     src/mpv/MpvClient.h
     src/settings/Settings.cpp
@@ -170,6 +174,7 @@ qt_add_resources(Palune "app_resources"
         qml/LibraryPanel.qml
         qml/QueuePanel.qml
         qml/TrackMenu.qml
+        qml/SubtitleSearch.qml
         qml/tokens/Tokens.qml
         qml/components/PillButton.qml
         qml/components/IconButton.qml
@@ -608,6 +613,11 @@ add_executable(tst_droppaths tests/unit/tst_droppaths.cpp)
 target_link_libraries(tst_droppaths PRIVATE palune_core Qt6::Test)
 add_test(NAME droppaths COMMAND tst_droppaths)
 
+# 在线字幕搜索：片名解析、候选打分、落盘命名、OpenSubtitles 响应解析，全部纯逻辑。
+add_executable(tst_subtitlesearch tests/unit/tst_subtitlesearch.cpp)
+target_link_libraries(tst_subtitlesearch PRIVATE palune_core Qt6::Test)
+add_test(NAME subtitlesearch COMMAND tst_subtitlesearch)
+
 # 内嵌字幕自动选中 + 截图标志：纯逻辑必跑，真机部分缺 libmpv/样本时跳过。
 add_executable(tst_subtitle_autoselect tests/unit/tst_subtitle_autoselect.cpp)
 target_link_libraries(tst_subtitle_autoselect PRIVATE palune_core Qt6::Test)
@@ -620,7 +630,7 @@ set_tests_properties(subtitle_autoselect PROPERTIES ENVIRONMENT
 foreach(_tst_target tst_version tst_manifest tst_settings tst_theme tst_media tst_core
                      tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
-                     tst_droppaths)
+                     tst_droppaths tst_subtitlesearch)
     palune_deploy_dependencies(${_tst_target})
 endforeach()
 
@@ -637,7 +647,7 @@ if(WIN32 AND Python3_Interpreter_FOUND)
                      tst_version tst_manifest tst_settings tst_theme tst_media tst_core
                      tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
-                     tst_droppaths)
+                     tst_droppaths tst_subtitlesearch)
 endif()
 
 # QML 启动自检：逐个加载 qrc 里的 QML，任何“属性名写错/类型缺失”都会让

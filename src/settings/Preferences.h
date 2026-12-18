@@ -64,6 +64,10 @@ class Preferences : public QObject
                    NOTIFY preferencesChanged)
     Q_PROPERTY(QString subtitleEncoding READ subtitleEncoding WRITE setSubtitleEncoding
                    NOTIFY preferencesChanged)
+    // 在线字幕源（OpenSubtitles）的 API Key。为空时只搜本地字幕，界面明说「没配 key」，
+    // 不用匿名接口——匿名只放行英文查询，中文一律 403，装作能用更糟。
+    Q_PROPERTY(QString openSubtitleApiKey READ openSubtitleApiKey WRITE setOpenSubtitleApiKey
+                   NOTIFY preferencesChanged)
     Q_PROPERTY(QString subtitleFontFamily READ subtitleFontFamily WRITE setSubtitleFontFamily
                    NOTIFY preferencesChanged)
     Q_PROPERTY(QString subtitleWeight READ subtitleWeight WRITE setSubtitleWeight
@@ -175,6 +179,8 @@ public:
     void setAutoLoadSubtitles(bool value);
     QString subtitleEncoding() const { return m_subtitleEncoding; }
     void setSubtitleEncoding(const QString &value);
+    QString openSubtitleApiKey() const { return m_openSubtitleApiKey; }
+    void setOpenSubtitleApiKey(const QString &value);
     QString subtitleFontFamily() const { return m_subtitleFontFamily; }
     void setSubtitleFontFamily(const QString &value);
     QString subtitleWeight() const { return m_subtitleWeight; }
@@ -307,6 +313,7 @@ private:
     int m_subtitlePosition = 8;
     bool m_autoLoadSubtitles = true;
     QString m_subtitleEncoding = QStringLiteral("auto");
+    QString m_openSubtitleApiKey;
     QString m_subtitleFontFamily;
     QString m_subtitleWeight = QStringLiteral("normal");
     QString m_subtitleBackground = QStringLiteral("#00000000");

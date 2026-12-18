@@ -53,6 +53,7 @@ const QString kSubDelay = QStringLiteral("sub.delay");
 const QString kSubPos = QStringLiteral("sub.position");
 const QString kSubAuto = QStringLiteral("sub.autoLoad");
 const QString kSubEncoding = QStringLiteral("sub.encoding");
+const QString kSubApiKey = QStringLiteral("sub.openSubtitlesApiKey");
 const QString kSubFontFamily = QStringLiteral("sub.fontFamily");
 const QString kSubWeight = QStringLiteral("sub.weight");
 const QString kSubBackground = QStringLiteral("sub.background");
@@ -207,6 +208,7 @@ void Preferences::reload()
     m_subtitlePosition = intValue(kSubPos, 8);
     m_autoLoadSubtitles = boolValue(kSubAuto, true);
     m_subtitleEncoding = stringValue(kSubEncoding, QStringLiteral("auto"));
+    m_openSubtitleApiKey = stringValue(kSubApiKey, QString());
     m_subtitleFontFamily = stringValue(kSubFontFamily, QString());
     m_subtitleWeight = stringValue(kSubWeight, QStringLiteral("normal"));
     m_subtitleBackground = stringValue(kSubBackground, QStringLiteral("#00000000"));
@@ -480,6 +482,15 @@ void Preferences::setSubtitleEncoding(const QString &value)
     m_subtitleEncoding = value;
     store(kSubEncoding, value);
     applySubtitles();
+    emit preferencesChanged();
+}
+
+void Preferences::setOpenSubtitleApiKey(const QString &value)
+{
+    const QString trimmed = value.trimmed();
+    if (trimmed == m_openSubtitleApiKey) return;
+    m_openSubtitleApiKey = trimmed;
+    store(kSubApiKey, trimmed);
     emit preferencesChanged();
 }
 

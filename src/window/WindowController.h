@@ -13,6 +13,7 @@ class QTimer;
 #include "window/OverlayWindow.h"
 #include "window/VideoWindow.h"
 #include "ui/PlayQueue.h"
+#include "subtitle/SubtitleFinder.h"
 
 namespace palune {
 
@@ -58,6 +59,8 @@ class WindowController : public QObject
     Q_PROPERTY(bool libraryEnabled READ libraryEnabled WRITE setLibraryEnabled
                    NOTIFY libraryEnabledChanged)
     Q_PROPERTY(PlayQueue *playQueue READ playQueue CONSTANT)
+    // 字幕搜索（本地 + 在线）：QML 直接调 subtitleFinder.search(...) / pick(...)。
+    Q_PROPERTY(SubtitleFinder *subtitleFinder READ subtitleFinder CONSTANT)
     Q_PROPERTY(QString version READ version CONSTANT)
     // Qt 运行时版本（qVersion()）：别把应用版本当 Qt 版本显示，关于页曾经显示成 "Qt 1.0.0-RC7"。
     Q_PROPERTY(QString qtVersion READ qtVersion CONSTANT)
@@ -93,6 +96,7 @@ public:
     // 设置页开关直接写这里；落盘与后台停止都在 MediaLibraryService 内部完成。
     void setLibraryEnabled(bool enabled);
     PlayQueue *playQueue() const { return m_queue; }
+    SubtitleFinder *subtitleFinder() const { return m_subtitles; }
     QString version() const;
     QString qtVersion() const;
     QString configDir() const;
@@ -265,6 +269,7 @@ private:
     PlayQueue *m_queue = nullptr;
     // 监控播放文件夹（queue.watchFolders）：新文件入队、失效条目移除。
     QueueFolderWatcher *m_queueWatcher = nullptr;
+    SubtitleFinder *m_subtitles = nullptr;
     bool m_playingFromQueue = false;
     VideoWindow *m_video = nullptr;
     OverlayWindow *m_overlay = nullptr;

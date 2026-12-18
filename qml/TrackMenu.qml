@@ -278,10 +278,18 @@ Popup {
             }
             PillButton {
                 label: qsTr("加载字幕文件…")
-                highlighted: true
                 onClicked: {
                     win.openSubtitleFile()
                     trackMenu.close()
+                }
+            }
+            // A2：本机没有、片源也没内嵌时，这是唯一能救场的入口。
+            // 走 subtitleSearch 弹层，而不是直接开浏览器，是因为挂载要靠它下载。
+            PillButton {
+                label: qsTr("在线搜索…")
+                onClicked: {
+                    trackMenu.close()
+                    subtitleSearch.open()
                 }
             }
             Item { Layout.fillWidth: true }

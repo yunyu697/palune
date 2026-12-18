@@ -841,22 +841,22 @@
         <translation>Switch layout</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="861"/>
+        <location filename="../qml/Main.qml" line="869"/>
         <source>打开路径或地址</source>
         <translation>Open path or address</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="869"/>
+        <location filename="../qml/Main.qml" line="877"/>
         <source>文件夹路径或网络地址…</source>
         <translation>Folder path or network address…</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="887"/>
+        <location filename="../qml/Main.qml" line="895"/>
         <source>本地文件、文件夹或网络地址都可以；一行一个。文件夹会连同子文件夹一起收进队列。</source>
         <translation>A local file, a folder or a network address all work; one per line. Folders bring their subfolders along into the queue.</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="896"/>
+        <location filename="../qml/Main.qml" line="904"/>
         <source>取消</source>
         <translation>Cancel</translation>
     </message>
@@ -993,7 +993,7 @@
         <translation>Open screenshot folder</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="900"/>
+        <location filename="../qml/Main.qml" line="908"/>
         <source>打开</source>
         <translation>Open</translation>
     </message>
@@ -1009,7 +1009,7 @@
         <translation>Resumed from %1</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="747"/>
+        <location filename="../qml/Main.qml" line="750"/>
         <source>正在打开视频…</source>
         <translation>Opening video…</translation>
     </message>
@@ -1024,7 +1024,7 @@
         <translation>Buffering %1%</translation>
     </message>
     <message>
-        <location filename="../qml/Main.qml" line="747"/>
+        <location filename="../qml/Main.qml" line="750"/>
         <source>正在准备…</source>
         <translation>Getting ready…</translation>
     </message>
@@ -3216,6 +3216,69 @@
     </message>
 </context>
 <context>
+    <name>SubtitleSearch</name>
+    <message>
+        <location filename="../qml/SubtitleSearch.qml" line="51"/>
+        <source>搜索字幕</source>
+        <translation>Search subtitles</translation>
+    </message>
+    <message>
+        <location filename="../qml/SubtitleSearch.qml" line="64"/>
+        <source>片名，例如 星际穿越</source>
+        <translation>Title, e.g. Interstellar</translation>
+    </message>
+    <message>
+        <location filename="../qml/SubtitleSearch.qml" line="83"/>
+        <source>搜索</source>
+        <translation>Search</translation>
+    </message>
+    <message>
+        <location filename="../qml/SubtitleSearch.qml" line="133"/>
+        <source>在线</source>
+        <translation>Online</translation>
+    </message>
+    <message>
+        <location filename="../qml/SubtitleSearch.qml" line="135"/>
+        <source>本地</source>
+        <translation>Local</translation>
+    </message>
+    <message>
+        <location filename="../qml/SubtitleSearch.qml" line="166"/>
+        <source>没有结果。换个写法试试，比如只填片名。</source>
+        <translation>No results. Try a different spelling — the title alone usually works.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SubtitleSearch.qml" line="167"/>
+        <source>没有本地字幕。要搜在线字幕，得先填 OpenSubtitles API Key（免费注册）。</source>
+        <translation>No local subtitles. To search online, add an OpenSubtitles API key (free to register).</translation>
+    </message>
+    <message>
+        <location filename="../qml/SubtitleSearch.qml" line="187"/>
+        <source>在线源：OpenSubtitles 已启用</source>
+        <translation>Online source: OpenSubtitles enabled</translation>
+    </message>
+    <message>
+        <location filename="../qml/SubtitleSearch.qml" line="188"/>
+        <source>在线源：未配置。填 Key 后可以搜中文与英文字幕。</source>
+        <translation>Online source: not configured. Add a key to search Chinese and English subtitles.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SubtitleSearch.qml" line="201"/>
+        <source>OpenSubtitles API Key</source>
+        <translation>OpenSubtitles API key</translation>
+    </message>
+    <message>
+        <location filename="../qml/SubtitleSearch.qml" line="222"/>
+        <source>保存并搜索</source>
+        <translation>Save and search</translation>
+    </message>
+    <message>
+        <location filename="../qml/SubtitleSearch.qml" line="234"/>
+        <source>Key 明文保存在设置文件的 [sub] openSubtitlesApiKey 里。</source>
+        <translation>The key is stored in plain text as [sub] openSubtitlesApiKey in the settings file.</translation>
+    </message>
+</context>
+<context>
     <name>TrackMenu</name>
     <message>
         <location filename="../qml/TrackMenu.qml" line="191"/>
@@ -3236,6 +3299,11 @@
         <location filename="../qml/TrackMenu.qml" line="280"/>
         <source>加载字幕文件…</source>
         <translation>Load subtitle file…</translation>
+    </message>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="289"/>
+        <source>在线搜索…</source>
+        <translation>Search online…</translation>
     </message>
     <message>
         <location filename="../qml/TrackMenu.qml" line="147"/>

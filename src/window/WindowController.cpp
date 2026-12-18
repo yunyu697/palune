@@ -18,6 +18,7 @@
 #include "ui/ActionRegistry.h"
 #include "ui/CompactController.h"
 #include "ui/PlayQueue.h"
+#include "subtitle/SubtitleFinder.h"
 #include "ui/QueueFolderWatcher.h"
 #include "ui/TrackCycler.h"
 #include "ui/UiStateStore.h"
@@ -121,6 +122,19 @@ WindowController::WindowController(MpvClient *player,
     });
     connect(m_queue, &PlayQueue::playRequested, this, &WindowController::playQueueIndex);
     m_queue->load(m_queue->persistPath());
+    // 字幕查找：本地目录永远能用，在线源要 prefs 里的 API Key。命中后统一走 addSubtitleFile，
+    // 和「加载字幕文件…」是同一条挂载路径，避免两条路出现两种行为。
+    m_subtitles = new SubtitleFinder(this);
+    m_subtitles->setPreferences(m_preferences);
+    connect(m_subtitles, &SubtitleFinder::fileReady, this, [this](const QString &path) {
+        if (m_player)
+            m_player->addSubtitleFile(path);
+        emit uiActionRequested(QStringLiteral("notice"),
+                               QStringLiteral("已加载字幕：%1").arg(QFileInfo(path).fileName()));
+    });
+    connect(m_subtitles, &SubtitleFinder::failed, this, [this](const QString &message) {
+        emit uiActionRequested(QStringLiteral("notice"), message);
+    });
     // 监控播放文件夹：幂等对齐（补新文件 / 删失效条目），只认本地路径与监控目录内的条目。
     m_queueWatcher = new QueueFolderWatcher(m_queue, m_preferences, this);
     // 本地媒体库：根目录与索引来自 settings.toml / configDir/library/index.json。
@@ -1812,6 +1826,10 @@ void WindowController::action(const QString &name, const QVariant &value)
         QStringLiteral("setWindowSize"),
         // 粘贴/自动化：文本路径展开（递归、自然序）只在 C++ 里有。
         QStringLiteral("openPath"), QStringLiteral("pastePath"),
+        // 字幕搜索弹层：自动化与布局都只发这一个动作。
+        QStringLiteral("searchSubtitles"),
+        // 字幕搜索结果选中：自动化点不了弹层里的行，给一条等价的动作。
+        QStringLiteral("pickSubtitleResult"),
     };
     if (!m_actions->has(name) && !kLegacyIds.contains(name)) {
         emit uiActionRequested(name, value);
@@ -2100,6 +2118,12 @@ void WindowController::action(const QString &name, const QVariant &value)
         emit uiActionRequested(QStringLiteral("showTrackMenu"), QStringLiteral("audio"));
     } else if (name == QLatin1String("showSubtitleMenu")) {
         emit uiActionRequested(QStringLiteral("showTrackMenu"), QStringLiteral("subtitle"));
+    } else if (name == QLatin1String("searchSubtitles")) {
+        emit uiActionRequested(QStringLiteral("searchSubtitles"), QVariant());
+    } else if (name == QLatin1String("pickSubtitleResult")) {
+        // 自动化专用：选中搜索结果的第 N 条（本地直接挂载，在线先下载）。
+        if (m_subtitles)
+            m_subtitles->pick(value.toInt());
     } else if (name == QLatin1String("chapterPrev")) {
         jumpChapter(-1);
     } else if (name == QLatin1String("chapterNext")) {

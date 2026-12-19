@@ -131,13 +131,13 @@ gh api repos/yunyu697/palune/releases/latest | ConvertFrom-Json | % { $_.tag_nam
 |---|---|
 | `isPrerelease` | **false**（正式版） |
 | `isDraft` | false |
-| 资产数 | 13（6 安装包 + 7 附带） |
+| 资产数 | 6 个安装包 + 附带（附带数量随证据文件增减：1.0.0 为 13，1.2.0 为 14） |
 | `latest.json` 的 `payload.version` | `1.0.0` |
 | `SHA256SUMS` vs GitHub `digest` | 6/6 一致 |
 | `releases/latest` | **200**，指向 `1.0.0`（RC 期间一直是 404，正式版必须接管） |
 | 更新通道 | `releases/latest` 返回的 `latest.json` 里 `payload.version=1.0.0`；没实机就用 §9 的 `--update-check` 跑一次 |
 
-核对完补文档：`docs/RELEASES.md` 新增 `### 11.6 1.0.0（2026-12-22）`、`docs/HANDOFF.md` 的 §1/§3 换成正式版口径。
+核对完补文档：`docs/RELEASES.md` 新增 `### 11.N <版本>`、`docs/HANDOFF.md` 的 §1/§3 换成正式版口径（详细清单见 §8）。
 
 ## 7. 回退
 
@@ -149,9 +149,15 @@ gh api repos/yunyu697/palune/releases/latest | ConvertFrom-Json | % { $_.tag_nam
 
 ## 8. 发完别忘
 
-- 更新通道已切到正式版，**这一步收不回**：发之前先把 RC10 → 1.0.0 的升级路径点一遍（无实机时用 §9 的 `--update-check` 走同一份清单）。
-- 台账补一条（`project-pitfalls`），若有新的坑；没有就不写。
-- 打完版把 `docs/HANDOFF.md` 的"1.0.0 正式版目标日期"改成实际发布日期。
+下面五条按顺序做，缺一条下个版本就要重新考古：
+
+1. **回填 `docs/RELEASES.md`**：`§11.N <版本>` 标题改成「已发布」，写清 tag 指向的 commit、Release run 号、六个安装包的真实体积、`latest.json` / `SHA256SUMS` 体积。
+2. **回填 `docs/HANDOFF.md`**：新增一节（`§3.4x`）记本轮踩到的坑与结论，不写过程流水。想知道该写什么，就看 `git log` 里这一版修了哪些**非显而易见**的东西（比如 1.2.0 的 B 皮肤关窗崩溃、门禁只看报告不看退出码）。
+3. **CHANGELOG 收口**：把 `## [未发布]` 改成 `## [版本] - 日期`，空掉就删掉这个段。
+4. **交付口径**：本机包和 CI 包体积不一样是常态（CI runner 与本地工具链/压缩参数不同，1.2.0 差 6.8 MB），报给用户时给体积与 sha256，不解释成"打包出错"。
+5. **台账**：有新的坑就补一条（`project-pitfalls`），没有就不写。补之前先现场重读最大号。
+
+更新通道切到新版本这一步收不回：发之前先把上一版 → 新版的升级路径点一遍（无实机时用 §9 的 `--update-check` 走同一份清单，脚本会自己判通过与否）。
 
 ## 9. 离线更新演练（没有实机时用这个）
 

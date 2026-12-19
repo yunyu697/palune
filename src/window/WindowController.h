@@ -127,6 +127,9 @@ public:
     // 整张证据图蒙灰、被误读成配色问题（实测 1800ms 抓，最亮像素只有 95/255）。
     Q_INVOKABLE void markStartupFaded();
     Q_INVOKABLE void startupRevealStarted();
+    // 进程启动至今的毫秒数（main() 里 mark 过）。慢启动提示要在 QML 里判断
+    // 「已经等够 1.5s 了」，而 QML 自己的一次性长定时器实测不触发，只能用进程时钟。
+    Q_INVOKABLE qint64 startupElapsedMs() const;
     Q_INVOKABLE void dismissResumeNotice();
     bool startupFaded() const { return m_startupFaded; }
     // 关联格式勾选：返回 {suffix, category, selected, handler} 列表；空 category 表示全部。

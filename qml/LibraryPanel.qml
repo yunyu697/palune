@@ -470,7 +470,9 @@ Item {
                                                             : (parent.width - width) / 2
         y: libraryPanel.railMode ? 104 : (libraryPanel.drawerMode ? 0 : (parent.height - height) / 2)
         radius: libraryPanel.drawerMode ? 0 : tokens.radiusL
-        color: tokens.layerCard
+        // 与队列浮窗同一口径：卡片底必须不透明。layerCard 带 95% 透明度，
+        // 亮画面（以及启动遮罩的「正在打开视频…」）会从卡片下面透上来，字叠字。
+        color: libraryPanel.drawerMode ? tokens.layerSolid : tokens.layerPopover
         border.width: libraryPanel.drawerMode ? 0 : tokens.stroke
         border.color: tokens.border
 

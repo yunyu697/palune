@@ -126,6 +126,10 @@ $scenarios = @(
     @{ Id = 'C1-服务器列表';   Chain = 'C NAS 连接';     Title = '设置 → 媒体库 → 媒体服务器（添加入口）';  Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '5'; PALUNE_SHOT_LIBRARY = 'servers'; PALUNE_SHOT_SETTINGS_HEIGHT = '820' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'C2-Plex登录态';   Chain = 'C NAS 连接';     Title = 'Plex 登录态与服务器信息展示';             Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '5'; PALUNE_SHOT_LIBRARY = 'plex'; PALUNE_SHOT_SETTINGS_HEIGHT = '820' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'D1-播放队列';     Chain = 'D 队列';         Title = '打开播放队列（空态）';                    Theme = 'A'; Panel = ''; Actions = 'openQueue'; Open = ''; Env = @{}; Mode = 'qml'; Wait = 0 }
+    # 宽屏长列表 + 按文件夹分组：队列面板读的是真实 PlayQueue，空态拍不出「分组 + 滚动」，
+    # 所以用一个夹具目录（两级子目录、共 10 个片）现场铺队列，见 AppController 的
+    # PALUNE_SHOT_SEED_QUEUE。夹具由 tools/qa/make_queue_fixture.ps1 生成。
+    @{ Id = 'D2-队列长列表分组'; Chain = 'D 队列';     Title = '宽屏打开播放队列（10 条、两级文件夹分组、列表可滚动）'; Theme = 'A'; Panel = ''; Actions = 'openQueue'; Open = ''; SeedQueue = 'qa\runtime\wide-queue'; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E1-主题A同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 A）';           Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E2-主题B同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 B）';           Theme = 'B'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E3-主题C同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 C）';           Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
@@ -178,7 +182,7 @@ $scenarios = @(
     @{ Id = 'J5-启动即海报墙-关库';  Chain = 'J 冷启动·续播'; Title = '媒体库关闭时该开关无效：开机仍是空态，不进面板'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Env = @{ PALUNE_SHOT_STARTUP_LIBRARY = '1'; PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 }
     # K 链：A4 首帧计时与缓冲提示。慢启动必须真的慢（遮罩冻结取证），
     # 缓冲必须真的在缓冲（限速 HTTP，本地文件读得太快永远出不来 paused-for-cache）。
-    @{ Id = 'K1-慢启动-文件名进度'; Chain = 'K 主链路·A4 首帧与缓冲'; Title = '有文件且首帧超过 1.5s：遮罩报出文件名 + 不确定进度条'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_HOLD_COVER = '1'; PALUNE_SHOT_DELAY = '3400' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'K1-慢启动-文件名进度'; Chain = 'K 主链路·A4 首帧与缓冲'; Title = '有文件且首帧超过 1.5s：遮罩报出文件名 + 不确定进度条'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_HOLD_COVER = '1'; PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'K2-远程缓冲-百分比';   Chain = 'K 主链路·A4 首帧与缓冲'; Title = '限速远程地址播放中：出现「正在缓冲 N%」，不挡控制条'; Theme = 'A'; Panel = ''; Actions = ''; OpenUrl = '/21-h264-480p-long60s.mp4'; SlowHttp = @{ Port = 8767; Kbps = 25 }; Env = @{ PALUNE_SHOT_DELAY = '3200' }; Mode = 'qml'; Wait = 0 }
     # L 链：A7（章节两态文案）与 A6（字幕样式就地调、改完立刻见到）。
     # A7 的「无章节」态以前压根拍不到——按钮直接隐藏；有章节态则连样本都没有。
@@ -412,6 +416,10 @@ foreach ($s in $scenarios) {
     if ($s.SeedRecent) {
         $seedPath = [IO.Path]::GetFullPath($s.SeedRecent, $RepoRoot)
         $runEnv['PALUNE_SHOT_SEED_RECENT'] = $seedPath + ';' + $s.SeedResume
+    }
+    # 队列长列表：把夹具目录整个交给客户端递归铺队列（相对路径按仓库根解析）。
+    if ($s.SeedQueue) {
+        $runEnv['PALUNE_SHOT_SEED_QUEUE'] = [IO.Path]::GetFullPath($s.SeedQueue, $RepoRoot)
     }
     # 截图落盘必须进隔离目录：默认目录是家目录，取证不该往用户家目录扔 PNG。
     if ($s.Actions -match 'screenshot') {

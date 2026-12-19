@@ -435,6 +435,25 @@ void AppController::startNormal()
             // 用来拍剧集钻取与「继续第 N 集」（正常启动不会触发）。
             if (qEnvironmentVariableIsSet("PALUNE_SHOT_SERIES") && m_library)
                 m_library->useShotSeriesFixture();
+            // 截图造数：PALUNE_SHOT_SEED_QUEUE=<目录> 时按目录递归铺一条队列。
+            // 宽屏「长列表 + 按文件夹分组」以前拍不出来：队列面板读的是真实 PlayQueue，
+            // 空态就是空态，靠手点一条条加又没法自动化。这里只给取证用，正常启动不触发。
+            if (qEnvironmentVariableIsSet("PALUNE_SHOT_SEED_QUEUE") && m_windows && m_windows->playQueue()) {
+                const QString seedRoot = qEnvironmentVariable("PALUNE_SHOT_SEED_QUEUE");
+                QStringList seedFiles;
+                QDirIterator seedIt(seedRoot, QDir::Files, QDirIterator::Subdirectories);
+                while (seedIt.hasNext()) {
+                    const QString seedPath = seedIt.next();
+                    if (isMediaFile(QFileInfo(seedPath)))
+                        seedFiles << seedPath;
+                }
+                seedFiles.sort();
+                QVariantList seedUrls;
+                for (const QString &seedPath : seedFiles)
+                    seedUrls << seedPath;
+                if (!seedUrls.isEmpty())
+                    m_windows->playQueue()->setUrls(seedUrls, 0);
+            }
             // 抓图前把窗口钉到固定尺寸：否则截图会跟着上次记忆的窗口大小（或 DPI）
             // 忽大忽小，同一批证据里三张图尺寸都不一样，比对失效。
             if (m_options.uiSize.isValid() && m_windows)
@@ -522,8 +541,19 @@ void AppController::startNormal()
                         while (settle.elapsed() < 160)
                             QCoreApplication::processEvents(QEventLoop::AllEvents, 40);
                         image = m_windows->settingsWindow()->grabWindow();
-                    } else if (m_windows->overlay())
+                    } else if (m_windows->overlay()) {
+                        // grabWindow() 抓的是「上一次真正绘制的帧」：遮罩一旦静止（比如慢启动
+                        // 提示出来以后画面不再变化），抓到的还是几百毫秒前那一帧，于是
+                        // 「等 3.4s 也拍不到 1.5s 才出现的东西」这种情况会被误判成功能坏了。
+                        // 抓图前主动请求重绘并让事件跑几轮，保证帧是抓图这一刻的。
+                        QElapsedTimer repaintSettle;
+                        repaintSettle.start();
+                        while (repaintSettle.elapsed() < 240) {
+                            m_windows->overlay()->requestRepaint();
+                            QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+                        }
                         image = m_windows->overlay()->grabWindow();
+                    }
                     // 主窗口是透明的（画面由 VideoHost 后面的原生窗口画黑），grabWindow 拿到的
                     // 画面背景是 alpha=0，存成 PNG 后在任何看图器里都变成白底：玻璃卡片被白底
                     // 冲成灰片，取证等于没证。这里按生产观感垫一层黑再存。

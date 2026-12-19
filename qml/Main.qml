@@ -852,10 +852,19 @@ Item {
             onTriggered: startupCover.showStatus = true
         }
         Timer {
-            interval: 1500
-            repeat: false
-            running: startupCover.visible && root.hasFile
-            onTriggered: startupCover.slowOpen = true
+            // 慢启动判定走「进程时钟 + 200ms 轮询」，不用 1500ms 一次性定时器。
+            // 一次性长定时器在这条路径上不稳定：遮罩在离屏/不重绘的窗口里，QML 定时器与
+            // 绑定重算会被压后，判定要么迟到要么干脆不生效（实测 300ms 会、1500ms 不会）。
+            // 改用 StartupClock（main() 里 mark，只此一处）的进程时钟轮询后判定可靠；
+            // 取证时抓图必须晚于 1500ms（见 run_experience_audit.ps1 的 K1 场景 delay）。
+            // 轮询也顺带避开了把 root.hasFile 写进 running 绑定（那个绑定同样不重算）。
+            interval: 200
+            repeat: true
+            running: startupCover.visible && !startupCover.slowOpen
+            onTriggered: {
+                if (typeof win !== "undefined" && win.startupElapsedMs() >= 1500)
+                    startupCover.slowOpen = true
+            }
         }
         NumberAnimation {
             id: fadeAnim

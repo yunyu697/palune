@@ -351,6 +351,11 @@ void WindowController::markStartupFaded()
 
 }
 
+qint64 WindowController::startupElapsedMs() const
+{
+    return StartupClock::elapsedMs();
+}
+
 void WindowController::startupRevealStarted()
 {
     if (m_revealReported)

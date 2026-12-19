@@ -121,6 +121,10 @@ Item { anchors.margins: tokens.space3XL }
 - 阴影/层次：不引入 DropShadow，用「半透明层 + 1px 亮边」模拟。
   `layerCard`(0xf2) 卡片底、`layerSolid`(0xff) 独立窗口底、`layerPopover`(0xf2) 菜单/提示条、
   `layerOverlay` 覆盖层底、`layerDanger` 错误卡底。
+- **例外：承载正文的浮窗面板必须不透明**（2026-12-19 起）。队列浮窗、媒体库面板这类
+  「里面要读字、外面是亮画面」的面板走 `layerPopover`（抽屉态走 `layerSolid`），
+  `layerCard` 只用于底下没有亮画面、也不承载长列表的卡片。理由：95% 透明在视频亮部与启动遮罩
+  下会让字后面透出影子/叠字，2026-12-19 宽屏取证里 E3、D1 两次复现。
 - 遮罩：模态/抽屉背后用 `tokens.scrim`（60% 黑），不用裸写 `#99000000`。
 - 圆形元素：用 `radius: height / 2` / `radius: width / 2`，不写死 11/4.5 这类半高值。
 - 窗口圆角只有一个来源：`ThemeRegistry::windowRadius`，取值必须落在上面的阶梯内

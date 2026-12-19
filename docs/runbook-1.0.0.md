@@ -171,19 +171,20 @@ python -m http.server 8766 --bind 127.0.0.1 --directory "$env:TEMP\upd_drill2"
 脚本版见 `tools/qa/update_drill.py`（一条命令签清单、起源、跑全部场景）：
 
 ```powershell
-python tools\qa\update_drill.py --keep --workdir "$env:TEMP\upd_drill"
+python tools\qa\update_drill.py --exe build-693\Release\Palune.exe --keep
 ```
 
 归档证据在 `docs/evidence/update-drill-2026-12-16/`。
 
-**判定表**（1.0.0 发版基线，客户端 `1.0.0`）：
+**判定规则按客户端当前版本现场推**（脚本先用一份 `0.0.1` 清单问出 `currentVersion`，再据此生成用例），所以换版本不用改脚本，也不会像之前那样——客户端升到 1.2.0 后所有场景都变成「无更新」、正向路径悄悄失去覆盖。客户端 `1.2.0` 时实际跑的是：
 
-| 清单 `payload.version` | 期望 `state` | 期望 `errorCode` |
-|---|---|---|
-| `1.0.0`（签名正确） | `available` | — |
-| `1.0.1` / `1.1.0` | `available` | — |
-| `1.0.0-RC6` | `available` | — |
-| `0.9.9` / 与当前同号 | `uptodate` | — |
-| `1.0.0`（签名被改） | `error` | `UPD-004` |
+| 场景 | 清单 `payload.version` | 期望 `state` | 期望 `errorCode` |
+|---|---|---|---|
+| 同号 | `1.2.0` | `uptodate` | — |
+| 更旧 | `1.1.0` | `uptodate` | — |
+| 补丁 | `1.2.1` | `available` | — |
+| 次版本 | `1.3.0` | `available` | — |
+| 预发布 | `1.3.0-RC1` | `available` | — |
+| 签名被改 | 任意，签名动过 | `error` | `UPD-004` |
 
-**这几行就是回归基线**：任何一行不符，说明版本解析、比较或验签被改坏了，别发版。1.0.0 之前客户端只认 `1.0.0` 与 `-alphaN`（已修，`Version.cpp`），所以这条判定表同时守住"1.0.0 之后还能不能发补丁"。
+**这几行就是回归基线**：任何一行不符，说明版本解析、比较或验签被改坏了，别发版。脚本会自己判定，有一行不符就 `exit 1`（早期版本只打印、永远返回 0，等于没有门禁）。

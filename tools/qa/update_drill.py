@@ -9,12 +9,14 @@
     python tools/qa/update_drill.py                     # 默认跑全部场景
     python tools/qa/update_drill.py --exe build/Release/Palune.exe --keep
 
-判定（2026-12-16 基线，客户端 1.0.0-RC5）：
-    清单版本 1.0.0 / 1.0.1 / 1.1.0  -> available
-    清单版本 1.0.0-RC6              -> available
-    清单版本 1.0.0-RC5（同号）       -> 无更新
-    清单版本 0.9.9（更旧）           -> 无更新
-    签名被篡改                        -> UPD-004
+用例按**客户端当前版本现场推**（先拿一个 0.0.1 清单问一次，从报告读 currentVersion），
+所以换版本后不用改脚本。客户端 1.2.0 时实际跑的是：
+
+    同号 1.2.0 / 更旧 1.1.0      -> uptodate
+    补丁 1.2.1 / 次版本 1.3.0 / 预发布 1.3.0-RC1 -> available
+    签名被篡改                     -> error + UPD-004
+
+任何一行与期望不符，脚本 exit 1（以前只打印、永远返回 0）。
 """
 
 from __future__ import annotations
@@ -98,6 +100,57 @@ def run_client(exe: Path, workdir: Path, name: str, url: str) -> dict:
     }
 
 
+def parse_version(text: str) -> tuple[int, int, int, str]:
+    """把 1.2.0 / 1.2.0-RC3 拆成 (major, minor, patch, 后缀)。"""
+    core, _, suffix = text.strip().partition("-")
+    parts = (core.split(".") + ["0", "0", "0"])[:3]
+    try:
+        nums = tuple(int(p) for p in parts)
+    except ValueError:
+        nums = (0, 0, 0)
+    return nums[0], nums[1], nums[2], suffix
+
+
+def fmt_version(nums: tuple[int, int, int], suffix: str = "") -> str:
+    base = f"{nums[0]}.{nums[1]}.{nums[2]}"
+    return f"{base}-{suffix}" if suffix else base
+
+
+def build_cases(current: str) -> list[tuple[str, str, str]]:
+    """按客户端当前版本生成用例：（场景名、清单版本、期望 state）。
+
+    以前这里钉死 1.0.0 时代的一组版本，客户端升到 1.2.0 之后每个场景都变成「无更新」，
+    正向路径（能发现新版本）悄悄失去了覆盖。现在按当前版本现场推。
+    """
+    major, minor, patch, _ = parse_version(current)
+    if patch > 0:
+        older = fmt_version((major, minor, patch - 1))
+    elif minor > 0:
+        older = fmt_version((major, minor - 1, 0))
+    else:
+        older = fmt_version((max(major - 1, 0), 0, 0))
+    newer_patch = fmt_version((major, minor, patch + 1))
+    newer_minor = fmt_version((major, minor + 1, 0))
+    newer_prerelease = fmt_version((major, minor + 1, 0), "RC1")
+    return [
+        (f"同号 {current}", current, "uptodate"),
+        (f"更旧 {older}", older, "uptodate"),
+        (f"补丁 {newer_patch}", newer_patch, "available"),
+        (f"次版本 {newer_minor}", newer_minor, "available"),
+        (f"预发布 {newer_prerelease}", newer_prerelease, "available"),
+    ]
+
+
+def probe_current(exe: Path, workdir: Path, key: Path, base_url: str) -> str:
+    """拿一个必定更旧的清单问一次，从报告的 currentVersion 读客户端版本。"""
+    p = sign_manifest(workdir, "0.0.1", base_url, key)
+    if not p:
+        return ""
+    shutil.copy(str(p), str(workdir / "latest.json"))
+    row = run_client(exe, workdir, "探测当前版本", base_url + "latest.json")
+    return row.get("current", "")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--exe", default=str(ROOT / "build" / "Release" / "Palune.exe"))
@@ -118,27 +171,6 @@ def main() -> int:
     port = pick_port()
     base_url = f"http://127.0.0.1:{port}/"
 
-    versions = ["1.0.0", "1.0.1", "1.1.0", "0.9.9", "1.0.0-RC6"]
-    manifests: list[tuple[str, Path]] = []
-    for v in versions:
-        p = sign_manifest(workdir, v, base_url, key)
-        if p:
-            manifests.append((v, p))
-
-    # 篡改签名：改签名末尾 4 位
-    if manifests:
-        data = json.loads(manifests[0][1].read_text(encoding="utf-8"))
-        sig = data["signature"]["value"]
-        data["signature"]["value"] = sig[:-4] + ("AAAA" if sig[-4:] != "AAAA" else "BBBB")
-        tampered = workdir / "latest-tampered.json"
-        tampered.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-        manifests.append(("篡改签名", tampered))
-
-    for extra in args.real_manifest:
-        p = Path(extra).resolve()
-        if p.exists():
-            manifests.append((f"真实清单:{p.name}", p))
-
     server = subprocess.Popen(
         [sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1", "--directory", str(workdir)],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -146,18 +178,60 @@ def main() -> int:
     time.sleep(1.5)
 
     rows = []
+    failures = 0
     try:
-        for label, path in manifests:
+        current = probe_current(exe, workdir, key, base_url)
+        if not current:
+            print("[FAIL] 读不到客户端当前版本（--update-check 没写出 currentVersion）")
+            return 2
+        cases = build_cases(current)
+        print(f"客户端 {exe}（当前 {current}）")
+
+        manifests: list[tuple[str, Path, str, str]] = []
+        for label, version, expect in cases:
+            p = sign_manifest(workdir, version, base_url, key)
+            if p:
+                manifests.append((label, p, expect, "—"))
+
+        # 篡改签名：改签名末尾 4 位，必须被拒（UPD-004）
+        if manifests:
+            data = json.loads(manifests[0][1].read_text(encoding="utf-8"))
+            sig = data["signature"]["value"]
+            data["signature"]["value"] = sig[:-4] + ("AAAA" if sig[-4:] != "AAAA" else "BBBB")
+            tampered = workdir / "latest-tampered.json"
+            tampered.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+            manifests.append(("篡改签名", tampered, "error", "UPD-004"))
+
+        for label, path, _expect, _code in manifests:
             shutil.copy(str(path), str(workdir / "latest.json"))
-            rows.append(run_client(exe, workdir, label, base_url + "latest.json"))
+            row = run_client(exe, workdir, label, base_url + "latest.json")
+            row["expectState"] = _expect
+            row["expectCode"] = _code
+            rows.append(row)
+
+        for extra in args.real_manifest:
+            p = Path(extra).resolve()
+            if p.exists():
+                shutil.copy(str(p), str(workdir / "latest.json"))
+                row = run_client(exe, workdir, f"真实清单:{p.name}", base_url + "latest.json")
+                row["expectState"] = "—"
+                row["expectCode"] = "—"
+                rows.append(row)
     finally:
         server.terminate()
 
-    print(f"客户端 {exe}")
-    print(f"{'场景':<14}{'state':<12}{'current':<12}{'available':<14}{'code':<9}")
+    print(f"{'场景':<22}{'state':<12}{'期望':<12}{'current':<12}{'available':<16}{'code':<9}判定")
     for r in rows:
-        print(f"{r['name']:<14}{r['state']:<12}{r.get('current',''):<12}"
-              f"{r.get('available',''):<14}{r.get('errorCode',''):<9}")
+        expect, expect_code = r.get("expectState", "—"), r.get("expectCode", "—")
+        if expect == "—":
+            verdict = "—"
+        else:
+            ok = r["state"] == expect and (expect_code == "—" or r.get("errorCode", "") == expect_code)
+            verdict = "OK" if ok else "FAIL"
+            if not ok:
+                failures += 1
+        print(f"{r['name']:<22}{r['state']:<12}{expect:<12}{r.get('current',''):<12}"
+              f"{r.get('available',''):<16}{r.get('errorCode',''):<9}{verdict}")
         if r.get("errorMessage"):
             print(f"     └ {r['errorMessage']}")
 
@@ -167,6 +241,10 @@ def main() -> int:
     if not args.keep:
         shutil.rmtree(workdir, ignore_errors=True)
         print("（已清理，--keep 可保留）")
+    if failures:
+        print(f"[FAIL] {failures} 个场景与期望不符 —— 版本解析、比较或验签被改坏了，别发版")
+        return 1
+    print("[OK] 全部场景符合期望")
     return 0
 
 

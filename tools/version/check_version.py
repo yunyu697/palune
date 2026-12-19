@@ -110,6 +110,11 @@ def main() -> None:
         scan_text = re.sub(
             r"WCAG\s*(?:\d+(?:\.\d+)?\s*)?(?:SC\s*)?\d+\.\d+\.\d+", " ", scan_text
         )
+        # 再屏蔽平台系统版本（如 macOS 10.12.2）：minor 超过 10 是系统自身的编号方式，
+        # 不是本项目的版本来源；出现在能力下限说明里（1.4.0 的 Now Playing）属正常引用。
+        scan_text = re.sub(
+            r"\b(?:macOS|MacOS|iOS|iPadOS|Android|Windows)\s*\d+(?:\.\d+){0,2}", " ", scan_text
+        )
         for stage_name in ("alpha", "beta"):
             for m2 in re.finditer(rf"{stage_name}(\d+)", scan_text):
                 if int(m2.group(1)) > 10:

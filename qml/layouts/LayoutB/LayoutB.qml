@@ -4,8 +4,9 @@ import "../../tokens"
 import "../../components"
 
 // 布局 B：专业工作台（设计稿 3.B）。
-// 顶部扁平栏 52px（品牌 / 标签页 / 文件名 / 窗口按钮）、右侧检查器 344px、
-// 底部技术信息条 34px + 控制条 82px。拖拽与缩放由壳层统一接管。
+// U-01（1.2）结构合并后的骨架：顶栏 36（品牌 / 媒体库 / 队列 / 窗控）、右侧检查器 344
+// （页签在检查器头部：当前媒体 / 最近打开）、底部技术信息条 34 + 控制条 52。
+// 常驻合计 36 + 52 = 88，回到 900 高窗口 90 的预算内。拖拽与缩放由壳层统一接管。
 Item {
     id: layoutB
 
@@ -28,9 +29,14 @@ Item {
     readonly property bool overlayAny: typeof uiState !== "undefined" && uiState.overlayOpen
     property string inspectorTab: "media"
 
-    readonly property int topBarHeight: 52
-    readonly property int techBarHeight: layoutB.compact ? 0 : 34
-    readonly property int controlBarHeight: layoutB.compact ? 64 : 82
+    // 高度一律取令牌：以前这里写死 52/82，和 Tokens.qml 的 topBarB/controlBarB 各存一份，
+    // 改一处忘另一处就会出现「文档说 52、实机是 84」这种对不上的账（U-01 就这么来的）。
+    readonly property int topBarHeight: tokens.topBarB
+    readonly property int techBarHeight: layoutB.compact ? 0 : tokens.techBarB
+    readonly property int controlBarHeight: layoutB.compact ? tokens.controlBarBCompact : tokens.controlBarB
+    // 视频区右侧让给常驻检查器的宽度（含 12 的安全间距）。空态卡居中与视频内缩
+    // 都从这里取，避免两处各算一遍、改一处忘另一处。
+    readonly property int videoInsetRight: dock.visible ? dock.width + 12 : 0
 
     // 技术条按宽度分档：字段全摆出来时窗口一窄就互相挤，最后两个字直接被截掉
     // （实机表现为「时长 00:0…」「工作台」贴边）。宁可少显示两栏，也不要显示半截。
@@ -64,7 +70,13 @@ Item {
     EmptyState {
         // 面板打开时隐藏：布局槽位 z 高于覆盖面板，否则空态卡会浮在面板上。
         visible: player.filePath === "" && !layoutB.overlayAny
-        anchors.centerIn: parent
+        // 居中范围是「视频区」而不是整窗：检查器常驻在右列，按整窗居中时卡片右半边
+        // 会被检查器压住（660 宽实测「选择一种打开方式」被截、继续上次那行钻进栏里）。
+        // 卡片宽度也跟着视频区收，窄窗下不至于溢出到栏下面。
+        width: Math.min(tokens.emptyCardW,
+                        layoutB.width - layoutB.videoInsetRight - tokens.space3XL * 2)
+        x: Math.round((layoutB.width - layoutB.videoInsetRight - width) / 2)
+        y: Math.round((layoutB.height - height) / 2)
         onOpenRequested: win.action("openFile")
     }
 
@@ -83,7 +95,9 @@ Item {
         color: tokens.layerSolidAlt
     }
 
-    // 顶部扁平栏
+    // 顶部扁平栏：U-01 合并后只留「品牌 + 面板入口 + 窗控」。
+    // 三枚页签搬进检查器头部（它们切的是面板自己的页），设置与全屏搬进控制条右端
+    // （与 A/C 同位置）。顶栏因此从 52 收到 36，只做导航归属、不再承担播放动作。
     Rectangle {
         id: topBar
         visible: uiState.chromeVisible
@@ -104,18 +118,11 @@ Item {
                 font.letterSpacing: tokens.trackingM
                 font.weight: Font.DemiBold
             }
-            Rectangle { width: 1; height: 20; color: tokens.border }
+            Rectangle { width: 1; height: 18; color: tokens.border }
 
-            // 页签也是按钮：图标 + 悬停提示，选中态用图标底色而不是加粗文字。
-            IconButton {
-                label: qsTr("当前媒体")
-                // 用「画面」而不是播放三角：控制条里已经有一个播放键，
-                // 同一个窗口出现两个三角会让人分不清哪个是播放。
-                icon: layoutB.iconBase + "media.svg"
-                active: layoutB.inspectorTab === "media"
-                actionId: "openFile"
-                onClicked: layoutB.inspectorTab = "media"
-            }
+            // 面板入口留在这里而不是控制条：B 的检查器本身是面板容器，库与队列都是
+            // 「换一块内容看」，属于导航；控制条留给播放与全站动作（设置/全屏）。
+            // 也因此不必走 capacity.showPanels 收放——顶栏 36 高、宽度富余，一直可见。
             IconButton {
                 visible: !layoutB.compact && win.libraryEnabled
                 label: qsTr("媒体库")
@@ -124,38 +131,14 @@ Item {
                 onClicked: win.action("openLibrary")
             }
             IconButton {
-                label: qsTr("最近打开")
-                // 时钟 + 指针：「最近」是时间语义，别再复用书签（chapters）那枚，
-                // 否则顶栏会出现两个长得一样的页签。
-                icon: layoutB.iconBase + "recent.svg"
-                active: layoutB.inspectorTab === "recent"
-                // 页签切换是布局内部状态，不是全站动作，所以不登记 actionId（不进 action_map）。
-                onClicked: layoutB.inspectorTab = "recent"
-            }
-
-            Item { Layout.fillWidth: true }
-
-            // 动作归动作、页签归页签：队列是「开壳层浮窗」的动作，所以放在右侧动作簇，
-            // 不再夹在两个页签中间（那样点它没有任何选中反馈，看着却像第三个页签）。
-            IconButton {
                 label: qsTr("播放队列")
                 icon: layoutB.iconBase + "queue.svg"
                 actionId: "openQueue"
                 onClicked: win.action("openQueue")
             }
-            IconButton {
-                visible: !layoutB.compact
-                label: qsTr("设置")
-                icon: layoutB.iconBase + "settings.svg"
-                actionId: "openSettings"
-                onClicked: win.action("openSettings")
-            }
-            IconButton {
-                label: win.fullscreen ? qsTr("退出全屏") : qsTr("全屏")
-                icon: layoutB.iconBase + (win.fullscreen ? "fullscreen-exit.svg" : "fullscreen.svg")
-                actionId: "toggleFullscreen"
-                onClicked: win.action("toggleFullscreen")
-            }
+
+            Item { Layout.fillWidth: true }
+
             WindowButtons {
                 Layout.alignment: Qt.AlignVCenter
                 compact: layoutB.compact
@@ -202,18 +185,38 @@ Item {
             }
             spacing: tokens.spaceS
 
+            // 页签组（U-01）：原来在顶栏，现在收进检查器头部——它们切的是这个面板里的页，
+            // 是面板自身状态，不该占窗口那层常驻高度。选中态仍用图标底色，不加粗文字。
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: tokens.spaceXS
+
+                IconButton {
+                    // 用「画面」而不是播放三角：控制条里已经有一个播放键，
+                    // 同一个窗口出现两个三角会让人分不清哪个是播放。
+                    label: qsTr("当前媒体")
+                    icon: layoutB.iconBase + "media.svg"
+                    active: layoutB.inspectorTab === "media"
+                    onClicked: layoutB.inspectorTab = "media"
+                }
+                IconButton {
+                    // 时钟 + 指针：「最近」是时间语义，别再复用书签（chapters）那枚。
+                    label: qsTr("最近打开")
+                    icon: layoutB.iconBase + "recent.svg"
+                    active: layoutB.inspectorTab === "recent"
+                    onClicked: layoutB.inspectorTab = "recent"
+                }
+                Item { Layout.fillWidth: true }
+            }
+
             // 媒体页
             ColumnLayout {
                 visible: layoutB.inspectorTab === "media"
                 Layout.fillWidth: true
                 spacing: tokens.spaceS
 
-                Text {
-                    text: qsTr("媒体信息")
-                    color: tokens.accent
-                    font.pixelSize: tokens.fontS
-                    font.letterSpacing: tokens.trackingS
-                }
+                // 「媒体信息」这一行标题删掉了：页签组就在上面，选中态已经说明这是哪一页，
+                // 再印一遍是同一个信息说两次。
                 Text {
                     Layout.fillWidth: true
                     text: layoutB.hasFile ? player.title : "—"
@@ -268,12 +271,7 @@ Item {
                 Layout.fillWidth: true
                 spacing: tokens.spaceS
 
-                Text {
-                    text: qsTr("最近打开")
-                    color: tokens.accent
-                    font.pixelSize: tokens.fontS
-                    font.letterSpacing: tokens.trackingS
-                }
+                // 同一页签在头上已经选了「最近打开」，这行标题不再重复。
                 Text {
                     visible: recentList.count === 0
                     Layout.fillWidth: true
@@ -470,8 +468,10 @@ Item {
             anchors.fill: parent
             anchors.leftMargin: layoutB.compact ? tokens.spaceM : tokens.spaceXL
             anchors.rightMargin: layoutB.compact ? tokens.spaceM : tokens.spaceXL
-            anchors.topMargin: layoutB.compact ? tokens.spaceS : tokens.spaceM
-            anchors.bottomMargin: layoutB.compact ? tokens.spaceS : tokens.spaceM
+            // 条高 52 是照着「播放键 40 + 上下各 6」定的：这里的内距必须跟着条高走，
+            // 继续用 spaceM(8) 会把 40 高的播放键挤出条外（被裁掉上下各 2px）。
+            anchors.topMargin: layoutB.compact ? tokens.spaceXS : tokens.spaceS
+            anchors.bottomMargin: layoutB.compact ? tokens.spaceXS : tokens.spaceS
             spacing: tokens.spaceM
 
             SeekBar {
@@ -550,6 +550,20 @@ Item {
                 actionId: "showChapterMenu"
                 onClicked: win.action("showTrackMenu", "chapters")
             }
+            // 设置与全屏（U-01）：从顶栏搬到控制条右端，和 A/C 同一位置——
+            // 同一个动作在三套皮肤里不该一个在顶、一个在底。
+            IconButton {
+                label: qsTr("设置")
+                icon: layoutB.iconBase + "settings.svg"
+                actionId: "openSettings"
+                onClicked: win.action("openSettings")
+            }
+            IconButton {
+                label: win.fullscreen ? qsTr("退出全屏") : qsTr("全屏")
+                icon: layoutB.iconBase + (win.fullscreen ? "fullscreen-exit.svg" : "fullscreen.svg")
+                actionId: "toggleFullscreen"
+                onClicked: win.action("toggleFullscreen")
+            }
         }
     }
 
@@ -557,7 +571,7 @@ Item {
     function syncVideoInsets() {
         if (typeof win === "undefined")
             return
-        win.setVideoInsets(0, 0, dock.visible ? dock.width + 12 : 0, 0)
+        win.setVideoInsets(0, 0, layoutB.videoInsetRight, 0)
     }
 
     // 队列已经不在这里落地了（UI-02：三个皮肤统一由壳层开右侧浮窗），

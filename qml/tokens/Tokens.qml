@@ -161,9 +161,13 @@ QtObject {
     readonly property int dragStripA: 94
     readonly property int transportHeight: 86
     readonly property int capsuleHeight: 62
-    readonly property int topBarB: 52
+    // U-01（1.2）：B 的常驻从「顶栏 52 + 控制条 82 = 134」收到「36 + 52 = 88」。
+    // 顶栏只留品牌 / 面板入口 / 窗控（32 高按钮 + 上下各 2），控制条按 40 高的播放键
+    // 加 6 的内距成 52，两条加起来才进得了 900 高窗口的 90 预算（余 2）。
+    readonly property int topBarB: 36
     readonly property int techBarB: 34
-    readonly property int controlBarB: 82
+    readonly property int controlBarB: 52
+    readonly property int controlBarBCompact: 44
     readonly property int compactBarH: 64
     readonly property int compactCapsuleH: 44
     readonly property int dockBW: 344

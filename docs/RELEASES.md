@@ -540,3 +540,25 @@ stable 之前的轮转步骤（未开始）：
 - **Qt 最小 SDK 缺 `qtsvg`**：图标全空白而门禁全绿，详见台账 DT-1024；安装清单已补 `qtsvg`。
 - **验装门禁只跑过 A 主题**：`verify_windows_install.ps1` 一直用干净配置起窗，配置为空时主题回退到 A，B 布局的关窗崩溃（SIGABRT / 退出码 3）在 1.1.1 时代就已存在却从未被看见。本轮出包验装第一次用它自己的真实配置（`theme = "B"`）跑，判决 FAIL（`launch.exitCode = 3`），由此定位并修复，脚本改成「A + B 双主题各起一次窗，两者退出码都必须为 0」，`verdict` 也随之纳入 `themeB.ok`。详见台账 DT-1037。
 - **本机包与 CI 包体积不同**：本机 NSIS 58,923,374 B、CI 产出的 win exe 65,703,409 B（另带 msi）。同源不同体积是老现象（DP-32），验收一律指向 Release 资产，不看本机包猜 CI 包。
+
+## 11.16 1.2.1（2026-12-19，已发布）
+
+**补丁版**，只收缺陷：慢启动提示（文件名 + 不确定进度条）恢复、媒体库面板叠字修复，另附宽屏非首屏取证补齐。不含播放内核改动，配置向后兼容。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `1.2.1`，tag `1.2.1`（annotated，指向 `13996c0`） |
+| 上一版 | `1.2.0`（`4004b85` / tag `1.2.0`） |
+| 收口提交 | `13996c0` `chore(release): 1.2.1 版本收口`（VERSION / CHANGELOG / 发布说明 / runbook §8 / HANDOFF §4） |
+| 门禁 | `check_version` `[OK] 版本号合规：1.2.1`；layers / brand / hardcoded / i18n / tokens / action_parity / qml_imports / exe_deps 全 0 |
+| 单测 | 本机 `ctest` 22/22（23.08s）；CI 覆盖率作业全绿 |
+| 界面证据 | `docs/evidence/wide-states-2026-12-19/`（1440×900 共 9 张：A3/A4/D1/D2/E1/E2/E3/K1/K2） |
+| 本机出包 | `Palune-1.2.1-win-x64.exe` 58,924,494 B（未压缩前验装用），2026-12-19 16:52 由 `tools\release\package_windows.ps1` 从 `build-693` 产出 |
+| 本机验装 | `verify_windows_install.ps1` verdict **PASS**：A/B 双主题起窗退出码均 0、`crashFiles` 空、卸载干净、版本号读回 `1.2.1`（证据 `dist\verify-121\`） |
+| CI / Release 资产 | CI run `50467906304` 六作业全绿 → tag `1.2.1` → Release run `50468902852` 七作业全绿；`releases/latest` = 1.2.1，17 个资产：win exe 65,703,717 B / win msi 87,858,570 B / macOS dmg 70,082,394 B / linux AppImage 125,348,344 B · deb 109,225,400 B · rpm 133,349,509 B，另附 `latest.json` 3,897 B、`SHA256SUMS` 1,351 B、`qmllint.txt`、`build-record.json` 与验装/双主题证据 |
+| 对外交付 | Release 的 win exe 压 zip：65,270,360 B，sha256 `a01e560a…7361fb`；内层 exe sha256 `09d02c5f…65053a` |
+
+流程记录：
+
+- **体积口径定案（DP-32 收口）**：本机 NSIS 58,924,494 B 与 CI 的 65,703,717 B 仍差约 6.8 MB。对外只认 Release 资产体积，本机包只用于本地验装；口径写进 `docs/runbook-1.0.0.md` §8 第 4 条与 1.2.1 发布说明的已知限制。
+- **交付物取自 Release 而非本机包**：按上条口径，本轮交付的 zip 是把 Release 资产 `Palune-1.2.1-win-x64.exe` 原样下载（体积与 sha256 与 Release 元数据逐字对上）后重新压缩，不再用本机包顶替。

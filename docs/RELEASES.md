@@ -517,3 +517,22 @@ stable 之前的轮转步骤（未开始）：
 - **macOS job 队列饥饿**：首跑 15 分钟拿不到 runner 被 `cancelled`，其余 6 个 job 全 success；按发版单 §5 `gh run rerun 50062666522 --failed`，重跑后 7/7 成功，**tag 未重指**。
 - **本机 exe 与 CI exe 体积不同**（64,456,224 vs 65,621,693）：仍是 `windeployqt` 是否多部署 `dxil.dll`/`dxcompiler.dll` 的老差异，判完整性看文件清单不看体积（WT-572）。
 - 无实机升级验证：更新链路是「线上清单 + `--update-check`」，没有真的在 1.0.0 客户端里点「下载 → 重启」。
+
+## 11.15 1.2.0（2026-12-19，收口待发）
+
+**正式版**，范围三块：B 布局常驻层合并（134 → 88，U-01）、更新签名改多公钥、构建基线统一到 Qt 6.9.3（含覆盖率门槛 70 → 75）。不含播放内核改动，配置向后兼容。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `1.2.0`，`tag` 待打（必须与 `VERSION` 逐字一致） |
+| 上一版 | `1.1.1`（`9102dd6`） |
+| 收口提交 | `chore(release): 1.2.0 收口`（VERSION / CHANGELOG / 发布说明 / RELEASES / HANDOFF / DESIGN-SYSTEM，含 CMakeLists 的版本单源修正） |
+| 门禁 | `check_version` `[OK] 版本号合规：1.2.0`；layers / brand / hardcoded / i18n / tokens / action_parity / qml_imports / exe_deps 全 0 |
+| 单测 | 本机 `ctest` 22/22 |
+| 界面证据 | `docs/evidence/u01-2026-12-19/`（B 皮肤 1440×900 / 900×900 / 660×500，2× DPR） |
+| CI / Release 资产 | 待发版后回填（run 号、各平台体积、`SHA256SUMS`、`latest.json`） |
+
+流程记录：
+
+- **VERSION 改完 exe 仍报旧号**：`PALUNE_VERSION` 只在 configure 期从 `VERSION` 读，且原来没有 `CMAKE_CONFIGURE_DEPENDS`，增量构建会编出新包却带着旧版本串（`--version` 回 `Palune 1.1.1`）。已加依赖并顺手把写死的 `PALUNE_VERSION_NUMERIC_*`（1/0/0）改为从 `VERSION` 解析。
+- **Qt 最小 SDK 缺 `qtsvg`**：图标全空白而门禁全绿，详见台账 DT-1024；安装清单已补 `qtsvg`。

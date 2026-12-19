@@ -518,7 +518,7 @@ stable 之前的轮转步骤（未开始）：
 - **本机 exe 与 CI exe 体积不同**（64,456,224 vs 65,621,693）：仍是 `windeployqt` 是否多部署 `dxil.dll`/`dxcompiler.dll` 的老差异，判完整性看文件清单不看体积（WT-572）。
 - 无实机升级验证：更新链路是「线上清单 + `--update-check`」，没有真的在 1.0.0 客户端里点「下载 → 重启」。
 
-## 11.15 1.2.0（2026-12-19，收口待发）
+## 11.15 1.2.0（2026-12-19，已发布）
 
 **正式版**，范围三块：B 布局常驻层合并（134 → 88，U-01）、更新签名改多公钥、构建基线统一到 Qt 6.9.3（含覆盖率门槛 70 → 75）。不含播放内核改动，配置向后兼容。
 
@@ -532,10 +532,11 @@ stable 之前的轮转步骤（未开始）：
 | 界面证据 | `docs/evidence/u01-2026-12-19/`（B 皮肤 1440×900 / 900×900 / 660×500，2× DPR） |
 | 本机出包 | `Palune-1.2.0-win-x64.exe` 58,923,374 B（sha256 `92ed323b…16f32d7`），zip 58,496,008 B（sha256 `3ecfa9c6…50e2071`），2026-12-19 12:00 由 `tools\release\package_windows.ps1` 从 `build-693` 产出 |
 | 本机验装 | `verify_windows_install.ps1` verdict **PASS**：静默装 / 快捷方式 / 卸载全绿，`--qml-check` 30 文件通过，**A 主题与 B 主题各起一次窗、退出码均为 0**（证据 `dist\verify-120c\windows-install-evidence.json`） |
-| CI / Release 资产 | 待发版后回填（run 号、各平台体积、`SHA256SUMS`、`latest.json`） |
+| CI / Release 资产 | tag `1.2.0`（annotated，指向 `533053d`）→ Release run `50442567466` 七个 job 全绿；`releases/latest` = 1.2.0，14 个资产：win exe 65,703,409 B / win msi 87,854,474 B / macOS dmg 70,081,410 B / linux AppImage 125,344,248 B · deb 109,222,586 B · rpm 133,351,957 B，另附 `latest.json`、`SHA256SUMS`、`qmllint.txt`、`build-record.json` 与三份验装证据 |
 
 流程记录：
 
 - **VERSION 改完 exe 仍报旧号**：`PALUNE_VERSION` 只在 configure 期从 `VERSION` 读，且原来没有 `CMAKE_CONFIGURE_DEPENDS`，增量构建会编出新包却带着旧版本串（`--version` 回 `Palune 1.1.1`）。已加依赖并顺手把写死的 `PALUNE_VERSION_NUMERIC_*`（1/0/0）改为从 `VERSION` 解析。
 - **Qt 最小 SDK 缺 `qtsvg`**：图标全空白而门禁全绿，详见台账 DT-1024；安装清单已补 `qtsvg`。
 - **验装门禁只跑过 A 主题**：`verify_windows_install.ps1` 一直用干净配置起窗，配置为空时主题回退到 A，B 布局的关窗崩溃（SIGABRT / 退出码 3）在 1.1.1 时代就已存在却从未被看见。本轮出包验装第一次用它自己的真实配置（`theme = "B"`）跑，判决 FAIL（`launch.exitCode = 3`），由此定位并修复，脚本改成「A + B 双主题各起一次窗，两者退出码都必须为 0」，`verdict` 也随之纳入 `themeB.ok`。详见台账 DT-1037。
+- **本机包与 CI 包体积不同**：本机 NSIS 58,923,374 B、CI 产出的 win exe 65,703,409 B（另带 msi）。同源不同体积是老现象（DP-32），验收一律指向 Release 资产，不看本机包猜 CI 包。

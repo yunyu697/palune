@@ -35,6 +35,7 @@
 
 - [ ] **应用内视频画面截图**：取证机会话锁屏 + GPU 渲染 surface，`PrintWindow` 只能得到黑帧；需在正常桌面会话下人工确认画面、HDR 映射与字幕渲染。
 - [ ] **退出时 stop 事件**：探针 `WM_CLOSE` 未能让进程退出，需人工关闭窗口后确认服务端收到 `/Sessions/Playing/Stopped` 且进度落库。
+- [ ] **音频直通在功放侧点亮（1.3.0 新增）**：接 SPDIF / HDMI 的功放或回音壁，设置 → 音频打开「音频直通（SPDIF / HDMI）」，播 AC3 / E-AC3 / DTS / TrueHD 片源，确认功放面板显示对应格式（Dolby Digital / DTS / TrueHD）且声音正常；再关掉开关、重开同一片，确认回落到 PCM。自动化只能证 `audio-spdif` 写入与回读（`docs/evidence/audio-spdif-2026-12-19/`），**证不了设备侧识别与出声**；本机（MS-7B54）无 SPDIF/HDMI 输出，故列为人工验收。切换后按界面口径「从下一个文件开始算」。
 
 ## 5. 安装包与失败态
 

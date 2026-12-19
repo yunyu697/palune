@@ -4,6 +4,11 @@
 // 以及 playerctl 全部只认 MPRIS 服务。没有它，这些入口要么什么都不投，要么投给
 // 别的播放器；用 X11 全局热键抢键在 Wayland 上直接不成立。
 //
+// 为什么不用 QDBusAbstractAdaptor：CI 上实测 adaptor 都挂上了（findChildren 拿到 2 个），
+// 但总线 introspection 里只有 Properties/Introspectable/Peer 三个标准接口——adaptor 的
+// 接口根本没导出，调用方拿到 UnknownInterface。改成 QDBusVirtualObject：接口、方法、
+// 属性、信号全部自己声明与分发，导不导出不再取决于框架的隐式规则。
+//
 // 语义与 Windows SMTC 对齐：
 //   title 为空       → Metadata 里只有 NoTrack（面板显示「无曲目」）
 //   设置里关掉开关    → 注销 D-Bus 服务（面板里整个播放器消失，媒体键交还系统）
@@ -33,15 +38,14 @@ SmcBackend *createSmcBackend()
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
-#include <QDBusAbstractAdaptor>
 #include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusObjectPath>
-#include <QDBusPendingCall>
-#include <QElapsedTimer>
+#include <QDBusVariant>
+#include <QDBusVirtualObject>
 #include <QMetaObject>
-#include <QThread>
+#include <QStringList>
 #include <QVariantMap>
 
 namespace palune {
@@ -49,7 +53,9 @@ namespace {
 
 constexpr const char *kService = "org.mpris.MediaPlayer2.palune";
 constexpr const char *kPath = "/org/mpris/MediaPlayer2";
+constexpr const char *kRootIface = "org.mpris.MediaPlayer2";
 constexpr const char *kPlayerIface = "org.mpris.MediaPlayer2.Player";
+constexpr const char *kPropsIface = "org.freedesktop.DBus.Properties";
 constexpr const char *kNoTrack = "/org/mpris/MediaPlayer2/TrackList/NoTrack";
 constexpr const char *kProbeConnection = "palune-mpris-probe";
 
@@ -79,103 +85,38 @@ QStringList dbusStringList(const QVariant &value)
     return value.toStringList();
 }
 
+// `v` 参数（Properties.Set 的第三个参数、Properties.Get 的回复）外面包着一层 variant。
+QVariant unwrapVariant(const QVariant &value)
+{
+    if (value.metaType().id() == qMetaTypeId<QDBusVariant>())
+        return value.value<QDBusVariant>().variant();
+    return value;
+}
+
 } // namespace
 
 class SmcLinuxBackend;
 
-// org.mpris.MediaPlayer2：应用级能力。CanQuit/CanRaise 都是 false——面板上的
-// 「退出」「窗口前置」我们还没有可靠的落点，宁可如实报不支持，也不做一个点了
-// 没反应（或把未保存状态弄丢）的假按钮。
-class MprisRootAdaptor : public QDBusAbstractAdaptor
+// MPRIS 节点：接口、方法、属性、信号全部显式声明与分发。
+class MprisNode : public QDBusVirtualObject
 {
-    Q_OBJECT
-    Q_CLASSINFO("D-Bus Interface", "org.mpris.MediaPlayer2")
-    Q_PROPERTY(bool CanQuit READ canQuit)
-    Q_PROPERTY(bool CanRaise READ canRaise)
-    Q_PROPERTY(bool HasTrackList READ hasTrackList)
-    Q_PROPERTY(QString Identity READ identity)
-    Q_PROPERTY(QString DesktopEntry READ desktopEntry)
-    Q_PROPERTY(QStringList SupportedUriSchemes READ supportedUriSchemes)
-    Q_PROPERTY(QStringList SupportedMimeTypes READ supportedMimeTypes)
 public:
-    explicit MprisRootAdaptor(QObject *parent)
-        : QDBusAbstractAdaptor(parent)
+    explicit MprisNode(SmcLinuxBackend *backend)
+        : m_backend(backend)
     {
     }
 
-    bool canQuit() const { return false; }
-    bool canRaise() const { return false; }
-    bool hasTrackList() const { return false; }
-    QString identity() const { return QStringLiteral("Palune"); }
-    QString desktopEntry() const { return QStringLiteral("palune"); }
-    QStringList supportedUriSchemes() const { return { QStringLiteral("file") }; }
-    // 声明空列表：MPRIS 允许不支持 OpenUri 的播放器这么做，客户端会退回直接传路径。
-    QStringList supportedMimeTypes() const { return {}; }
+    QString introspect(const QString &path) const override;
+    bool handleMessage(const QDBusMessage &message, const QDBusConnection &connection) override;
 
-public slots:
-    void Raise() {}
-    void Quit() {}
-};
-
-// org.mpris.MediaPlayer2.Player：播放控制与元数据。
-class MprisPlayerAdaptor : public QDBusAbstractAdaptor
-{
-    Q_OBJECT
-    Q_CLASSINFO("D-Bus Interface", "org.mpris.MediaPlayer2.Player")
-    Q_PROPERTY(QString PlaybackStatus READ playbackStatus NOTIFY propertiesChanged)
-    Q_PROPERTY(QString LoopStatus READ loopStatus)
-    Q_PROPERTY(double Rate READ rate)
-    Q_PROPERTY(bool Shuffle READ shuffle)
-    Q_PROPERTY(QVariantMap Metadata READ metadata NOTIFY propertiesChanged)
-    Q_PROPERTY(qlonglong Position READ position)
-    Q_PROPERTY(double Volume READ volume WRITE setVolume NOTIFY propertiesChanged)
-    Q_PROPERTY(double MinimumRate READ minimumRate)
-    Q_PROPERTY(double MaximumRate READ maximumRate)
-    Q_PROPERTY(bool CanGoNext READ canGoNext NOTIFY propertiesChanged)
-    Q_PROPERTY(bool CanGoPrevious READ canGoPrevious NOTIFY propertiesChanged)
-    Q_PROPERTY(bool CanPlay READ canPlay NOTIFY propertiesChanged)
-    Q_PROPERTY(bool CanPause READ canPause NOTIFY propertiesChanged)
-    Q_PROPERTY(bool CanSeek READ canSeek NOTIFY propertiesChanged)
-    Q_PROPERTY(bool CanControl READ canControl NOTIFY propertiesChanged)
-public:
-    MprisPlayerAdaptor(QObject *parent, SmcLinuxBackend *backend);
-
-    QString playbackStatus() const;
-    QString loopStatus() const { return QStringLiteral("None"); }
-    double rate() const { return 1.0; }
-    bool shuffle() const { return false; }
-    QVariantMap metadata() const;
-    qlonglong position() const;
-    double volume() const;
-    void setVolume(double value);
-    double minimumRate() const { return 1.0; }
-    double maximumRate() const { return 1.0; }
-    bool canGoNext() const;
-    bool canGoPrevious() const;
-    bool canPlay() const;
-    bool canPause() const;
-    bool canSeek() const;
-    bool canControl() const { return true; }
-
-    // 非 slot：只给后端用，不导出到 D-Bus（导出的是 propertiesChanged 信号本身）。
-    void notifyPropertiesChanged() { emit propertiesChanged(); }
-
-public slots:
-    void Next();
-    void Previous();
-    void Pause();
-    void Play();
-    void PlayPause();
-    void Stop();
-    void Seek(qlonglong offset);
-    void SetPosition(const QDBusObjectPath &trackId, qlonglong position);
-    void OpenUri(const QString &uri);
-
-signals:
-    void propertiesChanged();
-    void seeked(qlonglong position);
+    // 只在元数据/状态/capability 变化时调用；Position 不刷。
+    void notifyPropertiesChanged(const QStringList &names);
 
 private:
+    bool handleProperties(const QDBusMessage &message, const QDBusConnection &connection);
+    QVariantMap rootProperties() const;
+    QVariantMap playerProperties() const;
+
     SmcLinuxBackend *m_backend = nullptr;
 };
 
@@ -205,20 +146,14 @@ public:
             return true;
         }
 
-        // 一个导出对象挂两个 adaptor：org.mpris.MediaPlayer2 与 ...Player 必须在
-        // 同一路径 /org/mpris/MediaPlayer2 上，这是规范写死的。
-        m_object = new QObject;
-        new MprisRootAdaptor(m_object);
-        m_player = new MprisPlayerAdaptor(m_object, this);
+        m_object = new MprisNode(this);
 
         QDBusConnection bus = QDBusConnection::sessionBus();
-        if (!bus.registerObject(QString::fromLatin1(kPath), m_object,
-                                QDBusConnection::ExportAllSlots | QDBusConnection::ExportAllProperties
-                                    | QDBusConnection::ExportAllSignals)) {
-            m_error = QStringLiteral("registerObject 失败：%1").arg(bus.lastError().message());
+        if (!bus.registerVirtualObject(QString::fromLatin1(kPath), m_object,
+                                       QDBusConnection::SingleNode)) {
+            m_error = QStringLiteral("registerVirtualObject 失败：%1").arg(bus.lastError().message());
             delete m_object;
             m_object = nullptr;
-            m_player = nullptr;
             return false;
         }
         if (!bus.registerService(QString::fromLatin1(kService))) {
@@ -226,7 +161,6 @@ public:
             bus.unregisterObject(QString::fromLatin1(kPath));
             delete m_object;
             m_object = nullptr;
-            m_player = nullptr;
             return false;
         }
         m_attached = true;
@@ -241,10 +175,8 @@ public:
         QDBusConnection bus = QDBusConnection::sessionBus();
         bus.unregisterService(QString::fromLatin1(kService));
         bus.unregisterObject(QString::fromLatin1(kPath));
-        // adaptor 是 m_object 的子对象，删父即释放。
         delete m_object;
         m_object = nullptr;
-        m_player = nullptr;
         m_attached = false;
     }
 
@@ -261,20 +193,35 @@ public:
 
     void apply(const SmcSnapshot &snapshot) override
     {
-        const bool changed = last.title != snapshot.title || last.subtitle != snapshot.subtitle
-            || last.state != snapshot.state || last.canNext != snapshot.canNext
-            || last.canPrev != snapshot.canPrev || !qFuzzyCompare(last.volume, snapshot.volume)
-            || (last.title.isEmpty() != snapshot.title.isEmpty());
+        const bool metadataChanged = last.title != snapshot.title
+            || last.subtitle != snapshot.subtitle;
+        const bool stateChanged = last.state != snapshot.state;
+        const bool capsChanged = last.canNext != snapshot.canNext
+            || last.canPrev != snapshot.canPrev;
+        const bool volumeChanged = !qFuzzyCompare(last.volume + 1.0, snapshot.volume + 1.0);
         last = snapshot;
-        if (changed && m_player)
-            m_player->notifyPropertiesChanged();
+        if (!m_object)
+            return;
+        QStringList changed;
+        if (stateChanged)
+            changed << QStringLiteral("PlaybackStatus");
+        if (metadataChanged) {
+            changed << QStringLiteral("Metadata");
+            changed << QStringLiteral("CanPlay") << QStringLiteral("CanPause")
+                    << QStringLiteral("CanSeek");
+        }
+        if (capsChanged)
+            changed << QStringLiteral("CanGoNext") << QStringLiteral("CanGoPrevious");
+        if (volumeChanged)
+            changed << QStringLiteral("Volume");
+        if (!changed.isEmpty())
+            m_object->notifyPropertiesChanged(changed);
     }
 
     QString lastError() const override { return m_error; }
 
-    // 诊断：adaptor 的 Q_CLASSINFO 与实际导出到总线上的接口列表。
-    // 上一轮 CI 上报「No such interface 'org.mpris.MediaPlayer2.Player'」，
-    // 只凭这句话分不清是 adaptor 没挂上、classinfo 丢了还是总线那边没这个节点。
+    // 诊断：adaptor 时代的「接口没导出」已经踩过，这里把总线上真实存在的接口列出来，
+    // 探针把它写进报告——下次再出问题，一眼能看出是节点没注册还是接口没声明。
     QString diagnostics() const override
     {
         QStringList parts;
@@ -282,40 +229,32 @@ public:
             parts << QStringLiteral("object=null");
             return parts.join(QStringLiteral(" | "));
         }
-        const auto adaptors = m_object->findChildren<QDBusAbstractAdaptor *>();
-        QStringList names;
-        for (const QDBusAbstractAdaptor *adaptor : adaptors)
-            names << QString::fromLatin1(adaptor->metaObject()->className());
-        parts << QStringLiteral("adaptors=%1[%2]")
-                     .arg(adaptors.size())
-                     .arg(names.join(QStringLiteral(", ")));
-        if (ensureProbeConnection()) {
-            QDBusMessage message = QDBusMessage::createMethodCall(
-                QString::fromLatin1(kService), QString::fromLatin1(kPath),
-                QStringLiteral("org.freedesktop.DBus.Introspectable"),
-                QStringLiteral("Introspect"));
-            const QDBusMessage reply = m_probe.call(message, QDBus::BlockWithGui, 5000);
-            if (reply.type() == QDBusMessage::ReplyMessage) {
-                const QString xml = reply.arguments().value(0).toString();
-                QStringList ifaces;
-                const QString marker = QStringLiteral("<interface name=\"");
-                int at = 0;
-                while ((at = xml.indexOf(marker, at)) >= 0) {
-                    at += marker.size();
-                    const int end = xml.indexOf(QLatin1Char('"'), at);
-                    if (end < 0)
-                        break;
-                    ifaces << xml.mid(at, end - at);
-                    at = end;
-                }
-                parts << QStringLiteral("bus=[%1]").arg(ifaces.join(QStringLiteral(", ")));
-            } else {
-                parts << QStringLiteral("introspect 失败：%1 %2")
-                             .arg(reply.errorName(), reply.errorMessage());
-            }
-        } else {
+        if (!ensureProbeConnection()) {
             parts << QStringLiteral("probe 连接不可用");
+            return parts.join(QStringLiteral(" | "));
         }
+        QDBusMessage message = QDBusMessage::createMethodCall(
+            QString::fromLatin1(kService), QString::fromLatin1(kPath),
+            QStringLiteral("org.freedesktop.DBus.Introspectable"), QStringLiteral("Introspect"));
+        const QDBusMessage reply = m_probe.call(message, QDBus::BlockWithGui, 5000);
+        if (reply.type() != QDBusMessage::ReplyMessage) {
+            parts << QStringLiteral("introspect 失败：%1 %2")
+                         .arg(reply.errorName(), reply.errorMessage());
+            return parts.join(QStringLiteral(" | "));
+        }
+        const QString xml = reply.arguments().value(0).toString();
+        QStringList ifaces;
+        const QString marker = QStringLiteral("<interface name=\"");
+        int at = 0;
+        while ((at = xml.indexOf(marker, at)) >= 0) {
+            at += marker.size();
+            const int end = xml.indexOf(QLatin1Char('"'), at);
+            if (end < 0)
+                break;
+            ifaces << xml.mid(at, end - at);
+            at = end;
+        }
+        parts << QStringLiteral("bus=[%1]").arg(ifaces.join(QStringLiteral(", ")));
         return parts.join(QStringLiteral(" | "));
     }
 
@@ -383,7 +322,7 @@ public:
         }
         QDBusMessage message = QDBusMessage::createMethodCall(
             QString::fromLatin1(kService), QString::fromLatin1(kPath),
-            QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("GetAll"));
+            QString::fromLatin1(kPropsIface), QStringLiteral("GetAll"));
         message << QString::fromLatin1(kPlayerIface);
         const QDBusMessage reply = m_probe.call(message, QDBus::BlockWithGui, timeoutMs);
         if (reply.type() != QDBusMessage::ReplyMessage) {
@@ -413,7 +352,7 @@ public:
         return rb;
     }
 
-    // 供 adaptor 读：
+    // 供节点读：
     const SmcSnapshot &snapshot() const { return last; }
     bool enabled() const { return m_enabled; }
     void requestButton(const QString &button)
@@ -425,11 +364,15 @@ public:
     }
     void requestSeek(double seconds)
     {
-        if (!m_enabled || m_player == nullptr)
+        if (!m_enabled)
             return;
         if (onSeek)
             onSeek(seconds);
-        emit m_player->seeked(static_cast<qlonglong>(seconds * 1e6));
+        QDBusMessage sig = QDBusMessage::createSignal(
+            QString::fromLatin1(kPath), QString::fromLatin1(kPlayerIface),
+            QStringLiteral("Seeked"));
+        sig << static_cast<qlonglong>(seconds * 1e6);
+        QDBusConnection::sessionBus().send(sig);
     }
     void requestVolume(double value)
     {
@@ -485,132 +428,258 @@ public:
 
     mutable QDBusConnection m_probe { QStringLiteral("palune-mpris-unset") };
     mutable bool m_probeConnected = false;
-    QObject *m_object = nullptr;
-    MprisPlayerAdaptor *m_player = nullptr;
+    MprisNode *m_object = nullptr;
     bool m_attached = false;
     bool m_enabled = true;
     SmcSnapshot last;
     QString m_error;
 };
 
-MprisPlayerAdaptor::MprisPlayerAdaptor(QObject *parent, SmcLinuxBackend *backend)
-    : QDBusAbstractAdaptor(parent)
-    , m_backend(backend)
+// ---- MprisNode ----
+
+QString MprisNode::introspect(const QString &) const
 {
+    // 声明就是契约：这里列出什么，总线上就能被调用什么。
+    return QStringLiteral(
+        "<!DOCTYPE node PUBLIC \"-//freedesktop//DTD D-BUS Object Introspection 1.0//EN\"\n"
+        " \"http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd\">\n"
+        "<node>\n"
+        "  <interface name=\"org.mpris.MediaPlayer2\">\n"
+        "    <method name=\"Raise\"/>\n"
+        "    <method name=\"Quit\"/>\n"
+        "    <property name=\"CanQuit\" type=\"b\" access=\"read\"/>\n"
+        "    <property name=\"CanRaise\" type=\"b\" access=\"read\"/>\n"
+        "    <property name=\"HasTrackList\" type=\"b\" access=\"read\"/>\n"
+        "    <property name=\"Identity\" type=\"s\" access=\"read\"/>\n"
+        "    <property name=\"DesktopEntry\" type=\"s\" access=\"read\"/>\n"
+        "    <property name=\"SupportedUriSchemes\" type=\"as\" access=\"read\"/>\n"
+        "    <property name=\"SupportedMimeTypes\" type=\"as\" access=\"read\"/>\n"
+        "  </interface>\n"
+        "  <interface name=\"org.mpris.MediaPlayer2.Player\">\n"
+        "    <method name=\"Next\"/>\n"
+        "    <method name=\"Previous\"/>\n"
+        "    <method name=\"Pause\"/>\n"
+        "    <method name=\"PlayPause\"/>\n"
+        "    <method name=\"Stop\"/>\n"
+        "    <method name=\"Play\"/>\n"
+        "    <method name=\"Seek\"><arg name=\"Offset\" type=\"x\" direction=\"in\"/></method>\n"
+        "    <method name=\"SetPosition\">\n"
+        "      <arg name=\"TrackId\" type=\"o\" direction=\"in\"/>\n"
+        "      <arg name=\"Position\" type=\"x\" direction=\"in\"/>\n"
+        "    </method>\n"
+        "    <method name=\"OpenUri\"><arg name=\"Uri\" type=\"s\" direction=\"in\"/></method>\n"
+        "    <signal name=\"Seeked\"><arg name=\"Position\" type=\"x\"/></signal>\n"
+        "    <property name=\"PlaybackStatus\" type=\"s\" access=\"read\"/>\n"
+        "    <property name=\"LoopStatus\" type=\"s\" access=\"readwrite\"/>\n"
+        "    <property name=\"Rate\" type=\"d\" access=\"readwrite\"/>\n"
+        "    <property name=\"Shuffle\" type=\"b\" access=\"readwrite\"/>\n"
+        "    <property name=\"Metadata\" type=\"a{sv}\" access=\"read\"/>\n"
+        "    <property name=\"Volume\" type=\"d\" access=\"readwrite\"/>\n"
+        "    <property name=\"Position\" type=\"x\" access=\"read\"/>\n"
+        "    <property name=\"MinimumRate\" type=\"d\" access=\"read\"/>\n"
+        "    <property name=\"MaximumRate\" type=\"d\" access=\"read\"/>\n"
+        "    <property name=\"CanGoNext\" type=\"b\" access=\"read\"/>\n"
+        "    <property name=\"CanGoPrevious\" type=\"b\" access=\"read\"/>\n"
+        "    <property name=\"CanPlay\" type=\"b\" access=\"read\"/>\n"
+        "    <property name=\"CanPause\" type=\"b\" access=\"read\"/>\n"
+        "    <property name=\"CanSeek\" type=\"b\" access=\"read\"/>\n"
+        "    <property name=\"CanControl\" type=\"b\" access=\"read\"/>\n"
+        "  </interface>\n"
+        "</node>\n");
 }
 
-QString MprisPlayerAdaptor::playbackStatus() const
+QVariantMap MprisNode::rootProperties() const
 {
-    return SmcLinuxBackend::statusName(m_backend->snapshot());
-}
-
-QVariantMap MprisPlayerAdaptor::metadata() const
-{
-    const SmcSnapshot &snapshot = m_backend->snapshot();
+    // CanQuit/CanRaise 都是 false：面板上的「退出」「窗口前置」我们还没有可靠落点，
+    // 宁可如实报不支持，也不做一个点了没反应的假按钮。
     QVariantMap map;
-    map.insert(QStringLiteral("mpris:trackid"),
-               QVariant::fromValue(QDBusObjectPath(m_backend->trackId())));
-    if (snapshot.title.isEmpty())
-        return map;
-    map.insert(QStringLiteral("xesam:title"), snapshot.title);
-    // 副标题在 Windows 是 SMTC 的 Subtitle（"3 / 12"），这里落到 xesam:artist：
-    // 面板只有「标题 + 副标题」两行可显示，语义位置对齐比字段名更重要。
-    if (!snapshot.subtitle.isEmpty())
-        map.insert(QStringLiteral("xesam:artist"), QStringList { snapshot.subtitle });
-    if (snapshot.duration > 0.0)
-        map.insert(QStringLiteral("mpris:length"),
-                   static_cast<qlonglong>(snapshot.duration * 1e6));
+    map.insert(QStringLiteral("CanQuit"), false);
+    map.insert(QStringLiteral("CanRaise"), false);
+    map.insert(QStringLiteral("HasTrackList"), false);
+    map.insert(QStringLiteral("Identity"), QStringLiteral("Palune"));
+    map.insert(QStringLiteral("DesktopEntry"), QStringLiteral("palune"));
+    map.insert(QStringLiteral("SupportedUriSchemes"), QStringList { QStringLiteral("file") });
+    map.insert(QStringLiteral("SupportedMimeTypes"), QStringList {});
     return map;
 }
 
-qlonglong MprisPlayerAdaptor::position() const
+QVariantMap MprisNode::playerProperties() const
 {
-    return static_cast<qlonglong>(m_backend->snapshot().position * 1e6);
+    const SmcSnapshot &snapshot = m_backend->snapshot();
+    const bool enabled = m_backend->enabled();
+    const bool hasTrack = enabled && !snapshot.title.isEmpty();
+
+    QVariantMap metadata;
+    metadata.insert(QStringLiteral("mpris:trackid"),
+                    QVariant::fromValue(QDBusObjectPath(m_backend->trackId())));
+    if (!snapshot.title.isEmpty()) {
+        metadata.insert(QStringLiteral("xesam:title"), snapshot.title);
+        // 副标题在 Windows 是 SMTC 的 Subtitle（"3 / 12"），这里落到 xesam:artist：
+        // 面板只有「标题 + 副标题」两行可显示，语义位置对齐比字段名更重要。
+        if (!snapshot.subtitle.isEmpty())
+            metadata.insert(QStringLiteral("xesam:artist"), QStringList { snapshot.subtitle });
+        if (snapshot.duration > 0.0)
+            metadata.insert(QStringLiteral("mpris:length"),
+                            static_cast<qlonglong>(snapshot.duration * 1e6));
+    }
+
+    QVariantMap map;
+    map.insert(QStringLiteral("PlaybackStatus"),
+               SmcLinuxBackend::statusName(snapshot));
+    map.insert(QStringLiteral("LoopStatus"), QStringLiteral("None"));
+    map.insert(QStringLiteral("Rate"), 1.0);
+    map.insert(QStringLiteral("Shuffle"), false);
+    map.insert(QStringLiteral("Metadata"), metadata);
+    map.insert(QStringLiteral("Volume"), snapshot.volume);
+    map.insert(QStringLiteral("Position"), static_cast<qlonglong>(snapshot.position * 1e6));
+    map.insert(QStringLiteral("MinimumRate"), 1.0);
+    map.insert(QStringLiteral("MaximumRate"), 1.0);
+    map.insert(QStringLiteral("CanGoNext"), enabled && snapshot.canNext);
+    map.insert(QStringLiteral("CanGoPrevious"), enabled && snapshot.canPrev);
+    map.insert(QStringLiteral("CanPlay"), hasTrack);
+    map.insert(QStringLiteral("CanPause"), hasTrack);
+    map.insert(QStringLiteral("CanSeek"), hasTrack && snapshot.duration > 0.0);
+    map.insert(QStringLiteral("CanControl"), true);
+    return map;
 }
 
-double MprisPlayerAdaptor::volume() const
+void MprisNode::notifyPropertiesChanged(const QStringList &names)
 {
-    return m_backend->snapshot().volume;
-}
-
-void MprisPlayerAdaptor::setVolume(double value)
-{
-    m_backend->requestVolume(value);
-}
-
-bool MprisPlayerAdaptor::canGoNext() const
-{
-    return m_backend->enabled() && m_backend->snapshot().canNext;
-}
-
-bool MprisPlayerAdaptor::canGoPrevious() const
-{
-    return m_backend->enabled() && m_backend->snapshot().canPrev;
-}
-
-bool MprisPlayerAdaptor::canPlay() const
-{
-    return m_backend->enabled() && !m_backend->snapshot().title.isEmpty();
-}
-
-bool MprisPlayerAdaptor::canPause() const
-{
-    return canPlay();
-}
-
-bool MprisPlayerAdaptor::canSeek() const
-{
-    return m_backend->enabled() && m_backend->snapshot().duration > 0.0;
-}
-
-void MprisPlayerAdaptor::Next()
-{
-    m_backend->requestButton(QStringLiteral("next"));
-}
-
-void MprisPlayerAdaptor::Previous()
-{
-    m_backend->requestButton(QStringLiteral("previous"));
-}
-
-void MprisPlayerAdaptor::Pause()
-{
-    m_backend->requestButton(QStringLiteral("pause"));
-}
-
-void MprisPlayerAdaptor::Play()
-{
-    m_backend->requestButton(QStringLiteral("play"));
-}
-
-void MprisPlayerAdaptor::PlayPause()
-{
-    m_backend->requestButton(QStringLiteral("playPause"));
-}
-
-void MprisPlayerAdaptor::Stop()
-{
-    m_backend->requestButton(QStringLiteral("stop"));
-}
-
-void MprisPlayerAdaptor::Seek(qlonglong offset)
-{
-    m_backend->requestSeek(m_backend->snapshot().position
-                           + static_cast<double>(offset) / 1e6);
-}
-
-void MprisPlayerAdaptor::SetPosition(const QDBusObjectPath &trackId, qlonglong position)
-{
-    // 规范：trackId 不是当前曲目就直接忽略（面板里拖着拖着换了集，迟到的 SetPosition
-    // 不能把新曲目跳走）。
-    if (trackId.path() != m_backend->trackId())
+    if (names.isEmpty())
         return;
-    m_backend->requestSeek(static_cast<double>(position) / 1e6);
+    const QVariantMap all = playerProperties();
+    QVariantMap changed;
+    for (const QString &name : names) {
+        if (all.contains(name))
+            changed.insert(name, all.value(name));
+    }
+    if (changed.isEmpty())
+        return;
+    QDBusMessage sig = QDBusMessage::createSignal(
+        QString::fromLatin1(kPath), QString::fromLatin1(kPropsIface),
+        QStringLiteral("PropertiesChanged"));
+    sig << QString::fromLatin1(kPlayerIface) << changed << QStringList {};
+    QDBusConnection::sessionBus().send(sig);
 }
 
-void MprisPlayerAdaptor::OpenUri(const QString &uri)
+bool MprisNode::handleProperties(const QDBusMessage &message, const QDBusConnection &connection)
 {
-    m_backend->requestOpenUri(uri);
+    const QString member = message.member();
+    const QString target = message.arguments().value(0).toString();
+
+    if (member == QLatin1String("GetAll")) {
+        if (target == QLatin1String(kRootIface)) {
+            connection.send(message.createReply(QVariantList { rootProperties() }));
+            return true;
+        }
+        if (target == QLatin1String(kPlayerIface)) {
+            connection.send(message.createReply(QVariantList { playerProperties() }));
+            return true;
+        }
+        connection.send(message.createErrorReply(
+            QStringLiteral("org.freedesktop.DBus.Error.UnknownInterface"),
+            QStringLiteral("No such interface '%1' at object path '%2'")
+                .arg(target, QString::fromLatin1(kPath))));
+        return true;
+    }
+
+    if (member == QLatin1String("Get")) {
+        const QString name = message.arguments().value(1).toString();
+        QVariantMap all;
+        if (target == QLatin1String(kRootIface))
+            all = rootProperties();
+        else if (target == QLatin1String(kPlayerIface))
+            all = playerProperties();
+        if (!all.contains(name)) {
+            connection.send(message.createErrorReply(
+                QStringLiteral("org.freedesktop.DBus.Error.UnknownProperty"),
+                QStringLiteral("No such property '%1'").arg(name)));
+            return true;
+        }
+        // Get 的回复签名是 v，必须包一层 variant。
+        connection.send(message.createReply(
+            QVariantList { QVariant::fromValue(QDBusVariant(all.value(name))) }));
+        return true;
+    }
+
+    if (member == QLatin1String("Set")) {
+        const QString name = message.arguments().value(1).toString();
+        const QVariant value = unwrapVariant(message.arguments().value(2));
+        if (target == QLatin1String(kPlayerIface) && name == QLatin1String("Volume")) {
+            m_backend->requestVolume(value.toDouble());
+            connection.send(message.createReply());
+            return true;
+        }
+        connection.send(message.createErrorReply(
+            QStringLiteral("org.freedesktop.DBus.Error.PropertyReadOnly"),
+            QStringLiteral("Property '%1' is read-only").arg(name)));
+        return true;
+    }
+
+    return false;
+}
+
+bool MprisNode::handleMessage(const QDBusMessage &message, const QDBusConnection &connection)
+{
+    if (message.type() != QDBusMessage::MethodCallMessage)
+        return false;
+
+    const QString iface = message.interface();
+    const QString member = message.member();
+
+    if (iface == QLatin1String(kPropsIface))
+        return handleProperties(message, connection);
+
+    if (iface == QLatin1String(kRootIface)) {
+        if (member == QLatin1String("Raise") || member == QLatin1String("Quit")) {
+            connection.send(message.createReply());
+            return true;
+        }
+        return false;
+    }
+
+    if (iface != QLatin1String(kPlayerIface))
+        return false;
+
+    if (member == QLatin1String("Play"))
+        m_backend->requestButton(QStringLiteral("play"));
+    else if (member == QLatin1String("Pause"))
+        m_backend->requestButton(QStringLiteral("pause"));
+    else if (member == QLatin1String("PlayPause"))
+        m_backend->requestButton(QStringLiteral("playPause"));
+    else if (member == QLatin1String("Stop"))
+        m_backend->requestButton(QStringLiteral("stop"));
+    else if (member == QLatin1String("Next"))
+        m_backend->requestButton(QStringLiteral("next"));
+    else if (member == QLatin1String("Previous"))
+        m_backend->requestButton(QStringLiteral("previous"));
+    else if (member == QLatin1String("Seek")) {
+        const double offset = static_cast<double>(message.arguments().value(0).toLongLong()) / 1e6;
+        m_backend->requestSeek(m_backend->snapshot().position + offset);
+    } else if (member == QLatin1String("SetPosition")) {
+        qlonglong position = 0;
+        QString track;
+        const QVariant trackArg = message.arguments().value(0);
+        if (trackArg.metaType().id() == qMetaTypeId<QDBusObjectPath>())
+            track = trackArg.value<QDBusObjectPath>().path();
+        else
+            track = trackArg.toString();
+        position = message.arguments().value(1).toLongLong();
+        // 规范：trackId 不是当前曲目就直接忽略（面板里拖着拖着换了集，迟到的 SetPosition
+        // 不能把新曲目跳走）。
+        if (track != m_backend->trackId()) {
+            connection.send(message.createReply());
+            return true;
+        }
+        m_backend->requestSeek(static_cast<double>(position) / 1e6);
+    } else if (member == QLatin1String("OpenUri")) {
+        m_backend->requestOpenUri(message.arguments().value(0).toString());
+    } else {
+        return false;
+    }
+
+    connection.send(message.createReply());
+    return true;
 }
 
 bool smcBackendAvailable()
@@ -626,8 +695,6 @@ SmcBackend *createSmcBackend()
 }
 
 } // namespace palune
-
-#include "SystemMediaControls_linux.moc"
 
 #endif // PALUNE_HAVE_QTDBUS
 

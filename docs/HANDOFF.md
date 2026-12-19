@@ -520,6 +520,8 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 5. **踩到的坑**：`crashes/breadcrumbs.txt` 是每次启动都会写的滚动痕迹，不是崩溃标记；第一版脚本拿它的字节数判崩溃，结果两个主题全被误判失败。只有 `crash-*.json` 才代表真崩过。
 6. **CI 实测（2026-12-19，run `50449379970` 六 job 全绿）**：macOS 打的是 `build/Palune.app/Contents/MacOS/Palune`，Linux 打的是构建树 `build/Palune`，两边 `dual-theme.json` 都是 `verdict=PASS`、A/B `exitCode=0`、`crashFiles=0`（证据随作业上传，产物名 `dual-theme-macOS` / `dual-theme-Linux`）。同一轮 `theme` 单测在 Windows 矩阵偶发红过一次，重跑即绿、本地连跑 15 次也全绿 —— 单次冷切换在共享 runner 上会被磁盘/杀软拖过 300ms，已改成取 3 次最好成绩（判据不变），并让 CI 在单测失败时上传 `LastTest.log`。
 7. **另修两处 CI 噪声**：`单测覆盖率` 作业被 gcov 的 `branch N taken -2`（gcc#68080）判死过一次 —— 测试全绿、gcovr 解析退出，按文档加 `--gcov-ignore-parse-errors negative_hits.warn_once_per_file`，门槛仍 75；`tst_theme` 两个用例原来写相对路径 `unused.toml`，跑一次就在工作目录留一份残渣，已改用临时目录。
+8. **打包作业里的双主题步骤用 `workflow_dispatch` 预演过（run `50459306525`）**：`release.yml` 的 publish 作业条件是 `startsWith(github.ref,'refs/tags/')`，所以手动在 `main` 上触发时打包照跑、发布被 skip —— 这是验证「上一轮写好但从未跑过」的打包步骤的最省事办法，不用为了试一次步骤去重指 tag。预演结果：四个打包/校验作业全绿，`publish` 与「匿名可访问断言」按预期 skipped；macOS 跑 `build/stage/Palune.app/Contents/MacOS/Palune`、Linux 跑 `dist/Palune-1.2.0-linux-x86_64.AppImage`（`APPIMAGE_EXTRACT_AND_RUN=1`，不需要 FUSE），两边 `dual-theme.json` 都是 `verdict=PASS`、A/B `exitCode=0`、`crashFiles=0`。**下发版 tag 前建议照这个方式先预演一次**，能提前暴露打包作业里的路径/权限问题。
+9. **离线更新演练的用例会随版本失效**：`tools/qa/update_drill.py` 原先把 1.0.0 时代的一串版本钉死，客户端升到 1.2.0 后每个场景都退化成 `uptodate`，「能发现新版本」这条正向路径等于没覆盖，而且脚本恒返回 0、不做断言。现在先用一份 `0.0.1` 清单问出 `currentVersion`，按同号/更旧/补丁/次版本/预发布/签名被篡改六档现场生成用例，任何一行不符 `exit 1`。1.2.0 上实测六行全 OK（`1.2.1` / `1.3.0` / `1.3.0-RC1` 均 `available`，篡改签名 `UPD-004`）。
 
 ### 3.5 本地构建环境
 
@@ -536,8 +538,8 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 
 ## 4. 未完成 / 待办 / 已知问题
 
-> **1.0.0（2026-12-17）、1.1.0（2026-12-17）、1.1.1（2026-12-18）均已发布**：本节口径为「1.1.1 之后」。剩下的分三条线，别混在一起读。
-> ① **1.1.x 补丁线** —— 只收缺陷，流程照 `docs/runbook-1.0.0.md`（含 §4.1 tag 重指的唯一例外），下一版 `VERSION` 进 `1.1.2`。
+> **1.0.0（2026-12-17）、1.1.0（2026-12-17）、1.1.1（2026-12-18）、1.2.0（2026-12-19）均已发布**：本节口径为「1.2.0 之后」。剩下的分三条线，别混在一起读。
+> ① **1.2.x 补丁线** —— 只收缺陷，流程照 `docs/runbook-1.0.0.md`（含 §4.1 tag 重指的唯一例外），下一版 `VERSION` 进 `1.2.1`。门禁与更新演练都已改成版本无关（§3.4w 第 8/9 条），升版本不需要改脚本。
 > ② **实机取证线** —— 自动化证不了的项，见 `docs/manual-acceptance.md`（11 项）与 `docs/MAINPATH-1.0.md` §2.5 第 2/3/4 条（关库进程级无出站 / 重启后配置仍在 / 面板打开时关库）。
 > ③ **1.1 第二批 / 1.2 范围线** —— A1（画面比例入口）、A2（在线字幕搜索）与 EX-02（拖入目录 / 粘贴路径）等，见 `docs/MAINPATH-1.0.md` §6.1 + 本节 A1/A2 两条。
 

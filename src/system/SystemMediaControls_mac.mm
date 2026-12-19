@@ -64,7 +64,7 @@ public:
             return;
         if (@available(macOS 10.12.2, *)) {
             tokens = [[NSMutableArray alloc] init];
-            [self registerCommands];
+            this->registerCommands();
         }
     }
 

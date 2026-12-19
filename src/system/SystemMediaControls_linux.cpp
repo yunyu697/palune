@@ -267,10 +267,18 @@ public:
         if (!ensureProbeConnection())
             return false;
         // 真的走一遍总线：第二条连接 → dbus-daemon → 本进程服务。
+        // 用 BlockWithGui（内部跑嵌套事件循环）而不是 asyncCall：同步拿到回复，
+        // 方法名写错/接口没导出这类问题能当场报错，而不是静默返回成功。
         QDBusMessage message = QDBusMessage::createMethodCall(
             QString::fromLatin1(kService), QString::fromLatin1(kPath),
             QString::fromLatin1(kPlayerIface), method);
-        m_probe.asyncCall(message);
+        const QDBusMessage reply = m_probe.call(message, QDBus::BlockWithGui, 5000);
+        if (reply.type() != QDBusMessage::ReplyMessage) {
+            m_error = QStringLiteral("%1 调用失败：%2 %3")
+                          .arg(method, reply.errorName(), reply.errorMessage());
+            return false;
+        }
+        m_error.clear();
         return true;
     }
 
@@ -280,7 +288,7 @@ public:
         rb.source = QStringLiteral("self");
         if (!systemSide) {
             rb.enabled = m_enabled;
-            rb.playbackStatus = statusName(last);
+            rb.playbackStatus = selfStatusName(last);
             rb.title = last.title;
             rb.subtitle = last.subtitle;
             rb.positionSec = last.position;
@@ -301,7 +309,7 @@ public:
             return rb;
         }
         QDBusMessage message = QDBusMessage::createMethodCall(
-            QStringLiteral("org.freedesktop.DBus"), QString::fromLatin1(kPath),
+            QString::fromLatin1(kService), QString::fromLatin1(kPath),
             QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("GetAll"));
         message << QString::fromLatin1(kPlayerIface);
         const QDBusMessage reply = m_probe.call(message, QDBus::BlockWithGui, timeoutMs);
@@ -312,7 +320,9 @@ public:
             return rb;
         }
         const QVariantMap props = qdbus_cast<QVariantMap>(reply.arguments().value(0));
-        rb.playbackStatus = props.value(QStringLiteral("PlaybackStatus")).toString();
+        // MPRIS 规范里 PlaybackStatus 是 Playing/Paused/Stopped；对外统一小写，和
+        // Windows/macOS 的 readback 口径一致（探针同一份断言，不该按平台改期望值）。
+        rb.playbackStatus = props.value(QStringLiteral("PlaybackStatus")).toString().toLower();
         rb.canPlay = props.value(QStringLiteral("CanPlay")).toBool();
         rb.canPause = props.value(QStringLiteral("CanPause")).toBool();
         rb.canStop = props.value(QStringLiteral("CanPlay")).toBool();
@@ -385,6 +395,12 @@ public:
         default:
             return QStringLiteral("Stopped");
         }
+    }
+
+    // 对外 readback 用的小写状态（playing/paused/stopped），与 Windows/macOS 一致。
+    static QString selfStatusName(const SmcSnapshot &snapshot)
+    {
+        return statusName(snapshot).toLower();
     }
 
     bool ensureProbeConnection() const

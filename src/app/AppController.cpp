@@ -471,6 +471,11 @@ void AppController::runMediaControlsProbe()
         const bool flipped = dispatched
             && waitFor([this, beforePaused]() { return m_player->paused() != beforePaused; }, 4000);
         checks.insert(QStringLiteral("systemChannelPlayPauseReachesPlayer"), flipped);
+        QJsonObject channelInfo;
+        channelInfo.insert(QStringLiteral("dispatched"), dispatched);
+        channelInfo.insert(QStringLiteral("pausedBefore"), beforePaused);
+        channelInfo.insert(QStringLiteral("pausedAfter"), m_player->paused());
+        report.insert(QStringLiteral("systemChannel"), channelInfo);
         // 回到暂停态，后面的断言才能稳定读 paused。
         if (dispatched && !m_player->paused()) {
             m_systemMedia->dispatchSystemButton(QStringLiteral("playPause"));
@@ -478,12 +483,20 @@ void AppController::runMediaControlsProbe()
         }
     }
 
-    // 4) 浮层拖进度条：给绝对秒数，位置应跳过去
+    // 4) 浮层拖进度条：给绝对秒数，位置应跳过去。
+    // 先播放再拖：暂停态下 seek 之后 mpv 可能不再解码新帧，time-pos 停住不刷新，
+    // 「seek 明明生效了却读到旧位置」会让这条断言变成假红（Linux 无音频设备时更明显）。
+    if (m_player->paused()) {
+        m_player->togglePause();
+        waitFor([this]() { return !m_player->paused(); }, 2000);
+    }
     const double target = qMin(m_player->duration() * 0.5, m_player->position() + 45.0);
     m_systemMedia->requestSeekForTest(target);
     const bool seeked = waitFor([this, target]() {
         return qAbs(m_player->position() - target) < 3.0;
     }, 5000);
+    if (!m_player->paused())
+        m_player->togglePause();
     QJsonObject seekInfo;
     seekInfo.insert(QStringLiteral("target"), target);
     seekInfo.insert(QStringLiteral("position"), m_player->position());

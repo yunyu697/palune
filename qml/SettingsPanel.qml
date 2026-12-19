@@ -1527,6 +1527,28 @@ Item {
                             }
                         }
 
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
+
+                        Text { text: qsTr("响度"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
+                        SettingRow {
+                            label: qsTr("音量归一化")
+                            hint: qsTr("默认关。把忽大忽小的响度拉到同一水平，连播和混装片源时不用来回调音量；代价是极安静处的细节会被抬起来一点。")
+                            tech: "[audio] normalize → mpv af lavfi dynaudnorm"
+                            SettingSwitch {
+                                checked: prefs.audioNormalize
+                                onToggled: function (v) { prefs.audioNormalize = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("夜间模式")
+                            hint: qsTr("默认关。压缩动态范围：突发巨响被压低、对白相对抬起，夜里看片不吵人；音乐片和讲究原味动态的片源别开。与归一化同开时先归一化再压缩。")
+                            tech: "[audio] night → mpv af lavfi acompressor"
+                            SettingSwitch {
+                                checked: prefs.audioNightMode
+                                onToggled: function (v) { prefs.audioNightMode = v }
+                            }
+                        }
+
                         Item { Layout.fillHeight: true }
                     }
 

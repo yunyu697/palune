@@ -88,6 +88,7 @@ private slots:
     void bilingualTrackRanksAfterPureTrack();
     void commentaryNeverBeatsNormalTrack();
     void screenshotFlagsAreStable();
+    void audioFilterChainIsStable();
     void realFileAutoSelectsAndStaysOff();
 };
 
@@ -189,6 +190,23 @@ void TestSubtitleAutoSelect::screenshotFlagsAreStable()
 {
     QCOMPARE(MpvClient::screenshotFlag(true), QStringLiteral("subtitles"));
     QCOMPARE(MpvClient::screenshotFlag(false), QStringLiteral("video"));
+}
+
+void TestSubtitleAutoSelect::audioFilterChainIsStable()
+{
+    // 都关：空链（调用方写 "" 清空 af，不留 lavfi=[] 这种空壳）。
+    QCOMPARE(MpvClient::audioFilterChain(false, false), QString());
+    // 单开：各自只出现自己那一条，不互相带。
+    const QString normalizeOnly = MpvClient::audioFilterChain(true, false);
+    QVERIFY(normalizeOnly.contains(QStringLiteral("dynaudnorm")));
+    QVERIFY(!normalizeOnly.contains(QStringLiteral("acompressor")));
+    const QString nightOnly = MpvClient::audioFilterChain(false, true);
+    QVERIFY(nightOnly.contains(QStringLiteral("acompressor")));
+    QVERIFY(!nightOnly.contains(QStringLiteral("dynaudnorm")));
+    // 同开：顺序固定为「先归一化、再压缩」，夜间模式必须在后面削峰。
+    const QString both = MpvClient::audioFilterChain(true, true);
+    QVERIFY(both.indexOf(QStringLiteral("dynaudnorm")) < both.indexOf(QStringLiteral("acompressor")));
+    QCOMPARE(both.count(QLatin1Char(',')), 1);
 }
 
 // 真机：样本 13 的内嵌 subrip 轨 disposition default=0，mpv 本来不选；

@@ -1,0 +1,34 @@
+[
+  {
+    "id": "P1-设置响度段-宽窗",
+    "chain": "P 响度",
+    "title": "设置 → 音频页（1020 宽窗，滚到 520）：响度段两个开关与说明完整",
+    "theme": "A",
+    "mode": "qml",
+    "actions": "",
+    "open": "",
+    "startupLibrary": false,
+    "status": "OK",
+    "elapsedMs": 7987,
+    "png": "P1-设置响度段-宽窗.png",
+    "pngBytes": 151093,
+    "exitCode": 0,
+    "stderr": null
+  },
+  {
+    "id": "P2-设置响度段-窄窗",
+    "chain": "P 响度",
+    "title": "设置 → 音频页（560 窄窗，滚到 660）：响度段两行与多行说明不挤出屏幕、开关不被裁",
+    "theme": "A",
+    "mode": "qml",
+    "actions": "",
+    "open": "",
+    "startupLibrary": false,
+    "status": "OK",
+    "elapsedMs": 5631,
+    "png": "P2-设置响度段-窄窗.png",
+    "pngBytes": 103833,
+    "exitCode": 0,
+    "stderr": null
+  }
+]

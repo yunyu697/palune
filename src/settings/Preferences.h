@@ -99,6 +99,11 @@ class Preferences : public QObject
     Q_PROPERTY(double audioGain READ audioGain WRITE setAudioGain NOTIFY preferencesChanged)
     // 音频直通（SPDIF/HDMI）：交给功放/回音壁解码 AC3/E-AC3/DTS 系。
     Q_PROPERTY(bool audioSpdif READ audioSpdif WRITE setAudioSpdif NOTIFY preferencesChanged)
+    // 响度处理：音量归一化（dynaudnorm）与夜间模式（acompressor），共用一条 af 链。
+    Q_PROPERTY(bool audioNormalize READ audioNormalize WRITE setAudioNormalize
+                   NOTIFY preferencesChanged)
+    Q_PROPERTY(bool audioNightMode READ audioNightMode WRITE setAudioNightMode
+                   NOTIFY preferencesChanged)
     // 用户勾选的关联格式（小写扩展名，不含点）；只对勾选项写注册表。
     Q_PROPERTY(QStringList associationFormats READ associationFormats
                    WRITE setAssociationFormats NOTIFY preferencesChanged)
@@ -219,6 +224,10 @@ public:
     void setAudioGain(double value);
     bool audioSpdif() const { return m_audioSpdif; }
     void setAudioSpdif(bool value);
+    bool audioNormalize() const { return m_audioNormalize; }
+    void setAudioNormalize(bool value);
+    bool audioNightMode() const { return m_audioNightMode; }
+    void setAudioNightMode(bool value);
     QStringList associationFormats() const { return m_associationFormats; }
     void setAssociationFormats(const QStringList &value);
 
@@ -347,6 +356,8 @@ private:
     double m_audioDelay = 0.0;
     double m_audioGain = 0.0;
     bool m_audioSpdif = false;
+    bool m_audioNormalize = false;
+    bool m_audioNightMode = false;
     QStringList m_associationFormats;
 
     QString m_updateChannel = QStringLiteral("stable");

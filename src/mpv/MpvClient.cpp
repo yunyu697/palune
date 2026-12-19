@@ -952,6 +952,51 @@ void MpvClient::setAudioSpdif(bool enabled)
                       enabled ? "ac3,eac3,dts,dts-hd,truehd" : "no");
 }
 
+QString MpvClient::audioFilterChain(bool normalize, bool nightMode)
+{
+    // 两个滤波器都是 libavfilter 的，mpv 侧必须经 lavfi 桥接（直接写 dynaudnorm
+    // 会被 af 解析器当成未知的 mpv 内建滤波器）。
+    // 顺序：先归一化再压缩。先压缩会把本来响度不一的素材压成更乱的对比，
+    // 反过来先拉平整体响度、再削峰，夜间模式才真的在「削爆炸声、抬对白」。
+    QStringList filters;
+    if (normalize)
+        filters << QStringLiteral("dynaudnorm=f=250:g=15");
+    if (nightMode)
+        filters << QStringLiteral("acompressor=threshold=-24dB:ratio=3:attack=20:release=400:makeup=2");
+    return filters.join(QLatin1Char(','));
+}
+
+void MpvClient::setAudioFilters(bool normalize, bool nightMode)
+{
+    if (!m_initialized)
+        return;
+    m_audioNormalize = normalize;
+    m_audioNightMode = nightMode;
+    m_afWritten.clear();
+    writeAudioFilterChain();
+}
+
+void MpvClient::writeAudioFilterChain()
+{
+    if (!m_initialized)
+        return;
+    const QString chain = audioFilterChain(m_audioNormalize, m_audioNightMode);
+    // 关闭同样写空串而不是 `af clr` 命令：与画面镜像那条链一样，属性写入是稳的，
+    // 命令形式在这台 libmpv 上会回「required argument value not set」。
+    // 方括号是 mpv 选项列表的引号语法，链里的逗号不会被当成分隔符。
+    const QByteArray value = chain.isEmpty()
+        ? QByteArray("")
+        : QByteArray("lavfi=[") + chain.toUtf8() + QByteArray("]");
+    if (!setStringProperty("af", value.constData())) {
+        Log::warn(QStringLiteral("响度处理链写入失败：%1").arg(chain.isEmpty() ? QStringLiteral("关") : chain));
+        return;
+    }
+    if (m_afWritten != chain) {
+        m_afWritten = chain;
+        Log::info(QStringLiteral("响度处理链：%1").arg(chain.isEmpty() ? QStringLiteral("关") : chain));
+    }
+}
+
 void MpvClient::setAudioDevice(const QString &device)
 {
     const QByteArray value = (device.isEmpty() || device == QLatin1String("auto"))
@@ -1300,11 +1345,20 @@ void MpvClient::handleEvents()
                 emit secondarySubtitleChanged();
             }
             setStringProperty("secondary-sid", "no");
+            // af 是 per-file 选项：换片会被 mpv 清空，这里按记忆的开关重写一次，
+            // 否则「开了归一化」的用户播到第二部片就悄悄失效。
+            if (m_audioNormalize || m_audioNightMode)
+                writeAudioFilterChain();
             Log::info(QStringLiteral("mpv START_FILE（第 %1 次）").arg(m_startFileCount));
             emit playbackEventsChanged();
             break;
         case MPV_EVENT_FILE_LOADED:
             m_pendingFile = false;
+            // 文件真正加载完成后 af 才会被最终重置：这里再补写一次，保证这一部片从头就带着响度链。
+            if (m_audioNormalize || m_audioNightMode) {
+                m_afWritten.clear();
+                writeAudioFilterChain();
+            }
             refreshChapterList();
             // 加载完成时轨道/sid 才最终确定：强制重读轨表，自动选择在本轮之后执行。
             m_trackCount = -1;

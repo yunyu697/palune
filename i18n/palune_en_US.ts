@@ -3166,6 +3166,30 @@
         <translation>Off by default. Turn on for an AV receiver or soundbar: AC3 / E-AC3 / DTS bitstreams are passed through for it to decode instead of this machine. No audible difference on headphones or ordinary speakers, so leave it off for those; the change applies from the next file.</translation>
     </message>
     <message>
+        <location filename="../qml/SettingsPanel.qml" line="1545"/>
+        <source>响度</source>
+        <translation>Loudness</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1547"/>
+        <source>音量归一化</source>
+        <translation>Volume normalization</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1548"/>
+        <source>默认关。把忽大忽小的响度拉到同一水平，连播和混装片源时不用来回调音量；代价是极安静处的细节会被抬起来一点。</source>
+        <translation>Off by default. Evens out loud and quiet passages to one level, so you do not reach for the volume between episodes or across mixed sources; the cost is that very quiet detail gets lifted a little.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1555"/>
+        <source>夜间模式</source>
+        <translation>Night mode</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1556"/>
+        <source>默认关。压缩动态范围：突发巨响被压低、对白相对抬起，夜里看片不吵人；音乐片和讲究原味动态的片源别开。与归一化同开时先归一化再压缩。</source>
+        <translation>Off by default. Compresses dynamic range: sudden loud hits are pushed down and dialogue comes up, so late-night viewing stays quiet; keep it off for music films and sources whose dynamics you want intact. When both are on, normalization runs first, then compression.</translation>
+    </message>    <message>
         <location filename="../qml/SettingsPanel.qml" line="1409"/>
         <source>音频轨道</source>
         <translation>Audio tracks</translation>

@@ -68,6 +68,8 @@ const QString kAudioChannels = QStringLiteral("audio.channels");
 const QString kAudioDelay = QStringLiteral("audio.delay");
 const QString kAudioGain = QStringLiteral("audio.gain");
 const QString kAudioSpdif = QStringLiteral("audio.spdif");
+const QString kAudioNormalize = QStringLiteral("audio.normalize");
+const QString kAudioNightMode = QStringLiteral("audio.nightMode");
 const QString kAssociationFormats = QStringLiteral("integration.formats");
 
 const QString kUpdateChannel = QStringLiteral("update.channel");
@@ -239,6 +241,8 @@ void Preferences::reload()
     m_audioDelay = doubleValue(kAudioDelay, 0.0);
     m_audioGain = doubleValue(kAudioGain, 0.0);
     m_audioSpdif = boolValue(kAudioSpdif, false);
+    m_audioNormalize = boolValue(kAudioNormalize, false);
+    m_audioNightMode = boolValue(kAudioNightMode, false);
     const QVariant rawFormats = m_settings ? m_settings->value(kAssociationFormats) : QVariant();
     m_associationFormats = rawFormats.isValid() ? rawFormats.toStringList() : mediaSuffixes();
 
@@ -654,6 +658,24 @@ void Preferences::setAudioSpdif(bool value)
     emit preferencesChanged();
 }
 
+void Preferences::setAudioNormalize(bool value)
+{
+    if (value == m_audioNormalize) return;
+    m_audioNormalize = value;
+    store(kAudioNormalize, value);
+    applyAudio();
+    emit preferencesChanged();
+}
+
+void Preferences::setAudioNightMode(bool value)
+{
+    if (value == m_audioNightMode) return;
+    m_audioNightMode = value;
+    store(kAudioNightMode, value);
+    applyAudio();
+    emit preferencesChanged();
+}
+
 void Preferences::setUpdateChannel(const QString &value)
 {
     if (value == m_updateChannel) return;
@@ -831,6 +853,7 @@ void Preferences::applyAudio()
     m_player->setAudioDelay(m_audioDelay);
     m_player->setAudioGain(m_audioGain);
     m_player->setAudioSpdif(m_audioSpdif);
+    m_player->setAudioFilters(m_audioNormalize, m_audioNightMode);
 }
 
 void Preferences::applyUpdates()

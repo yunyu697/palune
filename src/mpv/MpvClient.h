@@ -136,6 +136,11 @@ Q_INVOKABLE void frameStep(bool forward);
     // 音频直通（SPDIF/HDMI）：开启后 AC3/E-AC3/DTS/DTS-HD/TrueHD 比特流原样交给
     // 功放/回音壁解码；关闭写 "no"，由 mpv 自己解。对模拟输出无效果。
     void setAudioSpdif(bool enabled);
+    // 响度处理：音量归一化（dynaudnorm）与夜间模式（acompressor）。
+    // 两者共用同一条 mpv `af` 链，必须一起下发，否则后写的那次会把前一次整条覆盖。
+    void setAudioFilters(bool normalize, bool nightMode);
+    // 纯函数形式，便于回归测试断言链内容（不含 lavfi 包装）。
+    static QString audioFilterChain(bool normalize, bool nightMode);
     void setAudioDevice(const QString &device);
     QVariantList audioDevices() const;
     void setHwdecMode(const QString &mode);
@@ -328,6 +333,12 @@ private:
     qint64 m_uiQuietUntilMs = 0;
     bool m_tracksEmitPending = false;
     bool m_videoInfoEmitPending = false;
+    // 响度处理：af 是 mpv 的 per-file 选项，换文件会被清掉，所以状态存在这里、
+    // START_FILE / FILE_LOADED 各重写一次；m_afWritten 记住实写值，避免每次换片重复写。
+    void writeAudioFilterChain();
+    bool m_audioNormalize = false;
+    bool m_audioNightMode = false;
+    QString m_afWritten;
     QTimer *m_uiEmitTimer = nullptr;
 };
 

@@ -887,6 +887,55 @@ void AppController::runP0Probe()
             && (spdifOff.isEmpty() || spdifOff == QLatin1String("no"));
         report.insert(QStringLiteral("audioSpdif"), spdif);
 
+        // 3d) 响度处理链：四组合各写一次 af 并回读。
+        // 断言看的是 mpv 真的把 lavfi 桥接认下来（回读里能看到滤波器名），
+        // 不是只看我们写进去的字符串；「听起来是否变平/失真」属真人验收。
+        QJsonObject audioFilters;
+        player.setAudioFilters(true, false);
+        waitFor([]() { return false; }, 400);
+        const QString afNormalize = player.propertyString(QStringLiteral("af"));
+        audioFilters.insert(QStringLiteral("normalizeReadback"), afNormalize);
+
+        player.setAudioFilters(false, true);
+        waitFor([]() { return false; }, 400);
+        const QString afNight = player.propertyString(QStringLiteral("af"));
+        audioFilters.insert(QStringLiteral("nightReadback"), afNight);
+
+        player.setAudioFilters(true, true);
+        waitFor([]() { return false; }, 400);
+        const QString afBoth = player.propertyString(QStringLiteral("af"));
+        audioFilters.insert(QStringLiteral("bothReadback"), afBoth);
+
+        player.setAudioFilters(false, false);
+        waitFor([]() { return false; }, 400);
+        const QString afOff = player.propertyString(QStringLiteral("af"));
+        audioFilters.insert(QStringLiteral("offReadback"), afOff);
+
+        // 换文件后还在不在：af 是 mpv 的 per-file 选项，不补写就会被清掉。
+        // 这里重开同一份样本，等加载完成再读一次（探针自己走的是产品同一条 START_FILE/FILE_LOADED 路径）。
+        player.setAudioFilters(true, true);
+        waitFor([]() { return false; }, 300);
+        player.openFile(media);
+        waitFor([&player]() { return player.duration() > 0.0; }, 15000);
+        waitFor([]() { return false; }, 800);
+        const QString afAfterReload = player.propertyString(QStringLiteral("af"));
+        audioFilters.insert(QStringLiteral("afterReloadReadback"), afAfterReload);
+        player.setAudioFilters(false, false);
+        waitFor([]() { return false; }, 300);
+
+        const bool normalizeOk = afNormalize.contains(QLatin1String("dynaudnorm"))
+            && !afNormalize.contains(QLatin1String("acompressor"));
+        const bool nightOk = afNight.contains(QLatin1String("acompressor"))
+            && !afNight.contains(QLatin1String("dynaudnorm"));
+        // 同开时顺序必须是「先归一化后压缩」，否则夜间模式在拉平之前削峰，效果不对。
+        const bool bothOk = afBoth.contains(QLatin1String("dynaudnorm"))
+            && afBoth.contains(QLatin1String("acompressor"))
+            && afBoth.indexOf(QLatin1String("dynaudnorm")) < afBoth.indexOf(QLatin1String("acompressor"));
+        const bool audioFiltersOk = normalizeOk && nightOk && bothOk && afOff.isEmpty()
+            && afAfterReload.contains(QLatin1String("dynaudnorm"))
+            && afAfterReload.contains(QLatin1String("acompressor"));
+        report.insert(QStringLiteral("audioFilters"), audioFilters);
+
         // 4) 截图：screenshot-to-file 真写盘，检查文件存在且非空。
         const QString shot = player.screenshotToDir(shotDir);
         bool shotOk = !shot.isEmpty();
@@ -932,6 +981,7 @@ void AppController::runP0Probe()
                            {QStringLiteral("subtitleStyle"), styleOk},
                            {QStringLiteral("screenshot"), shotOk},
                            {QStringLiteral("audioSpdif"), spdifOk},
+                           {QStringLiteral("audioFilters"), audioFiltersOk},
                            {QStringLiteral("rotation"), rotateOk},
                            {QStringLiteral("mirror"), mirrorOk},
                            {QStringLiteral("rotationFrame"), frameOk}};
@@ -940,15 +990,16 @@ void AppController::runP0Probe()
             checks.insert(QStringLiteral("secondarySubtitle"), secondaryOk);
         report.insert(QStringLiteral("checks"), checks);
         ok = chapterOk && aspectOk && styleOk && shotOk && rotateOk && mirrorOk && frameOk
-            && secondaryOk && spdifOk;
+            && secondaryOk && spdifOk && audioFiltersOk;
         if (!ok)
             error = QStringLiteral("片段未通过：chapters=%1 aspect=%2 style=%3 screenshot=%4 "
-                                   "rotation=%5 mirror=%6 frame=%7 secondary=%8 spdif=%9")
+                                   "rotation=%5 mirror=%6 frame=%7 secondary=%8 spdif=%9 filters=%10")
                         .arg(chapterOk).arg(aspectOk).arg(styleOk).arg(shotOk)
                         .arg(rotateOk).arg(mirrorOk).arg(frameOk)
                         .arg(secondaryTested ? QString::number(secondaryOk)
                                              : QStringLiteral("跳过（单字幕样本）"))
-                        .arg(spdifOk);
+                        .arg(spdifOk)
+                        .arg(audioFiltersOk);
         player.stop();
     }
 

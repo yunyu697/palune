@@ -605,3 +605,24 @@ stable 之前的轮转步骤（未开始）：
 - **实机（真人）验收继续搁置**：本轮按用户明确要求不推进 §4 任何一项，硬件媒体键与系统面板外观都记为未取证面。
 - **发布流水一次过**：tag `1.4.0` → Release run `50527700735` 七作业全 success；`releases/latest` 切到 1.4.0，17 个资产：win exe 65,754,488 B / win msi 87,924,106 B / macOS dmg 70,122,096 B / linux AppImage 125,422,072 B · deb 109,294,856 B · rpm 133,421,846 B，另附 `latest.json` 4,123 B、`SHA256SUMS` 1,351 B、`qmllint.txt` 435,737 B、`build-record.json` 3,371 B 与四份验装/双主题证据。
 - **打 tag 前卡了一次版本门禁**：发布说明写「需要 macOS 10.12.2 及以上」，`check_version` 的越界字面量规则（minor>10 即红）把它当项目版本，`d26e15a` 的 CI 版本校验作业直接失败；补一条「平台系统版本」屏蔽规则（与既有 IPv4、WCAG 规则并列）后 `6343109` 全绿，才打 tag。
+
+## 11.19 1.5.0（2026-12-20，收口）
+
+**功能版**：网络源分出直播与点播两条语义——直播态显示「直播」标签、禁用进度拖拽、断流自动重连两次；同批修掉网络地址播放入口与空态启动遮罩残留两个缺陷，并补 macOS 文档类型声明。配置向后兼容，无新增配置键。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `1.5.0`（tag 与 Release 见本节末尾记录） |
+| 上一版 | `1.4.0`（功能版，2026-12-20，已发布） |
+| 提交链 | 收口提交见本轮提交；前序为直播判定、`--open` URL 入口修复、macOS 文档类型、FEATURE-GAP 对账 |
+| 门禁 | `check_version` / layers / brand / hardcoded / i18n / tokens / action_parity / qml_imports / exe_deps 全 0 |
+| 单测 | 本机 `ctest` 23/23（76.95s），新增 `live_detection`（9 例，含 `file://` 有时长一条） |
+| 证据 | `docs/evidence/1.5.0/`（直播态、VOD 对照、空态三张实拍图 + README） |
+| 手工取证口径 | `Palune.exe --open <url|path> --ui-capture <png>`，延时 `PALUNE_SHOT_DELAY`；窗口 `grabWindow` 合成会留下遮罩残影，结论以 `PALUNE_SHOT_SCREEN_DELAY` 的整屏截图为证 |
+
+流程记录：
+
+- **两项「缺口」其实早已实现**：本轮先按 `docs/FEATURE-GAP.md` 逐条 grep 对账，原排期的「媒体库搜索/排序」与「视频文件关联」都在 1.0 之前落地（`LibraryPanel.qml` 的 `searchText`/`sortMode`/`typeFilter`/`displayItems`；`FileAssociations.cpp` 的 ProgID 注册），1.5.0 实际批次因此换成直播语义 + macOS 文档类型。
+- **直播判据是被实测推翻重写的**：最初按 `seekable==0` 判，实测 HLS 直播报 `seekable=1`、`partially-seekable=0`、`duration` 从 49.88 持续增长；改成「时长在长」为主判据，`seekable` 只当快速通道，并用 `core-idle` 守住空态误判。
+- **「真直播」在本机没有干净样本**：`av://lavfi:testsrc` 打不开（缺 libavdevice），`--ui-shot` 只拍设置页且本轮空跑，`--m2-actions` 的自动化已过时（注册表 63 个动作、断言 47，布局未挂载、抓图全黑）——所以直播态证据靠公开 HLS 源 + 断流源现场抓，`m2-actions` 的过时问题记进台账未修。
+- **实机（真人）验收继续搁置**：按用户要求不推进 `docs/manual-acceptance.md` §4；新增的「直播态 / 断流重连」两项写进手工清单，等待真人执行。

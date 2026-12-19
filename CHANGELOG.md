@@ -13,6 +13,27 @@
 - **1.3.0 已于 2026-12-19 收口**：功能版本，五批功能——画面方向（旋转 + 镜像）、双字幕、音频体验（直通 + 响度）、系统集成（Windows 媒体控制）、音频增强（均衡器 + 声道映射）。配置向后兼容，无迁移。
 - **1.4.0 已于 2026-12-20 发布**（2026-12-19 收口）：把「系统媒体控制」补齐到三平台——macOS Now Playing 与 Linux MPRIS2，语义与 Windows SMTC 对齐；`--media-controls-probe` 三平台同一份断言。配置向后兼容，无迁移。
 - RC 期均以 `prerelease=true` 发布、不接管 `releases/latest`，自动更新走固定指针 release `update-rc`；**1.0.0 起由 `releases/latest` 接管主线**，`update-rc` 作为回退通道保留。
+- **1.5.0 已于 2026-12-20 收口**：直播流语义（直播态标签、禁用拖拽、断线自动重连）、网络地址播放入口修复、macOS 文档类型声明；空态启动遮罩不再残留。配置向后兼容，无迁移。
+
+## [1.5.0] - 2026-12-20
+
+### 新增
+
+- **直播流识别**。网络源分直播与点播两条语义，不再一律当点播处理：
+  - 判定口径（`src/mpv/LiveDetection.h`）：本地文件永不直播；`seekable=0` 或 `partially-seekable=1` 直接判直播；`duration` 播放中持续增长判直播；其余按 `duration` 有无兜底。mpv 报 `core-idle`（还没真正拉流）时不判直播。
+  - HLS 直播实测 `seekable=1`、`partially-seekable=0`，唯一稳定信号是「`duration` 在长」（实测 49.88 → 55.99 持续增长），所以这一条是主判据而不是兜底。
+  - 进度条：直播态右侧标签显示「直播」并上 accent 色，不显示总时长；拖拽与手型光标禁用（直播没有可 seek 的区间）。
+- **直播断线自动重连**。直播态下 mpv 报非正常结束且地址是网络源时，提示「直播中断，正在重连（1/2）」并在 2 秒后重开同一地址；两次不成改提示「直播已断开，自动重连两次没有成功；可以重新打开这个地址」。重连成功或换源都会清掉提示与计数。
+- **macOS 文档类型声明**。`packaging/macos/Info.plist.in` 补 `CFBundleDocumentTypes`（18 个扩展名，与 `MediaSuffixes.h` 对齐）与四条 `UTImportedTypeDeclarations`（mkv / mka / webm / flac），`LSHandlerRank=Alternate`——写进「打开方式」，不抢系统默认。
+
+### 修复
+
+- **命令行与协议链接打不开网络地址**。`--open` 与 `palune://play?url=` 之前无条件套 `QUrl::fromLocalFile`，`https://…` 被拼成 `file:///https:/…`，mpv 打不开、界面停在空态。现在含 `://` 的地址按 URL 直传。
+- **空态启动遮罩残留**。遮罩的「PALUNE / 正在准备…」在一次性的 60ms 定时器里淡出，而 `visible` 依赖异步落地的 backdrop 设置——定时器早退后遮罩被重新挂上就再也不会消失，空态卡片上会永久压着半透明字。改成 150ms 轮询 + 启动满 1.5 秒判据：真要播的文件那时已经进来，还没文件就是空态，直接淡出。
+
+### 变更
+
+- 版本号 `1.4.0` → `1.5.0`；`isLiveSource()` 五参签名（新增 `partially-seekable` 与 `duration` 增长两个输入）由 `tst_live_detection` 九例覆盖。
 
 ## [1.4.0] - 2026-12-20
 

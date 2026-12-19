@@ -2,25 +2,26 @@
 
 > **维护约定**：本文件是项目唯一的交接入口。每个 RC / 里程碑结束必须更新 §2（仓库状态）与 §3（待办），改名或新增文档时同步 §6.1 的索引；**改完先 `git add` 再提交**——它曾因长期未入库，从 RC2 起失同步到 RC4 才补齐。
 
-> 生成时间：2026-12-20（**1.4.0 已发布**：系统媒体控制补齐 macOS / Linux；1.3.0 为上一版）
+> 生成时间：2026-12-20（**1.5.0 已收口**：直播流语义 + macOS 文档类型；1.4.0 为上一版）
 > 仓库：https://github.com/yunyu697/palune （main）
-> 当前版本：`VERSION` = `1.4.0`
-> 最新 tag：`1.4.0`（**功能版**，annotated 指向 `6343109`；Release run `50527700735` 七作业全绿，17 个资产，已接管 `releases/latest`）
-> 上一 tag：`1.3.0`（功能版，2026-12-19，指向 `2cc6b3e`）
+> 当前版本：`VERSION` = `1.5.0`
+> 最新 tag：`1.5.0`（**功能版**，收口提交见 `docs/RELEASES.md` §11.19）
+> 上一 tag：`1.4.0`（功能版，2026-12-20，指向 `6343109`）
 
 ---
 
-## 0. 当前状态：1.4.0（2026-12-20 发布）
+## 0. 当前状态：1.5.0（2026-12-20 收口）
 
-**这轮做了什么**：把 1.3.0 只在 Windows 有的「系统媒体控制」补齐到 macOS（Now Playing）与 Linux（MPRIS2），三平台同一开关、同一语义、同一份探针断言。
+**这轮做了什么**：网络源分出「直播」与「点播」两条语义；顺带修掉网络地址播放入口与空态启动遮罩残留，补 macOS 文档类型声明。
 
-- 结构：`SystemMediaControls`（facade）+ `SystemMediaControls_p.h`（`SmcBackend` 抽象）+ 三个平台实现 `_win.cpp` / `_mac.mm` / `_linux.cpp`；缺 QtDBus 时 Linux 侧整 TU 退化为「本平台无实现」。
-- 探针：`--media-controls-probe`（旧名 `--smtc-probe` 仍是别名），三平台 15 项断言，Linux 多一条系统通道项（第二条 D-Bus 连接真的过总线发 `PlayPause`）。
-- 验证：Windows 本机 15/15；CI run `50513550939` 的 macOS 15/15、Linux 16/16，同 run 六个作业全绿。证据 `docs/evidence/media-controls-2026-12-19/`。
-- **没验的**：硬件媒体键的真实投递（`docs/manual-acceptance.md` §4，本轮按用户要求继续搁置）；macOS 控制中心与 Linux 桌面面板的**外观**（runner 是 headless，只能验数据不能验渲染）。
-- **已发版**：tag `1.4.0` 打在 `6343109`，Release run `50527700735` 七作业全绿，17 个资产（win exe 65,754,488 B / msi 87,924,106 B、macOS dmg 70,122,096 B、linux AppImage 125,422,072 B · deb 109,294,856 B · rpm 133,421,846 B），`releases/latest` = 1.4.0。
+- 判定：`src/mpv/LiveDetection.h` 五参 `isLiveSource(remote, seekable, duration, partiallySeekable, durationGrowing)`。本地文件永不直播；`seekable=0` / `partially-seekable=1` 快速判直播；主判据是「`duration` 在长」（HLS 直播实测 `seekable=1`、时长 49.88→55.99）；`core-idle` 时不判，防空态误闪。
+- 界面：`SeekBar` 新增 `live`，直播态显示强调色「直播」、不显示总时长、禁用拖拽与手型光标；三布局各传 `live: player.live`。
+- 断线：`WindowController` 在直播态非正常结束时提示「直播中断，正在重连（1/2）」，2 秒后重开同一地址；两次不成给「可以重新打开这个地址」的出口；重连成功或换源即清提示与计数。
+- 缺陷：`--open` / `palune://play?url=` 含 `://` 的地址不再被 `QUrl::fromLocalFile` 包成 `file:///https:/…`；空态启动遮罩改 150ms 轮询 + 启动满 1.5 秒判据，不再永久压字。
+- 验证：`ctest` 23/23 全绿（新增 `live_detection` 9 例）；九项门禁全 0；证据 `docs/evidence/1.5.0/`（直播态、VOD 对照、空态三张实机图）。
+- **没验的**：真人逐项验收（`docs/manual-acceptance.md` §4 新增「直播态」「断流重连」两项）按用户要求继续搁置；`--m2-actions` 自动化已过时（63 动作 vs 断言 47）未修。
 
-**这轮的三个坑（已写进台账）**：Objective-C++ 里对 C++ 类误用 `[self …]`；`QDBusAbstractAdaptor` 在 Qt 6.9 上接口没被导出（对话见 `UnknownInterface`，改 `QDBusVirtualObject` 自己声明接口才通）；无 `ao`/`vo` 的 CI runner 上 mpv 会把文件整体中止、`duration` 恒 0。
+**这轮的坑（已写进台账）**：`--ui-shot` 只拍设置页、拍不到播放器；`--m2-actions` 断言表落后于动作注册表；Windows 上 `setOpacity(0)` 的窗口不参与合成，`grabWindow` 抓出来全黑/带残影；HLS 直播 `seekable=1`，只能靠 `duration` 增长判直播；PowerShell 里 `rd` 是 `Remove-Item` 别名，`rd /s /q` 会报参数错。
 
 ---
 

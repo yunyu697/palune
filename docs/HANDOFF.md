@@ -546,6 +546,20 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 7. **断言要有正对照**：只验 `overlayName` 变空就等于「焦点回来了」是白给 —— 本探针先 `forceActiveFocus()` 把焦点按进面板（`focusControl` 必须为真，证明判定看得见），再关库看焦点有没有退出来。修完 `verdict=PASS`：`openMs` 3377、`closeMs` 153、`focusInLibraryWhileOpen=true`、`focusInLibraryAfter=false`。
 8. **实现细节**：`Main.qml` 根暴露 `focusInLibrary`（走 `Window.window.activeFocusItem` 沿 `parent` 往上找），根 Item 加 `objectName: "shellRoot"`、`LibraryPanel` 加 `objectName: "libraryPanel"` 供 C++ 定位。**第一版写成 `win.activeFocusItem` 是错的** —— `win` 是 C++ 的 `WindowController`，没有这个属性，绑定恒为 `false`，正好被正对照拦下。
 
+### 3.4z 1.2.2 功能线第一批：画面方向（旋转 + 镜像，2026-12-19）
+
+1. **为什么选这一批**：1.2.1 之后把「功能缺口」重新核了一遍（`docs/FEATURE-GAP.md` 是 1.0.0-RC1 时点的盘点，比例/在线字幕/截图/队列/A-B/章节都已实现，不能直接当 backlog）。用 grep 确认真缺口：`video-rotate`、`audio-spdif`、`secondary-sub`、`equalizer`、`sub-scale`、`bookmark` 全仓无写入。四批候选（画面变换 / 双字幕 / 音频体验 / 系统集成）里选了成本最小、本机能逐档取证的画面变换。
+2. **内核**：`MpvClient::rotateVideo(delta)` 把角度归一到 0/90/180/270 再写 `video-rotate`；`toggleVideoMirror()` 走 `vf` 写成 `hflip`（关闭写空串）；`resetVideoOrientation()` 两者一起复位。QML 侧暴露 `videoRotation` / `videoMirrored` 两个只读属性与 `videoOrientationChanged` 信号。
+3. **两个 mpv 方言坑（都是探针当场抓的）**：
+   - 滤镜名不是 `mirror`：这台 libmpv 报 `Option vf-set: 'mirror' isn't supported`，内置左右翻转滤镜只有 `hflip`。
+   - 关闭不要用命令 `vf clr`：报 `Command vf: required argument value not set`，走属性写入 `vf=""` 才稳。
+4. **换片自动复位**：`MPV_EVENT_START_FILE` 里清自家状态位（`video-rotate` 与 `vf` 链本来就随文件重置），避免菜单继续显示上一部片的「90°」，也不会让下一部片莫名倒着播。
+5. **入口**：`AspectPopup`（画面比例弹层）追加「画面方向」分组，四行：逆时针 90° / 顺时针 90° / 左右镜像 / 复位方向；分组标题右侧只报「转过多少 · 有没有镜像」，原方向留空。这组点完**不关弹层**（转到对的方向常要连点两三次），比例档位仍点一次即收。
+6. **快捷键与动作表**：`ActionRegistry` 新增 `rotateVideo`（`Shift+R`）、`toggleMirror`（`Shift+M`）、`resetOrientation`（无键位），`tst_actions` 的动作数从 58 改 61；三键都走 `handleKey → dispatch → action()` 同一条路，`kLegacyIds` 不需要再加（已登记在动作表）。
+7. **取证**：`--p0-probe` 增加 `rotation` / `mirror` / `rotationFrame` 三项断言。前两项回读属性（含 −270° 归一到 180°、镜像期间旋转值不被覆盖、复位后 `vf` 为空）；第三项是**帧级证据**——同一帧旋 90° 前后各截一张，像素宽高互换（640×360 → 360×640），只回读属性会被「属性写了但没渲染」骗过去。
+8. **顺带修一个探针竞态**：`chapter-list` 在 `duration` 之后才到，同一份样本曾一次 3 章、一次 0 章；现在等章节非空再读，连跑两次均 `exit=0`。证据在 `docs/evidence/orientation-2026-12-19/`（`p0-probe.json` + 旋转前后两帧 + M1–M4 四张弹层图）。
+9. **版本口径待定**：项目规则是「加功能升 MINOR」，这一批严格讲应落 `1.3.0`；`1.2.2` 留给补丁。`VERSION` 目前仍是 `1.2.1`，收口发版时再定。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |
@@ -565,6 +579,7 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 > ① **1.2.x 补丁线** —— 只收缺陷，流程照 `docs/runbook-1.0.0.md`（含 §4.1 tag 重指的唯一例外），下一版 `VERSION` 进 `1.2.2`。门禁与更新演练都已改成版本无关（§3.4w 第 8/9 条），升版本不需要改脚本。
 > ② **实机取证线** —— 自动化证不了的项，见 `docs/manual-acceptance.md`（11 项）与 `docs/MAINPATH-1.0.md` §2.5 第 2/3/4 条（关库进程级无出站 / 重启后配置仍在 / 面板打开时关库）。
 > ③ **1.1 第二批 / 1.2 范围线** —— A1（画面比例入口）、A2（在线字幕搜索）与 EX-02（拖入目录 / 粘贴路径）等，见 `docs/MAINPATH-1.0.md` §6.1 + 本节 A1/A2 两条。
+> ④ **功能线（1.2.2 起）** —— 2026-12-19 已开工，第一批「画面方向（旋转 + 镜像）」完成，见 §3.4z。剩余候选三批：双字幕（`secondary-sub` + 第二轨道选择器）、音频体验（音量归一化 / 夜间模式 / `audio-spdif` 直通）、系统集成（全局媒体键 + Windows SMTC）。**版本口径待定**：项目规则「加功能升 MINOR」，这批严格讲应进 `1.3.0`，`1.2.2` 留给补丁。
 
 ### P0 — 体验走查阻塞项（2026-12-15，Windows RC4 构建，12 场景全抓到图、无崩溃）
 
@@ -651,6 +666,8 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 12. ctest --test-dir build-693 -C Release --output-on-failure   ← 22/22
 13. build-693\Release\Palune.exe --library-gate-probe --report qa\runtime\gate-probe.json
     ← MAINPATH §2.5 第 4 条（面板开着时关库），退出码 0 才算过；探针会自己还原库开关
+13b. build-693\Release\Palune.exe --p0-probe --video build\qa\p0-media\sample-chapters.mkv --report qa\runtime\p0-probe.json
+    ← 播放内核属性回读 + 章节 + 截图 + 画面方向（旋转四档 / 镜像 / 帧级宽高互换），退出码 0 才算过
 14. git tag -a "1.0.0-RCx" -m "..."
 15. git push origin main --tags
 16. gh run watch <release-run-id> --exit-status      ← 等 CI 产物出来

@@ -48,6 +48,10 @@ class MpvClient : public QObject
     // A-B 循环：-1 表示该端点未设。只有两点都设了才会真正循环（mpv 语义）。
     Q_PROPERTY(double abLoopA READ abLoopA NOTIFY abLoopChanged)
     Q_PROPERTY(double abLoopB READ abLoopB NOTIFY abLoopChanged)
+    // 画面方向：旋转只允许四档（0/90/180/270），镜像为左右翻转。
+    // 两者都是「看片时的临时视角」，换片自动复位（见 MpvClient.cpp 的 START_FILE 分支）。
+    Q_PROPERTY(int videoRotation READ videoRotation NOTIFY videoOrientationChanged)
+    Q_PROPERTY(bool videoMirrored READ videoMirrored NOTIFY videoOrientationChanged)
 
 public:
     explicit MpvClient(QObject *parent = nullptr);
@@ -104,6 +108,12 @@ Q_INVOKABLE void frameStep(bool forward);
     Q_INVOKABLE int chapterIndexAt(double position) const;
     // 画面比例：auto / 16:9 / 4:3 / 21:9 / 1:1 / fill（fill 为拉伸铺满）。
     Q_INVOKABLE void setAspectRatio(const QString &mode);
+    // 画面方向：delta 为 90 的倍数（-90 = 逆时针），结果归一到 0/90/180/270。
+    Q_INVOKABLE void rotateVideo(int deltaDegrees);
+    Q_INVOKABLE void toggleVideoMirror();
+    Q_INVOKABLE void resetVideoOrientation();
+    int videoRotation() const { return m_videoRotation; }
+    bool videoMirrored() const { return m_videoMirror; }
     // 截图：保存到指定目录，返回实际写出的绝对路径（失败返回空）。
     // withSubtitles=true 时把字幕与 OSD 一起截进去（默认为纯画面）。
     Q_INVOKABLE QString screenshotToDir(const QString &dir, bool withSubtitles = false);
@@ -181,6 +191,7 @@ signals:
     void tracksChanged();
     void chaptersChanged();
     void aspectRatioChanged();
+    void videoOrientationChanged();
     void playbackEventsChanged();
     void fileLoaded();
     void endFile(const QString &reason);
@@ -270,6 +281,8 @@ private:
     QVariantList m_chapters;
     qint64 m_chapterCount = -1;
     QString m_aspectRatio = QStringLiteral("auto");
+    int m_videoRotation = 0;
+    bool m_videoMirror = false;
     qint64 m_trackCount = -1;
     // 切换音轨/字幕（或自动选中）后，轨道数不变但 selected 标记会变：
     // 在这段时间内强制重读轨表，避免缓存停在旧状态（曾导致自动选中被误判未生效）。

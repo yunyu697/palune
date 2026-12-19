@@ -18,6 +18,36 @@
         <source>画面比例</source>
         <translation>Aspect ratio</translation>
     </message>
+    <message>
+        <location filename="../qml/components/AspectPopup.qml" line="148"/>
+        <source>画面方向</source>
+        <translation>Picture orientation</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/AspectPopup.qml" line="51"/>
+        <source>镜像</source>
+        <translation>Mirrored</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/AspectPopup.qml" line="39"/>
+        <source>逆时针 90°</source>
+        <translation>Rotate left 90°</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/AspectPopup.qml" line="40"/>
+        <source>顺时针 90°</source>
+        <translation>Rotate right 90°</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/AspectPopup.qml" line="41"/>
+        <source>左右镜像</source>
+        <translation>Mirror horizontally</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/AspectPopup.qml" line="42"/>
+        <source>复位方向</source>
+        <translation>Reset orientation</translation>
+    </message>
 </context>
 <context>
     <name>EmptyState</name>

@@ -737,6 +737,9 @@ void AppController::runP0Probe()
         waitFor([&player]() { return player.duration() > 0.0; }, 15000);
 
         // 1) 章节：来自 mpv chapter-list，标题与起始时间都要有。
+        // chapter-list 由 FILE_LOADED 之后异步拉取，duration 先到不代表章节已到：
+        // 曾出现同一份样本一次 3 章、一次 0 章，所以这里等章节真的非空再读。
+        waitFor([&player]() { return !player.chapters().isEmpty(); }, 3000);
         QJsonArray chapters;
         for (const QVariant &value : player.chapters()) {
             const QVariantMap chapter = value.toMap();
@@ -757,6 +760,53 @@ void AppController::runP0Probe()
         aspect.insert(QStringLiteral("auto"),
                       player.propertyString(QStringLiteral("video-aspect-override")));
         report.insert(QStringLiteral("aspect"), aspect);
+
+        // 2b) 画面方向：旋转四档归一、镜像走 vf 链，且两者互不覆盖。
+        QJsonObject orientation;
+        // 帧级证据：截图走视频滤镜，所以旋 90° 前后同一帧的宽高应当互换。
+        // 只回读属性会被「属性写了但没渲染」骗过去，这里落到两张 PNG 上。
+        const QString shotBefore = player.screenshotToDir(shotDir);
+        player.rotateVideo(90);
+        waitFor([]() { return false; }, 400);
+        const QString shotAfter = player.screenshotToDir(shotDir);
+        orientation.insert(QStringLiteral("rotate90"),
+                           player.propertyString(QStringLiteral("video-rotate")));
+        player.rotateVideo(90);
+        orientation.insert(QStringLiteral("rotate180"),
+                           player.propertyString(QStringLiteral("video-rotate")));
+        player.rotateVideo(-90);   // 回到 90
+        player.rotateVideo(-270);  // 90-270 = -180，必须归一到 180 而不是 -180
+        orientation.insert(QStringLiteral("normalized"),
+                           player.propertyString(QStringLiteral("video-rotate")));
+        player.toggleVideoMirror();
+        // vf 链是异步生效的（命令走事件队列），读之前先让事件跑一轮，否则读到空串。
+        waitFor([]() { return false; }, 400);
+        orientation.insert(QStringLiteral("vfOn"), player.propertyString(QStringLiteral("vf")));
+        orientation.insert(QStringLiteral("rotateKeptWhileMirrored"),
+                           player.propertyString(QStringLiteral("video-rotate")));
+        player.resetVideoOrientation();
+        waitFor([]() { return false; }, 400);
+        orientation.insert(QStringLiteral("afterResetRotate"),
+                           player.propertyString(QStringLiteral("video-rotate")));
+        orientation.insert(QStringLiteral("afterResetVf"),
+                           player.propertyString(QStringLiteral("vf")));
+        // 截图写盘是异步的：等两张都出现再量尺寸。
+        const auto shotSize = [](const QString &path) {
+            QJsonObject info{{QStringLiteral("path"), path}};
+            const QImage image(path);
+            info.insert(QStringLiteral("width"), image.width());
+            info.insert(QStringLiteral("height"), image.height());
+            return info;
+        };
+        waitFor([&shotBefore, &shotAfter]() {
+            return !shotBefore.isEmpty() && !shotAfter.isEmpty()
+                && QFileInfo(shotBefore).size() > 0 && QFileInfo(shotAfter).size() > 0;
+        }, 4000);
+        const QJsonObject beforeInfo = shotSize(shotBefore);
+        const QJsonObject afterInfo = shotSize(shotAfter);
+        orientation.insert(QStringLiteral("frameBefore"), beforeInfo);
+        orientation.insert(QStringLiteral("frameAfter"), afterInfo);
+        report.insert(QStringLiteral("orientation"), orientation);
 
         // 3) 字幕样式：字体族/字重/背景/阴影/行距一次写入后逐项回读。
         player.setSubtitleStyle(20, QStringLiteral("#ffeedd"), 2.0, 94,
@@ -799,15 +849,35 @@ void AppController::runP0Probe()
             && nearValue(style.value(QStringLiteral("sub-spacing")).toString(), 0.8)
             && style.value(QStringLiteral("sub-ass-override")).toString() == QLatin1String("force");
         const bool chapterOk = !chapters.isEmpty();
+        // video-rotate 是浮点属性，回读可能是 90 也可能是 90.000000，按数值比。
+        const bool rotateOk = nearValue(orientation.value(QStringLiteral("rotate90")).toString(), 90.0)
+            && nearValue(orientation.value(QStringLiteral("rotate180")).toString(), 180.0)
+            && nearValue(orientation.value(QStringLiteral("normalized")).toString(), 180.0);
+        const bool mirrorOk =
+            orientation.value(QStringLiteral("vfOn")).toString().contains(QLatin1String("hflip"))
+            && nearValue(orientation.value(QStringLiteral("rotateKeptWhileMirrored")).toString(), 180.0)
+            && nearValue(orientation.value(QStringLiteral("afterResetRotate")).toString(), 0.0)
+            && orientation.value(QStringLiteral("afterResetVf")).toString().isEmpty();
+        const int beforeW = beforeInfo.value(QStringLiteral("width")).toInt();
+        const int beforeH = beforeInfo.value(QStringLiteral("height")).toInt();
+        const int afterW = afterInfo.value(QStringLiteral("width")).toInt();
+        const int afterH = afterInfo.value(QStringLiteral("height")).toInt();
+        const bool frameOk = beforeW > 0 && beforeH > 0 && beforeW != beforeH
+            && afterW == beforeH && afterH == beforeW;
         report.insert(QStringLiteral("checks"),
                       QJsonObject{{QStringLiteral("chapters"), chapterOk},
                                   {QStringLiteral("aspect"), aspectOk},
                                   {QStringLiteral("subtitleStyle"), styleOk},
-                                  {QStringLiteral("screenshot"), shotOk}});
-        ok = chapterOk && aspectOk && styleOk && shotOk;
+                                  {QStringLiteral("screenshot"), shotOk},
+                                  {QStringLiteral("rotation"), rotateOk},
+                                  {QStringLiteral("mirror"), mirrorOk},
+                                  {QStringLiteral("rotationFrame"), frameOk}});
+        ok = chapterOk && aspectOk && styleOk && shotOk && rotateOk && mirrorOk && frameOk;
         if (!ok)
-            error = QStringLiteral("片段未通过：chapters=%1 aspect=%2 style=%3 screenshot=%4")
-                        .arg(chapterOk).arg(aspectOk).arg(styleOk).arg(shotOk);
+            error = QStringLiteral("片段未通过：chapters=%1 aspect=%2 style=%3 screenshot=%4 "
+                                   "rotation=%5 mirror=%6 frame=%7")
+                        .arg(chapterOk).arg(aspectOk).arg(styleOk).arg(shotOk)
+                        .arg(rotateOk).arg(mirrorOk).arg(frameOk);
         player.stop();
     }
 

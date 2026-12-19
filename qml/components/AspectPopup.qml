@@ -35,6 +35,23 @@ Popup {
         player.aspectRatio && String(player.aspectRatio).length > 0
         ? String(player.aspectRatio) : "auto"
 
+    readonly property var directions: [
+        { label: qsTr("逆时针 90°"), action: "rotateVideo", value: -90 },
+        { label: qsTr("顺时针 90°"), action: "rotateVideo", value: 90 },
+        { label: qsTr("左右镜像"), action: "toggleMirror", value: null },
+        { label: qsTr("复位方向"), action: "resetOrientation", value: null }
+    ]
+
+    // 只报「转过多少」与「有没有镜像」，原方向时留空——不写「原方向」这种废话。
+    readonly property string orientationSummary: {
+        var parts = []
+        if (player.videoRotation !== 0)
+            parts.push(player.videoRotation + "°")
+        if (player.videoMirrored)
+            parts.push(qsTr("镜像"))
+        return parts.join(" · ")
+    }
+
     function labelOf(value) {
         for (var i = 0; i < options.length; ++i) {
             if (options[i].value === value)
@@ -108,6 +125,88 @@ Popup {
                     onClicked: {
                         win.action("setAspectRatio", modelData.value)
                         popup.close()
+                    }
+                }
+            }
+        }
+
+        // 画面方向与比例是两件事：比例改的是「画幅怎么装进窗口」，方向改的是「画幅本身怎么摆」。
+        // 竖屏素材、投到天花板看的片子都靠这组，放在比例下面共用同一个弹层，不另开图标。
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.topMargin: tokens.spaceS
+            implicitHeight: tokens.stroke
+            color: tokens.border
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: tokens.spaceS
+            Layout.rightMargin: tokens.spaceS
+            Layout.topMargin: tokens.spaceXS
+            Text {
+                text: qsTr("画面方向")
+                color: tokens.textMuted
+                font.pixelSize: tokens.fontCaption
+            }
+            Item { Layout.fillWidth: true }
+            // 当前状态写在分组标题右侧：不占一行、也不给方向行加选中点——
+            // 旋转是「再转 90°」的连续动作，行上没有唯一选中态可言。
+            Text {
+                visible: popup.orientationSummary.length > 0
+                text: popup.orientationSummary
+                color: tokens.textMuted
+                font.pixelSize: tokens.fontCaption
+            }
+        }
+
+        Repeater {
+            model: popup.directions
+            delegate: Rectangle {
+                required property var modelData
+                readonly property bool selected:
+                    modelData.action === "toggleMirror" ? player.videoMirrored
+                    : modelData.action === "resetOrientation"
+                      ? (player.videoRotation === 0 && !player.videoMirrored)
+                      : false
+                Layout.fillWidth: true
+                implicitHeight: tokens.ctrlHXL
+                radius: tokens.radiusM
+                color: dirArea.containsMouse ? tokens.stateHover : "transparent"
+
+                Text {
+                    anchors.left: parent.left
+                    anchors.leftMargin: tokens.spaceM
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: modelData.label
+                    color: parent.selected ? tokens.accent : tokens.text
+                    font.pixelSize: tokens.fontS
+                    font.weight: parent.selected ? Font.DemiBold : Font.Normal
+                }
+
+                Rectangle {
+                    visible: parent.selected
+                    anchors.right: parent.right
+                    anchors.rightMargin: tokens.spaceM
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: tokens.dotS
+                    height: tokens.dotS
+                    radius: tokens.dotRadius
+                    color: tokens.accent
+                }
+
+                MouseArea {
+                    id: dirArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    // 这一组点完不关弹层：转到对的方向常常要连点两三次，
+                    // 每点一次就收起来再点开成本比留着高。
+                    onClicked: {
+                        if (modelData.action === "rotateVideo")
+                            win.action("rotateVideo", modelData.value)
+                        else
+                            win.action(modelData.action)
                     }
                 }
             }

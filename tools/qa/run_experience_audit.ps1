@@ -120,6 +120,12 @@ $scenarios = @(
     @{ Id = 'A3-字幕菜单';     Chain = 'A 本地播放';     Title = '播放中打开字幕轨二级菜单';                Theme = 'A'; Panel = ''; Actions = 'showTrackMenu:subtitle'; Open = $sampleSub; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'A3b-字幕菜单B';   Chain = 'E 三主题一致';   Title = '播放中打开字幕轨二级菜单（主题 B）';      Theme = 'B'; Panel = ''; Actions = 'showTrackMenu:subtitle'; Open = $sampleSub; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'A3c-字幕菜单C';   Chain = 'E 三主题一致';   Title = '播放中打开字幕轨二级菜单（主题 C）';      Theme = 'C'; Panel = ''; Actions = 'showTrackMenu:subtitle'; Open = $sampleSub; Env = @{}; Mode = 'qml'; Wait = 0 }
+    # 1.2.2 画面方向：比例弹层里新增「画面方向」分组（逆/顺 90°、左右镜像、复位）。
+    # 三个主题各一张，另加一张窄窗——弹层行数翻了近一倍，高度是否越界只能靠图看。
+    @{ Id = 'M1-比例方向菜单A'; Chain = 'M 画面方向'; Title = '播放中打开画面比例弹层（含画面方向分组，主题 A）'; Theme = 'A'; Panel = ''; Actions = 'showAspectMenu'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'M2-比例方向菜单B'; Chain = 'M 画面方向'; Title = '播放中打开画面比例弹层（含画面方向分组，主题 B）'; Theme = 'B'; Panel = ''; Actions = 'showAspectMenu'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'M3-比例方向菜单C'; Chain = 'M 画面方向'; Title = '播放中打开画面比例弹层（含画面方向分组，主题 C）'; Theme = 'C'; Panel = ''; Actions = 'showAspectMenu'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'M4-比例方向菜单-窄窗'; Chain = 'M 画面方向'; Title = '画面比例弹层（660×500 窄窗）：分组不被窗口上沿吃掉'; Theme = 'A'; Panel = ''; Actions = 'showAspectMenu'; Open = $sample1080; Size = '660x500'; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'A4-媒体库面板';   Chain = 'A 本地播放';     Title = '播放中打开媒体库面板（无来源时的空态）';  Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'A5-设置字幕页';   Chain = 'A 本地播放';     Title = '设置 → 字幕页（字幕样式可调项）';         Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '2' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'B1-媒体库设置页'; Chain = 'B 本地媒体库';   Title = '设置 → 媒体库页（添加目录入口）';         Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '5' }; Mode = 'qml'; Wait = 0 }

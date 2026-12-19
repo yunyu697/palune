@@ -40,7 +40,7 @@ P0 缺口共 8 条：**片单/播放列表 2 条**（队列 + 拖放）、**字�
 | HDR 播放（检测 + 色调映射） | 有但残缺 | 已有：`MpvClient::setToneMapping` 写 `tone-mapping=bt.2390` 与 `target-peak`，并按 `video-params` 的 gamma/primaries 识别 HDR10/HLG。缺：未写 `target-colorspace-hint`、`hdr-compute-peak`，Windows 下不会请求系统进入 HDR 输出，HDR 内容按 SDR 目标做色调映射；无峰值/色域手动覆盖；HDR 直通无实机证据。 | P1 | 中 |
 | 音轨切换 | 已有且可用 | `MpvClient` 解析 `track-list` 生成音轨列表，`setAudioTrack` 写 `aid`；快捷键 `A` 走 `ActionRegistry`，设置页可点选；界面轨道名来自 `track-list` 的 title/language，不是写死占位。 | P0 | —（已实现） |
 | 画面比例（16:9 / 4:3 / 原始 / 填充 / 自定义） | 没有 | 全仓未命中 `video-aspect` / `video-aspect-override` / `panscan` 写入；`ActionRegistry` 的动作表与设置页均无比例项。 | P0 | 小 |
-| 旋转（90° 步进 / 水平镜像） | 没有 | 全仓未命中 `video-rotate` / `video-flip` 写入；QML 无入口。 | P1 | 小 |
+| 旋转（90° 步进 / 水平镜像） | 已有且可用（2026-12-19 补） | `MpvClient::rotateVideo` 写 `video-rotate`（四档归一），`toggleVideoMirror` 写 `vf=hflip`，`resetVideoOrientation` 一起复位；入口在画面比例弹层的「画面方向」分组，快捷键 `Shift+R` / `Shift+M`；换片自动复位。证据 `docs/evidence/orientation-2026-12-19/`。 | P1 | —（已实现） |
 | 裁切（黑边 / 自定义区域） | 没有 | 全仓未命中 `video-crop` 写入；媒体库缩略图模块的裁切只作用于缩略图，与播放画面无关。 | P2 | 中 |
 | 音频直通（AC3/DTS/TrueHD → HDMI） | 没有 | 全仓未命中 `audio-spdif` 写入；音频设置只有输出设备、声道、延迟三项。 | P1 | 小 |
 | 变速不变调 | 已有且可用 | `MpvClient::setSpeed` 写 mpv `speed`，快捷键与设置页均可调；mpv 默认 `audio-pitch-correction=yes`，应用未关闭，变速走音高校正。局限：没有独立"保持音调"开关，也没有细档位。 | P1 | —（已实现） |
@@ -93,7 +93,7 @@ P0 缺口共 8 条：**片单/播放列表 2 条**（队列 + 拖放）、**字�
 | 锐化 / 降噪 | 没有 | 无 `vf`、自定义 shader、`deband` 设置；缩放算法（`scale` / `dscale`）也未暴露。 | P2 | 中 |
 | 截图 | 没有 | 仅设了 `screenshot-high-bit-depth=yes`；`screenshot-raw` 只用于自测亮度取样。无 `screenshot-to-file` 调用、无快捷键、无保存目录设置。 | P0 | 小 |
 | 录像 / 片段导出 | 不该做 | 现有内核只通过 libmpv 解码与显示，libmpv 不提供封装/编码接口；要做录像需另起一套 FFmpeg 编码管线与音视频复用，与"只依赖随包 libmpv、内核只做播放"的既有约束冲突，投入与收益不匹配。 | P2 | 大 |
-| 旋转 | 没有 | 同 1.6，不重复计数。 | P1 | 小 |
+| 旋转 | 已有且可用（2026-12-19 补） | 同 1.6，不重复计数。 | P1 | —（已实现） |
 
 ## 6. 媒体库与片单
 
@@ -151,7 +151,7 @@ P0 缺口共 8 条：**片单/播放列表 2 条**（队列 + 拖放）、**字�
 
 ## 11. P1 缺口条目名（18 条）
 
-HDR 直通与峰值控制、旋转、音频直通、A-B 循环、循环播放入口、跳片头片尾、双字幕、ASS 样式覆盖、均衡器、声道映射、音量归一化、媒体库搜索/排序、窗口置顶、迷你模式、多实例、视频文件关联、全局媒体键、RTSP/直播流完善。
+HDR 直通与峰值控制、~~旋转~~（2026-12-19 已实现）、音频直通、~~A-B 循环~~（1.1.1 已实现）、循环播放入口、跳片头片尾、双字幕、ASS 样式覆盖、均衡器、声道映射、音量归一化、媒体库搜索/排序、窗口置顶、迷你模式、多实例、视频文件关联、全局媒体键、RTSP/直播流完善。
 
 ## 12. P2 缺口（6 条）与"不该做"（2 条）
 

@@ -786,6 +786,58 @@ void MpvClient::setAspectRatio(const QString &mode)
     Log::info(QStringLiteral("画面比例设为 %1").arg(m_aspectRatio));
 }
 
+void MpvClient::rotateVideo(int deltaDegrees)
+{
+    if (!m_initialized)
+        return;
+    // 只允许四档：竖屏素材转过一次就该准确落在 90，不留 37° 这种中间态。
+    int next = (m_videoRotation + deltaDegrees) % 360;
+    if (next < 0)
+        next += 360;
+    next = (next / 90) * 90;
+    if (next == m_videoRotation)
+        return;
+    m_videoRotation = next;
+    setStringProperty("video-rotate", QByteArray::number(m_videoRotation).constData());
+    emit videoOrientationChanged();
+    Log::info(QStringLiteral("画面旋转设为 %1°").arg(m_videoRotation));
+}
+
+void MpvClient::toggleVideoMirror()
+{
+    if (!m_initialized)
+        return;
+    const bool next = !m_videoMirror;
+    // 镜像只能走视频滤镜链（mpv 没有独立的 mirror 属性）。这条链目前只归画面方向所有：
+    // 以后要再加别的滤镜，必须改成 add/remove 单条，不能再整条覆盖。
+    // 滤镜名是 hflip 不是 mirror：这台 libmpv 报「Option vf-set: 'mirror' isn't supported」，
+    // 内置的左右翻转滤镜只有 hflip（vflip 是上下翻）。
+    // 关闭用整条写空串而不是 `vf clr`：命令形式在这台 libmpv 上回
+    // 「Command vf: required argument value not set.」，属性写入这条路才稳。
+    if (!setStringProperty("vf", next ? "hflip" : "")) {
+        Log::warn(QStringLiteral("镜像切换失败：%1").arg(next ? QStringLiteral("开") : QStringLiteral("关")));
+        return;
+    }
+    m_videoMirror = next;
+    emit videoOrientationChanged();
+    Log::info(QStringLiteral("画面镜像：%1").arg(m_videoMirror ? QStringLiteral("开") : QStringLiteral("关")));
+}
+
+void MpvClient::resetVideoOrientation()
+{
+    if (!m_initialized)
+        return;
+    const bool changed = m_videoRotation != 0 || m_videoMirror;
+    m_videoRotation = 0;
+    m_videoMirror = false;
+    setStringProperty("video-rotate", "0");
+    setStringProperty("vf", "");
+    if (changed) {
+        emit videoOrientationChanged();
+        Log::info(QStringLiteral("画面方向已复位"));
+    }
+}
+
 QString MpvClient::screenshotFlag(bool withSubtitles)
 {
     return withSubtitles ? QStringLiteral("subtitles") : QStringLiteral("video");
@@ -1190,6 +1242,13 @@ void MpvClient::handleEvents()
             m_uiQuietUntilMs = QDateTime::currentMSecsSinceEpoch() + 2500;
             // 换片必须收掉上一部片的 A-B：mpv 的端点跨文件保留，留着会静默循环到别的片子上。
             clearAbLoop();
+            // 画面方向是 per-file 的临时视角：video-rotate 与 vf 链本来就随文件重置，
+            // 这里同步状态位，别让菜单继续显示上一部片的「90°」。
+            if (m_videoRotation != 0 || m_videoMirror) {
+                m_videoRotation = 0;
+                m_videoMirror = false;
+                emit videoOrientationChanged();
+            }
             Log::info(QStringLiteral("mpv START_FILE（第 %1 次）").arg(m_startFileCount));
             emit playbackEventsChanged();
             break;

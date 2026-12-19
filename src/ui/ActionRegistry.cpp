@@ -93,6 +93,10 @@ const QVector<ActionRegistry::Action> &ActionRegistry::actionTable()
         {QStringLiteral("saveQueue"), QStringLiteral("保存队列"), QStringLiteral("Save queue"), QStringLiteral("queue"), QStringLiteral("ui"), QString()},
         {QStringLiteral("loadQueue"), QStringLiteral("载入队列"), QStringLiteral("Load queue"), QStringLiteral("queue"), QStringLiteral("ui"), QString()},
         {QStringLiteral("cycleAspect"), QStringLiteral("切换画面比例"), QStringLiteral("Cycle aspect ratio"), QStringLiteral("video"), QStringLiteral("global"), QStringLiteral("Shift+A")},
+        // 画面方向：竖屏素材与投影场景。旋转只走四档，镜像只翻左右。
+        {QStringLiteral("rotateVideo"), QStringLiteral("旋转画面 90°"), QStringLiteral("Rotate picture 90°"), QStringLiteral("video"), QStringLiteral("global"), QStringLiteral("Shift+R")},
+        {QStringLiteral("toggleMirror"), QStringLiteral("左右镜像"), QStringLiteral("Mirror horizontally"), QStringLiteral("video"), QStringLiteral("global"), QStringLiteral("Shift+M")},
+        {QStringLiteral("resetOrientation"), QStringLiteral("复位画面方向"), QStringLiteral("Reset picture orientation"), QStringLiteral("video"), QStringLiteral("global"), QString()},
         {QStringLiteral("screenshot"), QStringLiteral("截图"), QStringLiteral("Screenshot"), QStringLiteral("video"), QStringLiteral("global"), QStringLiteral("Ctrl+S")},
         {QStringLiteral("openScreenshotFolder"), QStringLiteral("打开截图目录"), QStringLiteral("Open screenshot folder"), QStringLiteral("video"), QStringLiteral("global"), QStringLiteral("Ctrl+Shift+S")},
         {QStringLiteral("chapterPrev"), QStringLiteral("上一章"), QStringLiteral("Previous chapter"), QStringLiteral("chapter"), QStringLiteral("global"), QStringLiteral("PageUp")},

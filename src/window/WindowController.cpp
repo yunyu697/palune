@@ -2104,6 +2104,16 @@ void WindowController::action(const QString &name, const QVariant &value)
         const QString current = m_player ? m_player->aspectRatio() : QStringLiteral("auto");
         const int index = order.indexOf(current);
         setAspectAndNotify(order.at((index + 1) % order.size()));
+    } else if (name == QLatin1String("rotateVideo")) {
+        // 顺时针 90°；value 可带角度（-90 逆时针），快捷键下发空值按顺时针走。
+        if (m_player)
+            m_player->rotateVideo(value.isNull() ? 90 : value.toInt());
+    } else if (name == QLatin1String("toggleMirror")) {
+        if (m_player)
+            m_player->toggleVideoMirror();
+    } else if (name == QLatin1String("resetOrientation")) {
+        if (m_player)
+            m_player->resetVideoOrientation();
     } else if (name == QLatin1String("setAspectRatio")) {
         const QString mode = value.toString();
         static const QStringList allowed = {QStringLiteral("auto"), QStringLiteral("16:9"),

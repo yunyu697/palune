@@ -21,7 +21,7 @@
 - 验证：`ctest` 24/24（新增 `tst_playback_polish` 12 例）、九项门禁全 0（i18n 671 引用 / 779 条目）、`--m2-actions` PASS（动作 67/67，三主题焦点链各 15）、`--qml-check` 30 文件全过。
 - **没验的**：真人逐项验收（`docs/manual-acceptance.md` §4 共 25 项）按用户要求继续搁置；迷你窗观感、循环与智能续播混用的真实观感都在其中。
 
-**这轮的坑（已写进台账）**：`Main.qml` 用了 `RowLayout` 却没导入 `QtQuick.Layouts`，编译期不报、`--qml-check` 才红；「已过目标点」的 1 秒容差在 position=0 时把 1 秒片头也判掉，只有单测覆盖到边界才现形。
+**这轮的坑（已写进台账）**：`Main.qml` 用了 `RowLayout` 却没导入 `QtQuick.Layouts`，编译期不报、`--qml-check` 才红；「已过目标点」的 1 秒容差在 position=0 时把 1 秒片头也判掉，只有单测覆盖到边界才现形；`tst_actions` 写死动作总数 63，本机增量构建没重链这个测试 exe（旧 exe 带旧注册表）所以全绿，CI 清构建才红——**收尾必须 `cmake --build build-693 --config Release` 全量重链 + 全量 `ctest`，只编目标产物不算验过**。
 
 **上一版 1.5.1 的实体（仍在用，别改坏）**：
 

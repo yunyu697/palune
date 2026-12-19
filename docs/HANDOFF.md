@@ -518,6 +518,7 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 3. **mac/Linux 原来完全没有起窗这一步**：新增 `tools/release/verify_dual_theme.sh`，同一个二进制按 A/B 各起一次窗，三关都过才算通过（退出码 0、报告 `verdict=PASS` 且主题对得上、无 `crash-*.json`），证据写 `qa/runtime/dual-theme.json`。已接进 `ci.yml` 矩阵（macOS / Linux，构建树二进制）与 `release.yml` 两个打包作业（macOS 跑 `build/stage/Palune.app`，Linux 跑要发出去的 AppImage，`APPIMAGE_EXTRACT_AND_RUN=1`）。
 4. **反向验证过**：拿 1.1.1 时代的 `build\Release\Palune.exe` 跑同一脚本，A 通过、B `exitCode=3` 且报告 `PASS`、`crashFiles=1`，整体判 `FAIL` —— 说明这道门禁确实能抓住 §3.4v 那类缺陷。
 5. **踩到的坑**：`crashes/breadcrumbs.txt` 是每次启动都会写的滚动痕迹，不是崩溃标记；第一版脚本拿它的字节数判崩溃，结果两个主题全被误判失败。只有 `crash-*.json` 才代表真崩过。
+6. **CI 实测（2026-12-19，run `50447352048` 六 job 全绿）**：macOS 打的是 `build/Palune.app/Contents/MacOS/Palune`，Linux 打的是构建树 `build/Palune`，两边 `dual-theme.json` 都是 `verdict=PASS`、A/B `exitCode=0`、`crashFiles=0`（证据随作业上传，产物名 `dual-theme-macOS` / `dual-theme-Linux`）。同一轮 `theme` 单测在 Windows 矩阵偶发红过一次，重跑即绿、本地连跑 15 次也全绿 —— 单次冷切换在共享 runner 上会被磁盘/杀软拖过 300ms，已改成取 3 次最好成绩（判据不变），并让 CI 在单测失败时上传 `LastTest.log`。
 
 ### 3.5 本地构建环境
 

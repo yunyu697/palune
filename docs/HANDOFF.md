@@ -2,15 +2,15 @@
 
 > **维护约定**：本文件是项目唯一的交接入口。每个 RC / 里程碑结束必须更新 §2（仓库状态）与 §3（待办），改名或新增文档时同步 §6.1 的索引；**改完先 `git add` 再提交**——它曾因长期未入库，从 RC2 起失同步到 RC4 才补齐。
 
-> 生成时间：2026-12-19（**1.4.0 功能线收口**：系统媒体控制补齐 macOS / Linux；1.3.0 已发版，1.4.0 尚未打 tag）
+> 生成时间：2026-12-20（**1.4.0 已发布**：系统媒体控制补齐 macOS / Linux；1.3.0 为上一版）
 > 仓库：https://github.com/yunyu697/palune （main）
 > 当前版本：`VERSION` = `1.4.0`
-> 最新 tag：`1.3.0`（**功能版**，annotated 指向 `2cc6b3e`；Release run `50499940435` 七作业全绿，17 个资产，已接管 `releases/latest`）
-> 上一 tag：`1.2.1`（补丁版，2026-12-19）
+> 最新 tag：`1.4.0`（**功能版**，标注见 `docs/RELEASES.md` §11.18）
+> 上一 tag：`1.3.0`（功能版，2026-12-19，指向 `2cc6b3e`）
 
 ---
 
-## 0. 当前状态：1.4.0（2026-12-19）
+## 0. 当前状态：1.4.0（2026-12-20 发布）
 
 **这轮做了什么**：把 1.3.0 只在 Windows 有的「系统媒体控制」补齐到 macOS（Now Playing）与 Linux（MPRIS2），三平台同一开关、同一语义、同一份探针断言。
 
@@ -18,7 +18,7 @@
 - 探针：`--media-controls-probe`（旧名 `--smtc-probe` 仍是别名），三平台 15 项断言，Linux 多一条系统通道项（第二条 D-Bus 连接真的过总线发 `PlayPause`）。
 - 验证：Windows 本机 15/15；CI run `50513550939` 的 macOS 15/15、Linux 16/16，同 run 六个作业全绿。证据 `docs/evidence/media-controls-2026-12-19/`。
 - **没验的**：硬件媒体键的真实投递（`docs/manual-acceptance.md` §4，本轮按用户要求继续搁置）；macOS 控制中心与 Linux 桌面面板的**外观**（runner 是 headless，只能验数据不能验渲染）。
-- **未发版**：`VERSION` 已到 1.4.0，但 tag / Release 未打；要不要发、什么时候发，留给下一轮决策。
+- **已发版**：tag `1.4.0` 打在收口提交上，走 tag 触发的七作业发布流水（版本校验 / Windows / Linux / macOS / 清单与校验和 / 发布 / 匿名可访问）。
 
 **这轮的三个坑（已写进台账）**：Objective-C++ 里对 C++ 类误用 `[self …]`；`QDBusAbstractAdaptor` 在 Qt 6.9 上接口没被导出（对话见 `UnknownInterface`，改 `QDBusVirtualObject` 自己声明接口才通）；无 `ao`/`vo` 的 CI runner 上 mpv 会把文件整体中止、`duration` 恒 0。
 

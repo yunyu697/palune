@@ -317,6 +317,10 @@ private:
     double m_insetTop = 0.0;
     double m_insetRight = 0.0;
     double m_insetBottom = 0.0;
+    // 析构期标志：QML 的 Component.onDestruction 会在覆盖窗销毁途中回调 setVideoInsets，
+    // 此时覆盖窗/视频窗已进入 Qt 的拆解流程，再对齐几何会踩到半销毁对象（实测 SIGABRT）。
+    // 析构一开始置位，任何来自 QML 的回调直接丢弃。
+    bool m_tearingDown = false;
     QRect m_normalGeometry;
     QRect m_restoreGeometry;
     QString m_windowTitle = QStringLiteral("Palune");

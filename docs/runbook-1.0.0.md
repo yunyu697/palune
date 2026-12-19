@@ -27,6 +27,8 @@ foreach ($s in 'check_layers','check_brand_terms','check_hardcoded_text','check_
 
 全部为 0 / 全绿才继续。
 
+出包后必跑 `tools\release\verify_windows_install.ps1`，判决以 `verdict = PASS` 为准。脚本会起两次窗：一次干净配置（回退布局 A），一次 `[ui] theme="B"`。**只看第一次等于没验 B**——1.1.1 时代 B 皮肤的关窗崩溃就是这么漏过去的（2026-12-19 出包才被发现，详见 HANDOFF §3.4v / 台账 DT-1037）。
+
 ## 2. 改版本号（T-1 或 T 日早上）
 
 1. `VERSION` → `1.0.0`（**不带任何后缀**；`check_version.py` 只认 `1.0.0` 为正式版）。

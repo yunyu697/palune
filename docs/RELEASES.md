@@ -530,9 +530,12 @@ stable 之前的轮转步骤（未开始）：
 | 门禁 | `check_version` `[OK] 版本号合规：1.2.0`；layers / brand / hardcoded / i18n / tokens / action_parity / qml_imports / exe_deps 全 0 |
 | 单测 | 本机 `ctest` 22/22 |
 | 界面证据 | `docs/evidence/u01-2026-12-19/`（B 皮肤 1440×900 / 900×900 / 660×500，2× DPR） |
+| 本机出包 | `Palune-1.2.0-win-x64.exe` 58,923,374 B（sha256 `92ed323b…16f32d7`），zip 58,496,008 B（sha256 `3ecfa9c6…50e2071`），2026-12-19 12:00 由 `tools\release\package_windows.ps1` 从 `build-693` 产出 |
+| 本机验装 | `verify_windows_install.ps1` verdict **PASS**：静默装 / 快捷方式 / 卸载全绿，`--qml-check` 30 文件通过，**A 主题与 B 主题各起一次窗、退出码均为 0**（证据 `dist\verify-120c\windows-install-evidence.json`） |
 | CI / Release 资产 | 待发版后回填（run 号、各平台体积、`SHA256SUMS`、`latest.json`） |
 
 流程记录：
 
 - **VERSION 改完 exe 仍报旧号**：`PALUNE_VERSION` 只在 configure 期从 `VERSION` 读，且原来没有 `CMAKE_CONFIGURE_DEPENDS`，增量构建会编出新包却带着旧版本串（`--version` 回 `Palune 1.1.1`）。已加依赖并顺手把写死的 `PALUNE_VERSION_NUMERIC_*`（1/0/0）改为从 `VERSION` 解析。
 - **Qt 最小 SDK 缺 `qtsvg`**：图标全空白而门禁全绿，详见台账 DT-1024；安装清单已补 `qtsvg`。
+- **验装门禁只跑过 A 主题**：`verify_windows_install.ps1` 一直用干净配置起窗，配置为空时主题回退到 A，B 布局的关窗崩溃（SIGABRT / 退出码 3）在 1.1.1 时代就已存在却从未被看见。本轮出包验装第一次用它自己的真实配置（`theme = "B"`）跑，判决 FAIL（`launch.exitCode = 3`），由此定位并修复，脚本改成「A + B 双主题各起一次窗，两者退出码都必须为 0」，`verdict` 也随之纳入 `themeB.ok`。详见台账 DT-1037。

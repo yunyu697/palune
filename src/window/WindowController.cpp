@@ -498,6 +498,8 @@ void WindowController::saveResumePosition(){
 
 WindowController::~WindowController()
 {
+    // 先进析构期：后面 delete m_overlay 会触发 QML 的销毁回调，任何回调都不许再碰窗口。
+    m_tearingDown = true;
     // 退出时给远端条目补停止事件，服务器才能落下最终播放位置。
     if (m_library && m_player && !m_player->filePath().isEmpty()
         && m_player->filePath().contains(QStringLiteral("://"))) {
@@ -1322,6 +1324,10 @@ void WindowController::enforceLayering()
 
 void WindowController::setVideoInsets(double left, double top, double right, double bottom)
 {
+    // 析构期丢弃：B 布局的 Component.onDestruction 会回调这里，而此刻覆盖窗正在
+    // 被 Qt 拆解，syncVideoToOverlay() 再摸几何就是访问半销毁对象（实测 SIGABRT）。
+    if (m_tearingDown)
+        return;
     m_insetLeft = qMax(0.0, left);
     m_insetTop = qMax(0.0, top);
     m_insetRight = qMax(0.0, right);

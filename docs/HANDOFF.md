@@ -503,6 +503,14 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 3. **修掉一个会骗过发版核对的缺陷**：`PALUNE_VERSION` 只在 configure 期从 `VERSION` 读，且没有 `CMAKE_CONFIGURE_DEPENDS` —— 改了 `VERSION` 做增量构建，`Palune.exe --version` 仍回旧号（本轮实测回 `Palune 1.1.1`）。已加依赖让 `VERSION` 变更触发重新配置，并把写死的 `PALUNE_VERSION_NUMERIC_*`（1/0/0）改为从 `VERSION` 解析。**发版前必须用新编出来的 exe 跑一次 `--version` 核对，不能只看 `VERSION` 文件。**
 4. **已知限制写进发布说明，不留在交接里**：Plex 真机全链路（搁置）、macOS/Linux 真机安装、宽屏非首屏取证、U-04 的 36px 偏离理由，四条都在 `1.2.0.md`「已知限制」。
 
+### 3.4v 本机出包验装：B 皮肤关窗崩溃（2026-12-19）
+
+1. **崩溃现象**：本机 NSIS 包（修复后 `Palune-1.2.0-win-x64.exe` 58,923,374 B）静默装、启动、卸载都正常，但 `verify_windows_install.ps1` 判 `FAIL`，`launch.exitCode = 3`、`launch.report.verdict = PASS`、`version = 1.2.0`。同一版程序手动关窗也是退出码 3，并在 `%APPDATA%\Palune\crashes\` 留一份 `crash-*.json`。退出码 3 是 CRT 的 `abort()`，`CrashBreadcrumb` 的 `SIGABRT` 处理器把面包屑写成了崩溃记录。
+2. **根因**：B 布局句末有 `Component.onDestruction: win.setVideoInsets(0,0,0,0)`，`~WindowController` 里 `delete m_overlay` 会触发它，`setVideoInsets → syncVideoToOverlay()` 去读半销毁的覆盖窗几何。A/C 不调 `setVideoInsets`，所以只有 B 崩。
+3. **定位手法（可复用）**：`--m2-config-check` 按主题逐个跑（`PALUNE_CONFIG_DIR` 里只写 `[ui] theme`），A 退出 0、B 退出 3、C 退出 0；再在 `~AppController` / `~WindowController` / `~MpvClient` / `~MediaLibraryService` 里临时插 `CrashBreadcrumb::record("TEARDOWN: …")`，看面包屑停在 `settingsWindow 已删 → overlay 已删` 之间，直接锁定 `delete m_overlay`。探针跑完已撤掉。
+4. **修法**：`WindowController` 新增 `m_tearingDown`，析构第一句置位；`setVideoInsets()` 开头直接返回。这样保留「主题热切换时 B 把内缩归零」的既有语义，同时析构期不再碰窗口。
+5. **门禁补洞（重要）**：`verify_windows_install.ps1` 原来只用干净配置起一次窗，空配置回退到布局 A —— 1.1.1 时代就存在的 B 关窗崩溃因此从未被这道门禁看见。现在脚本写一份 `[ui] theme="B"` 的配置再起一次窗，`launch.themeB.ok` 纳入 `verdict`。**发版前若只跑一次干净配置，等于没验 B。**
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |

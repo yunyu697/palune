@@ -107,17 +107,48 @@ $evidence.uninstallEntry["uninstallerFile"] = Test-Path $uninstaller
 $evidence.uninstallEntry["registryKeys"] = @($uninstallKeys | Where-Object { Test-Path $_ })
 
 # Launch the installed binary through a hidden desktop so no window pops up.
+# 主题显式钉死：不钉死就会用当前用户的真实配置（本轮机器上就是 theme=B），
+# 于是「A 主题那一遍」名不副实。两遍各用一份临时配置，谁也不依赖机器现状。
 $report = Join-Path $outFull "install-launch.json"
-Remove-Item -Force -ErrorAction SilentlyContinue $report
-Write-Output "Launching installed binary ..."
+if (Test-Path $report) { [IO.File]::Delete($report) }
+$themeADir = Join-Path $outFull "cfg-theme-a"
+New-Item -ItemType Directory -Force -Path $themeADir | Out-Null
+Set-Content -LiteralPath (Join-Path $themeADir "settings.toml") `
+    -Value "[ui]`ntheme = `"A`"`n" -Encoding UTF8
+Write-Output "Launching installed binary (theme A) ..."
+$env:PALUNE_CONFIG_DIR = $themeADir
 & $Launcher -Exe (Join-Path $InstallDir "bin\Palune.exe") -Mode "m2-config-check" `
     -Report $report -WorkingDir $InstallDir -TimeoutSec $TimeoutSec
 $launchCode = $LASTEXITCODE
+Remove-Item Env:\PALUNE_CONFIG_DIR -ErrorAction SilentlyContinue
 $launchReport = if (Test-Path $report) { Get-Content $report -Raw | ConvertFrom-Json } else { $null }
 $evidence.launch["exitCode"] = $launchCode
 $evidence.launch["report"] = $launchReport
 $evidence.launch["ok"] = ($launchCode -eq 0) -and $null -ne $launchReport -and
-    $launchReport.verdict -eq "PASS"
+    $launchReport.verdict -eq "PASS" -and $launchReport.theme -eq "A"
+
+# 第二个主题：B。历史门禁只用干净配置起窗，而干净配置会回退到布局 A，B 布局的收尾缺陷
+# （2026-12-19 实测：Component.onDestruction 回调在覆盖窗销毁途中 SIGABRT，退出码 3）
+# 一直漏网。这里补一次 [ui] theme="B" 的起窗，退出码必须同为 0。
+$themeBDir = Join-Path $outFull "cfg-theme-b"
+New-Item -ItemType Directory -Force -Path $themeBDir | Out-Null
+Set-Content -LiteralPath (Join-Path $themeBDir "settings.toml") `
+    -Value "[ui]`ntheme = `"B`"`n" -Encoding UTF8
+$reportB = Join-Path $outFull "install-launch-theme-b.json"
+if (Test-Path $reportB) { [IO.File]::Delete($reportB) }
+Write-Output "Launching installed binary (theme B) ..."
+$env:PALUNE_CONFIG_DIR = $themeBDir
+& $Launcher -Exe (Join-Path $InstallDir "bin\Palune.exe") -Mode "m2-config-check" `
+    -Report $reportB -WorkingDir $InstallDir -TimeoutSec $TimeoutSec
+$launchCodeB = $LASTEXITCODE
+Remove-Item Env:\PALUNE_CONFIG_DIR -ErrorAction SilentlyContinue
+$launchReportB = if (Test-Path $reportB) { Get-Content $reportB -Raw | ConvertFrom-Json } else { $null }
+$evidence.launch["themeB"] = @{
+    exitCode = $launchCodeB
+    report   = $launchReportB
+    ok       = ($launchCodeB -eq 0) -and $null -ne $launchReportB -and
+               $launchReportB.verdict -eq "PASS" -and $launchReportB.theme -eq "B"
+}
 
 # 安装树里的 QML 全量加载自检：任何 QML 编译错误都意味着窗口起不来，
 # 必须在发布前失败，而不是等用户双击时静默退出。
@@ -151,7 +182,8 @@ $uninstallClean = $evidence.uninstall.installDirGone -and $evidence.uninstall.st
 
 $noStray = @($evidence.shortcuts.startMenuRootStray).Count -eq 0
 $pass = ($evidence.installExitCode -eq 0) -and $filesOk -and $startOk -and $desktopOk -and $noStray -and
-    $uninstallOk -and $evidence.launch.ok -and $evidence.launch.qmlCheckOk -and $uninstallClean
+    $uninstallOk -and $evidence.launch.ok -and $evidence.launch.themeB.ok -and
+    $evidence.launch.qmlCheckOk -and $uninstallClean
 $evidence.verdict = if ($pass) { "PASS" } else { "FAIL" }
 
 $json = $evidence | ConvertTo-Json -Depth 6

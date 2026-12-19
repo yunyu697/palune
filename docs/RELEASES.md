@@ -563,16 +563,22 @@ stable 之前的轮转步骤（未开始）：
 - **体积口径定案（DP-32 收口）**：本机 NSIS 58,924,494 B 与 CI 的 65,703,717 B 仍差约 6.8 MB。对外只认 Release 资产体积，本机包只用于本地验装；口径写进 `docs/runbook-1.0.0.md` §8 第 4 条与 1.2.1 发布说明的已知限制。
 - **交付物取自 Release 而非本机包**：按上条口径，本轮交付的 zip 是把 Release 资产 `Palune-1.2.1-win-x64.exe` 原样下载（体积与 sha256 与 Release 元数据逐字对上）后重新压缩，不再用本机包顶替。
 
-## 11.17 1.3.0（2026-12-19，收口中）
+## 11.17 1.3.0（2026-12-19，已发布）
 
 **功能版**，五批功能：画面方向（旋转 + 镜像）、双字幕、音频体验（音频直通 + 响度处理）、系统集成（Windows SMTC 媒体控制）、音频增强（均衡器四档预设 + 声道白名单扩到 mono/2.1/7.1），另修两处缺陷（声道静默失效、面板收起后焦点留面板）。配置向后兼容，只新增键。
 
 | 项 | 值 |
 |---|---|
-| 版本 | `VERSION` = `1.3.0`，tag `1.3.0`（待打，必须与 `VERSION` 逐字一致） |
+| 版本 | `VERSION` = `1.3.0`，tag `1.3.0`（annotated，指向 `2cc6b3e`） |
 | 上一版 | `1.2.1`（补丁版，2026-12-19） |
-| 收口提交 | `chore(release): 1.3.0 收口`（VERSION 未变、CHANGELOG 段转正、发布说明、RELEASES、README、HANDOFF） |
+| 收口提交 | `2cc6b3e` `chore(release): 1.3.0 收口`（CHANGELOG 段转正、发布说明、RELEASES、README、HANDOFF；`VERSION` 本批未变） |
 | 门禁 | `check_version` `[OK] 版本号合规：1.3.0`；layers / brand / hardcoded / i18n / tokens / action_parity / qml_imports / exe_deps 全 0 |
-| 单测 | 本机 `ctest` 22/22 |
+| 单测 | 本机 `ctest` 22/22（26.76s）；CI 覆盖率作业全绿 |
 | 界面证据 | `docs/evidence/{orientation,secondary-sub,audio-spdif,audio-loudness,smtc,audio-eq}-2026-12-19/` 六套，另走查 M/N/O/P/Q/R 六链 18 场景 |
-| CI / Release 资产 | 待 tag 推送后回填 |
+| CI / Release 资产 | CI run `50498961935` 六作业全绿（`2cc6b3e`）→ tag `1.3.0` → Release run `50499940435` 七作业全绿；`releases/latest` = 1.3.0，17 个资产：win exe 65,752,268 B / win msi 87,920,010 B / macOS dmg 70,129,236 B / linux AppImage 125,397,496 B · deb 109,279,934 B · rpm 133,397,688 B，另附 `latest.json` 3,981 B、`SHA256SUMS` 1,351 B、`qmllint.txt` 435,737 B、`build-record.json` 3,371 B 与四份验装/双主题证据 |
+| 校验 | `latest.json` 的 `payload.version` = `1.3.0`；`SHA256SUMS` 六行包哈希与 GitHub `digest` 6/6 一致 |
+
+流程记录：
+
+- **五批一次收口**：1.3.0 从开工到收口都在同一天，`[未发布]` 段堆了五批才转正；每批仍各自带探针 + 走查 + 证据目录，收口只做版本口径（`VERSION` 本来就已是 1.3.0）。
+- **打 tag 前先等收口提交的 CI 全绿**：`2cc6b3e` 的 CI `50498961935` 六作业 success 之后才打 tag（runbook §3.1 的硬前置）。

@@ -564,7 +564,7 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 
 | # | 待办 | 现状 |
 |---|---|---|
-| C1 | `_scratch/` 临时文件清理 | 根目录和 palune/ 下有 170+ 个 |
+| C1 | `_scratch/` 临时文件清理 | **已完成（2026-12-19）**：实际盘点比当初记的「170+ 个」大得多——`palune/_scratch` 2946 文件 768 MB（其中 `jellyfin` 假媒体 561.6 MB、`old-dist` 旧安装包 170.2 MB）、父目录 `_scratch` 254 文件 245.7 MB（`sodium-full` 76 MB、`mpv…7z` 30 MB、`rel-alpha5/6` 114 MB）、`_CPack_Packages` 185 文件 250.8 MB。五组全部不可逆删除并用目录/文件数复核为空；仓库工作区 `git status` 干净。**注意**：`docs/evidence/` 里 4 份 JSON 记录的 `_scratch/...` 路径是历史取证记录，目录没了但文本保留（`jellyfin-live.md` 已补「已清理、按 ffmpeg 命令重建」）。`_third_party/` 250 MB 保留（构建依赖源，不是临时产物） |
 | C2 | 仓库里 `docs/HANDOFF.md` 的上一个版本 | 2026-11-18 的旧 HANDOFF 停在 RC2，现在这份是新版；旧版可以归档或保留 |
 
 ---

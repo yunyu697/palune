@@ -15,7 +15,7 @@
 - 版本：Jellyfin `10.11.11`（Windows x64 便携包 `jellyfin_10.11.11-amd64.zip`，167,773,527 B）
 - 地址：`http://127.0.0.1:8096`
 - 账号：`palune`（本地启动向导创建）
-- 媒体库：Movies，真实文件由 ffmpeg 生成并放在 `_scratch/jellyfin/media/Movies`：
+- 媒体库：Movies，真实文件由 ffmpeg 生成并放在 `_scratch/jellyfin/media/Movies`（**该目录已于 2026-12-19 随 C1 临时文件清理删除**；重建时按本页「复现步骤」第 3 步的 ffmpeg 命令生成即可，文件名与时长照下表对齐）：
   - `Palune Long Movie (2026).mp4`，180 s（低于续播门槛，用于对照）
   - `Palune Resume Movie (2026).mp4`，360 s（高于续播门槛）
   - `Palune Test Movie (2026).mp4`，20 s

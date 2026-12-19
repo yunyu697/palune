@@ -31,6 +31,10 @@ Item {
 
     implicitWidth: buttonSize
     implicitHeight: buttonSize
+    // 与 PillButton 同一口径：带动作 ID 的控件必须进 Tab 链。之前漏了这一行，
+    // 结果键盘只能 Tab 到少数 PillButton，控制条的图标按钮（播放/静音/全屏…）
+    // 只有鼠标点得到——自动化 `--m2-actions` 的「Tab 到控件再回车」用例就是被它卡住的。
+    activeFocusOnTab: btn.restorable
 
     Rectangle {
         anchors.centerIn: parent

@@ -10,6 +10,8 @@
 #include "diag/Log.h"
 #include "media/MediaLibraryService.h"
 #include "media/MediaSuffixes.h"
+#include "mpv/LiveDetection.h"
+#include "mpv/LiveRetry.h"
 #include "mpv/MpvClient.h"
 #include "settings/Preferences.h"
 #include "settings/Settings.h"
@@ -254,26 +256,31 @@ WindowController::WindowController(MpvClient *player,
             }
         });
         connect(m_player, &MpvClient::endFile, this, [this](const QString &reason) {
-            if (reason == QLatin1String("eof") || !m_liveSource || !m_player)
+            // 判定抽在 LiveRetry.h：什么时候重连、第几次放弃由单测钉死，
+            // 这里只负责发提示与重开地址（2026-12-20 前这段判断只有拔网线才验得到）。
+            if (!m_player)
                 return;
-            if (!m_player->filePath().contains(QStringLiteral("://")))
+            const QString endedPath = m_player->filePath();
+            const auto decision = liveRetryDecision(m_liveSource, isRemoteSource(endedPath),
+                                                    reason == QLatin1String("eof"),
+                                                    m_liveRetryAttempts);
+            if (decision.action == LiveRetryAction::None)
                 return;
-            if (m_liveRetryAttempts >= 2) {
+            if (decision.action == LiveRetryAction::GiveUp) {
                 m_liveSource = false;
                 emit uiActionRequested(QStringLiteral("notice"),
                                        QStringLiteral("直播已断开，自动重连两次没有成功；可以重新打开这个地址"));
                 return;
             }
-            ++m_liveRetryAttempts;
-            const QString path = m_player->filePath();
+            m_liveRetryAttempts = decision.attempt;
             emit uiActionRequested(QStringLiteral("notice"),
                                    QStringLiteral("直播中断，正在重连（%1/2）").arg(m_liveRetryAttempts));
             // 等两秒再重开：直播服务端多数是瞬时断流，立刻重连往往还在同一个故障窗口里。
-            QTimer::singleShot(2000, this, [this, path]() {
-                if (!m_player || m_player->filePath() != path)
+            QTimer::singleShot(2000, this, [this, endedPath]() {
+                if (!m_player || m_player->filePath() != endedPath)
                     return;
-                Log::info(QStringLiteral("直播断流，自动重连：%1").arg(path));
-                m_player->openFile(path);
+                Log::info(QStringLiteral("直播断流，自动重连：%1").arg(endedPath));
+                m_player->openFile(endedPath);
             });
         });
         // 「自动播放下一集」开启时，优先走播放队列；没有队列才回退到同目录顺序。

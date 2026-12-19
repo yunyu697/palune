@@ -10,20 +10,31 @@
 
 ---
 
-## 0. 当前状态：1.5.0（2026-12-20 发布）
+## 0. 当前状态：1.5.1（2026-12-20 收口，未发版）
 
-**这轮做了什么**：网络源分出「直播」与「点播」两条语义；顺带修掉网络地址播放入口与空态启动遮罩残留，补 macOS 文档类型声明。
+**这轮做了什么**：1.5.0 发布后的收口轮——不新增功能，只修一个键盘可达性缺陷、把 1.5.0 遗留的取证与自动化补齐、并对过期文档做第二轮回填。
+
+- 修复：`qml/components/IconButton.qml` 补 `activeFocusOnTab: restorable`（与 `PillButton` 同口径）。之前十二个控制条按钮对键盘完全不可达，Tab 只能在一两个胶囊按钮间循环；修后单主题焦点链 1 → 13 项。
+- 重构：直播断流判定从 `WindowController` 回调抽到 `src/mpv/LiveRetry.h::liveRetryDecision`（纯函数），行为不变；新增三例单测（点播出错不重连 / eof 不算断流 / 两次重连后放弃）。
+- 自动化：`--m2-actions` 从常年 FAIL 修到 PASS——去掉写死的 `count()==47`（实际 63）、「有动作没默认键」不再算失败、「Tab 到控件再回车」改为沿焦点链找第一个带动作 ID 的控件并记录用了几次 Tab、报告新增每次按键实际分发了哪些动作。动作 63/63、三主题焦点链各 13 项。
+- 证据：`docs/evidence/1.5.0/reconnect-notice.png`（直播态 `00:35` + 断流提示条）；README 把证明力拆开写（排版/文案由图证，触发时机由单测证）。
+- 文档回填：`FEATURE-GAP` 的 §7.6 与 §9.2 改判「已有且可用」、汇总重算 48/4/6/3、盘点对象改 1.5.0；本节 §4 口径从「1.2.1 之后」改到「1.5.0 之后」，A1/A2 两条早期「未做」按落地改写；`specs/batch6-integration/tasks.md` 的「贴合视频比例」按 Batch7 T7 落地勾上。
+- 验证：`ctest` 23/23（44.39s）、`live_detection` 11 例、九项门禁全 0、`--m2-actions` PASS。
+- **没验的**：真人逐项验收（`docs/manual-acceptance.md` §4 共 25 项）按用户要求继续搁置；断流提示的真实网络抖动观感仍在其中。
+
+**这轮的坑（已写进台账）**：`--m2-actions` 里写死的动作数与「未绑键即失败」两处让整条用例常年 FAIL 而无人察觉（DT-1139）；`IconButton` 与 `PillButton` 同为「带动作 ID 的控件」却只有一个进 Tab 链（DP-167）。
+
+**上一版 1.5.0 的实体（仍在用，别改坏）**：
 
 - 判定：`src/mpv/LiveDetection.h` 五参 `isLiveSource(remote, seekable, duration, partiallySeekable, durationGrowing)`。本地文件永不直播；`seekable=0` / `partially-seekable=1` 快速判直播；主判据是「`duration` 在长」（HLS 直播实测 `seekable=1`、时长 49.88→55.99）；`core-idle` 时不判，防空态误闪。
 - 界面：`SeekBar` 新增 `live`，直播态显示强调色「直播」、不显示总时长、禁用拖拽与手型光标；三布局各传 `live: player.live`。
 - 断线：`WindowController` 在直播态非正常结束时提示「直播中断，正在重连（1/2）」，2 秒后重开同一地址；两次不成给「可以重新打开这个地址」的出口；重连成功或换源即清提示与计数。
 - 缺陷：`--open` / `palune://play?url=` 含 `://` 的地址不再被 `QUrl::fromLocalFile` 包成 `file:///https:/…`；空态启动遮罩改 150ms 轮询 + 启动满 1.5 秒判据，不再永久压字。
-- 验证：`ctest` 23/23 全绿（新增 `live_detection` 9 例）；九项门禁全 0；证据 `docs/evidence/1.5.0/`（直播态、VOD 对照、空态三张实机图）。
-- **没验的**：真人逐项验收（`docs/manual-acceptance.md` §4 新增「直播态」「断流重连」两项）按用户要求继续搁置；`--m2-actions` 自动化已过时（63 动作 vs 断言 47）未修。
+- 验证：`ctest` 23/23 全绿（新增 `live_detection` 9 例）；九项门禁全 0；证据 `docs/evidence/1.5.0/`（直播态、VOD 对照、空态三张实机图 + 1.5.1 补的断流提示一张）。
 
-- **已发版**：tag `1.5.0` 打在 `ba91d0a`，Release run `50538066018` 七作业全绿，17 个资产（win exe 65,756,790 B / msi 87,928,202 B、macOS dmg 70,157,541 B、linux AppImage 125,430,264 B · deb 109,305,970 B · rpm 133,427,209 B），`releases/latest` = 1.5.0，`latest.json` 的 `payload.version` 已核。
+- **1.5.0 已发版**：tag `1.5.0` 打在 `ba91d0a`，Release run `50538066018` 七作业全绿，17 个资产（win exe 65,756,790 B / msi 87,928,202 B、macOS dmg 70,157,541 B、linux AppImage 125,430,264 B · deb 109,305,970 B · rpm 133,427,209 B），`releases/latest` = 1.5.0，`latest.json` 的 `payload.version` 已核。**1.5.1 尚未打 tag。**
 
-**这轮的坑（已写进台账）**：`--ui-shot` 只拍设置页、拍不到播放器；`--m2-actions` 断言表落后于动作注册表；Windows 上 `setOpacity(0)` 的窗口不参与合成，`grabWindow` 抓出来全黑/带残影；HLS 直播 `seekable=1`，只能靠 `duration` 增长判直播；PowerShell 里 `rd` 是 `Remove-Item` 别名，`rd /s /q` 会报参数错。
+**1.5.0 那轮的坑（已写进台账）**：`--ui-shot` 只拍设置页、拍不到播放器；`--m2-actions` 断言表落后于动作注册表（已在 1.5.1 修）；Windows 上 `setOpacity(0)` 的窗口不参与合成，`grabWindow` 抓出来全黑/带残影；HLS 直播 `seekable=1`，只能靠 `duration` 增长判直播；PowerShell 里 `rd` 是 `Remove-Item` 别名，`rd /s /q` 会报参数错。
 
 ---
 
@@ -639,6 +650,18 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 10. **滚动值第三次实测**：窄窗先试 1150 / 1400，两档都拍到空白（滚过了内容末尾），回到 660 才让「响度 + 均衡器」同屏。同 §3.4ac 第 9 条、§3.4ad 第 11 条，滚动值不能按「差不多」给。
 11. **门禁**：八项全 `exit 0`（i18n 649 引用 / 759 条目 / 0 缺失），`ctest` 22/22；动作数不变。
 
+### 3.4ag 1.5.1 收口轮：键盘可达性 + 断流判定可测 + `--m2-actions` 重修（2026-12-20）
+
+1. **根因不在测试里，在控件里**：`--m2-actions` 的「Tab 到控件再回车」长期失败，落点停在一个无动作的胶囊按钮上。查 `qml/components/IconButton.qml` 发现它没有 `activeFocusOnTab`，而 `PillButton.qml` 有——十二个控制条按钮对键盘完全不可达。补上后单主题焦点链 1 → 13 项，Tab 一次就到播放按钮。
+2. **同一语义两种行为要一起改**：这不是「测试写坏了」，是「同形态控件两套焦点规则」。修完顺手核对 `SettingCycle` / `SettingSwitch` / `PillButton` 都已有该属性，`IconButton` 是唯一漏的。
+3. **断流判定抽纯函数**：`src/mpv/LiveRetry.h::liveRetryDecision(liveSource, remoteSource, endedByEof, attemptsSoFar)` → `{None, Retry(attempt), GiveUp}`。`WindowController` 的 `endFile` 回调只剩发提示与两秒后重开。行为与 1.5.0 逐条对齐（点播出错不管、eof 不管、前两次重连、第三次放弃且不绕回）。
+4. **写死的断言是负资产**：`registry.count() == 47` 在动作加到 63 后常年 FAIL；`bindableAll` 要求「零个动作没默认键」本就不可能（队列清空/存盘/载入、菜单类、方向复位不该占键）。两处都从判据里去掉，改为「有键的动作都能解析回自己 + 每动作都能分发 + 三条键盘用例」。
+5. **用例要能自证失败原因**：Tab 用例不再固定按 3 次，改为沿焦点链最多 120 次找第一个带动作 ID 的控件，并记录 `tabsUsed`；主题用例记录每次按键实际分发到的动作（`dispatched`），这样报告里 `themes=A,A,A` 时能立刻分清是键没到还是主题没切。
+6. **用例之间要回基线**：Tab 回车可能顺手切了全屏/隐藏控件，跑主题用例前先 `setFullscreen(false)` + `setChromeVisible(true)` + 根项 `forceActiveFocus()` + 一次 Esc。
+7. **断流提示的取证拆两段**：`Palune.exe --open <直播源> --ui-actions "notice:直播中断，正在重连（1/2）" --ui-capture <png>`，设 `PALUNE_SHOT_DELAY=11000`（环境变量，不是命令行参数），画面已进直播态（`00:35` + 「直播」）时抓提示条 → `docs/evidence/1.5.0/reconnect-notice.png`。提示条存活 2.6 秒，抓图在动作触发后 1.4 秒，来得及；图只证排版与文案，触发时机由第 3 条的单测证。
+8. **视频区黑属正常**：画面在原生视频窗口里，`grabWindow` 只合成 QML 覆盖层；同 `live-playing.png` 口径，别当成「没播起来」。
+9. **门禁与回归**：`check_version` `[OK] 1.5.1`；其余八项全 0；`ctest` 23/23（44.39s）；`--m2-actions` 三主题 PASS（动作 63/63，焦点链各 13 项）。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |
@@ -646,7 +669,7 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 | 本机构建 Qt | **6.9.3 MSVC**（`C:\Qt\6.9.3\msvc2022_64`，与 CI 同版本，见 §3.4q；6.8.3 留在 `C:\Qt\6.8.3` 但不再作门禁口径） |
 | ctest | 完整路径：`"C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\ctest.exe"` |
 | 本机构建命令 | `cmake --build build-693 --config Release --parallel 4`（`build-693` 即 6.9.3 树；旧 `build\` 是 6.8.3 历史树） |
-| 本地 ctest | 22/22 通过（`-C Release --test-dir build-693`） |
+| 本地 ctest | 23/23 通过（`-C Release --test-dir build-693`，约 44 s） |
 | NSIS | 本机无 WiX/MSI 工具链，MSI 由 CI 产出；NSIS 脚本 `packaging/windows/` 可用，但本地没验证过 |
 | 依赖 | `third_party/libmpv/libmpv-2.dll`、`third_party/libsodium/libsodium.dll`（源码树里需放置，否则构建时跳过部署） |
 
@@ -654,11 +677,11 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 
 ## 4. 未完成 / 待办 / 已知问题
 
-> **1.0.0（2026-12-17）、1.1.0（2026-12-17）、1.1.1（2026-12-18）、1.2.0（2026-12-19）、1.2.1（2026-12-19）均已发布**：本节口径为「1.2.1 之后」。剩下的分三条线，别混在一起读。
-> ① **1.2.x 补丁线** —— 只收缺陷，流程照 `docs/runbook-1.0.0.md`（含 §4.1 tag 重指的唯一例外），下一版 `VERSION` 进 `1.2.2`。门禁与更新演练都已改成版本无关（§3.4w 第 8/9 条），升版本不需要改脚本。
-> ② **实机取证线** —— 自动化证不了的项，见 `docs/manual-acceptance.md`（11 项）与 `docs/MAINPATH-1.0.md` §2.5 第 2/3/4 条（关库进程级无出站 / 重启后配置仍在 / 面板打开时关库）。
-> ③ **1.1 第二批 / 1.2 范围线** —— A1（画面比例入口）、A2（在线字幕搜索）与 EX-02（拖入目录 / 粘贴路径）等，见 `docs/MAINPATH-1.0.md` §6.1 + 本节 A1/A2 两条。
-> ④ **功能线（1.3.0）** —— **已于 2026-12-19 收口**（tag `1.3.0`）。五批：第一批「画面方向」§3.4z、第二批「双字幕」§3.4aa、第三批「音频体验」§3.4ab（音频直通）+ §3.4ac（响度）、第四批「系统集成」§3.4ad（Windows SMTC）、第五批「音频增强」§3.4ae（均衡器 + 声道映射）。后续补丁在 `1.3.0` 上 PATCH 进位。**1.3.0 之后的第一件事是决定 macOS Now Playing / Linux MPRIS 做不做**（现在非 Windows 上设置里那一行不显示）。双字幕边界：只做轨选择 + 高度，未做独立样式、`secondary-sub-delay`、跨会话记忆上次选过的轨；音频直通边界：只开五个编码、无播放器侧「正在直通」标记、功放点灯属真人验收；响度处理边界：参数固定档无强度滑杆、未做 EBU R128、音质属真人验收；SMTC 边界：只 Windows、无内嵌封面、硬件按键属真人验收、空闲不主动撤会话；均衡器边界：四档固定曲线无滑杆、无频谱可视化、听感属真人验收，声道布局只到 7.1（未含 Atmos）。双字幕本批边界：只做轨选择 + 高度，未做独立样式、`secondary-sub-delay`、跨会话记忆上次选过的轨；音频直通边界：只开五个编码、无播放器侧「正在直通」标记、功放点灯属真人验收；响度处理边界：参数固定档无强度滑杆、未做 EBU R128、音质属真人验收；SMTC 边界：只 Windows、无内嵌封面、硬件按键属真人验收、空闲不主动撤会话；均衡器边界：四档固定曲线无滑杆、无频谱可视化、听感属真人验收，声道布局只到 7.1（未含 Atmos）。
+> **1.0.0（2026-12-17）→ 1.5.0（2026-12-20）均已发布，1.5.1 已收口未发版**：本节口径为「1.5.0 之后」。剩下的分三条线，别混在一起读。
+> ① **1.5.x 补丁线** —— 只收缺陷，流程照 `docs/runbook-1.0.0.md`（含 §4.1 tag 重指的唯一例外）。`VERSION` 现为 `1.5.1`（收口未发版），要发就打 annotated tag `1.5.1` 并走 `release.yml`。门禁与更新演练都已改成版本无关（§3.4w 第 8/9 条），升版本不需要改脚本。
+> ② **实机取证线** —— 自动化证不了的项，见 `docs/manual-acceptance.md`（25 项未勾）与 `docs/MAINPATH-1.0.md` §2.5 第 2/3/4 条（关库进程级无出站 / 重启后配置仍在 / 面板打开时关库）。用户 2026-12-20 明确：真人验收继续搁置。
+> ③ **功能线（1.6.0）** —— 下一轮开的东西按 `docs/FEATURE-GAP.md` §10 排：迷你模式独立小窗（§7.2）、循环播放入口（§2.4）、跳片头/片尾（§2.7）。1.5.0 已把 §7.6 与 §9.2 两条清掉，表里只剩 4 条「有但残缺」和 6 条「没有」，全是 P1/P2。
+> ④ **已收口的功能线**：1.0.0 / 1.1.0 / 1.1.1 / 1.2.0 / 1.2.1 / 1.3.0 五批（画面方向、双字幕、音频直通、响度、SMTC、均衡器+声道）/ 1.4.0（macOS Now Playing + Linux MPRIS）/ 1.5.0（直播流语义 + macOS 文档类型）。双字幕边界：只做轨选择 + 高度，未做独立样式、`secondary-sub-delay`、跨会话记忆上次选过的轨；音频直通边界：只开五个编码、无播放器侧「正在直通」标记、功放点灯属真人验收；响度处理边界：参数固定档无强度滑杆、未做 EBU R128、音质属真人验收；SMTC 边界：只 Windows、无内嵌封面、硬件按键属真人验收、空闲不主动撤会话；均衡器边界：四档固定曲线无滑杆、无频谱可视化、听感属真人验收，声道布局只到 7.1（未含 Atmos）；直播边界：只判「时长在长」，时移窗口型源会被判点播。
 
 ### P0 — 体验走查阻塞项（2026-12-15，Windows RC4 构建，12 场景全抓到图、无崩溃）
 
@@ -694,8 +717,8 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 
 | # | 待办 | 现状 | 怎么做 |
 |---|---|---|---|
-| A1 | **画面比例（video-aspect）** | **未做**，全仓无 `video-aspect` 写入。1.0.0 冻结期按「不加功能」口径没进，已顺延（此前表格写「可在 1.0.0 前做完」已作废） | 1.1 第一批候补。MpvClient 加 setAspectRatio，WindowController 加 action 分发（已有 legacyIds 通路），设置页加 6 档（auto/16:9/4:3/21:9/1:1/fill）。小成本 |
-| A2 | **在线字幕搜索** | **未做**，全仓无字幕站点 API | 1.1 独立里程碑：1-2 个开放字幕 API（OpenSubtitles / Shooter / SubHD），搜索→下载→落盘→自动加载链路。大成本，需独立发版 |
+| A1 | **画面比例（video-aspect）** | **已完成（1.1.0）**：`MpvClient` 写 `video-aspect-override`，入口 `qml/components/AspectPopup.qml`，三布局同一弹层；P0 探针回读落证据。原表「未做 / 全仓无写入」的判断已作废 | — |
+| A2 | **在线字幕搜索** | **已完成（1.1.0）**：`src/subtitle/SubtitleFinder.cpp`（OpenSubtitles v1 + 本地同名匹配），键 `sub.openSubtitlesApiKey`；未配 Key 时界面明说只搜本地。边界：真实 Key 下的在线结果列表与下载未验（本机无可用 Key） | 有 Key 时补一次真实搜索取证 |
 | A3 | **生产签名** | **已关闭：不做（2026-12-15 产品决策）**。1.0.0 使用 `palune-test` 测试密钥发布 | 若将来要进商店或被杀软误报逼到墙角，再单独启动：买 Authenticode + macOS notarization，并验证切密钥不影响已装用户的更新下载 |
 | A4 | **CHANGELOG.md** | **已完成**（`ab079f1` 建立；1.0.0 已合并为 `## [1.0.0]` 段） | 每次发版前补当轮条目，别的不用动 |
 | A5 | **商标检索状态确认** | 文档写"未完成"但没后续跟进记录 | CN / US / EU 第 9 类。确认是否真的没做，做了的话把结果存进 docs/ |

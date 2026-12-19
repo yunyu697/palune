@@ -1,6 +1,7 @@
 #include <QtTest>
 
 #include "mpv/LiveDetection.h"
+#include "mpv/LiveRetry.h"
 
 using namespace palune;
 
@@ -76,6 +77,38 @@ private slots:
         // file:// 也是带 scheme 的地址，但本地文件靠 duration 判定会误判，
         // 所以调用方要给 remote=false；这里固定「mpv 报 seekable=yes + 有 duration」的结果。
         QVERIFY(!isLiveSource(true, 1, 7200.0));
+    }
+
+    // ---- 断流处置：什么时候重连、第几次放弃 ----
+
+    void vodErrorNeverRetries()
+    {
+        // 点播出错（网络点播的 404、坏片）：不重连，交给错误提示。
+        QCOMPARE(liveRetryDecision(false, true, false, 0).action, LiveRetryAction::None);
+        // 直播态但本地文件（例如直播结束后自动续上本地片）：同样不管。
+        QCOMPARE(liveRetryDecision(true, false, false, 0).action, LiveRetryAction::None);
+    }
+
+    void eofIsNotADisconnect()
+    {
+        // 直播源正常播到结尾（DVR 追平、服务端收播）算 eof，不按断流处理。
+        QCOMPARE(liveRetryDecision(true, true, true, 0).action, LiveRetryAction::None);
+    }
+
+    void retriesTwiceThenGivesUp()
+    {
+        const auto first = liveRetryDecision(true, true, false, 0);
+        QCOMPARE(first.action, LiveRetryAction::Retry);
+        QCOMPARE(first.attempt, 1);
+
+        const auto second = liveRetryDecision(true, true, false, 1);
+        QCOMPARE(second.action, LiveRetryAction::Retry);
+        QCOMPARE(second.attempt, 2);
+
+        const auto third = liveRetryDecision(true, true, false, 2);
+        QCOMPARE(third.action, LiveRetryAction::GiveUp);
+        // 放弃之后计数不再往上走：再断也还是 GiveUp，不会绕回重连。
+        QCOMPARE(liveRetryDecision(true, true, false, 3).action, LiveRetryAction::GiveUp);
     }
 };
 

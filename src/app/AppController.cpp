@@ -2661,7 +2661,9 @@ void AppController::runM2Actions()
         shotPlayer.setTitle(QCoreApplication::translate("Palune", "直播 · 示例频道"));
     }
 
-    // 让 47 个动作都有可核对的状态变化（截图/自动化桩，不触发真实解码）。
+    // 每个登记动作在该主题下都要能被分发（截图/自动化桩，不触发真实解码）。
+    // 动作数从注册表读，不再写死——上一轮把 47 写死在断言里，动作加到 63 之后
+    // 整条用例常年 FAIL，没人看报告也就没人发现（台账 DT-1138）。
     ActionRegistry registry;
     Preferences demoPrefs(&demoSettings, nullptr, &demo, &demoCompact, &registry);
     QStringList dispatched;
@@ -2806,7 +2808,9 @@ void AppController::runM2Actions()
     report.insert(QStringLiteral("bindingSpecsResolve"), bindingSpecsResolve);
 
     QJsonArray themes;
-    bool allPass = registry.count() == 47 && registry.conflicts().isEmpty()
+    // 判据只认「有键的动作都能解析回自己」+「每个动作都能被分发」+ 三条键盘用例。
+    // 「有几个动作没默认键」不算失败：队列清空/存盘/载入、菜单类、方向复位本来就不该占键。
+    bool allPass = registry.count() > 0 && registry.conflicts().isEmpty()
         && bindingSpecsResolve;
     for (const QString &theme : {QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C")}) {
         demoTheme.switchTo(theme);
@@ -2885,18 +2889,40 @@ void AppController::runM2Actions()
         // 用例 2：纯键盘 Tab 焦点 + Enter 激活等价动作
         root->forceActiveFocus();
         sleepMs(80);
-        for (int i = 0; i < 3; ++i)
+        // Tab 到第一个「带动作 ID 的可见控件」为止。以前固定 Tab 3 次，落到哪个控件
+        // 完全看焦点链；图标按钮不进链时这里只会停在某个 PillButton 上（speedMenu），
+        // 回车既不开也不报错，用例只写一个 pass=false，看不出是控件的错。
+        QString focusId;
+        int tabsUsed = 0;
+        for (int i = 0; i < 120; ++i) {
             pressKey(Qt::Key_Tab, Qt::NoModifier);
-        const QString focusId = focusedAction();
+            ++tabsUsed;
+            const QString id = focusedAction();
+            if (!id.isEmpty()) {
+                focusId = id;
+                break;
+            }
+        }
+        const bool focusOnControl = !focusId.isEmpty() && controls.contains(focusId);
         // 控件是直接调用 win.action()，不走 ActionRegistry，所以用 ShotWindow 记账核对。
         const int beforeEnter = shotWin.actionNames().size();
         pressKey(Qt::Key_Return, Qt::NoModifier);
         QString activated;
         if (shotWin.actionNames().size() > beforeEnter)
             activated = shotWin.actionNames().last();
-        const bool case2 = !focusId.isEmpty() && activated == focusId;
+        const bool case2 = focusOnControl && activated == focusId;
+        // 回车可能顺手做了点什么（隐藏控件/全屏），跑下一条用例前回基线。
+        shotWin.setFullscreen(false);
+        demoUi.setChromeVisible(true);
+        if (root)
+            root->forceActiveFocus();
+        pressKey(Qt::Key_Escape, Qt::NoModifier);
+        sleepMs(120);
 
         // 用例 3：静音 / 音量 / 主题 1、2、3
+        // 记下这条用例期间真的被分发了哪些动作：主题没换时要能分清「键没到」
+        // 还是「到了但主题没切」，否则报告里只剩 A/A/A 三个字母，看不出问题在哪。
+        dispatched.clear();
         pressKey(Qt::Key_M, Qt::NoModifier);
         const bool muted = shotPlayer.muted();
         pressKey(Qt::Key_Down, Qt::NoModifier);
@@ -2907,11 +2933,13 @@ void AppController::runM2Actions()
         const QString theme2 = demoTheme.currentTheme();
         pressKey(Qt::Key_3, Qt::NoModifier);
         const QString theme3 = demoTheme.currentTheme();
+        const QStringList keyDispatched = dispatched;
+        // 每轮起点可能是 A/B/C，按 1→2→3 之后应当依次落在 A→B→C。
         const bool case3 = muted && qAbs(volume - 95.0) < 0.01
             && theme1 == QLatin1String("A") && theme2 == QLatin1String("B")
             && theme3 == QLatin1String("C");
 
-        // 47 个动作在该主题下都能被分发（绑定的可达性）
+        // 每个登记动作在该主题下都能被分发（绑定的可达性）
         dispatched.clear();
         for (const QVariant &entry : actionList)
             registry.dispatch(entry.toMap().value(QStringLiteral("id")).toString(), QVariant());
@@ -2927,12 +2955,14 @@ void AppController::runM2Actions()
                         {QStringLiteral("steps"), case1Steps}, {QStringLiteral("pass"), case1}},
             QJsonObject{{QStringLiteral("id"), QStringLiteral("tab-enter")},
                         {QStringLiteral("focusAction"), focusId},
+                        {QStringLiteral("tabsUsed"), tabsUsed},
                         {QStringLiteral("activated"), activated},
                         {QStringLiteral("pass"), case2}},
             QJsonObject{{QStringLiteral("id"), QStringLiteral("mute-volume-theme")},
                         {QStringLiteral("muted"), muted},
                         {QStringLiteral("volume"), volume},
                         {QStringLiteral("themes"), QJsonArray{theme1, theme2, theme3}},
+                        {QStringLiteral("dispatched"), QJsonArray::fromStringList(keyDispatched)},
                         {QStringLiteral("pass"), case3}},
         });
         themeEntry.insert(QStringLiteral("dispatchedCount"), dispatchedCount);

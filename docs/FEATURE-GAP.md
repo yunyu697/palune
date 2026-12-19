@@ -1,6 +1,6 @@
 # 功能面缺口清单（FEATURE-GAP）
 
-- 盘点对象：Palune 1.4.0（Qt 6.8.3，C++ 内核 + QML 界面，播放后端为动态加载的 libmpv）。
+- 盘点对象：Palune 1.5.0（Qt 6.8.3 构建、CI 6.9.3，C++ 内核 + QML 界面，播放后端为动态加载的 libmpv）。
 - 对照基线：VLC、mpv 本体及其前端、MPC 系列、SMPlayer 这类主流桌面视频播放器的通用能力面。
 - 取证口径：**有入口不等于可用**。每条给实现路径（文件 / 类 / 函数 / mpv 属性写入），或"全仓无该属性写入、无该 UI 链路"的反证。
 - 本文引用以"文件 + 符号"为准，不写易漂移的行号。
@@ -10,6 +10,8 @@
   - 成本：`已有且可用` 记为"—（已实现）"。
 
 > **2026-12-20 对账**：本文最初基于 1.0.0-RC1 写成，之后 1.1.0–1.4.0 陆续补齐了 P0 全部 8 条与多数 P1，但那几轮只改了被点到的行，表整体没有回填。本次逐条对照当前代码重判，**P0 缺口清零**；凡仍标"没有 / 有但残缺"的条目都做了全仓 grep 反证，判定依据里写的是当前实现位置。
+>
+> **2026-12-20 第二轮回填（1.5.0 发布后）**：上一轮回填只动到 §10 的排期段，§7.6 与 §9.2 两行仍写着"缺什么"，而两条其实已在 1.5.0 落地——照旧表排期会把同一件事再做一遍，故逐行重判后把状态与判定依据一起改掉，汇总数字同步重算为 48 / 4 / 6 / 3。
 
 ---
 
@@ -23,12 +25,12 @@
 | 4 音频 | 5 | 1 | 0 | 0 | 0 |
 | 5 画面 | 2 | 0 | 2 | 1 | 0 |
 | 6 媒体库与片单 | 5 | 0 | 0 | 0 | 0 |
-| 7 窗口与交互 | 7 | 1 | 1 | 0 | 0 |
+| 7 窗口与交互 | 8 | 0 | 1 | 0 | 0 |
 | 8 快捷键与遥控 | 3 | 0 | 0 | 1 | 0 |
-| 9 网络播放 | 2 | 1 | 0 | 1 | 0 |
-| **合计** | **46** | **6** | **6** | **3** | **0** |
+| 9 网络播放 | 3 | 0 | 0 | 1 | 0 |
+| **合计** | **48** | **4** | **6** | **3** | **0** |
 
-P0 缺口 0 条。剩余 6 条"有但残缺"、6 条"没有"全部是 P1/P2，按 §10 的顺序排期。
+P0 缺口 0 条。剩余 4 条"有但残缺"、6 条"没有"全部是 P1/P2，按 §10 的顺序排期。
 
 ---
 
@@ -115,7 +117,7 @@ P0 缺口 0 条。剩余 6 条"有但残缺"、6 条"没有"全部是 P1/P2，�
 | 全屏控制 | 已有且可用 | `WindowController::toggleFullscreen`（F11 / 双击）；`Main.qml` 控制层自动隐藏 + 悬停恢复。 | P0 | —（已实现） |
 | 多实例 | 已有且可用 | `src/app/main.cpp` 用 `SingleInstanceGuard`（`keyForConfigDir` + `forward`），二次启动把待打开文件转给主实例后退出。 | P1 | —（已实现） |
 | 播放列表拖放 | 已有且可用 | `WindowController::handleDrop` → `expandDropUrls`：多文件、目录递归、外挂字幕分流；拖入追加到 `PlayQueue`，空态直接起播。 | P0 | —（已实现） |
-| 外部程序 / 协议调起 | 有但残缺 | 已有：位置参数 / `--open`、`palune://` 协议；Windows 由 `--register-associations` 写 HKCU `Software\Classes`（ProgID `Palune.Media`，NSIS 安装调用、卸载清理），设置页可逐格式开关。缺：macOS `Info.plist.in` 只有 `CFBundleURLTypes`，没有 `CFBundleDocumentTypes`，双击视频不进本应用。 | P1 | 小 |
+| 外部程序 / 协议调起 | 已有且可用 | 位置参数 / `--open`、`palune://` 协议；Windows 由 `--register-associations` 写 HKCU `Software\Classes`（ProgID `Palune.Media`，NSIS 安装调用、卸载清理），设置页可逐格式开关；macOS `Info.plist.in` 在 `CFBundleURLTypes` 之外补了 `CFBundleDocumentTypes` + 四条 `UTImportedTypeDeclarations`（1.5.0），`LSHandlerRank=Alternate` 只进「打开方式」不抢默认。 | P1 | —（已实现） |
 | 托盘 | 已有且可用 | `AppController` 创建 `QSystemTrayIcon`（显示 / 退出），关闭到托盘可配。 | P1 | —（已实现） |
 | 无边框拖拽 / 四边缩放 | 已有且可用 | `WindowController` 的 `startSystemMove` / `startSystemResize`；Windows 保留 `WS_THICKFRAME` 支持 Snap；证据 `docs/evidence/window-drag-resize.json`。 | P0 | —（已实现） |
 
@@ -133,7 +135,7 @@ P0 缺口 0 条。剩余 6 条"有但残缺"、6 条"没有"全部是 P1/P2，�
 | 条目 | 状态 | 判定依据（文件 / 行为） | 优先级 | 成本 |
 |---|---|---|---|---|
 | HTTP / HTTPS 直链 | 已有且可用 | `MpvClient::openFile` 对含 `://` 的地址原样交给 mpv；`Main.qml`「打开路径或地址…」（Ctrl+U）同时收网络地址与本地路径，`--open` 与 `palune://` 同样进入。 | P0 | —（已实现） |
-| RTSP / RTMP / HLS 等直播流 | 有但残缺 | 协议层由 mpv/FFmpeg 承担，代码不拦 scheme；但全仓无 `isLive` 之类判定——界面把直播当点播：进度条可拖、不显示「直播中」、掉线无重连提示。缺：直播态 UI 与重连策略。 | P1 | 中 |
+| RTSP / RTMP / HLS 等直播流 | 已有且可用 | 协议层由 mpv/FFmpeg 承担，代码不拦 scheme；直播语义见 `src/mpv/LiveDetection.h::isLiveSource`（本地文件恒 false，`seekable=0` / `partially-seekable=1` 快速通道，主判据是播放中 `duration` 增长），`MpvClient` 出 `live` 属性，`qml/components/SeekBar.qml` 显示强调色「直播」并禁用拖拽，`WindowController` 在非 eof 结束且为网络源时断流重连两次（`m_liveRetryAttempts` + 两条提示），证据 `docs/evidence/1.5.0/`。已知限制：时移窗口型源（`duration` 恒定、可回看）会被判成点播。 | P1 | —（已实现） |
 | 媒体服务器串流播放 | 已有且可用 | `JellyfinAdapter` / `PlexAdapter` 返回可播放地址交给同一个 `openFile`；进度回写。 | P1 | —（已实现） |
 | 投屏（DLNA / Chromecast / AirPlay） | 不该做 | 全仓无 SSDP/UPnP、Cast、AirPlay 实现；用户已明确不做。 | P2 | 大 |
 

@@ -629,3 +629,22 @@ stable 之前的轮转步骤（未开始）：
 - **直播判据是被实测推翻重写的**：最初按 `seekable==0` 判，实测 HLS 直播报 `seekable=1`、`partially-seekable=0`、`duration` 从 49.88 持续增长；改成「时长在长」为主判据，`seekable` 只当快速通道，并用 `core-idle` 守住空态误判。
 - **「真直播」在本机没有干净样本**：`av://lavfi:testsrc` 打不开（缺 libavdevice），`--ui-shot` 只拍设置页且本轮空跑，`--m2-actions` 的自动化已过时（注册表 63 个动作、断言 47，布局未挂载、抓图全黑）——所以直播态证据靠公开 HLS 源 + 断流源现场抓，`m2-actions` 的过时问题记进台账未修。
 - **实机（真人）验收继续搁置**：按用户要求不推进 `docs/manual-acceptance.md` §4；新增的「直播态 / 断流重连」两项写进手工清单，等待真人执行。
+
+## 11.20 1.5.1（2026-12-20，收口轮）
+
+**补丁版**：修一个键盘可达性缺陷（图标按钮进不了 Tab 链），把直播断流处置抽成纯函数并加单测，重修 `--m2-actions` 自动化至全绿，另回填 FEATURE-GAP 两条已落地行与 HANDOFF 口径。无新增功能，无新增配置键。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `1.5.1` |
+| 上一版 | `1.5.0`（功能版，2026-12-20，已发布） |
+| 门禁 | `check_version` `[OK] 版本号合规：1.5.1`；layers / brand / hardcoded / i18n / tokens / action_parity / qml_imports / exe_deps 全 0 |
+| 单测 | 本机 `ctest` 23/23（44.39s）；`live_detection` 11 例（新增 `vodErrorNeverRetries` / `eofIsNotADisconnect` / `retriesTwiceThenGivesUp`） |
+| 自动化 | `--m2-actions` verdict **PASS**：动作 63/63 可分发，三主题焦点链各 13 项，三条键盘用例全过 |
+| 证据 | `docs/evidence/1.5.0/reconnect-notice.png`（直播态 `00:35` + 断流提示条） |
+
+流程记录：
+
+- **键盘可达性是自动化逼出来的**：`--m2-actions` 的「Tab 到控件再回车」用例一直停在一个无动作的胶囊按钮上。查下去是 `IconButton.qml` 少了 `activeFocusOnTab`（`PillButton.qml` 有），十二个控制条按钮对键盘完全不可达；补上后单主题焦点链 1 → 13 项。
+- **断流提示的证明力拆成两段**：排版与文案由 `--ui-actions "notice:…"` 抓的图证（同一条 QML 提示层、逐字同文案），触发时机由 `liveRetryDecision()` 的三例单测证。此前这条只能靠真人拔网线。
+- **写死的断言比没有断言更糟**：`--m2-actions` 里 `registry.count() == 47` 在动作加到 63 之后常年 FAIL，因为没人看报告而无人发现；同时「有动作没默认键」被算成失败，那个数为 0 本来就不可能成立。现改为「有键的动作都能解析 + 每动作都能分发 + 三条键盘用例」，并把每次按键实际分发了哪些动作写进报告。

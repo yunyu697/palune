@@ -41,7 +41,6 @@ SmcBackend *createSmcBackend()
 #include <QDBusPendingCall>
 #include <QElapsedTimer>
 #include <QMetaObject>
-#include <QRegularExpression>
 #include <QThread>
 #include <QVariantMap>
 
@@ -284,18 +283,12 @@ public:
             return parts.join(QStringLiteral(" | "));
         }
         const auto adaptors = m_object->findChildren<QDBusAbstractAdaptor *>();
-        QStringList declared;
-        for (const QDBusAbstractAdaptor *adaptor : adaptors) {
-            const QMetaObject *mo = adaptor->metaObject();
-            const int idx = mo->indexOfClassInfo("D-Bus Interface");
-            declared << QStringLiteral("%1=%2")
-                            .arg(QString::fromLatin1(mo->className()),
-                                 idx >= 0 ? QString::fromLatin1(mo->classInfo(idx).value())
-                                          : QStringLiteral("<无 classinfo>"));
-        }
+        QStringList names;
+        for (const QDBusAbstractAdaptor *adaptor : adaptors)
+            names << QString::fromLatin1(adaptor->metaObject()->className());
         parts << QStringLiteral("adaptors=%1[%2]")
                      .arg(adaptors.size())
-                     .arg(declared.join(QStringLiteral(", ")));
+                     .arg(names.join(QStringLiteral(", ")));
         if (ensureProbeConnection()) {
             QDBusMessage message = QDBusMessage::createMethodCall(
                 QString::fromLatin1(kService), QString::fromLatin1(kPath),
@@ -305,10 +298,16 @@ public:
             if (reply.type() == QDBusMessage::ReplyMessage) {
                 const QString xml = reply.arguments().value(0).toString();
                 QStringList ifaces;
-                const QRegularExpression re(QStringLiteral("<interface name=\"([^\"]+)\""));
-                auto it = re.globalMatch(xml);
-                while (it.hasNext())
-                    ifaces << it.next().captured(1);
+                const QString marker = QStringLiteral("<interface name=\"");
+                int at = 0;
+                while ((at = xml.indexOf(marker, at)) >= 0) {
+                    at += marker.size();
+                    const int end = xml.indexOf(QLatin1Char('"'), at);
+                    if (end < 0)
+                        break;
+                    ifaces << xml.mid(at, end - at);
+                    at = end;
+                }
                 parts << QStringLiteral("bus=[%1]").arg(ifaces.join(QStringLiteral(", ")));
             } else {
                 parts << QStringLiteral("introspect 失败：%1 %2")

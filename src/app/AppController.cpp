@@ -870,6 +870,23 @@ void AppController::runP0Probe()
         }
         report.insert(QStringLiteral("secondary"), secondary);
 
+        // 3c) 音频直通：写 audio-spdif 后回读，关掉再回读 "no"。
+        // 这台机器没有 SPDIF 设备，这里只能证「属性真的写进去了、能撤回」，
+        // 「功放真的点亮了 Dolby/DTS 灯」属真人验收（docs/manual-acceptance.md）。
+        QJsonObject spdif;
+        player.setAudioSpdif(true);
+        waitFor([]() { return false; }, 400);
+        const QString spdifOn = player.propertyString(QStringLiteral("audio-spdif"));
+        spdif.insert(QStringLiteral("onReadback"), spdifOn);
+        player.setAudioSpdif(false);
+        waitFor([]() { return false; }, 400);
+        const QString spdifOff = player.propertyString(QStringLiteral("audio-spdif"));
+        spdif.insert(QStringLiteral("offReadback"), spdifOff);
+        const bool spdifOk = spdifOn.contains(QLatin1String("ac3"))
+            && spdifOn.contains(QLatin1String("truehd"))
+            && (spdifOff.isEmpty() || spdifOff == QLatin1String("no"));
+        report.insert(QStringLiteral("audioSpdif"), spdif);
+
         // 4) 截图：screenshot-to-file 真写盘，检查文件存在且非空。
         const QString shot = player.screenshotToDir(shotDir);
         bool shotOk = !shot.isEmpty();
@@ -914,6 +931,7 @@ void AppController::runP0Probe()
                            {QStringLiteral("aspect"), aspectOk},
                            {QStringLiteral("subtitleStyle"), styleOk},
                            {QStringLiteral("screenshot"), shotOk},
+                           {QStringLiteral("audioSpdif"), spdifOk},
                            {QStringLiteral("rotation"), rotateOk},
                            {QStringLiteral("mirror"), mirrorOk},
                            {QStringLiteral("rotationFrame"), frameOk}};
@@ -922,14 +940,15 @@ void AppController::runP0Probe()
             checks.insert(QStringLiteral("secondarySubtitle"), secondaryOk);
         report.insert(QStringLiteral("checks"), checks);
         ok = chapterOk && aspectOk && styleOk && shotOk && rotateOk && mirrorOk && frameOk
-            && secondaryOk;
+            && secondaryOk && spdifOk;
         if (!ok)
             error = QStringLiteral("片段未通过：chapters=%1 aspect=%2 style=%3 screenshot=%4 "
-                                   "rotation=%5 mirror=%6 frame=%7 secondary=%8")
+                                   "rotation=%5 mirror=%6 frame=%7 secondary=%8 spdif=%9")
                         .arg(chapterOk).arg(aspectOk).arg(styleOk).arg(shotOk)
                         .arg(rotateOk).arg(mirrorOk).arg(frameOk)
                         .arg(secondaryTested ? QString::number(secondaryOk)
-                                             : QStringLiteral("跳过（单字幕样本）"));
+                                             : QStringLiteral("跳过（单字幕样本）"))
+                        .arg(spdifOk);
         player.stop();
     }
 

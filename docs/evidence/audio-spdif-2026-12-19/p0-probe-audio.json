@@ -1,0 +1,85 @@
+{
+    "aspect": {
+        "16:9": "1.777778",
+        "4:3": "1.333333",
+        "auto": "-2.000000"
+    },
+    "audioSpdif": {
+        "offReadback": "no",
+        "onReadback": "ac3,eac3,dts,dts-hd,truehd"
+    },
+    "chapters": [
+        {
+            "time": 0,
+            "title": "片头"
+        },
+        {
+            "time": 10,
+            "title": "正片"
+        },
+        {
+            "time": 20,
+            "title": "片尾"
+        }
+    ],
+    "checks": {
+        "aspect": true,
+        "audioSpdif": true,
+        "chapters": true,
+        "mirror": true,
+        "rotation": true,
+        "rotationFrame": true,
+        "screenshot": true,
+        "secondarySubtitle": true,
+        "subtitleStyle": true
+    },
+    "media": "build\\qa\\p0-media\\dual-sub.mkv",
+    "mode": "p0-probe",
+    "ok": true,
+    "orientation": {
+        "afterResetRotate": "0",
+        "afterResetVf": "",
+        "frameAfter": {
+            "height": 640,
+            "path": "D:/Users/Tyler Zhang/Documents/Trae-CN/temp_20261106_08/palune/qa/runtime/p0-shots/dual-sub-00h00m00s-7.png",
+            "width": 360
+        },
+        "frameBefore": {
+            "height": 360,
+            "path": "D:/Users/Tyler Zhang/Documents/Trae-CN/temp_20261106_08/palune/qa/runtime/p0-shots/dual-sub-00h00m00s-6.png",
+            "width": 640
+        },
+        "normalized": "180",
+        "rotate180": "180",
+        "rotate90": "90",
+        "rotateKeptWhileMirrored": "180",
+        "vfOn": "hflip"
+    },
+    "screenshot": {
+        "dir": "D:/Users/Tyler Zhang/Documents/Trae-CN/temp_20261106_08/palune/qa/runtime/p0-shots",
+        "exists": true,
+        "path": "D:/Users/Tyler Zhang/Documents/Trae-CN/temp_20261106_08/palune/qa/runtime/p0-shots/dual-sub-00h00m03s-2.png"
+    },
+    "secondary": {
+        "afterCloseSid": "no",
+        "defaultPosReadback": "82.000000",
+        "dualShot": "D:/Users/Tyler Zhang/Documents/Trae-CN/temp_20261106_08/palune/qa/runtime/p0-shots/dual-sub-00h00m02s-6.png",
+        "modelId": 2,
+        "primaryId": 1,
+        "secondaryId": 2,
+        "shiftedPosReadback": "70.000000",
+        "sidReadback": "2"
+    },
+    "subtitleStyle": {
+        "sub-ass-override": "force",
+        "sub-back-color": "#80000000",
+        "sub-bold": "yes",
+        "sub-border-size": "4.000000",
+        "sub-font": "Microsoft YaHei",
+        "sub-font-size": "72.000000",
+        "sub-pos": "6.000000",
+        "sub-shadow-offset": "4.000000",
+        "sub-spacing": "0.800000"
+    },
+    "version": "1.3.0"
+}

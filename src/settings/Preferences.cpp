@@ -67,6 +67,7 @@ const QString kAudioDevice = QStringLiteral("audio.device");
 const QString kAudioChannels = QStringLiteral("audio.channels");
 const QString kAudioDelay = QStringLiteral("audio.delay");
 const QString kAudioGain = QStringLiteral("audio.gain");
+const QString kAudioSpdif = QStringLiteral("audio.spdif");
 const QString kAssociationFormats = QStringLiteral("integration.formats");
 
 const QString kUpdateChannel = QStringLiteral("update.channel");
@@ -237,6 +238,7 @@ void Preferences::reload()
     m_audioChannels = stringValue(kAudioChannels, QStringLiteral("auto"));
     m_audioDelay = doubleValue(kAudioDelay, 0.0);
     m_audioGain = doubleValue(kAudioGain, 0.0);
+    m_audioSpdif = boolValue(kAudioSpdif, false);
     const QVariant rawFormats = m_settings ? m_settings->value(kAssociationFormats) : QVariant();
     m_associationFormats = rawFormats.isValid() ? rawFormats.toStringList() : mediaSuffixes();
 
@@ -643,6 +645,15 @@ void Preferences::setAudioGain(double value)
     emit preferencesChanged();
 }
 
+void Preferences::setAudioSpdif(bool value)
+{
+    if (value == m_audioSpdif) return;
+    m_audioSpdif = value;
+    store(kAudioSpdif, value);
+    applyAudio();
+    emit preferencesChanged();
+}
+
 void Preferences::setUpdateChannel(const QString &value)
 {
     if (value == m_updateChannel) return;
@@ -819,6 +830,7 @@ void Preferences::applyAudio()
     m_player->setAudioChannels(m_audioChannels);
     m_player->setAudioDelay(m_audioDelay);
     m_player->setAudioGain(m_audioGain);
+    m_player->setAudioSpdif(m_audioSpdif);
 }
 
 void Preferences::applyUpdates()

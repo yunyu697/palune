@@ -3156,6 +3156,16 @@
         <translation>Audio delay</translation>
     </message>
     <message>
+        <location filename="../qml/SettingsPanel.qml" line="1492"/>
+        <source>音频直通（SPDIF / HDMI）</source>
+        <translation>Audio passthrough (SPDIF / HDMI)</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1493"/>
+        <source>默认关。开给功放或回音壁上：AC3 / E-AC3 / DTS 的原码流交给它解，本机不再解码。耳机和普通音箱听不出区别，别为它们打开；切换后从下一个文件开始算。</source>
+        <translation>Off by default. Turn on for an AV receiver or soundbar: AC3 / E-AC3 / DTS bitstreams are passed through for it to decode instead of this machine. No audible difference on headphones or ordinary speakers, so leave it off for those; the change applies from the next file.</translation>
+    </message>
+    <message>
         <location filename="../qml/SettingsPanel.qml" line="1409"/>
         <source>音频轨道</source>
         <translation>Audio tracks</translation>

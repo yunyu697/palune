@@ -97,6 +97,8 @@ class Preferences : public QObject
                    NOTIFY preferencesChanged)
     Q_PROPERTY(double audioDelay READ audioDelay WRITE setAudioDelay NOTIFY preferencesChanged)
     Q_PROPERTY(double audioGain READ audioGain WRITE setAudioGain NOTIFY preferencesChanged)
+    // 音频直通（SPDIF/HDMI）：交给功放/回音壁解码 AC3/E-AC3/DTS 系。
+    Q_PROPERTY(bool audioSpdif READ audioSpdif WRITE setAudioSpdif NOTIFY preferencesChanged)
     // 用户勾选的关联格式（小写扩展名，不含点）；只对勾选项写注册表。
     Q_PROPERTY(QStringList associationFormats READ associationFormats
                    WRITE setAssociationFormats NOTIFY preferencesChanged)
@@ -215,6 +217,8 @@ public:
     void setAudioDelay(double value);
     double audioGain() const { return m_audioGain; }
     void setAudioGain(double value);
+    bool audioSpdif() const { return m_audioSpdif; }
+    void setAudioSpdif(bool value);
     QStringList associationFormats() const { return m_associationFormats; }
     void setAssociationFormats(const QStringList &value);
 
@@ -342,6 +346,7 @@ private:
     QString m_audioChannels = QStringLiteral("auto");
     double m_audioDelay = 0.0;
     double m_audioGain = 0.0;
+    bool m_audioSpdif = false;
     QStringList m_associationFormats;
 
     QString m_updateChannel = QStringLiteral("stable");

@@ -133,6 +133,9 @@ Q_INVOKABLE void frameStep(bool forward);
     // 音频增益（dB），映射 mpv volume-gain，范围 [-20, 20]。
     void setAudioGain(double db);
     void setAudioChannels(const QString &channels);
+    // 音频直通（SPDIF/HDMI）：开启后 AC3/E-AC3/DTS/DTS-HD/TrueHD 比特流原样交给
+    // 功放/回音壁解码；关闭写 "no"，由 mpv 自己解。对模拟输出无效果。
+    void setAudioSpdif(bool enabled);
     void setAudioDevice(const QString &device);
     QVariantList audioDevices() const;
     void setHwdecMode(const QString &mode);

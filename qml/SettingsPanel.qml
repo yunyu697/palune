@@ -1490,6 +1490,15 @@ Item {
                             }
                         }
                         SettingRow {
+                            label: qsTr("音频直通（SPDIF / HDMI）")
+                            hint: qsTr("默认关。开给功放或回音壁上：AC3 / E-AC3 / DTS 的原码流交给它解，本机不再解码。耳机和普通音箱听不出区别，别为它们打开；切换后从下一个文件开始算。")
+                            tech: "[audio] spdif → mpv audio-spdif"
+                            SettingSwitch {
+                                checked: prefs.audioSpdif
+                                onToggled: function (v) { prefs.audioSpdif = v }
+                            }
+                        }
+                        SettingRow {
                             label: qsTr("音频延迟")
                             hint: qsTr("默认 0.0s；音画不同步时微调，即时生效")
                             tech: "[audio] delay"

@@ -42,7 +42,7 @@ P0 缺口共 8 条：**片单/播放列表 2 条**（队列 + 拖放）、**字�
 | 画面比例（16:9 / 4:3 / 原始 / 填充 / 自定义） | 没有 | 全仓未命中 `video-aspect` / `video-aspect-override` / `panscan` 写入；`ActionRegistry` 的动作表与设置页均无比例项。 | P0 | 小 |
 | 旋转（90° 步进 / 水平镜像） | 已有且可用（2026-12-19 补） | `MpvClient::rotateVideo` 写 `video-rotate`（四档归一），`toggleVideoMirror` 写 `vf=hflip`，`resetVideoOrientation` 一起复位；入口在画面比例弹层的「画面方向」分组，快捷键 `Shift+R` / `Shift+M`；换片自动复位。证据 `docs/evidence/orientation-2026-12-19/`。 | P1 | —（已实现） |
 | 裁切（黑边 / 自定义区域） | 没有 | 全仓未命中 `video-crop` 写入；媒体库缩略图模块的裁切只作用于缩略图，与播放画面无关。 | P2 | 中 |
-| 音频直通（AC3/DTS/TrueHD → HDMI） | 没有 | 全仓未命中 `audio-spdif` 写入；音频设置只有输出设备、声道、延迟三项。 | P1 | 小 |
+| 音频直通（AC3/DTS/TrueHD → HDMI） | 已有且可用（2026-12-19 补） | `MpvClient::setAudioSpdif` 写 `audio-spdif`（开 = `ac3,eac3,dts,dts-hd,truehd`，关 = `no`），设置页「音频」输出段有开关，键 `audio.spdif`。证据 `docs/evidence/audio-spdif-2026-12-19/`。边界：本机无 SPDIF/HDMI 输出，功放点灯属真人验收。 | P1 | —（已实现） |
 | 变速不变调 | 已有且可用 | `MpvClient::setSpeed` 写 mpv `speed`，快捷键与设置页均可调；mpv 默认 `audio-pitch-correction=yes`，应用未关闭，变速走音高校正。局限：没有独立"保持音调"开关，也没有细档位。 | P1 | —（已实现） |
 | 去隔行 | 已有且可用 | `MpvClient::setDeinterlace` 写 `deinterlace=auto/yes/no`，设置页有入口并落盘。 | P2 | —（已实现） |
 | 网络缓存时长 | 已有且可用 | `MpvClient::setCacheSeconds` 写 `cache` 与 `cache-secs`，设置页可选预置档位。 | P2 | —（已实现） |
@@ -151,7 +151,7 @@ P0 缺口共 8 条：**片单/播放列表 2 条**（队列 + 拖放）、**字�
 
 ## 11. P1 缺口条目名（18 条）
 
-HDR 直通与峰值控制、~~旋转~~（2026-12-19 已实现）、音频直通、~~A-B 循环~~（1.1.1 已实现）、循环播放入口、跳片头片尾、双字幕、ASS 样式覆盖、均衡器、声道映射、音量归一化、媒体库搜索/排序、窗口置顶、迷你模式、多实例、视频文件关联、全局媒体键、RTSP/直播流完善。
+HDR 直通与峰值控制、~~旋转~~（2026-12-19 已实现）、~~音频直通~~（2026-12-19 已实现）、~~A-B 循环~~（1.1.1 已实现）、循环播放入口、跳片头片尾、~~双字幕~~（2026-12-19 已实现）、ASS 样式覆盖、均衡器、声道映射、音量归一化、媒体库搜索/排序、窗口置顶、迷你模式、多实例、视频文件关联、全局媒体键、RTSP/直播流完善。
 
 ## 12. P2 缺口（6 条）与"不该做"（2 条）
 

@@ -944,6 +944,14 @@ void MpvClient::setAudioChannels(const QString &channels)
     setStringProperty("audio-channels", value.constData());
 }
 
+void MpvClient::setAudioSpdif(bool enabled)
+{
+    // 关闭写 "no" 而不是空串：audio-spdif 是 codec 列表属性，空串在部分 mpv
+    // 版本里会被当成「没有例外」而保持原样，只有 "no" 是明确的「不直通」。
+    setStringProperty("audio-spdif",
+                      enabled ? "ac3,eac3,dts,dts-hd,truehd" : "no");
+}
+
 void MpvClient::setAudioDevice(const QString &device)
 {
     const QByteArray value = (device.isEmpty() || device == QLatin1String("auto"))

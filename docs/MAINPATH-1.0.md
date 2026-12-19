@@ -101,7 +101,9 @@
 
 取证现状（G 链 2026-12-16）：第 1 条覆盖设置页签 / 存储页按钮 / 空态卡三处（G1、G3、G4），A、B、C 三布局的入口仅由脚本清单断言兜住，未逐布局抓图；第 5 条已由 G4 取证；第 6 条只覆盖「关库 + 跳存储页」一页。
 
-**2026-12-17 补取（进程级，`docs/evidence/gate-probe-2026-12-17/`）**：用一个假 Jellyfin + 预置系统凭据做对照实验，同一份配置只翻 `library.enabled`——关库组假服务端收到 **0** 次请求、0 条扫描日志、不建索引目录；开库组收到 **2** 次请求、2 条扫描日志、建索引目录。所以第 2 条（进程级无出站、无扫描记录）成立。第 3 条用「关库跑完后 profile 仍原样保留 → 去掉 `enabled` 键重启自动恢复连接」等价复现（没有点 UI 开关）。**第 4 条仍未取证**：`setLibraryEnabled(false)` 会发 `closeLibrary`，但命令行没有派发开关的入口，得真人点一次。
+**2026-12-17 补取（进程级，`docs/evidence/gate-probe-2026-12-17/`）**：用一个假 Jellyfin + 预置系统凭据做对照实验，同一份配置只翻 `library.enabled`——关库组假服务端收到 **0** 次请求、0 条扫描日志、不建索引目录；开库组收到 **2** 次请求、2 条扫描日志、建索引目录。所以第 2 条（进程级无出站、无扫描记录）成立。第 3 条用「关库跑完后 profile 仍原样保留 → 去掉 `enabled` 键重启自动恢复连接」等价复现（没有点 UI 开关）。
+
+**第 4 条已自动化（2026-12-19）**：新增 `Palune.exe --library-gate-probe --report <路径>`（`src/app/AppController.cpp: runLibraryGateProbe`）。开库 → 开面板 → `setLibraryEnabled(false)` → 四条断言：面板打开、面板收起、开关落盘为关、焦点离开面板；`focusControl=true` 是正对照（先把焦点按进面板再关，证明判定看得见焦点），没有它「关完不在面板里」是白给的。本机实测 `verdict=PASS`（`panelOpened/panelClosed/persistedDisabled` 均真，`focusInLibraryWhileOpen=true` → `focusInLibraryAfter=false`）。探针当场抓到真缺陷：焦点原本留在看不见的面板里，`closePanel()` 已补 `forceActiveFocus()`。第 5、6 条仍只有 G 链那一次取证。
 
 ---
 

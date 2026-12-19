@@ -535,6 +535,17 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 8. **回归**：8 项门禁 + `check_version` 全绿，`ctest` 22/22 通过（23.08s）。
 9. **1.2.1 发布**：VERSION → 1.2.1，CI run `50467906304` 六作业全绿 → tag `1.2.1`（→ `13996c0`）→ Release run `50468902852` 七作业全绿，`releases/latest` = 1.2.1、17 个资产。本机验装 `dist\verify-121\` verdict PASS（A/B 双主题、`crashFiles` 空、卸载干净、版本号读回 1.2.1）。体积口径按 DP-32 定案：**对外只认 Release 资产**（win exe 65,703,717 B），本机包只用于本地验装。
 
+### 3.4y 工具收口：抓图自己退出 + 库开关可派发（2026-12-19）
+
+1. **为什么要补**：上一轮盘点「还有什么没收口」时，剩下能自动收的就两条，都在长期吃人工：抓图通道拍完不退出（只能外部杀进程），库开关没有命令行派发入口（MAINPATH §2.5 第 4 条只能真人点）。
+2. **抓图退出**：`--ui-capture` / `--ui-screen-capture` 按「最后一张」的时间再等 700ms 后 `finishWithCode(0)`；需要拍完继续看窗口时设 `PALUNE_SHOT_KEEP=1`。实测 `--ui-capture` 单跑 11.3s 自行退出（exit 0、PNG 56,817 B），走查脚本 `-Only D1` 仍 `OK`（脚本本来就容忍进程提前退出）。
+3. **残留进程的代价**：上午 11:27 那次自动化留下的 Palune 一直占着单实例锁与配置目录，下一轮 `Start-Process` 起的是它、抓到的是旧窗口，还得先按 PID 清进程 —— 这类「环境里躺着一个旧进程」的问题以前被当成偶发。
+4. **库开关可派发**：`WindowController::action("setLibraryEnabled", bool)` 登记进 `kLegacyIds`，值接受 `true/1/on`，其余按关闭处理；关的时候沿用同一条 `closeLibrary` 通路。
+5. **探针 `--library-gate-probe`**：开库 → 开面板 → 关库，写 JSON 并给退出码。断言四条：面板打开、收起、开关落盘为关、焦点离开面板。
+6. **探针当场抓到一个真缺陷**：空库面板不抢焦点，所以关面板后焦点**留在看不见的面板里**（Loader 只是 `visible=false`，`active` 仍为真），键盘快捷键全打在不存在的控件上。修法：`Main.qml` 的 `closePanel()` 收尾 `root.forceActiveFocus()`。**这条以前既没人点过、门禁也照不出来**。
+7. **断言要有正对照**：只验 `overlayName` 变空就等于「焦点回来了」是白给 —— 本探针先 `forceActiveFocus()` 把焦点按进面板（`focusControl` 必须为真，证明判定看得见），再关库看焦点有没有退出来。修完 `verdict=PASS`：`openMs` 3377、`closeMs` 153、`focusInLibraryWhileOpen=true`、`focusInLibraryAfter=false`。
+8. **实现细节**：`Main.qml` 根暴露 `focusInLibrary`（走 `Window.window.activeFocusItem` 沿 `parent` 往上找），根 Item 加 `objectName: "shellRoot"`、`LibraryPanel` 加 `objectName: "libraryPanel"` 供 C++ 定位。**第一版写成 `win.activeFocusItem` 是错的** —— `win` 是 C++ 的 `WindowController`，没有这个属性，绑定恒为 `false`，正好被正对照拦下。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |
@@ -579,7 +590,7 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 - EX-12：`TrackCycler` 新增 `languageName` / `codecName` / `labelFor`，轨道行按"标题 → 外挂文件名 → 语言名 → 编码"取第一个可用值，全无元数据时回落"内嵌字幕 · 第 N 条"；`forced` 追加"强制"。`MpvClient` 补解析 `external-filename`，所以外挂字幕显示的是字幕文件名而不是"轨道 2 subrip"。语言名走 `tr()`，英文界面不会中英混排。
 - EX-15：队列头部六个按钮按"入队 / 存盘 / 危险"分组加细分隔；条目副行从整条绝对路径改成"…/所在目录"；`WindowController::recentFiles()` 按音视频后缀白名单过滤，抓图/字幕/文档不再冒充"视频"躺进最近列表。
 - EX-16：队列卡底色从 `layerCard`（95% 不透明）换成 `layerSolid`，视频亮部不再从卡片下面透上来；卡片改为只占"顶栏与控制条之间"的可用带，窗口不高时标题行与"最近打开"不再被压住。
-- 抓图工具修正：`--ui-size` 之前形同虚设——Qt Quick 把顶层窗口上限钉在屏幕尺寸上，无头机（屏幕 640x480）永远只拍到 660x500。现在指定尺寸前先放开 `setMaximumSize`；实测该机显卡适配器报 640x480 且 `EnumDisplaySettings` 返回 0 个模式（显示器未接入），**宽屏形态仍拍不出来**，只能拍到 660x500 的紧凑档。宽屏档位（`bpWide` / `bpRoomy`）目前只有代码与门禁保障，等显示器接回后按 `run_experience_audit.ps1 -Only 'E2|D1' -ShotWidth 1440 -ShotHeight 900` 补拍。
+- 抓图工具修正：`--ui-size` 之前形同虚设——Qt Quick 把顶层窗口上限钉在屏幕尺寸上，无头机（屏幕 640x480）永远只拍到 660x500。现在指定尺寸前先放开 `setMaximumSize`；实测该机显卡适配器报 640x480，**2026-12-18 起该限制已解除**：`--ui-size 1440x900` 在真实窗口合成下能出 1440×900（2× DPR → 2880×1800 像素文件），三皮肤首屏见 `docs/evidence/wide-2026-12-18/`，非首屏 9 张见 `docs/evidence/wide-states-2026-12-19/`。窄窗（660×500）的非首屏证据仍是 2026-12-17 那批，1.2.1 未复拍。
 
 **2026-12-15 第五轮已收口，清单清零**：EX-02（媒体库空态与面板都加「粘贴路径」，按 `addRootPath` 的 0/1/2 给三种就地提示）、EX-08（服务器卡片名称行写文字状态"在线/连接失败/未连接"，失败详情默认折成一行摘要、可展开收起，重试按钮常驻）。证据 `docs/evidence/experience-audit/2026-12-15-rc5/`。同轮把走查脚本改成默认跑隔离 profile（`qa/cfg-audit`，`-ConfigDir`/`-KeepConfig` 可调），抓图不再改写本机真实设置。
 

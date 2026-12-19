@@ -65,6 +65,7 @@ public:
         QString uiActions;           // --ui-actions：逗号分隔的窗口动作序列（toggleMaximize/toggleFullscreen 等）
         QSize uiSize;                // --ui-size：抓图前把真实窗口固定为 宽x高（缺省沿用上次记忆的尺寸，会导致截图忽大忽小）
         bool panelTiming = false;    // --panel-timing：测设置/媒体库/队列首次打开耗时
+        bool libraryGateProbe = false; // --library-gate-probe：面板开着时关库 → 面板收起、焦点回窗（MAINPATH §2.5 第 4 条）
         QString seekPreviewShot;     // --seek-preview-shot：离屏渲染进度条拖动气泡并落盘
         bool qmlCheck = false;       // --qml-check：加载 qrc 里全部 QML，有编译错误即失败
         bool p0Probe = false;        // --p0-probe：用真实 libmpv 验证章节/比例/字幕样式/截图
@@ -98,6 +99,9 @@ private:
     void runM1Perf();
     // --panel-timing：依次首次打开设置/媒体库/队列，记录点击到 Loader.onLoaded 的耗时。
     void runPanelTiming();
+    // --library-gate-probe：开库→开面板→关库，断言面板收起、开关落盘、焦点回播放器
+    // （MAINPATH-1.0 §2.5 第 4 条，以前只能真人点）。
+    void runLibraryGateProbe();
     // --seek-preview-shot：离屏渲染 SeekBar 的拖动预览气泡，验证位置与清晰度。
     void runSeekPreviewShot();
     void runM1ThemeSwitch();

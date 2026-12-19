@@ -1906,6 +1906,9 @@ void WindowController::action(const QString &name, const QVariant &value)
         QStringLiteral("searchSubtitles"),
         // 字幕搜索结果选中：自动化点不了弹层里的行，给一条等价的动作。
         QStringLiteral("pickSubtitleResult"),
+        // 库开关派发：等同设置页那个开关。以前只有 QML 侧按钮能改，
+        // MAINPATH §2.5 第 4 条（面板开着时关库）因此只能真人点，进不了自动化。
+        QStringLiteral("setLibraryEnabled"),
     };
     if (!m_actions->has(name) && !kLegacyIds.contains(name)) {
         emit uiActionRequested(name, value);
@@ -2181,6 +2184,18 @@ void WindowController::action(const QString &name, const QVariant &value)
         openSettingsWindow();
     } else if (name == QLatin1String("closeSettings")) {
         closeSettingsWindow();
+    } else if (name == QLatin1String("setLibraryEnabled")) {
+        // 派发入口：true/1/on 开启，其余按关闭处理（与设置页开关同一函数，
+        // 关的时候会顺手发 closeLibrary 把面板收回去）。
+        bool enabled = false;
+        if (value.metaType().id() == QMetaType::Bool) {
+            enabled = value.toBool();
+        } else {
+            const QString text = value.toString().trimmed().toLower();
+            enabled = text == QLatin1String("1") || text == QLatin1String("true")
+                || text == QLatin1String("on");
+        }
+        setLibraryEnabled(enabled);
     } else if (name == QLatin1String("openRecent")) {
         // 带 path 的最近条目直接播放；不带 path 时打开队列面板里的「最近打开」区。
         const QString path = value.toString();

@@ -8,7 +8,22 @@ import "components"
 // 布局由 C++ LayoutHost 挂到 layoutSlot；VideoHost 永远在布局树外。
 Item {
     id: root
+    objectName: "shellRoot"
     focus: true
+
+    // 探针用：焦点是否落在媒体库面板里。面板收起后 Loader 只是不可见（active 仍为真），
+    // 所以「面板关了」不等于「键盘回来了」——只查 overlayName 会漏掉焦点卡在面板里的情况。
+    // 注意取的是窗口的 activeFocusItem（`win` 是 C++ 的 WindowController，没有这个属性）。
+    readonly property bool focusInLibrary: {
+        const w = Window.window
+        let item = w ? w.activeFocusItem : null
+        while (item) {
+            if (item === libraryLoader.item)
+                return true
+            item = item.parent
+        }
+        return false
+    }
 
     property string overlayPanel: ""
     // 播放队列在 A/C 里是右侧停靠侧栏（挤压画面），不是覆盖面板：
@@ -108,6 +123,9 @@ Item {
         root.queueDockOpen = false
         root.overlayPanel = ""
         uiState.overlayName = ""
+        // 面板收起后把键盘焦点收回壳层。Loader 只是不可见（active 仍为真），
+        // 焦点若留在面板里，快捷键全打在看不见的控件上——--library-gate-probe 抓到的就是这个。
+        root.forceActiveFocus()
     }
 
     // 队列在三个皮肤里都是**壳层浮窗**（UI-02 收口）：B 不再把队列塞进检查器页签，

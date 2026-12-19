@@ -11,6 +11,7 @@ import "library"
 // 两种形态：海报墙（GridView）与列表/表格（ListView），由 library.viewMode 持久化。
 Item {
     id: libraryPanel
+    objectName: "libraryPanel"
     signal closeRequested()
     signal fileSelected(string path)
     signal settingsRequested()

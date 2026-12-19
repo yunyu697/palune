@@ -39,6 +39,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QImage>
+#include <QQuickItem>
 #include <QPainter>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -282,7 +283,7 @@ void AppController::startNormal()
     // 「自动检查更新」：启动后延迟一次静默检查，不抢占窗口激活；自动化截图/取证时跳过。
     const bool automationMode = !m_options.uiTheme.isEmpty() || !m_options.uiPanel.isEmpty()
         || !m_options.uiCapture.isEmpty() || !m_options.uiActions.isEmpty()
-        || !m_options.uiScreenCapture.isEmpty();
+        || !m_options.uiScreenCapture.isEmpty() || m_options.libraryGateProbe;
     if (!automationMode && m_windows->preferences() && m_windows->preferences()->autoCheckUpdates()) {
         QTimer::singleShot(3000, this, [this]() {
             if (m_updater && !m_updater->isDownloading())
@@ -576,8 +577,9 @@ void AppController::startNormal()
             // 合成层取证：grabWindow() 走 FBO 离屏渲染，看到的是「QML 自己画了什么」，
             // 看不到 DWM 的圆角/边框/阴影叠加。窗口四角有没有白边、两个窗口谁在上面，
             // 只有抓整个屏幕才看得见（2026-12-18 排查设置窗圆角白边时补的通道）。
+            const int screenDelay = qEnvironmentVariableIntValue("PALUNE_SHOT_SCREEN_DELAY");
             if (!m_options.uiScreenCapture.isEmpty())
-                QTimer::singleShot(delay + qEnvironmentVariableIntValue("PALUNE_SHOT_SCREEN_DELAY"),
+                QTimer::singleShot(delay + screenDelay,
                                    this, [this]() {
                     if (!m_windows)
                         return;
@@ -595,8 +597,22 @@ void AppController::startNormal()
                     else
                         Log::warn(QStringLiteral("整屏截图失败：%1").arg(m_options.uiScreenCapture));
                 });
+
+            // 抓图通道自己收尾：以前拍完不退出，只能由外部脚本按进程名杀。残留进程
+            // 占着单实例锁、配置目录和窗口，下一轮抓图拍到的是旧进程的窗，还得先手工清
+            // 进程才能继续（2026-12-19 实机踩到）。需要拍完继续看窗口时设 PALUNE_SHOT_KEEP=1。
+            if ((!m_options.uiCapture.isEmpty() || !m_options.uiScreenCapture.isEmpty())
+                && !qEnvironmentVariableIsSet("PALUNE_SHOT_KEEP")) {
+                QTimer::singleShot(delay + qMax(0, screenDelay) + 700, this, [this]() {
+                    Log::info(QStringLiteral("抓图完成，退出进程（PALUNE_SHOT_KEEP=1 可保持常驻）"));
+                    finishWithCode(0);
+                });
+            }
         });
     }
+
+    if (m_options.libraryGateProbe)
+        runLibraryGateProbe();
 
     if (m_options.resumeProbe) {
         QTimer::singleShot(300, this, [this, path]() {
@@ -1048,6 +1064,122 @@ void AppController::runM1Smoke()
     writeJsonReport(report, m_options.reportPath.isEmpty() ? defaultReportPath(QStringLiteral("smoke"))
                                                           : m_options.reportPath);
     finishWithCode(passed >= 19 ? 0 : 2);
+}
+
+void AppController::runLibraryGateProbe()
+{
+    // MAINPATH-1.0 §2.5 第 4 条（面板开着时关库）：开库 → 开面板 → 关库，
+    // 断言面板收起、开关落盘为关闭、焦点回到播放器窗口。
+    // 以前这条只能真人点：命令行没有派发库开关的入口（setLibraryEnabled 只挂在 QML 按钮上）。
+    QTimer::singleShot(1200, this, [this]() {
+        QJsonObject report;
+        report.insert(QStringLiteral("mode"), QStringLiteral("library-gate-probe"));
+        report.insert(QStringLiteral("version"), QStringLiteral(PALUNE_VERSION));
+        report.insert(QStringLiteral("generatedAt"),
+                      QDateTime::currentDateTime().toString(Qt::ISODate));
+        const auto finish = [this, &report](int code) {
+            writeJsonReport(report, m_options.reportPath.isEmpty()
+                                        ? defaultReportPath(QStringLiteral("library-gate-probe"))
+                                        : m_options.reportPath);
+            finishWithCode(code);
+        };
+        if (!m_windows || !m_library || !m_windows->uiState() || !m_windows->overlay()) {
+            report.insert(QStringLiteral("verdict"), QStringLiteral("FAIL"));
+            report.insert(QStringLiteral("reason"), QStringLiteral("窗口或媒体库服务未就绪"));
+            finish(2);
+            return;
+        }
+        const bool wasEnabled = m_library->enabled();
+        report.insert(QStringLiteral("enabledBefore"), wasEnabled);
+        // 「面板关了」不等于「键盘回来了」：Loader 只是不可见（active 仍为真），
+        // 焦点可能还留在面板里。shell 根 Item 暴露 focusInLibrary 供这里判定。
+        const auto focusInLibrary = [this]() -> QVariant {
+            QQuickItem *content = m_windows->overlay()->contentItem();
+            if (!content)
+                return QVariant();
+            const QList<QQuickItem *> children = content->childItems();
+            for (QQuickItem *child : children) {
+                if (child->objectName() == QLatin1String("shellRoot"))
+                    return child->property("focusInLibrary");
+            }
+            return QVariant();
+        };
+        // 库关着的时候 openLibrary 根本不会派发（会先给提示），所以先开库再开面板。
+        m_windows->action(QStringLiteral("setLibraryEnabled"), true);
+        QElapsedTimer openClock;
+        openClock.start();
+        m_windows->action(QStringLiteral("openLibrary"));
+        const bool opened = waitFor([this]() {
+            return m_windows->uiState()->overlayName() == QLatin1String("library");
+        }, 8000);
+        report.insert(QStringLiteral("panelOpened"), opened);
+        report.insert(QStringLiteral("openMs"), static_cast<int>(openClock.elapsed()));
+        report.insert(QStringLiteral("panelWhileOpen"), m_windows->uiState()->overlayName());
+        // 真人点开关之前，面板已经加载完。空库面板不会自己抢焦点，而「焦点卡在面板里」
+        // 恰恰是本条要防的失败态——所以先把焦点按进去，证明探针能看见它（正对照），
+        // 再关库，看焦点有没有跟着退出来。没有正对照的话，「关完不在面板里」是白给的。
+        sleepMs(600);
+        QQuickItem *panel = nullptr;
+        const auto findByName = [](QQuickItem *from, const QString &name,
+                                   auto &&self) -> QQuickItem * {
+            if (!from)
+                return nullptr;
+            for (QQuickItem *child : from->childItems()) {
+                if (child->objectName() == name)
+                    return child;
+                if (QQuickItem *found = self(child, name, self))
+                    return found;
+            }
+            return nullptr;
+        };
+        panel = findByName(m_windows->overlay()->contentItem(), QStringLiteral("libraryPanel"),
+                           findByName);
+        bool focusControl = false;
+        bool panelHasFocus = false;
+        bool qmlSawPanelFocus = false;
+        if (panel) {
+            panel->forceActiveFocus(Qt::OtherFocusReason);
+            sleepMs(200);
+            // 两条独立读数：C++ 直接问面板有没有焦点；QML 的 focusInLibrary 走父链判定。
+            // 两条都为真才算正对照成立——只信 C++ 的话，QML 侧那套判定错没错了看不出来。
+            panelHasFocus = panel->hasActiveFocus();
+            qmlSawPanelFocus = focusInLibrary().toBool();
+            focusControl = panelHasFocus && qmlSawPanelFocus;
+        }
+        report.insert(QStringLiteral("panelHasActiveFocus"), panelHasFocus);
+        report.insert(QStringLiteral("focusControl"), focusControl);
+        const bool focusInPanelWhileOpen = m_windows->overlay()->activeFocusItem() != nullptr;
+        report.insert(QStringLiteral("focusItemWhileOpen"), focusInPanelWhileOpen);
+        report.insert(QStringLiteral("focusInLibraryWhileOpen"), QJsonValue::fromVariant(focusInLibrary()));
+        QElapsedTimer closeClock;
+        closeClock.start();
+        m_windows->action(QStringLiteral("setLibraryEnabled"), false);
+        const bool closed = waitFor([this]() {
+            return m_windows->uiState()->overlayName().isEmpty();
+        }, 5000);
+        report.insert(QStringLiteral("panelClosed"), closed);
+        report.insert(QStringLiteral("closeMs"), static_cast<int>(closeClock.elapsed()));
+        sleepMs(200);
+        const bool disabled = !m_library->enabled();
+        const bool focusBack = m_windows->overlay()->activeFocusItem() != nullptr;
+        const QVariant focusInPanelAfter = focusInLibrary();
+        const bool windowActive = QGuiApplication::focusWindow() != nullptr;
+        const bool persistedOff = !m_settings->value(QStringLiteral("library.enabled")).toBool();
+        report.insert(QStringLiteral("libraryEnabledAfter"), m_library->enabled());
+        report.insert(QStringLiteral("persistedDisabled"), persistedOff);
+        report.insert(QStringLiteral("focusInPlayer"), focusBack);
+        report.insert(QStringLiteral("focusInLibraryAfter"), QJsonValue::fromVariant(focusInPanelAfter));
+        // 窗口没被激活（无头/锁屏会话）时焦点无从谈起，这条按「未适用」处理，不误判失败。
+        report.insert(QStringLiteral("focusApplicable"), windowActive);
+        const bool pass = opened && closed && disabled && persistedOff && focusControl
+            && focusInPanelAfter.isValid() && !focusInPanelAfter.toBool()
+            && (!windowActive || focusBack);
+        report.insert(QStringLiteral("verdict"),
+                      pass ? QStringLiteral("PASS") : QStringLiteral("FAIL"));
+        // 探针不改用户配置：把开关还原成进来时的样子。
+        m_windows->action(QStringLiteral("setLibraryEnabled"), wasEnabled);
+        finish(pass ? 0 : 2);
+    });
 }
 
 void AppController::runPanelTiming()

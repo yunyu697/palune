@@ -392,6 +392,7 @@ int main(int argc, char *argv[])
         return QSize(w, h);
     }();
     options.panelTiming = hasArg(argc, argv, "--panel-timing");
+    options.libraryGateProbe = hasArg(argc, argv, "--library-gate-probe");
     options.seekPreviewShot = valueArg(argc, argv, "--seek-preview-shot");
     options.qmlCheck = hasArg(argc, argv, "--qml-check");
     options.p0Probe = hasArg(argc, argv, "--p0-probe");
@@ -419,6 +420,7 @@ int main(int argc, char *argv[])
         || options.qmlCheck
         || options.p0Probe
         || options.pqProbe
+        || options.libraryGateProbe
         || !options.shotDir.isEmpty();
 
     // 位置参数作为待打开文件（跳过已知的取值参数，避免把 flag 的值误当文件）

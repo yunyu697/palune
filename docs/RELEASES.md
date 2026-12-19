@@ -649,18 +649,19 @@ stable 之前的轮转步骤（未开始）：
 - **断流提示的证明力拆成两段**：排版与文案由 `--ui-actions "notice:…"` 抓的图证（同一条 QML 提示层、逐字同文案），触发时机由 `liveRetryDecision()` 的三例单测证。此前这条只能靠真人拔网线。
 - **写死的断言比没有断言更糟**：`--m2-actions` 里 `registry.count() == 47` 在动作加到 63 之后常年 FAIL，因为没人看报告而无人发现；同时「有动作没默认键」被算成失败，那个数为 0 本来就不可能成立。现改为「有键的动作都能解析 + 每动作都能分发 + 三条键盘用例」，并把每次按键实际分发了哪些动作写进报告。
 
-## 11.21 1.6.0（2026-12-20，功能版）
+## 11.21 1.6.0（2026-12-20，已发布）
 
 **功能版**：三项——循环播放三档入口、跳片头/片尾（手动跳 + 可配秒数）、迷你模式（同一对原生窗换壳 + 独立几何记忆）。动作表 63 → 67，新增配置键 `playback.loop` / `playback.introSkip` / `playback.outroSkip` / `ui.mini*`，缺省值等于 1.5.1 行为。
 
 | 项 | 值 |
 |---|---|
-| 版本 | `VERSION` = `1.6.0` |
-| 上一版 | `1.5.1`（补丁版，2026-12-20，未打 tag） |
+| 版本 | `VERSION` = `1.6.0`；tag `1.6.0`（annotated）→ `6814bec` |
+| 上一版 | `1.5.1`（补丁版，2026-12-20，未单独打 tag，修复已含在 1.6.0 内） |
+| 发版 | Release run `50553889930` 七作业全绿；17 个资产；`releases/latest` = 1.6.0；`latest.json` 的 `payload.version` = `1.6.0` 已核 |
 | 门禁 | `check_version` 合规；layers / brand / hardcoded / i18n（671 引用 / 779 条目，0 缺失）/ tokens / action_parity / qml_imports / exe_deps 全 0 |
-| 单测 | 本机 `ctest` 24/24；新增 `tst_playback_polish` 12 例（循环三档、`loop-file` 写入条件、`computeSkip` 四类失败原因与容差边界） |
+| 单测 | 全量重建后 `ctest` 24/24；新增 `tst_playback_polish` 12 例（循环三档、`loop-file` 写入条件、`computeSkip` 四类失败原因与容差边界） |
 | 自动化 | `--m2-actions` verdict **PASS**：动作 67/67 可分发，三主题焦点链各 15 项；`--qml-check` 30 个文件全过 |
-| 证据 | 迷你模式截图（`docs/evidence/1.6.0/mini-mode.png`，若本轮未取则记为缺） |
+| 证据 | `docs/evidence/1.6.0/mini-mode.png` + 同目录 README（图内视频区为黑的抓图限制已写明） |
 
 流程记录：
 

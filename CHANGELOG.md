@@ -19,6 +19,7 @@
 - 新增 `tools/release/verify_dual_theme.sh`：同一个二进制按 theme A / B 各起一次窗，退出码、报告 verdict/theme、崩溃记录三者都过才算通过。已接进 CI 矩阵（macOS / Linux）与 Release 的两个打包作业 —— macOS 跑装出来的 `.app`，Linux 跑要发出去的 AppImage（`APPIMAGE_EXTRACT_AND_RUN=1`，不需要 FUSE）。
 - 单测 `theme` 的切换耗时判据改为取 3 次里的最好成绩（判据仍是 300ms）：共享 runner 上单次冷切换会被磁盘/杀软拖过线，2026-12-19 Windows 矩阵因此偶发红过一次。CI 单测失败时同时上传 `LastTest.log`，排障不再只有一行结论。
 - 覆盖率作业给 `gcovr` 加 `--gcov-ignore-parse-errors negative_hits.warn_once_per_file`：gcov 自身缺陷（gcc#68080）会吐出 `branch N taken -2`，gcovr 默认据此整份退出，2026-12-19 让「单测覆盖率」作业在测试全绿的情况下变红。门槛仍是 75。
+- 离线更新演练（`tools/qa/update_drill.py`）的用例改为**按客户端当前版本现场推**，并自己判定：脚本先用一份 `0.0.1` 清单问出 `currentVersion`，再生成同号 / 更旧 / 补丁 / 次版本 / 预发布 / 签名被篡改六档，任何一行与期望不符即 `exit 1`。此前版本号钉在 1.0.0 时代，客户端升到 1.2.0 后全部场景退化成「无更新」，「能发现新版本」这条正向路径等于没覆盖。
 
 ## [1.2.0] — 2026-12-19
 

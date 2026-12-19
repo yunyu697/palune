@@ -606,19 +606,22 @@ stable 之前的轮转步骤（未开始）：
 - **发布流水一次过**：tag `1.4.0` → Release run `50527700735` 七作业全 success；`releases/latest` 切到 1.4.0，17 个资产：win exe 65,754,488 B / win msi 87,924,106 B / macOS dmg 70,122,096 B / linux AppImage 125,422,072 B · deb 109,294,856 B · rpm 133,421,846 B，另附 `latest.json` 4,123 B、`SHA256SUMS` 1,351 B、`qmllint.txt` 435,737 B、`build-record.json` 3,371 B 与四份验装/双主题证据。
 - **打 tag 前卡了一次版本门禁**：发布说明写「需要 macOS 10.12.2 及以上」，`check_version` 的越界字面量规则（minor>10 即红）把它当项目版本，`d26e15a` 的 CI 版本校验作业直接失败；补一条「平台系统版本」屏蔽规则（与既有 IPv4、WCAG 规则并列）后 `6343109` 全绿，才打 tag。
 
-## 11.19 1.5.0（2026-12-20，收口）
+## 11.19 1.5.0（2026-12-20，已发布）
 
 **功能版**：网络源分出直播与点播两条语义——直播态显示「直播」标签、禁用进度拖拽、断流自动重连两次；同批修掉网络地址播放入口与空态启动遮罩残留两个缺陷，并补 macOS 文档类型声明。配置向后兼容，无新增配置键。
 
 | 项 | 值 |
 |---|---|
-| 版本 | `VERSION` = `1.5.0`（tag 与 Release 见本节末尾记录） |
+| 版本 | `VERSION` = `1.5.0`，tag `1.5.0`（annotated，指向 `ba91d0a`） |
 | 上一版 | `1.4.0`（功能版，2026-12-20，已发布） |
-| 提交链 | 收口提交见本轮提交；前序为直播判定、`--open` URL 入口修复、macOS 文档类型、FEATURE-GAP 对账 |
-| 门禁 | `check_version` / layers / brand / hardcoded / i18n / tokens / action_parity / qml_imports / exe_deps 全 0 |
+| 提交链 | `ba91d0a` `chore(release): 1.5.0 收口` ← `680151b` `feat(player): 直播流语义与网络源入口修复` |
+| 门禁 | `check_version` `[OK] 版本号合规：1.5.0`；layers / brand / hardcoded / i18n / tokens / action_parity / qml_imports / exe_deps 全 0 |
 | 单测 | 本机 `ctest` 23/23（76.95s），新增 `live_detection`（9 例，含 `file://` 有时长一条） |
-| 证据 | `docs/evidence/1.5.0/`（直播态、VOD 对照、空态三张实拍图 + README） |
+| 证据 | `docs/evidence/1.5.0/`（直播态、VOD 对照、空态三张实机图 + README） |
 | 手工取证口径 | `Palune.exe --open <url|path> --ui-capture <png>`，延时 `PALUNE_SHOT_DELAY`；窗口 `grabWindow` 合成会留下遮罩残影，结论以 `PALUNE_SHOT_SCREEN_DELAY` 的整屏截图为证 |
+| CI / Release | CI run `50537061418`（`ba91d0a`）六作业全绿 → tag `1.5.0` → Release run `50538066018` 七作业全绿；`releases/latest` = 1.5.0 |
+| 资产 | 17 个：win exe 65,756,790 B / msi 87,928,202 B / macOS dmg 70,157,541 B / linux AppImage 125,430,264 B · deb 109,305,970 B · rpm 133,427,209 B；另附 `latest.json` 4,327 B、`SHA256SUMS` 15 行（6 个包 + 9 份证据/记录）、`qmllint.txt` 436,779 B、`build-record.json` 3,371 B 与四份验装/双主题证据 |
+| 校验 | `latest.json` 的 `payload.version` = `1.5.0` |
 
 流程记录：
 

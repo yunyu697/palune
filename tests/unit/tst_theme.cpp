@@ -82,7 +82,9 @@ private slots:
 
     void unknownThemeRejectedAndStateUnchanged()
     {
-        Settings settings(QStringLiteral("unused.toml"));
+        // 用临时目录：以前写相对路径 "unused.toml"，跑一次就在当前工作目录里留一份残渣。
+        QTemporaryDir dir;
+        Settings settings(dir.filePath(QStringLiteral("settings.toml")));
         ThemeRegistry registry(&settings, [](const QString &) { return true; });
         const ThemeRegistry::SwitchResult result = registry.switchTo(QStringLiteral("NOPE"));
         QVERIFY(!result.ok);
@@ -92,7 +94,8 @@ private slots:
 
     void cycleThemeWalksAvailableThemes()
     {
-        Settings settings(QStringLiteral("unused.toml"));
+        QTemporaryDir dir;
+        Settings settings(dir.filePath(QStringLiteral("settings.toml")));
         ThemeRegistry registry(&settings, [](const QString &) { return true; });
         QCOMPARE(registry.cycleTheme(), QStringLiteral("B"));
         QCOMPARE(registry.cycleTheme(), QStringLiteral("C"));

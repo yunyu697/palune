@@ -309,6 +309,11 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
           PALUNE_CONFIG_DIR: ${{ github.workspace }}/qa/runtime/config-ci
+          # runner 上没有声卡也没有 GPU：mpv 默认 ao/vo 会因为初始化失败把文件整个
+          # 中止掉，表现是「标题写进去了但 duration 一直是 0」，时间轴断言假红。
+          # 这里只让输出走 null，解码与时间轴照常，其余断言不变。
+          PALUNE_MPV_AO: "null"
+          PALUNE_MPV_VO: "null"
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "macOS" ]; then

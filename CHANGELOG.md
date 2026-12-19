@@ -18,6 +18,7 @@
 - **门禁改成「退出码优先」**：自检报告是在收尾之前写出的，进程在析构阶段崩掉时报告照样是 PASS —— B 布局关窗崩溃（1.2.0 已修）就是这么漏过三个版本。现在 `verify_windows_install.ps1` 在退出码与报告之外，还断言配置目录里没有 `crashes/crash-*.json`；报告 PASS 而退出码非 0 时直接打 `::error::` 并按失败处理。
 - 新增 `tools/release/verify_dual_theme.sh`：同一个二进制按 theme A / B 各起一次窗，退出码、报告 verdict/theme、崩溃记录三者都过才算通过。已接进 CI 矩阵（macOS / Linux）与 Release 的两个打包作业 —— macOS 跑装出来的 `.app`，Linux 跑要发出去的 AppImage（`APPIMAGE_EXTRACT_AND_RUN=1`，不需要 FUSE）。
 - 单测 `theme` 的切换耗时判据改为取 3 次里的最好成绩（判据仍是 300ms）：共享 runner 上单次冷切换会被磁盘/杀软拖过线，2026-12-19 Windows 矩阵因此偶发红过一次。CI 单测失败时同时上传 `LastTest.log`，排障不再只有一行结论。
+- 覆盖率作业给 `gcovr` 加 `--gcov-ignore-parse-errors negative_hits.warn_once_per_file`：gcov 自身缺陷（gcc#68080）会吐出 `branch N taken -2`，gcovr 默认据此整份退出，2026-12-19 让「单测覆盖率」作业在测试全绿的情况下变红。门槛仍是 75。
 
 ## [1.2.0] — 2026-12-19
 

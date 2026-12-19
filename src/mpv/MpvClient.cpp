@@ -1,6 +1,7 @@
 #include "mpv/MpvClient.h"
 
 #include "diag/Log.h"
+#include "mpv/LiveDetection.h"
 
 #include <QCoreApplication>
 #include <QDateTime>
@@ -300,6 +301,12 @@ bool MpvClient::openFile(const QString &path)
         emit chaptersChanged();
     }
     m_filePath = absolute;
+    // 换源时直播标记要先归零：新源的 seekable/duration 还没到，不能拿上一部的结论顶着。
+    m_seekableHint = -1;
+    m_partiallySeekableHint = -1;
+    m_liveDurationBaseline = -1.0;
+    m_durationGrowing = false;
+    updateLiveState();
     emit filePathChanged();
     return true;
 }
@@ -1455,6 +1462,15 @@ void MpvClient::handleEvents()
             ++m_endFileCount;
             m_pendingFile = false;
             m_trackRefreshUntilMs = 0;
+            // 直播结束/断开后不再显示「直播中」，否则进度区会一直停在直播态。
+            m_seekableHint = -1;
+            m_partiallySeekableHint = -1;
+            m_liveDurationBaseline = -1.0;
+            m_durationGrowing = false;
+            if (m_live) {
+                m_live = false;
+                emit liveChanged();
+            }
             emit playbackEventsChanged();
             auto *end = static_cast<mpv_event_end_file *>(event->data);
             m_paused = true;
@@ -1518,10 +1534,38 @@ void MpvClient::setupPropertyObservers()
     observe(ObsTitle, "media-title", MPV_FORMAT_STRING);
     observe(ObsCacheBuffering, "paused-for-cache", MPV_FORMAT_FLAG);
     observe(ObsBufferingPercent, "cache-buffering-state", MPV_FORMAT_INT64);
+    // seekable 是 mpv 对「这条流能不能定位」的直接结论，直播源会是 no；
+    // 拿它当一个信号，和 duration 一起判直播（见 updateLiveState）。
+    observe(ObsSeekable, "seekable", MPV_FORMAT_FLAG);
+    // HLS 直播通常是「seekable=1 但只能在滑动窗口里拖」，partially-seekable 就是这条信息；
+    // 少了它，整个 HLS 直播会被判成点播（2026-12-20 实测：scte35 直播报 duration≈10 分钟）。
+    observe(ObsPartiallySeekable, "partially-seekable", MPV_FORMAT_FLAG);
+    // core-idle=true 表示 mpv 手上没有可播的东西（空态、刚失败）：这时不能停在「直播」。
+    observe(ObsCoreIdle, "core-idle", MPV_FORMAT_FLAG);
     // 轨表/视频参数只用「变了」这一条低层通知（MPV_FORMAT_NONE，不带数据），
 // 真值随后用 get_property_async 去取：既不用每 5ms 同步拉，也不用管节点内存归属。
     observe(ObsTrackList, "track-list", MPV_FORMAT_NONE);
     observe(ObsVideoParams, "video-params", MPV_FORMAT_NONE);
+}
+
+// 直播判定只看网络源：本地文件 duration 为 0 属于「读不出时长/文件坏了」，不是直播，
+// 那种情况交给错误提示，不要把界面装扮成直播。判定本体在 LiveDetection.h，单测覆盖。
+void MpvClient::updateLiveState()
+{
+    // 空态 / 加载失败时 mpv 会回到 core-idle，这时任何残留判断都不算直播。
+    const bool live = !m_coreIdle
+        && isLiveSource(isRemoteSource(m_filePath), m_seekableHint, m_duration,
+                        m_partiallySeekableHint, m_durationGrowing);
+    if (live == m_live)
+        return;
+    m_live = live;
+    Log::info(QStringLiteral("直播判定：%1（seekable=%2 partially=%3 duration=%4 idle=%5）")
+                  .arg(live ? QStringLiteral("直播") : QStringLiteral("点播"))
+                  .arg(m_seekableHint)
+                  .arg(m_partiallySeekableHint)
+                  .arg(m_duration)
+                  .arg(m_coreIdle));
+    emit liveChanged();
 }
 
 void MpvClient::handlePropertyChange(uint64_t id, mpv_event_property *prop)
@@ -1560,8 +1604,36 @@ void MpvClient::handlePropertyChange(uint64_t id, mpv_event_property *prop)
             m_duration = value;
             emit durationChanged();
         }
+        // 直播时移窗口（DVR）：播放中 duration 持续变长。点播的 duration 是常数，
+        // 只有起播阶段会因为探测抖动变一两次，所以用 2 秒的余量 + 位置走过 3 秒来区分。
+        if (isRemoteSource(m_filePath) && value > 0.0) {
+            if (m_liveDurationBaseline < 0.0)
+                m_liveDurationBaseline = value;
+            else if (m_position > 3.0 && value > m_liveDurationBaseline + 2.0)
+                m_durationGrowing = true;
+        }
+        // 时长是直播判定的另一半：HLS 点播会有 duration，真正的直播等到 EOF 前都报不出来。
+        updateLiveState();
         break;
     }
+    case ObsSeekable:
+        if (prop->format != MPV_FORMAT_FLAG)
+            break;
+        m_seekableHint = *static_cast<int *>(prop->data) != 0 ? 1 : 0;
+        updateLiveState();
+        break;
+    case ObsPartiallySeekable:
+        if (prop->format != MPV_FORMAT_FLAG)
+            break;
+        m_partiallySeekableHint = *static_cast<int *>(prop->data) != 0 ? 1 : 0;
+        updateLiveState();
+        break;
+    case ObsCoreIdle:
+        if (prop->format != MPV_FORMAT_FLAG)
+            break;
+        m_coreIdle = *static_cast<int *>(prop->data) != 0;
+        updateLiveState();
+        break;
     case ObsPause: {
         if (prop->format != MPV_FORMAT_FLAG)
             break;

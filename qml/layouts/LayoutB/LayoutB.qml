@@ -478,6 +478,7 @@ Item {
                 Layout.fillWidth: true
                 position: player.position
                 duration: player.duration
+                live: player.live
                 chapters: player.chapters
                 abA: player.abLoopA
                 abB: player.abLoopB

@@ -9,6 +9,8 @@ Item {
     id: seek
     property real position: 0
     property real duration: 0
+    // 直播流：没有总时长、也不允许定位。右侧标签改说「直播」，拖动与章节点击一并失效。
+    property bool live: false
     // 播放器章节列表，用于在轨道上画刻度。
     property var chapters: []
     // A-B 循环端点（秒，-1 表示未设）。两点都在时才画区间。
@@ -52,8 +54,8 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: tokens.seekLabelW
         horizontalAlignment: Text.AlignRight
-        text: fmtTime(seek.duration)
-        color: tokens.textMuted
+        text: seek.live ? qsTr("直播") : fmtTime(seek.duration)
+        color: seek.live ? tokens.accent : tokens.textMuted
         font.pixelSize: tokens.fontM
         font.family: tokens.fontMono
     }
@@ -174,7 +176,9 @@ Item {
         MouseArea {
             id: trackMouse
             anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
+            // 直播源不可定位：留着手型光标会让人以为能拖，干脆连命中一起关掉。
+            enabled: !seek.live
+            cursorShape: seek.live ? Qt.ArrowCursor : Qt.PointingHandCursor
             property int pressChapter: -1
             property real pressX: 0
 

@@ -578,8 +578,12 @@ void AppController::startNormal()
     setupSystemMediaControls();
 
     QString path = m_options.openPath;
+    // 命令行/协议里的网络地址（http(s)://、av:// 等）不能套 fromLocalFile，
+    // 否则会被拼成 file:///https:/… 这种本地路径，mpv 打不开（2026-12-20 踩到：
+    // palune://play?url=<直播地址> 一直落到空态）。
     if (!path.isEmpty())
-        m_windows->openFile(QUrl::fromLocalFile(path));
+        m_windows->openFile(path.contains(QLatin1String("://")) ? QUrl(path)
+                                                               : QUrl::fromLocalFile(path));
     else if (m_windows->preferences() && m_windows->preferences()->restoreLastSession()) {
         // 「恢复上次会话」：没有命令行文件时，自动打开最近列表的第一个文件。
         const QVariantList recent = m_windows->recentFiles();
@@ -2648,6 +2652,14 @@ void AppController::runM2Actions()
     shotPlayer.setDuration(7200.0);
     shotPlayer.setPosition(30.0);
     shotPlayer.setVolume(100.0);
+    // 直播态截图：CI 里没有真的直播源，用同一套桩把 duration 清零并置 live，
+    // 拍出来的就是用户看到的「直播中 + 定位收起」那一屏。
+    if (qEnvironmentVariableIsSet("PALUNE_SHOT_LIVE")) {
+        shotPlayer.setDuration(0.0);
+        shotPlayer.setLive(true);
+        shotPlayer.setFilePath(QStringLiteral("https://example.com/live/stream.m3u8"));
+        shotPlayer.setTitle(QCoreApplication::translate("Palune", "直播 · 示例频道"));
+    }
 
     // 让 47 个动作都有可核对的状态变化（截图/自动化桩，不触发真实解码）。
     ActionRegistry registry;
@@ -2706,7 +2718,10 @@ void AppController::runM2Actions()
     QQuickView view;
     view.setFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
     view.setColor(QColor(QStringLiteral("#0b0c10")));
-    view.setOpacity(0.0); // 键盘用例需要焦点，但不希望用户看到窗口
+    // 键盘用例需要焦点，但不希望用户看到窗口。别指望这个桩抓画面：Windows 上不透明度
+    // 为 0 的窗口不参与合成，grabWindow() 只拿到全黑帧；抬到 0.01 能出图但也带残影
+    // （2026-12-20 试过，已撤）。要画面证据走 `--open <url> --ui-capture`。
+    view.setOpacity(0.0);
     view.setResizeMode(QQuickView::SizeRootObjectToView);
     auto *ctx = view.engine()->rootContext();
     ctx->setContextProperty(QStringLiteral("player"), &shotPlayer);

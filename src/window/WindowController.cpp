@@ -244,6 +244,38 @@ WindowController::WindowController(MpvClient *player,
             if (m_preferences && !m_preferences->autoPlay() && m_player && !m_player->paused())
                 m_player->setPaused(true);
         });
+        // 直播源进入直播态后记一笔：断了才重连，普通远程点播出错不自动重试。
+        connect(m_player, &MpvClient::liveChanged, this, [this]() {
+            if (m_player && m_player->live()) {
+                m_liveSource = true;
+                m_liveRetryAttempts = 0;
+                // 直播没有「上次看到哪」这回事：残留的续播提示会把直播画面挡住。
+                dismissResumeNotice();
+            }
+        });
+        connect(m_player, &MpvClient::endFile, this, [this](const QString &reason) {
+            if (reason == QLatin1String("eof") || !m_liveSource || !m_player)
+                return;
+            if (!m_player->filePath().contains(QStringLiteral("://")))
+                return;
+            if (m_liveRetryAttempts >= 2) {
+                m_liveSource = false;
+                emit uiActionRequested(QStringLiteral("notice"),
+                                       QStringLiteral("直播已断开，自动重连两次没有成功；可以重新打开这个地址"));
+                return;
+            }
+            ++m_liveRetryAttempts;
+            const QString path = m_player->filePath();
+            emit uiActionRequested(QStringLiteral("notice"),
+                                   QStringLiteral("直播中断，正在重连（%1/2）").arg(m_liveRetryAttempts));
+            // 等两秒再重开：直播服务端多数是瞬时断流，立刻重连往往还在同一个故障窗口里。
+            QTimer::singleShot(2000, this, [this, path]() {
+                if (!m_player || m_player->filePath() != path)
+                    return;
+                Log::info(QStringLiteral("直播断流，自动重连：%1").arg(path));
+                m_player->openFile(path);
+            });
+        });
         // 「自动播放下一集」开启时，优先走播放队列；没有队列才回退到同目录顺序。
         connect(m_player, &MpvClient::endFile, this, [this](const QString &reason) {
             if (reason != QLatin1String("eof"))
@@ -2399,6 +2431,9 @@ void WindowController::openFile(const QUrl &url)
             m_library->reportRemoteProgress(previous, m_player->position(), true);
     }
     dismissResumeNotice();
+    // 换源即退出直播态：重连次数归零，避免把上一路直播的失败算到新地址头上。
+    m_liveSource = false;
+    m_liveRetryAttempts = 0;
     m_pendingResume = m_settings ? m_settings->resumePosition(persistPath) : -1.0;
     if (m_library && persistPath.contains(QStringLiteral("://"))) {
         const double remote = m_library->remoteResumePosition(playablePath);

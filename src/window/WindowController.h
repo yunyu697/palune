@@ -291,6 +291,9 @@ private:
     bool m_playingFromQueue = false;
     // 当前播放是不是一串剧集（openSequence 进入）：结束一集即接下一集。
     bool m_playingSequence = false;
+    // 直播断流重连：进过直播态才重连，最多两次，换源即清零。
+    bool m_liveSource = false;
+    int m_liveRetryAttempts = 0;
     VideoWindow *m_video = nullptr;
     OverlayWindow *m_overlay = nullptr;
     SettingsWindow *m_settingsWindow = nullptr;

@@ -3739,4 +3739,12 @@
         <translation>List</translation>
     </message>
 </context>
+<context>
+    <name>SeekBar</name>
+    <message>
+        <location filename="../qml/components/SeekBar.qml" line="57"/>
+        <source>直播</source>
+        <translation>LIVE</translation>
+    </message>
+</context>
 </TS>

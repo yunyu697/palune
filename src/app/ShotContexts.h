@@ -21,6 +21,8 @@ class ShotPlayer : public QObject
     Q_PROPERTY(bool paused READ paused WRITE setPaused NOTIFY pausedChanged)
     Q_PROPERTY(double volume READ volume WRITE setVolume NOTIFY volumeChanged)
     Q_PROPERTY(bool muted READ muted WRITE setMuted NOTIFY mutedChanged)
+    // 直播态：截图/走查要拍「直播中 + 定位收起」，真实 mpv 在 CI 里没有直播源。
+    Q_PROPERTY(bool live READ live WRITE setLive NOTIFY liveChanged)
     Q_PROPERTY(QString title READ title WRITE setTitle NOTIFY titleChanged)
     Q_PROPERTY(QString filePath READ filePath WRITE setFilePath NOTIFY filePathChanged)
     Q_PROPERTY(double speed READ speed WRITE setSpeed NOTIFY speedChanged)
@@ -52,6 +54,8 @@ public:
     void setVolume(double v) { if (m_volume != v) { m_volume = v; emit volumeChanged(); } }
     bool muted() const { return m_muted; }
     void setMuted(bool v) { if (m_muted != v) { m_muted = v; emit mutedChanged(); } }
+    bool live() const { return m_live; }
+    void setLive(bool v) { if (m_live != v) { m_live = v; emit liveChanged(); } }
     QString title() const { return m_title; }
     void setTitle(const QString &v) { if (m_title != v) { m_title = v; emit titleChanged(); } }
     QString filePath() const { return m_filePath; }
@@ -93,6 +97,7 @@ signals:
     void pausedChanged();
     void volumeChanged();
     void mutedChanged();
+    void liveChanged();
     void titleChanged();
     void filePathChanged();
     void speedChanged();
@@ -108,6 +113,7 @@ private:
     bool m_paused = false;
     double m_volume = 100;
     bool m_muted = false;
+    bool m_live = false;
     QString m_title;
     QString m_filePath;
     double m_speed = 1.0;

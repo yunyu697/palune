@@ -39,5 +39,130 @@
             </array>
         </dict>
     </array>
+    <!-- 文档类型只声明「能打开、出现在打开方式里」，不抢默认：
+         LSHandlerRank=Alternate 表示系统优先给用户已选的默认播放器，
+         与我们「不接管系统默认」的口径一致（同 Windows 侧只写 OpenWithProgids）。
+         扩展名表与 src/media/MediaSuffixes.h 保持一致，改一处要同步另一处。 -->
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Palune 媒体文件</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>Alternate</string>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>public.movie</string>
+                <string>public.audio</string>
+                <string>org.matroska.mkv</string>
+                <string>org.matroska.mka</string>
+                <string>org.webmproject.webm</string>
+                <string>org.xiph.flac</string>
+            </array>
+            <key>CFBundleTypeExtensions</key>
+            <array>
+                <string>mp4</string>
+                <string>mkv</string>
+                <string>mov</string>
+                <string>webm</string>
+                <string>avi</string>
+                <string>ts</string>
+                <string>m2ts</string>
+                <string>flv</string>
+                <string>wmv</string>
+                <string>mpg</string>
+                <string>mpeg</string>
+                <string>ogv</string>
+                <string>m4a</string>
+                <string>mp3</string>
+                <string>flac</string>
+                <string>wav</string>
+                <string>aac</string>
+                <string>opus</string>
+            </array>
+        </dict>
+    </array>
+    <!-- macOS 不自带 mkv/webm/flac 的 UTI，应用要自己导入，否则上面这些类型不生效。 -->
+    <key>UTImportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>org.matroska.mkv</string>
+            <key>UTTypeDescription</key>
+            <string>Matroska 视频</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.movie</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>mkv</string>
+                </array>
+                <key>public.mime-type</key>
+                <string>video/x-matroska</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>org.matroska.mka</string>
+            <key>UTTypeDescription</key>
+            <string>Matroska 音频</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.audio</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>mka</string>
+                </array>
+                <key>public.mime-type</key>
+                <string>audio/x-matroska</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>org.webmproject.webm</string>
+            <key>UTTypeDescription</key>
+            <string>WebM 视频</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.movie</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>webm</string>
+                </array>
+                <key>public.mime-type</key>
+                <string>video/webm</string>
+            </dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>org.xiph.flac</string>
+            <key>UTTypeDescription</key>
+            <string>FLAC 音频</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.audio</string>
+            </array>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>flac</string>
+                </array>
+                <key>public.mime-type</key>
+                <string>audio/flac</string>
+            </dict>
+        </dict>
+    </array>
 </dict>
 </plist>

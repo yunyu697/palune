@@ -691,6 +691,11 @@ add_test(NAME seriesresume COMMAND tst_seriesresume)
 add_executable(tst_watchhistory tests/unit/tst_watchhistory.cpp)
 target_link_libraries(tst_watchhistory PRIVATE palune_core Qt6::Test)
 add_test(NAME watchhistory COMMAND tst_watchhistory)
+
+# 直播判定：界面按它决定是否收起定位、显示「直播中」，边界由单测钉住。
+add_executable(tst_live_detection tests/unit/tst_live_detection.cpp)
+target_link_libraries(tst_live_detection PRIVATE palune_core Qt6::Test)
+add_test(NAME live_detection COMMAND tst_live_detection)
 set_tests_properties(subtitle_autoselect PROPERTIES ENVIRONMENT
     "QT_QPA_PLATFORM=offscreen;PALUNE_CONFIG_DIR=${CMAKE_BINARY_DIR}/qa/cfg-subauto")
 
@@ -699,7 +704,8 @@ set_tests_properties(subtitle_autoselect PROPERTIES ENVIRONMENT
 foreach(_tst_target tst_version tst_manifest tst_settings tst_theme tst_media tst_core
                      tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
-                     tst_droppaths tst_subtitlesearch tst_subtitlememory tst_seriesresume tst_watchhistory)
+                     tst_droppaths tst_subtitlesearch tst_subtitlememory tst_seriesresume tst_watchhistory
+                     tst_live_detection)
     palune_deploy_dependencies(${_tst_target})
 endforeach()
 
@@ -716,7 +722,8 @@ if(WIN32 AND Python3_Interpreter_FOUND)
                      tst_version tst_manifest tst_settings tst_theme tst_media tst_core
                      tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
-                     tst_droppaths tst_subtitlesearch tst_subtitlememory tst_seriesresume tst_watchhistory)
+                     tst_droppaths tst_subtitlesearch tst_subtitlememory tst_seriesresume tst_watchhistory
+                     tst_live_detection)
 endif()
 
 # QML 启动自检：逐个加载 qrc 里的 QML，任何“属性名写错/类型缺失”都会让

@@ -23,6 +23,8 @@ class MpvClient : public QObject
     // 网络/大文件等缓存中：mpv 的 paused-for-cache + cache-buffering-state，界面据此给「正在缓冲」。
     Q_PROPERTY(bool cacheBuffering READ cacheBuffering NOTIFY bufferingChanged)
     Q_PROPERTY(int bufferingPercent READ bufferingPercent NOTIFY bufferingChanged)
+    // 直播流：网络源且 mpv 报不出时长（或明确 seekable=no）。界面据此收起定位、显示「直播中」。
+    Q_PROPERTY(bool live READ live NOTIFY liveChanged)
     Q_PROPERTY(double volume READ volume NOTIFY volumeChanged)
     Q_PROPERTY(bool muted READ muted NOTIFY mutedChanged)
     Q_PROPERTY(QString title READ title NOTIFY titleChanged)
@@ -162,6 +164,7 @@ Q_INVOKABLE void frameStep(bool forward);
     bool paused() const { return m_paused; }
     bool cacheBuffering() const { return m_cacheBuffering; }
     int bufferingPercent() const { return m_bufferingPercent; }
+    bool live() const { return m_live; }
     double volume() const { return m_volume; }
     bool muted() const { return m_muted; }
     QString title() const { return m_title; }
@@ -205,6 +208,7 @@ signals:
     void durationChanged();
     void pausedChanged();
     void bufferingChanged();
+    void liveChanged();
     void volumeChanged();
     void mutedChanged();
     void titleChanged();
@@ -244,6 +248,9 @@ private:
         ObsTitle,
         ObsCacheBuffering,
         ObsBufferingPercent,
+        ObsSeekable,
+        ObsPartiallySeekable,
+        ObsCoreIdle,
         // mpv 0.35 之后没有 TRACKS_CHANGED / TRACK_SWITCHED 事件了，改为观察这两个属性。
         ObsTrackList,
         ObsVideoParams,
@@ -259,6 +266,8 @@ private:
     // （实测 tracksChanged 一次 1.1s）。这类信号先记下来，等安静窗口过了再统一发一次。
     void scheduleUiSignal(bool tracks);
     void updateProperties();
+    // 直播状态由「源是不是网络地址」「seekable」「duration」三者共同决定，任何一项变了都要重算。
+    void updateLiveState();
     // 解码器 / 帧率 / 码率 / HDR 等信息不是每 5ms 都需要，按低频采样。
     void updateVideoInfo();
     void clearVideoInfo();
@@ -283,6 +292,18 @@ private:
     bool m_paused = false;
     bool m_cacheBuffering = false;
     int m_bufferingPercent = 0;
+    // 直播判定：mpv 观察到的 seekable（-1 表示还没收到），加上源是不是网络地址。
+    bool m_live = false;
+    int m_seekableHint = -1;
+    // HLS 直播的常见形态是「可在这个窗口里拖动」：seekable=1 但 partially-seekable=1，
+    // 单看 seekable 会把整个直播判成点播（2026-12-20 实测 scte35 直播窗 10 分钟）。
+    int m_partiallySeekableHint = -1;
+    // core-idle=true 表示 mpv 手上没有可播的东西：空态/加载失败时不能停在「直播」。
+    bool m_coreIdle = true;
+    // 直播时移窗口（DVR）的信号：播放中 duration 还在长。
+    // 起始值在第一次拿到 duration 时记，位置走过 3 秒后开始比较，避免起播抖动误判。
+    double m_liveDurationBaseline = -1.0;
+    bool m_durationGrowing = false;
     bool m_muted = false;
     bool m_eofReached = false;
     QString m_title;

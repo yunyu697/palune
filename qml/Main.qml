@@ -903,11 +903,15 @@ Item {
         }
     }
     Timer {
-        interval: 60
-        repeat: false
-        running: root.backdrop.toString() === ""
+        // 空态兜底：有文件时等 firstFrameReady 再淡出；无文件时 150ms 就露出界面。
+        // 用重复轮询而不是一次性的 60ms：遮罩的 visible 依赖 backdrop（设置项异步落地），
+        // 启动瞬间可能还不可见，一次性定时器会早退、之后遮罩又被重新挂上，永远不再淡出。
+        // 判据放到 1500ms 之后，确保启动时真的要播的文件已经进来（那时还没文件就是空态）。
+        interval: 150
+        repeat: true
+        running: startupCover.visible && !root.hasFile
         onTriggered: {
-            if (!root.hasFile)
+            if (typeof win === "undefined" || win.startupElapsedMs() >= 1500)
                 startupCover.fadeOut()
         }
     }

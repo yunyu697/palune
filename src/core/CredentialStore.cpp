@@ -1,6 +1,10 @@
 #include "core/CredentialStore.h"
 
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QProcess>
+#include <QSaveFile>
 
 #if defined(Q_OS_WIN)
 #include <windows.h>
@@ -14,6 +18,23 @@ namespace {
 QString targetName(const QString &service, const QString &account)
 {
     return service + QLatin1Char('/') + account;
+}
+
+// 单测缝隙：只有显式设置 PALUNE_CREDENTIAL_DIR 时才把凭据落到该目录。
+// 生产与正常启动不设该变量，绝不回退到明文落盘（ARCHITECTURE §5.5 的红线）。
+// 存在理由是 CI 的 Linux 容器没有 Secret Service，secret-tool 必然失败，
+// 于是「认证成功 → 落会话 → 聚合成条目」整条链路在 CI 上无法取证（见 DT-1002 同批的覆盖率缺口）。
+QString overrideDir()
+{
+    return QString::fromUtf8(qgetenv("PALUNE_CREDENTIAL_DIR"));
+}
+
+QString overridePath(const QString &service, const QString &account)
+{
+    QString name = targetName(service, account);
+    name.replace(QLatin1Char('/'), QLatin1Char('_'));
+    name.replace(QLatin1Char('\\'), QLatin1Char('_'));
+    return overrideDir() + QLatin1Char('/') + name + QStringLiteral(".secret");
 }
 
 #if defined(Q_OS_WIN)
@@ -71,6 +92,17 @@ QString read(const QString &service, const QString &account, QString *error)
             *error = QStringLiteral("凭据服务名或账户为空");
         return {};
     }
+    if (!overrideDir().isEmpty()) {
+        QFile file(overridePath(service, account));
+        if (!file.exists())
+            return {};
+        if (!file.open(QIODevice::ReadOnly)) {
+            if (error)
+                *error = QStringLiteral("测试凭据目录读取失败");
+            return {};
+        }
+        return QString::fromUtf8(file.readAll());
+    }
 #if defined(Q_OS_WIN)
     PCREDENTIALW cred = nullptr;
     if (!CredReadW(reinterpret_cast<LPCWSTR>(targetName(service, account).utf16()),
@@ -127,6 +159,22 @@ bool write(const QString &service, const QString &account, const QString &secret
             *error = QStringLiteral("凭据服务名或账户为空");
         return false;
     }
+    if (!overrideDir().isEmpty()) {
+        QDir().mkpath(overrideDir());
+        QSaveFile file(overridePath(service, account));
+        if (!file.open(QIODevice::WriteOnly)) {
+            if (error)
+                *error = QStringLiteral("测试凭据目录不可写");
+            return false;
+        }
+        file.write(secret.toUtf8());
+        if (!file.commit()) {
+            if (error)
+                *error = QStringLiteral("测试凭据写入失败");
+            return false;
+        }
+        return true;
+    }
 #if defined(Q_OS_WIN)
     const QString target = targetName(service, account);
     QByteArray blob(reinterpret_cast<const char *>(secret.utf16()),
@@ -182,6 +230,12 @@ bool remove(const QString &service, const QString &account, QString *error)
         if (error)
             *error = QStringLiteral("凭据服务名或账户为空");
         return false;
+    }
+    if (!overrideDir().isEmpty()) {
+        const QString path = overridePath(service, account);
+        if (!QFileInfo::exists(path))
+            return true;
+        return QFile::remove(path);
     }
 #if defined(Q_OS_WIN)
     if (!CredDeleteW(reinterpret_cast<LPCWSTR>(targetName(service, account).utf16()),

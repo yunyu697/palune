@@ -339,6 +339,31 @@ private:
     bool m_hadPrevious = false;
 };
 
+// 凭据文件缝隙：让「认证成功 → 落会话 → 聚合成条目」在不带 Secret Service 的
+// CI 容器里也能跑（生产不设该变量，凭据仍只进系统存储）。
+class CredentialDirOverride
+{
+public:
+    explicit CredentialDirOverride(const QString &dir)
+        : m_previous(qgetenv("PALUNE_CREDENTIAL_DIR"))
+        , m_hadPrevious(qEnvironmentVariableIsSet("PALUNE_CREDENTIAL_DIR"))
+    {
+        qputenv("PALUNE_CREDENTIAL_DIR", dir.toUtf8());
+    }
+
+    ~CredentialDirOverride()
+    {
+        if (m_hadPrevious)
+            qputenv("PALUNE_CREDENTIAL_DIR", m_previous);
+        else
+            qunsetenv("PALUNE_CREDENTIAL_DIR");
+    }
+
+private:
+    QByteArray m_previous;
+    bool m_hadPrevious = false;
+};
+
 QString profilesToJson(const QJsonArray &profiles)
 {
     return QString::fromUtf8(QJsonDocument(profiles).toJson(QJsonDocument::Compact));
@@ -386,6 +411,42 @@ QByteArray plexMoviesXml()
 
 } // namespace
 
+// Jellyfin 全链路回环：登录 → 用户 → 版本 → 分区 → 条目（一项）。
+MockServer::Handler jellyfinOkHandler(const QString &itemId, const QString &name)
+{
+    return [itemId, name](const MockServer::Record &record) {
+        if (record.path == QStringLiteral("/Users/AuthenticateByName"))
+            return okJson(jellyfinLoginBody());
+        if (record.path == QStringLiteral("/Users/Me"))
+            return okJson(QJsonObject{{QStringLiteral("Id"), QStringLiteral("user-1")}});
+        if (record.path == QStringLiteral("/System/Info"))
+            return okJson(QJsonObject{{QStringLiteral("Version"), QStringLiteral("10.9.0")}});
+        if (record.path == QStringLiteral("/Users/user-1/Views")) {
+            const QJsonObject library{{QStringLiteral("Id"), QStringLiteral("lib-1")},
+                                      {QStringLiteral("Name"), QStringLiteral("Movies")}};
+            return okJson(QJsonObject{{QStringLiteral("Items"), QJsonArray{library}}});
+        }
+        if (pathOf(record).startsWith(QStringLiteral("/Users/user-1/Items"))) {
+            const QJsonArray streams{
+                QJsonObject{{QStringLiteral("Type"), QStringLiteral("Video")},
+                            {QStringLiteral("Codec"), QStringLiteral("h264")}},
+                QJsonObject{{QStringLiteral("Type"), QStringLiteral("Audio")},
+                            {QStringLiteral("Codec"), QStringLiteral("aac")}}};
+            const QJsonArray sources{
+                QJsonObject{{QStringLiteral("Id"), QStringLiteral("src-") + itemId},
+                            {QStringLiteral("Container"), QStringLiteral("mkv")},
+                            {QStringLiteral("MediaStreams"), streams}}};
+            const QJsonObject item{{QStringLiteral("Id"), itemId},
+                                   {QStringLiteral("Name"), name},
+                                   {QStringLiteral("Type"), QStringLiteral("Movie")},
+                                   {QStringLiteral("RunTimeTicks"), 600000000.0},
+                                   {QStringLiteral("MediaSources"), sources}};
+            return okJson(QJsonObject{{QStringLiteral("Items"), QJsonArray{item}}});
+        }
+        return failure(404);
+    };
+}
+
 class TestMediaServer : public QObject
 {
     Q_OBJECT
@@ -430,6 +491,11 @@ private slots:
     void mediaServicePlexResumeAndProgress();
     void mediaServiceUrlPlaceholdersAndGuards();
     void mediaServiceAsyncRejectsUnsupported();
+    void mediaServiceSyncConnectAndAdopt();
+    void mediaServiceAsyncConnect();
+    void mediaServiceRestoresProfileWithoutSession();
+    void mediaServicePlexPinLoginFlow();
+    void mediaServiceWatchHistoryDelegation();
 
     // CredentialStore
     void credentialStoreRoundTrip();
@@ -2381,6 +2447,298 @@ void TestMediaServer::mediaServiceAsyncRejectsUnsupported()
                                       QStringLiteral("password"));
     QVERIFY(service.serverStatus().contains(QStringLiteral("不支持的服务器类型")));
     QCOMPARE(busySpy.count(), 0);
+}
+
+// 同步连接：测试不落配置、保存才落会话；同一台重存不新增配置、别名不丢。
+void TestMediaServer::mediaServiceSyncConnectAndAdopt()
+{
+    QTemporaryDir config;
+    QTemporaryDir secrets;
+    QVERIFY(config.isValid());
+    QVERIFY(secrets.isValid());
+    ConfigDirOverride configGuard(config.path());
+    CredentialDirOverride credentialGuard(secrets.path());
+
+    MockServer server;
+    QVERIFY(server.start());
+    server.setHandler(jellyfinOkHandler(QStringLiteral("movie-1"), QStringLiteral("迷宫")));
+
+    Settings settings(config.path() + QStringLiteral("/settings.toml"));
+    MediaLibraryService service;
+    service.setSettings(&settings);
+    service.load();
+
+    const QString url = server.base().toString();
+    // 不支持的类型：两个入口都要显式拒绝，且不落配置。
+    QVERIFY(!service.testServerConnection(QStringLiteral("smb"), url, QStringLiteral("alice"),
+                                          QStringLiteral("pw"), QStringLiteral("password")));
+    QVERIFY(service.serverFailed());
+    QVERIFY(service.serverStatus().contains(QStringLiteral("不支持的服务器类型")));
+    QVERIFY(!service.saveServerConnection(QStringLiteral("smb"), url, QStringLiteral("alice"),
+                                          QStringLiteral("pw"), QStringLiteral("password")));
+    QCOMPARE(service.serverProfiles().size(), 0);
+
+    // 测试连接成功：只报告，不写配置。
+    QVERIFY2(service.testServerConnection(QStringLiteral("jellyfin"), url, QStringLiteral("alice"),
+                                          QStringLiteral("pw"), QStringLiteral("password")),
+             qPrintable(service.serverStatus()));
+    QVERIFY(service.serverStatus().contains(QStringLiteral("连接成功")));
+    QVERIFY(!service.serverFailed());
+    QCOMPARE(service.serverProfiles().size(), 0);
+
+    // 401 归到「认证失败」，不能混成「无法连接」。
+    server.setHandler([](const MockServer::Record &) { return failure(401); });
+    QVERIFY(!service.testServerConnection(QStringLiteral("jellyfin"), url, QStringLiteral("alice"),
+                                          QStringLiteral("bad"), QStringLiteral("password")));
+    QVERIFY2(service.serverStatus().startsWith(QStringLiteral("认证失败")),
+             qPrintable(service.serverStatus()));
+
+    // 保存成功：配置、凭据、会话、条目一次到位。
+    server.setHandler(jellyfinOkHandler(QStringLiteral("movie-1"), QStringLiteral("迷宫")));
+    QVERIFY2(service.saveServerConnection(QStringLiteral("jellyfin"), url, QStringLiteral("alice"),
+                                          QStringLiteral("pw"), QStringLiteral("password")),
+             qPrintable(service.serverStatus()));
+    QCOMPARE(service.serverProfiles().size(), 1);
+    QVERIFY(!service.serverProfileId().isEmpty());
+    QTRY_VERIFY_WITH_TIMEOUT(service.itemCount() == 1, 15000);
+    QTRY_VERIFY_WITH_TIMEOUT(!service.serverBusy(), 15000);
+    QVERIFY2(service.serverStatus().startsWith(QStringLiteral("已连接")),
+             qPrintable(service.serverStatus()));
+
+    const QString profileId = service.serverProfileId();
+    QVERIFY(!profileId.isEmpty());
+    QVERIFY(service.setServerAlias(profileId, QStringLiteral("客厅")));
+
+    // 同一台重存：配置条目不增、别名沿用、会话沿用（条目不清空）。
+    QVERIFY2(service.saveServerConnection(QStringLiteral("jellyfin"), url, QStringLiteral("alice"),
+                                          QStringLiteral("pw"), QStringLiteral("password")),
+             qPrintable(service.serverStatus()));
+    QCOMPARE(service.serverProfiles().size(), 1);
+    const QVariantMap profile = service.serverProfiles().at(0).toMap();
+    QCOMPARE(profile.value(QStringLiteral("alias")).toString(), QStringLiteral("客厅"));
+    QVERIFY(service.itemCount() >= 1);
+    QTRY_VERIFY_WITH_TIMEOUT(!service.serverBusy(), 15000);
+}
+
+// 异步入口：测试与保存都要在后台认证，busy 期间重复点击必须丢弃。
+void TestMediaServer::mediaServiceAsyncConnect()
+{
+    QTemporaryDir config;
+    QTemporaryDir secrets;
+    QVERIFY(config.isValid());
+    QVERIFY(secrets.isValid());
+    ConfigDirOverride configGuard(config.path());
+    CredentialDirOverride credentialGuard(secrets.path());
+
+    MockServer server;
+    QVERIFY(server.start());
+    server.setHandler(jellyfinOkHandler(QStringLiteral("movie-1"), QStringLiteral("迷宫")));
+
+    Settings settings(config.path() + QStringLiteral("/settings.toml"));
+    MediaLibraryService service;
+    service.setSettings(&settings);
+    service.load();
+
+    const QString url = server.base().toString();
+
+    // 测试连接：成功只报告，不落配置。
+    service.testServerConnectionAsync(QStringLiteral("jellyfin"), url, QStringLiteral("alice"),
+                                      QStringLiteral("pw"), QStringLiteral("password"));
+    QVERIFY(service.serverBusy());
+    QTRY_VERIFY_WITH_TIMEOUT(!service.serverBusy(), 15000);
+    QVERIFY2(service.serverStatus().contains(QStringLiteral("连接成功")),
+             qPrintable(service.serverStatus()));
+    QCOMPARE(service.serverProfiles().size(), 0);
+
+    // 不可达与 500 都算「无法连接」，与认证失败分开。
+    server.setHandler([](const MockServer::Record &) { return failure(500); });
+    service.testServerConnectionAsync(QStringLiteral("jellyfin"), url, QStringLiteral("alice"),
+                                      QStringLiteral("pw"), QStringLiteral("password"));
+    QTRY_VERIFY_WITH_TIMEOUT(!service.serverBusy(), 15000);
+    QVERIFY2(service.serverStatus().contains(QStringLiteral("HTTP 500")),
+             qPrintable(service.serverStatus()));
+    QVERIFY(service.serverFailed());
+
+    // 保存：busy 期间再点测试连接必须被丢弃（状态仍停在「正在保存并连接…」）。
+    server.setHandler(jellyfinOkHandler(QStringLiteral("movie-1"), QStringLiteral("迷宫")));
+    service.saveServerConnectionAsync(QStringLiteral("jellyfin"), url, QStringLiteral("alice"),
+                                      QStringLiteral("pw"), QStringLiteral("password"));
+    QVERIFY(service.serverBusy());
+    service.testServerConnectionAsync(QStringLiteral("jellyfin"), url, QStringLiteral("alice"),
+                                      QStringLiteral("pw"), QStringLiteral("password"));
+    QCOMPARE(service.serverStatus(), QStringLiteral("正在保存并连接…"));
+
+    QTRY_VERIFY_WITH_TIMEOUT(service.serverProfiles().size() == 1, 15000);
+    QTRY_VERIFY_WITH_TIMEOUT(service.itemCount() == 1, 15000);
+    QTRY_VERIFY_WITH_TIMEOUT(!service.serverBusy(), 15000);
+    QVERIFY2(service.serverStatus().contains(QStringLiteral("已连接")),
+             qPrintable(service.serverStatus()));
+}
+
+// 运行期写进来的配置没有内存会话时，selectServerProfile 要按凭据重建这一台。
+void TestMediaServer::mediaServiceRestoresProfileWithoutSession()
+{
+    QTemporaryDir config;
+    QTemporaryDir secrets;
+    QVERIFY(config.isValid());
+    QVERIFY(secrets.isValid());
+    ConfigDirOverride configGuard(config.path());
+    CredentialDirOverride credentialGuard(secrets.path());
+    const QString serviceName =
+        QStringLiteral("PaluneRestoreTest-%1").arg(QCoreApplication::applicationPid());
+    CredentialServiceOverride credentials(serviceName);
+
+    MockServer server;
+    QVERIFY(server.start());
+    server.setHandler(jellyfinOkHandler(QStringLiteral("movie-9"), QStringLiteral("还原")));
+
+    Settings settings(config.path() + QStringLiteral("/settings.toml"));
+    MediaLibraryService service;
+    service.setSettings(&settings);
+    service.load();
+
+    const QString profileId = QStringLiteral("jf-restored");
+    const QJsonArray profiles{QJsonObject{
+        {QStringLiteral("id"), profileId},
+        {QStringLiteral("kind"), QStringLiteral("jellyfin")},
+        {QStringLiteral("url"), server.base().toString()},
+        {QStringLiteral("userId"), QStringLiteral("user-1")},
+        {QStringLiteral("account"), QStringLiteral("alice")},
+        {QStringLiteral("authMode"), QStringLiteral("password")},
+    }};
+    settings.setValue(QStringLiteral("media.servers"), profilesToJson(profiles));
+    QVERIFY(settings.save());
+
+    // 未知配置直接拒绝。
+    QVERIFY(!service.selectServerProfile(QStringLiteral("no-such-profile")));
+    QVERIFY(service.serverStatus().contains(QStringLiteral("服务器配置不存在")));
+
+    // 有配置但凭据缺失：不能假装连上。
+    QVERIFY(!service.selectServerProfile(profileId));
+    QVERIFY2(service.serverStatus().contains(QStringLiteral("缺少凭据")),
+             qPrintable(service.serverStatus()));
+
+    // 旧版单条凭据仍在时按回退规则补上，再重建会话并拉条目。
+    QVERIFY(credential::write(serviceName, QStringLiteral("media-server"),
+                              QStringLiteral("tok-restored")));
+    QVERIFY2(service.selectServerProfile(profileId), qPrintable(service.serverStatus()));
+    QCOMPARE(service.serverProfileId(), profileId);
+    QCOMPARE(service.serverUser(), QStringLiteral("user-1"));
+    QTRY_VERIFY_WITH_TIMEOUT(service.itemCount() == 1, 15000);
+    QVERIFY2(service.serverStatus().contains(QStringLiteral("已连接")),
+             qPrintable(service.serverStatus()));
+}
+
+// Plex PIN 登录全流程：创建 PIN → 轮询拿 token → 发现服务器 → 选中保存落会话。
+void TestMediaServer::mediaServicePlexPinLoginFlow()
+{
+    QTemporaryDir config;
+    QTemporaryDir secrets;
+    QVERIFY(config.isValid());
+    QVERIFY(secrets.isValid());
+    ConfigDirOverride configGuard(config.path());
+    CredentialDirOverride credentialGuard(secrets.path());
+
+    MockServer media;
+    QVERIFY(media.start());
+    media.setHandler([](const MockServer::Record &record) {
+        const QString path = pathOf(record);
+        if (path == QStringLiteral("/identity"))
+            return okXml(plexIdentityXml(QStringLiteral("1.41.0")));
+        if (path == QStringLiteral("/library/sections"))
+            return okXml(plexSectionsXml());
+        if (path == QStringLiteral("/library/sections/1/all"))
+            return okXml(plexMoviesXml());
+        return okJson(QJsonObject{});
+    });
+
+    MockServer tv;
+    QVERIFY(tv.start());
+    tv.setHandler([&media](const MockServer::Record &record) {
+        const QString path = pathOf(record);
+        if (record.verb == "POST" && path == QStringLiteral("/api/v2/pins"))
+            return okJson(QJsonObject{{QStringLiteral("id"), 77},
+                                      {QStringLiteral("code"), QStringLiteral("c0de")}});
+        if (path == QStringLiteral("/api/v2/pins/77"))
+            return okJson(QJsonObject{{QStringLiteral("authToken"),
+                                       QStringLiteral("plex-account-token")}});
+        if (path == QStringLiteral("/api/v2/resources"))
+            return okJson(QJsonArray{QJsonObject{
+                {QStringLiteral("provides"), QStringLiteral("server")},
+                {QStringLiteral("name"), QStringLiteral("home")},
+                {QStringLiteral("clientIdentifier"), QStringLiteral("cid-1")},
+                {QStringLiteral("connections"),
+                 QJsonArray{QJsonObject{{QStringLiteral("uri"), media.base().toString()},
+                                        {QStringLiteral("local"), true}}}}}});
+        return failure(404);
+    });
+    PlexTvOverride tvGuard(tv.base());
+
+    Settings settings(config.path() + QStringLiteral("/settings.toml"));
+    MediaLibraryService service;
+    service.setSettings(&settings);
+    service.load();
+
+    QSignalSpy authSpy(&service, &MediaLibraryService::plexAuthChanged);
+    service.startPlexPinLogin();
+    QVERIFY(service.plexAuthBusy());
+    service.startPlexPinLogin(); // 已在登录中：直接丢弃，不叠加轮询
+    QVERIFY(service.plexAuthBusy());
+    QTRY_VERIFY_WITH_TIMEOUT(!service.plexAuthBusy(), 20000);
+    QVERIFY2(service.plexAuthStatus().contains(QStringLiteral("已发现 1 台服务器")),
+             qPrintable(service.plexAuthStatus()));
+    QCOMPARE(service.plexServers().size(), 1);
+    QVERIFY(authSpy.count() >= 2); // 创建中 → 已发现
+
+    // 授权页可以重新打开（地址已缓存），不应崩。
+    service.reopenPlexAuthPage();
+
+    // 选中第 0 台：保存并连接，条目落进媒体库。
+    service.savePlexServer(0);
+    QVERIFY(service.plexAuthStatus().contains(QStringLiteral("正在保存")));
+    QTRY_VERIFY_WITH_TIMEOUT(service.serverProfiles().size() == 1, 20000);
+    QCOMPARE(service.serverProfiles().at(0).toMap().value(QStringLiteral("kind")).toString(),
+             QStringLiteral("plex"));
+    QTRY_VERIFY_WITH_TIMEOUT(service.itemCount() == 2, 20000);
+    QVERIFY2(service.serverStatus().startsWith(QStringLiteral("已连接")),
+             qPrintable(service.serverStatus()));
+
+    QTRY_VERIFY_WITH_TIMEOUT(!service.serverBusy(), 20000);
+}
+
+// 本地观看历史在服务层的透传：记录、看完、清除与 key 脱敏。
+void TestMediaServer::mediaServiceWatchHistoryDelegation()
+{
+    QTemporaryDir config;
+    QVERIFY(config.isValid());
+    ConfigDirOverride guard(config.path());
+
+    MediaLibraryService service;
+    const QString url = QStringLiteral("http://127.0.0.1:8096/videos/1/stream?api_key=secret-1");
+    QCOMPARE(service.watchHistoryCount(), 0);
+    QCOMPARE(service.localResumeSeconds(url), 0.0);
+    QVERIFY(!service.watched(url));
+    QCOMPARE(service.clearWatchHistory(), 0); // 空历史清空是 0，不是错误
+
+    QCOMPARE(service.remoteResumePosition(url), -1.0); // 没有会话时不给续播
+
+    service.recordWatchProgress(url, 42.0, 600.0);
+    QCOMPARE(service.watchHistoryCount(), 1);
+    QVERIFY(qAbs(service.localResumeSeconds(url) - 42.0) < 0.001);
+    // 换个 token 也要命中同一条：落盘 key 已把 api_key 脱敏。
+    QVERIFY(qAbs(service.localResumeSeconds(
+                     QStringLiteral("http://127.0.0.1:8096/videos/1/stream?api_key=other"))
+                 - 42.0)
+            < 0.001);
+
+    service.recordWatchProgress(QString(), 10.0, 100.0); // 空路径不记
+    QCOMPARE(service.watchHistoryCount(), 1);
+
+    service.markWatched(url);
+    QVERIFY(service.watched(url));
+    service.flushWatchHistory();
+    QCOMPARE(service.clearWatchHistory(), 1);
+    QCOMPARE(service.watchHistoryCount(), 0);
 }
 
 // ---------------------------------------------------------------- CredentialStore

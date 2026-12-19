@@ -562,3 +562,17 @@ stable 之前的轮转步骤（未开始）：
 
 - **体积口径定案（DP-32 收口）**：本机 NSIS 58,924,494 B 与 CI 的 65,703,717 B 仍差约 6.8 MB。对外只认 Release 资产体积，本机包只用于本地验装；口径写进 `docs/runbook-1.0.0.md` §8 第 4 条与 1.2.1 发布说明的已知限制。
 - **交付物取自 Release 而非本机包**：按上条口径，本轮交付的 zip 是把 Release 资产 `Palune-1.2.1-win-x64.exe` 原样下载（体积与 sha256 与 Release 元数据逐字对上）后重新压缩，不再用本机包顶替。
+
+## 11.17 1.3.0（2026-12-19，收口中）
+
+**功能版**，五批功能：画面方向（旋转 + 镜像）、双字幕、音频体验（音频直通 + 响度处理）、系统集成（Windows SMTC 媒体控制）、音频增强（均衡器四档预设 + 声道白名单扩到 mono/2.1/7.1），另修两处缺陷（声道静默失效、面板收起后焦点留面板）。配置向后兼容，只新增键。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `1.3.0`，tag `1.3.0`（待打，必须与 `VERSION` 逐字一致） |
+| 上一版 | `1.2.1`（补丁版，2026-12-19） |
+| 收口提交 | `chore(release): 1.3.0 收口`（VERSION 未变、CHANGELOG 段转正、发布说明、RELEASES、README、HANDOFF） |
+| 门禁 | `check_version` `[OK] 版本号合规：1.3.0`；layers / brand / hardcoded / i18n / tokens / action_parity / qml_imports / exe_deps 全 0 |
+| 单测 | 本机 `ctest` 22/22 |
+| 界面证据 | `docs/evidence/{orientation,secondary-sub,audio-spdif,audio-loudness,smtc,audio-eq}-2026-12-19/` 六套，另走查 M/N/O/P/Q/R 六链 18 场景 |
+| CI / Release 资产 | 待 tag 推送后回填 |

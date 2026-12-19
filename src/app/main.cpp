@@ -396,6 +396,7 @@ int main(int argc, char *argv[])
     options.seekPreviewShot = valueArg(argc, argv, "--seek-preview-shot");
     options.qmlCheck = hasArg(argc, argv, "--qml-check");
     options.p0Probe = hasArg(argc, argv, "--p0-probe");
+    options.smtcProbe = hasArg(argc, argv, "--smtc-probe");
     options.pqProbe = hasArg(argc, argv, "--pq-probe");
     if (hasArg(argc, argv, "--pq-seconds"))
         options.pqSeconds = valueArg(argc, argv, "--pq-seconds").toInt();

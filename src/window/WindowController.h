@@ -65,6 +65,8 @@ class WindowController : public QObject
     Q_PROPERTY(QString version READ version CONSTANT)
     // Qt 运行时版本（qVersion()）：别把应用版本当 Qt 版本显示，关于页曾经显示成 "Qt 1.0.0-RC7"。
     Q_PROPERTY(QString qtVersion READ qtVersion CONSTANT)
+    // 当前平台是否有系统媒体控制（Windows SMTC）。设置页据此决定是否显示该行。
+    Q_PROPERTY(bool systemMediaControlsSupported READ systemMediaControlsSupported CONSTANT)
     Q_PROPERTY(QString configDir READ configDir CONSTANT)
     Q_PROPERTY(QString crashDir READ crashDir CONSTANT)
     Q_PROPERTY(QString logFile READ logFile CONSTANT)
@@ -100,6 +102,7 @@ public:
     SubtitleFinder *subtitleFinder() const { return m_subtitles; }
     QString version() const;
     QString qtVersion() const;
+    bool systemMediaControlsSupported() const;
     QString configDir() const;
     QString crashDir() const;
     QString logFile() const;

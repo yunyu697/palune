@@ -13,6 +13,7 @@
 #include "mpv/MpvClient.h"
 #include "settings/Preferences.h"
 #include "settings/Settings.h"
+#include "system/SystemMediaControls.h"
 #include "theme/LayoutHost.h"
 #include "theme/ThemeRegistry.h"
 #include "ui/ActionRegistry.h"
@@ -989,6 +990,12 @@ QString WindowController::version() const
 QString WindowController::qtVersion() const
 {
     return QString::fromLatin1(qVersion());
+}
+
+// 设置页据此决定要不要显示「系统媒体控制」一行：没有实现的平台不摆一个按不动的开关。
+bool WindowController::systemMediaControlsSupported() const
+{
+    return SystemMediaControls::available();
 }
 
 QString WindowController::configDir() const

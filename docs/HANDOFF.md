@@ -595,6 +595,20 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 8. **门禁**：八项全 `exit 0`（i18n 638 引用 / 748 条目 / 0 缺失），`ctest` 22/22，动作数不变（本轮不加动作）。
 9. **取证小坑**：窄窗滚动值先试 760，`音量归一化` 被顶出视口只剩 `夜间模式`；改 660 后两行齐全。滚动值必须实测，不能按「差不多」给。
 
+### 3.4ad 1.3.0 功能线第四批：系统集成第一项 Windows SMTC（2026-12-19）
+
+1. **选型先说清**：不做 `RegisterHotKey(VK_MEDIA_*)`。Windows 的媒体键由 Shell 投递给「当前 SMTC 会话」，抢注册能拿到键但代价是两个——键从此被本进程独占（Palune 没在播，别的播放器也收不到），且拿不到音量浮层那张卡片。建立 SMTC 会话等于一次拿到「媒体键 + 浮层 + 锁屏」，控制位还能按「有没有上一集」置灰。
+2. **模块**：新 `src/system/SystemMediaControls.{h,cpp}`（C++/WinRT），`available/attach/detach/setEnabled/setMetadata/setState/setTimeline/setCapabilities`，信号 `playPause/play/pause/stop/next/previous/seekRequested`。会话经 `ISystemMediaTransportControlsInterop::GetForWindow(hwnd, …)` 绑主窗；析构先撤 `ButtonPressed` 与 `PlaybackPositionChangeRequested` 的 token（lambda 捕了 `this`）再释放，最后 `IsEnabled(false)`。
+3. **线程**：WinRT 回调不保证落在 GUI 线程，所有回调一律 `QMetaObject::invokeMethod(…, Qt::QueuedConnection)` 转回本对象线程再发信号。少这一步就是随机崩。
+4. **接线**（`AppController`）：`startNormal` 里 `CrashBreadcrumb::record` 之后立即 `setupSystemMediaControls()`（会话必须绑到已存在的窗口）；系统按钮全部转成既有动作（`action("playPause"/"nextEpisode"/"prevEpisode")` 或 `setPaused/stop`），不另开播放路径；`seekRequested` → `MpvClient::seek`（absolute+exact）；`positionChanged` 按 **1 秒节流**写时间轴（浮层拖动本来就按秒级刷新，每帧写是白烧 CPU）；`title/filePath/duration/paused` 变化触发整份 `syncSystemMedia()`。
+5. **开关**：`Preferences::systemMediaControls`（键 `integration.mediaControls`，默认开），`preferencesChanged` 上顺手 `setEnabled()`，随改随生效；关掉时不只是记 false，而是 `IsEnabled(false)` 让会话从系统侧消失。
+6. **设置页**：「通用 → 系统集成」段（原本就放关联格式）其下追加一行「系统媒体控制」，`visible: win.systemMediaControlsSupported`（`WindowController` 新增 CONSTANT 属性 = `available()`）。首次实现时误加了重复的「系统集成」标题，已删掉并入既有段——同一个段名出现两次是明显的排版错误，截图一眼就能看出来。
+7. **取证**：`--smtc-probe`，15 项 checks 全 true。关键设计是 `readback(shellSession=true)`：用 `GlobalSystemMediaTransportControlsSessionManager` 从**系统侧**读回本进程会话（AUMID `app.palune.player`），因为那就是浮层显示的数据；读自己写出去的值只能证明「我们以为写成功了」。异步等待用自写 `waitForOp` 边走 Qt 事件循环边轮询 `op.Status()`——直接 `.get()` 会自己等自己。实测：`title=dual-sub.mkv`、`durationSec=30.023`、`playButtonResumes` 后 `canPlay=false/canPause=true`、`seek 15.0115 → 15.011`、关开关后 `error=Shell 里没有本进程会话`。证据 `docs/evidence/smtc-2026-12-19/`。
+8. **探针噪声修过一次**：空闲时读 `DisplayUpdater` 的 Music/Video 属性会抛「尚未初始化媒体类型」，原先当错误报出。改为按 `Type()` 分派，`Unknown` 时不读属性、不报错。
+9. **未覆盖边界**：硬件媒体键投递（OS → 会话）只能真人按；无内嵌封面（`Thumbnail` 要 `RandomAccessStreamReference`，得先把 mpv 的封面抽出来落盘）；macOS `MPNowPlayingInfoCenter` 与 Linux MPRIS 本批不做，非 Windows 上 `available()` 恒 false、设置页那一行不显示。
+10. **门禁**：八项全 `exit 0`（i18n 640 引用 / 750 条目 / 0 缺失），`ctest` 22/22；动作数不变（SMTC 复用既有动作，没有新增可派发动作）。
+11. **取证小坑（第二次踩）**：窄窗滚动值仍要实测。560 宽先试 980（上一行被切一半当参照太乱）、再试 940（本行说明被切在视口下沿），1230 才整段稳定在屏内。滚动值不能按「差不多」给。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |
@@ -614,7 +628,7 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 > ① **1.2.x 补丁线** —— 只收缺陷，流程照 `docs/runbook-1.0.0.md`（含 §4.1 tag 重指的唯一例外），下一版 `VERSION` 进 `1.2.2`。门禁与更新演练都已改成版本无关（§3.4w 第 8/9 条），升版本不需要改脚本。
 > ② **实机取证线** —— 自动化证不了的项，见 `docs/manual-acceptance.md`（11 项）与 `docs/MAINPATH-1.0.md` §2.5 第 2/3/4 条（关库进程级无出站 / 重启后配置仍在 / 面板打开时关库）。
 > ③ **1.1 第二批 / 1.2 范围线** —— A1（画面比例入口）、A2（在线字幕搜索）与 EX-02（拖入目录 / 粘贴路径）等，见 `docs/MAINPATH-1.0.md` §6.1 + 本节 A1/A2 两条。
-> ④ **功能线（1.3.0）** —— 2026-12-19 已开工，第一批「画面方向（旋转 + 镜像）」见 §3.4z，第二批「双字幕」见 §3.4aa，第三批「音频体验」见 §3.4ab（音频直通）与 §3.4ac（响度处理：归一化 + 夜间模式）。版本口径已定：功能线整体进 `1.3.0`，后续补丁在 `1.3.0` 上继续进位（`VERSION` 已是 1.3.0，未打 tag）。**第三批已收口**；第四批候选：系统集成（全局媒体键 + Windows SMTC）；再往后：均衡器 / 声道映射（接入既有 `audioFilterChain`，不能另写 `af`）。双字幕本批边界：只做轨选择 + 高度，未做独立样式、`secondary-sub-delay`、跨会话记忆上次选过的轨；音频直通边界：只开五个编码、无播放器侧「正在直通」标记、功放点灯属真人验收；响度处理边界：参数固定档无强度滑杆、未做 EBU R128、音质属真人验收。
+> ④ **功能线（1.3.0）** —— 2026-12-19 已开工，第一批「画面方向（旋转 + 镜像）」见 §3.4z，第二批「双字幕」见 §3.4aa，第三批「音频体验」见 §3.4ab（音频直通）与 §3.4ac（响度处理：归一化 + 夜间模式），第四批「系统集成」第一项见 §3.4ad（Windows SMTC）。版本口径已定：功能线整体进 `1.3.0`，后续补丁在 `1.3.0` 上继续进位（`VERSION` 已是 1.3.0，未打 tag）。**第三批已收口；第四批 Windows SMTC 已落地，待定的是 macOS Now Playing / Linux MPRIS 要不要在本线做**；再往后：均衡器 / 声道映射（接入既有 `audioFilterChain`，不能另写 `af`）。双字幕本批边界：只做轨选择 + 高度，未做独立样式、`secondary-sub-delay`、跨会话记忆上次选过的轨；音频直通边界：只开五个编码、无播放器侧「正在直通」标记、功放点灯属真人验收；响度处理边界：参数固定档无强度滑杆、未做 EBU R128、音质属真人验收；SMTC 边界：只 Windows、无内嵌封面、硬件按键属真人验收、空闲不主动撤会话。
 
 ### P0 — 体验走查阻塞项（2026-12-15，Windows RC4 构建，12 场景全抓到图、无崩溃）
 

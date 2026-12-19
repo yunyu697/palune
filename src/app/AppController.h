@@ -2,6 +2,7 @@
 
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QElapsedTimer>
 #include <QObject>
 #include <QSize>
 #include <QString>
@@ -15,6 +16,7 @@ namespace palune {
 class Settings;
 class MediaLibraryService;
 class MpvClient;
+class SystemMediaControls;
 class UpdateService;
 class WindowController;
 
@@ -69,6 +71,7 @@ public:
         QString seekPreviewShot;     // --seek-preview-shot：离屏渲染进度条拖动气泡并落盘
         bool qmlCheck = false;       // --qml-check：加载 qrc 里全部 QML，有编译错误即失败
         bool p0Probe = false;        // --p0-probe：用真实 libmpv 验证章节/比例/字幕样式/截图
+        bool smtcProbe = false;      // --smtc-probe：验证系统媒体会话（Windows SMTC）整条链
         // 播放质量逐秒采样：解码器/HDR/像素格式/掉帧/音画偏差/RSS。
         bool pqProbe = false;        // --pq-probe
         int pqSeconds = 20;          // --pq-seconds
@@ -123,6 +126,12 @@ private:
     void runPqProbe();
     // S1–S6 设置项端到端探针：走真实 Preferences → mpv → settings.toml，输出证据 JSON。
     void runPreferencesProbe(const QString &path);
+    // 系统媒体控制（Windows SMTC）：建立会话、跟随播放状态、把系统按钮转成动作。
+    void setupSystemMediaControls();
+    void syncSystemMedia();
+    // --smtc-probe：会话建立、元数据/状态/时间轴回读（本进程视角 + Shell 视角）、
+    // 按钮路径真打到播放器、关开关后会话消失、重新打开后恢复。
+    void runSmtcProbe();
     QStringList collectMedia() const;
     bool waitFor(const std::function<bool()> &predicate, int timeoutMs);
     void sleepMs(int ms);
@@ -132,6 +141,7 @@ private:
     MediaLibraryService *m_library = nullptr;
     MpvClient *m_player = nullptr;
     UpdateService *m_updater = nullptr;
+    SystemMediaControls *m_systemMedia = nullptr;
     WindowController *m_windows = nullptr;
     QSystemTrayIcon *m_tray = nullptr;
     QJsonArray m_transitions;
@@ -139,6 +149,8 @@ private:
     bool m_reportWritten = false;
     QString m_lastPlaybackError;
     double m_windowReadyMs = -1.0;
+    // 系统媒体控制的时间轴推送节流（系统浮层不需要 4Hz 的进度）。
+    QElapsedTimer m_smcPositionClock;
 };
 
 } // namespace palune

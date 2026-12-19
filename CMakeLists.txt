@@ -99,6 +99,8 @@ add_library(palune_core STATIC
     src/diag/CrashBreadcrumb.h
     src/diag/Log.cpp
     src/diag/Log.h
+    src/system/SystemMediaControls.cpp
+    src/system/SystemMediaControls.h
 )
 target_include_directories(palune_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -118,7 +120,9 @@ target_compile_definitions(palune_core PUBLIC
 if(WIN32)
     # ole32：ThumbnailProvider 用 IShellItemImageFactory（SHCreateItemFromParsingName）。
     # advapi32：CredentialStore 用 CredWriteW / CredReadW / CredDeleteW。
-    target_link_libraries(palune_core PUBLIC user32 dwmapi shell32 psapi ole32 advapi32)
+    # WindowsApp：SystemMediaControls 用 C++/WinRT（RoGetActivationFactory、
+    # ISystemMediaTransportControlsInterop、GlobalSystemMediaTransportControlsSessionManager）。
+    target_link_libraries(palune_core PUBLIC user32 dwmapi shell32 psapi ole32 advapi32 WindowsApp)
 endif()
 
 # MSVC 运行时 vcruntime140 / msvcp140 必须与 exe 同目录，否则干净机器双击 0xC0000135。

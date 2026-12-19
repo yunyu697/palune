@@ -71,6 +71,8 @@ const QString kAudioSpdif = QStringLiteral("audio.spdif");
 const QString kAudioNormalize = QStringLiteral("audio.normalize");
 const QString kAudioNightMode = QStringLiteral("audio.nightMode");
 const QString kAssociationFormats = QStringLiteral("integration.formats");
+// 系统媒体控制（Windows SMTC）：默认开，关掉后系统浮层与媒体键交还其它播放器。
+const QString kSystemMediaControls = QStringLiteral("integration.mediaControls");
 
 const QString kUpdateChannel = QStringLiteral("update.channel");
 const QString kAutoCheck = QStringLiteral("update.autoCheck");
@@ -243,6 +245,7 @@ void Preferences::reload()
     m_audioSpdif = boolValue(kAudioSpdif, false);
     m_audioNormalize = boolValue(kAudioNormalize, false);
     m_audioNightMode = boolValue(kAudioNightMode, false);
+    m_systemMediaControls = boolValue(kSystemMediaControls, true);
     const QVariant rawFormats = m_settings ? m_settings->value(kAssociationFormats) : QVariant();
     m_associationFormats = rawFormats.isValid() ? rawFormats.toStringList() : mediaSuffixes();
 
@@ -673,6 +676,15 @@ void Preferences::setAudioNightMode(bool value)
     m_audioNightMode = value;
     store(kAudioNightMode, value);
     applyAudio();
+    emit preferencesChanged();
+}
+
+void Preferences::setSystemMediaControls(bool value)
+{
+    if (value == m_systemMediaControls) return;
+    m_systemMediaControls = value;
+    store(kSystemMediaControls, value);
+    // 生效在 AppController（它持有 SMTC 会话），这里只落盘并广播。
     emit preferencesChanged();
 }
 

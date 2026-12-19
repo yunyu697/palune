@@ -104,6 +104,9 @@ class Preferences : public QObject
                    NOTIFY preferencesChanged)
     Q_PROPERTY(bool audioNightMode READ audioNightMode WRITE setAudioNightMode
                    NOTIFY preferencesChanged)
+    // 系统媒体控制（Windows SMTC）：媒体键与系统音量浮层是否接管本进程。默认开。
+    Q_PROPERTY(bool systemMediaControls READ systemMediaControls WRITE setSystemMediaControls
+                   NOTIFY preferencesChanged)
     // 用户勾选的关联格式（小写扩展名，不含点）；只对勾选项写注册表。
     Q_PROPERTY(QStringList associationFormats READ associationFormats
                    WRITE setAssociationFormats NOTIFY preferencesChanged)
@@ -228,6 +231,8 @@ public:
     void setAudioNormalize(bool value);
     bool audioNightMode() const { return m_audioNightMode; }
     void setAudioNightMode(bool value);
+    bool systemMediaControls() const { return m_systemMediaControls; }
+    void setSystemMediaControls(bool value);
     QStringList associationFormats() const { return m_associationFormats; }
     void setAssociationFormats(const QStringList &value);
 
@@ -358,6 +363,7 @@ private:
     bool m_audioSpdif = false;
     bool m_audioNormalize = false;
     bool m_audioNightMode = false;
+    bool m_systemMediaControls = true;
     QStringList m_associationFormats;
 
     QString m_updateChannel = QStringLiteral("stable");

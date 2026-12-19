@@ -34,6 +34,11 @@
   - 两个开关共用同一条 mpv `af` 链（`lavfi` 桥接 `dynaudnorm` / `acompressor`），同开时固定「先归一化、再压缩」——顺序反了等于先削峰再拉平，夜间模式就白开了。
   - **换片不掉链**：`af` 是 mpv 的 per-file 选项，换文件会被清空；应用自己记住开关并在换片时重写一次，否则「开了归一化播到第二部片悄悄失效」。
   - 持久化键 `audio.normalize` / `audio.nightMode`，重启后保持。
+- **系统媒体控制（Windows）**：Windows 上的媒体键、音量浮层与锁屏卡片现在都由 Palune 接管——按键盘或耳机上的播放/暂停、上一首、下一首，Palune 直接响应；音量浮层与锁屏上显示当前片名与进度，可以直接拖动定位。设置 → 通用 → 系统集成新增「系统媒体控制」，默认开。
+  - 不走「抢占热键」那条路：Palune 只是加入系统媒体会话，所以别的播放器在播时媒体键归它、你在用 Palune 时才归 Palune，不会出现「装了 Palune，别的播放器媒体键全失灵」。
+  - **关掉即交还**：开关一关，本进程立刻退出系统会话，媒体键与浮层回到上一个播放器，不需要重启。
+  - 浮层副标题只在连播时显示「第几集 / 共几集」，单文件不写「1 / 1」这种废话。
+  - 仅 Windows 提供；macOS / Linux 上这一行不显示（按不动的开关不如不显示）。
 
 ### 修复
 
@@ -52,6 +57,9 @@
 - 走查脚本新增 O 链两个场景（`O1` 1020 宽窗音频页、`O2` 560 窄窗滚 260），覆盖「开关看得见 + 说明不挤出屏幕」。
 - **`--p0-probe` 增加响度链断言**：四组合（只归一化 / 只夜间 / 都开 / 都关）各写一次 `af` 并回读，要求 mpv 解析后能读到对应滤波器名、都开时顺序为 `dynaudnorm` 在前，都关时回读为空串；再重开同一文件验证换片后链还在。判据进 `checks.audioFilters`。
 - 走查脚本新增 P 链两个场景（`P1` 1020 宽窗滚 520、`P2` 560 窄窗滚 660），覆盖「响度段两行齐全、开关不被裁」。
+- **新增 `--smtc-probe`**：把系统媒体控制从「只能人按键盘」变成可自动断言。先写元数据/状态/时间轴，再用 `GlobalSystemMediaTransportControlsSessionManager` **从系统侧读回**本进程会话（浮层上显示的就是这一份），断言标题、播放态、时长一致；然后模拟播放/暂停按钮与拖进度，断言 mpv 侧真的翻转、位置落到目标；最后关开关断言**系统侧会话消失**、重开断言回来。十五项 checks 全 `true`、`exit 0`。
+- 走查脚本新增 Q 链两个场景（`Q1` 1020 宽窗滚 760、`Q2` 560 窄窗滚 1230），覆盖「系统集成段的系统媒体控制一行 + 说明 + 开关」。
+- **SMTC 三个编译事实**（写在这里省下次翻 SDK）：播放态枚举是 `Windows::Media::MediaPlaybackStatus`（不是 `SystemMediaTransportControlsPlaybackStatus`，且没有 `Opened`）；`SystemMediaTransportControls` 没有 `PlayPause` 按钮，Shell 分开发 Play/Pause；该接口在 C++/WinRT 投影里是不带 uuid 的前向声明，`__uuidof` 编不过，须直接写 IID `99fa3ff4-1742-42a6-902e-087d41f965ec`（`windows.media.h` 的 `MIDL_INTERFACE`）。链接库 `WindowsApp.lib`，集合遍历要显式 include `winrt/Windows.Foundation.Collections.h`。
 
 ## [1.2.1] — 2026-12-19
 

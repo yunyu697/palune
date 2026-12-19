@@ -78,13 +78,15 @@ jobs:
         # 关键路径范围：settings/theme(ThemeRegistry)/ui/media/core/diag 与更新清单/版本/签名。
         # 排除 GUI 装配层（app/window/mpv）、LayoutHost（QML 宿主）与需要真实网络/安装器的
         # UpdateService 状态机；这些由 M1 冒烟/性能证据覆盖，不计入行覆盖率。
+        # 门槛：B5 收口时实测 79%（MediaLibraryService 80%），地板从 70 提到 75，
+        # 留 4 个点余量，防止后续改动悄悄吃掉刚补上的覆盖。
         run: |
           gcovr -r . \
             --filter 'src/(settings|ui|media|core|diag)/' \
             --filter 'src/theme/ThemeRegistry' \
             --filter 'src/update/(UpdateManifest|Version|UpdateCrypto)' \
             --txt coverage.txt --xml coverage.xml --print-summary \
-            --fail-under-line 70
+            --fail-under-line 75
           cat coverage.txt
 
       - name: 上传覆盖率

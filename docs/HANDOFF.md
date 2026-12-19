@@ -459,6 +459,22 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 5. **调用方式必须走 Start-Process**：`& qmllint.exe` 在新建目录里会挂住——进程 CPU 只有 0.1 s、窗口标题 `qmllint`、永不返回，一挂几十分钟；`Start-Process … -RedirectStandardOutput/-RedirectStandardError` + `WaitForExit()` 20 秒内正常退出。脚本已改成这条路径（临时文件放 `%TEMP%`，跑完即删）。另：新目录首次执行会被 Defender 首扫卡住几分钟，两次都遇到、等 3–5 分钟自愈，不是文件缺失。
 6. **旧树**：`build\` 仍是 6.8.3 历史构建树（仅供对照），**新工作一律 `build-693`**；`build-693` 的 cache 里记的是 `C:\Qt\6.9.3\msvc2022_64`，换 Qt 路径必须重新 configure。
 
+### 3.4r B5 落地：MediaLibraryService 覆盖率 65% → 80%（2026-12-19）
+
+**为什么之前提不上去**：未覆盖行不是「没测」，而是**测了也被跳过**。`adoptServerSession` 第一句就是 `credential::write`，CI 的 Ubuntu 容器没有 Secret Service（没装 `secret-tool`），写凭据必失败，于是 `mediaServiceAggregatesSavedServers` 一类既有用例全部 `QSKIP`，后面「认证→落会话→拉条目」整条链一行都跑不到。基线 1756 行 / 覆盖 1152 / 65%。
+
+1. **测试缝隙而不是产品回退**：`CredentialStore` 新增 `PALUNE_CREDENTIAL_DIR`（`src/core/CredentialStore.cpp` 的 `overrideDir()/overridePath()`）。设了环境变量时 read/write/remove 都走该目录下的文件后端（`QSaveFile` 原子写、缺文件当「不存在」、remove 缺文件返回 true）；**没设时行为与原来完全一致**，产品在无钥匙串环境仍然拒绝落明文（ARCHITECTURE §5.5 红线不动）。
+2. **五组新用例**（`tests/unit/tst_media_server.cpp`，约 +360 行）：
+   - `mediaServiceSyncConnectAndAdopt`：不支持类型被两个入口拒、测试连接不落配置、401 归「认证失败」、保存后配置/凭据/会话/条目到位、**同一台重存不新增配置且别名不丢**。
+   - `mediaServiceAsyncConnect`：后台测试只报告、500 走失败归因、**busy 期间重复点击被丢弃**（状态仍停在「正在保存并连接…」）。
+   - `mediaServiceRestoresProfileWithoutSession`：运行期写进 `media.servers` 的配置没有内存会话时，`selectServerProfile` 分三态——未知 id / 缺凭据 / 有旧版单条凭据则重建会话并拉条目。
+   - `mediaServicePlexPinLoginFlow`：创建 PIN → 轮询拿 `authToken` → `/api/v2/resources` 发现服务器 → 选中保存 → `/identity` + 分区 + 条目落库全覆盖；登录中重复点击被丢弃。
+   - `mediaServiceWatchHistoryDelegation`：观看历史透传与 key 脱敏（换 `api_key` 仍命中同一条）、清空返回条数。
+3. **结果**：本机 `tst_media_server` **41 passed / 0 failed / 0 skipped**（原来有 3 个 keyring 用例在本机就跳），`ctest 22/22`。CI run `50422216326` 覆盖率产物：`MediaLibraryService.cpp` **1756 行 / 覆盖 1421 / 80%**，TOTAL 5750/4567/79%。
+4. **还没吃到的大块**（写在这里免得下轮重算）：`852-956` 之前的 PIN 失败分支、`543-571` `applyPosterUpdates` 海报回写、`2000-2051` 开发夹具 `useShotSeriesFixture/openLibraryDir`、以及各类 `qWarning` 兜底行。
+5. **门槛同步抬到 75**：`ci.yml` 覆盖率作业 `--fail-under-line` 从 70 提到 75（当前 79%，留 4 个点余量）。抬地上限而不是只写进文档，是为了让「下次改动吃掉覆盖」直接红在 PR 上。
+6. **踩坑**：新用例里凡是触发 `refreshAllServers` 的，**用例结束前必须 `QTRY_VERIFY(!serverBusy())` 等后台任务收尾**，否则测试函数早退时线程池还有在跑的拉取任务，进程在「Finished testing」之后不退出（本机表现为 `tst_media_server.exe` 挂住，直到被外部杀掉）。同理 `cancelPlexPinLogin()` 之后轮询线程不会立刻停，用例里别在取消后马上等退出。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |
@@ -528,7 +544,7 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 | B2 | **客户端多公钥支持** | 审计发现 update.pub 和 test-update.pub 内容相同，但客户端是否支持同时放两个公钥未验证。生产签名后这个变成必做 |
 | B3 | **截图功能** | **已完成**（走查批次 9，chain-I 6 场景含落盘帧像素比对）。原表「FEATURE-GAP §5 标没有」已作废 |
 | B4 | **字幕字体样式** | **已完成**，不是残缺：`Preferences` 有 `subtitleFontFamily/Weight/Background/Shadow/Spacing`，`MpvClient.cpp:548-557` 下发 `sub-font/sub-bold/sub-back-color/sub-shadow-offset/sub-spacing`，设置页 `SettingsPanel.qml:1041-1104` 有控件且带实时预览；字号/描边/底部位置另在字幕菜单（`TrackMenu`，批次 12）。SETTINGS-GAP 的这条描述已过期 |
-| B5 | **MediaLibraryService 覆盖率到 80%** | 门槛已过、未到 80%；还差 PIN polling 成功保存、真实 URL resolvePlaybackUrl 还原、错误归因（网络/401/404/证书）。当前值以 CI 覆盖率产物为准，别抄旧数字（旧文写 66%） |
+| B5 | **MediaLibraryService 覆盖率到 80%** | **已完成（2026-12-19）**：CI 实测 `MediaLibraryService.cpp` 1756 行 / 覆盖 1421 / **80%**（TOTAL 79%，门槛已同步从 70 提到 75）。做法是给 `CredentialStore` 加仅测试用的 `PALUNE_CREDENTIAL_DIR` 文件后端缝隙，让无 Secret Service 的 CI 也能跑通「认证→落会话→拉条目」，再补 5 组链路用例；`tst_media_server` 41 passed / 0 skipped。细节与未覆盖大块见 §3.4r |
 | B6 | **Qt 版本收敛** | **已完成（2026-12-19）**：本机装了 6.9.3 最小 SDK 到 `C:\Qt\6.9.3\msvc2022_64`，`build-693` 构建 + `ctest 22/22` + 8 项门禁全绿；`check_qml.ps1` 优先用 6.9.3 并打印版本。过程与坑见 §3.4q |
 | B7 | **更新清单版本解析只认 `1.0.0` 与 `-alphaN`** —— **已于 2026-12-16 修复** | `src/update/Version.cpp` 原来只允许 `MAJOR.MINOR.PATCH[-alphaN]`，且不带后缀时硬性要求等于 `1.0.0`（M0 开发期遗留规则，非产品决策）。后果是 1.0.0 之后任何 `1.0.1` 清单都被 `UPD-003` 拒绝。已改为支持 `alpha\|beta\|RC`、正式版不限定 `1.0.0`、版本序按 alpha < beta < RC < 正式版比较；`tools/version/check_version.py` 同步去掉同一限制；`tst_version` 重写覆盖补丁版/次版本/RC 序号/阶段排序。复验：`python tools\qa\update_drill.py`，`1.0.1/1.1.0/RC6` → `available`、`0.9.9`/同号 → `uptodate`、篡改 → `UPD-004`。证据 `docs/evidence/update-drill-2026-12-16/after-fix/` |
 

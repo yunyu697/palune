@@ -671,7 +671,7 @@ Item {
                         SettingRow {
                             visible: win.systemMediaControlsSupported
                             label: qsTr("系统媒体控制")
-                            hint: qsTr("播放/暂停、上一集、下一集键，以及音量浮层与锁屏卡片都接管本进程；关掉即交还其它播放器")
+                            hint: qsTr("播放/暂停、上一集、下一集键，以及系统媒体面板与锁屏卡片都接管本进程；关掉即交还其它播放器")
                             tech: "[integration] mediaControls"
                             SettingSwitch {
                                 checked: prefs.systemMediaControls

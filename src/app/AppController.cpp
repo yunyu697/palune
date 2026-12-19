@@ -228,9 +228,10 @@ void AppController::start()
     startNormal();
 }
 
-// Windows SMTC：建立系统媒体会话，让媒体键、音量浮层、锁屏、蓝牙耳机按钮都能控制本进程。
-// 只在 Windows 上真的做事；其它平台 SystemMediaControls::available() 为 false，直接返回。
-// 会话绑定主窗（顶层窗口）的句柄：系统靠它把按钮事件投递回来，也靠它认出是本进程的窗口。
+// 系统媒体控制：建立系统媒体会话，让媒体键、系统浮层、锁屏、蓝牙耳机按钮都能控制
+// 本进程。三平台各一套设施（Windows SMTC / macOS Now Playing / Linux MPRIS2），
+// 没有实现的平台上 available() 为 false，这里直接返回，设置里那一行也不显示。
+// Windows 的会话绑主窗句柄：系统靠它把按钮事件投递回来；macOS/Linux 不需要句柄。
 void AppController::setupSystemMediaControls()
 {
     if (!SystemMediaControls::available())
@@ -238,10 +239,6 @@ void AppController::setupSystemMediaControls()
     m_systemMedia = new SystemMediaControls(this);
 
     const quintptr handle = m_windows ? m_windows->overlayHandle() : 0;
-    if (handle == 0) {
-        Log::warn(QStringLiteral("系统媒体控制：主窗句柄未就绪，跳过"));
-        return;
-    }
     if (!m_systemMedia->attach(handle)) {
         Log::warn(QStringLiteral("系统媒体控制：会话未建立（%1）")
                       .arg(m_systemMedia->readback().error));
@@ -279,6 +276,19 @@ void AppController::setupSystemMediaControls()
         if (m_player && m_player->duration() > 0.0)
             m_player->seek(seconds);
     });
+    // MPRIS 的 OpenUri：桌面「用…打开」把文件递进来，走和拖入文件同一条打开路径。
+    connect(m_systemMedia, &SystemMediaControls::openUriRequested, this, [this](const QString &uri) {
+        if (!m_windows)
+            return;
+        const QUrl url(uri);
+        if (url.isLocalFile())
+            m_windows->openFile(url);
+    });
+    // MPRIS 的 Volume：面板音量条 0..1，播放器内部是 0..100。
+    connect(m_systemMedia, &SystemMediaControls::volumeRequested, this, [this](double volume01) {
+        if (m_player)
+            m_player->setVolume(volume01 * 100.0);
+    });
 
     // 播放器 → 系统。标题/暂停/时长/队列位置变了就整份同步；进度另按 1s 节流，
     // 系统浮层不需要 4Hz 的时间轴。
@@ -287,6 +297,7 @@ void AppController::setupSystemMediaControls()
     connect(m_player, &MpvClient::filePathChanged, this, refresh);
     connect(m_player, &MpvClient::durationChanged, this, refresh);
     connect(m_player, &MpvClient::pausedChanged, this, refresh);
+    connect(m_player, &MpvClient::volumeChanged, this, refresh);
     connect(m_player, &MpvClient::positionChanged, this, [this]() {
         if (!m_systemMedia || !m_systemMedia->attached() || !m_player)
             return;
@@ -339,16 +350,19 @@ void AppController::syncSystemMedia()
     else
         m_systemMedia->setState(SystemMediaControls::State::Playing);
     m_systemMedia->setCapabilities(count > 1 && index + 1 < count, count > 1 && index > 0);
+    m_systemMedia->setVolume(m_player->volume() / 100.0);
     m_systemMedia->setTimeline(m_player->position(), m_player->duration());
 }
 
-// --smtc-probe：验证系统媒体会话这条链真的通。
-// 读两遍：self（本进程写出去的值）与 shell（GlobalSystemMediaTransportControlsSessionManager
-// 从系统侧看到的本进程会话）——后者才是用户在音量浮层/锁屏上真正看到的那份数据。
-void AppController::runSmtcProbe()
+// --media-controls-probe：验证系统媒体控制这条链真的通。三平台同一份断言：
+//   Windows  self=SMTC 对象  / system=Shell 会话（GlobalSystemMediaTransportControlsSessionManager）
+//   macOS    self=后端快照    / system=MPNowPlayingInfoCenter.nowPlayingInfo
+//   Linux    self=后端快照    / system=第二条 D-Bus 连接读到自己的 MPRIS 服务
+// system 侧才是用户在浮层/锁屏/媒体面板上真正看到的那份数据，读它才算证明「系统收到了」。
+void AppController::runMediaControlsProbe()
 {
     const QString reportPath = m_options.reportPath.isEmpty()
-        ? defaultReportPath(QStringLiteral("smtc-probe"))
+        ? defaultReportPath(QStringLiteral("media-controls-probe"))
         : m_options.reportPath;
 
     auto toJson = [](const SystemMediaControls::Readback &rb) {
@@ -371,10 +385,12 @@ void AppController::runSmtcProbe()
     };
 
     QJsonObject report;
-    report.insert(QStringLiteral("mode"), QStringLiteral("smtc-probe"));
+    report.insert(QStringLiteral("mode"), QStringLiteral("media-controls-probe"));
     report.insert(QStringLiteral("version"), QStringLiteral(PALUNE_VERSION));
-    report.insert(QStringLiteral("aumid"), QStringLiteral("app.palune.player"));
+    report.insert(QStringLiteral("backend"), SystemMediaControls::backendName());
     report.insert(QStringLiteral("available"), SystemMediaControls::available());
+    if (SystemMediaControls::backendName() == QLatin1String("win-smtc"))
+        report.insert(QStringLiteral("aumid"), QStringLiteral("app.palune.player"));
 
     QJsonObject checks;
     if (!SystemMediaControls::available() || !m_systemMedia) {
@@ -423,14 +439,14 @@ void AppController::runSmtcProbe()
                   loadedSelf.playbackStatus == QLatin1String("paused"));
     checks.insert(QStringLiteral("timelineWritten"), loadedSelf.durationSec > 0.0);
 
-    // 2) 从 Shell 侧读同一份会话
-    const SystemMediaControls::Readback loadedShell = m_systemMedia->readback(true, 6000);
-    report.insert(QStringLiteral("loadedShell"), toJson(loadedShell));
-    checks.insert(QStringLiteral("shellSeesSession"), loadedShell.error.isEmpty());
-    checks.insert(QStringLiteral("shellTitleMatches"), loadedShell.title == expectedTitle);
-    checks.insert(QStringLiteral("shellStatePaused"),
-                  loadedShell.playbackStatus == QLatin1String("paused"));
-    checks.insert(QStringLiteral("shellTimelineVisible"), loadedShell.durationSec > 0.0);
+    // 2) 从系统侧读同一份数据
+    const SystemMediaControls::Readback loadedSystem = m_systemMedia->readback(true, 6000);
+    report.insert(QStringLiteral("loadedSystem"), toJson(loadedSystem));
+    checks.insert(QStringLiteral("systemSeesSession"), loadedSystem.error.isEmpty());
+    checks.insert(QStringLiteral("systemTitleMatches"), loadedSystem.title == expectedTitle);
+    checks.insert(QStringLiteral("systemStatePaused"),
+                  loadedSystem.playbackStatus == QLatin1String("paused"));
+    checks.insert(QStringLiteral("systemTimelineVisible"), loadedSystem.durationSec > 0.0);
 
     // 3) 按钮路径：与系统按钮共用同一条内部路径，真打到播放器上
     const bool wasPaused = m_player->paused();
@@ -438,14 +454,29 @@ void AppController::runSmtcProbe()
     const bool resumed = waitFor([this]() { return !m_player->paused(); }, 3000);
     checks.insert(QStringLiteral("playButtonResumes"), wasPaused ? resumed : true);
     sleepMs(400);
-    const SystemMediaControls::Readback playingShell = m_systemMedia->readback(true, 6000);
-    report.insert(QStringLiteral("playingShell"), toJson(playingShell));
-    checks.insert(QStringLiteral("shellStatePlaying"),
-                  playingShell.playbackStatus == QLatin1String("playing"));
+    const SystemMediaControls::Readback playingSystem = m_systemMedia->readback(true, 6000);
+    report.insert(QStringLiteral("playingSystem"), toJson(playingSystem));
+    checks.insert(QStringLiteral("systemStatePlaying"),
+                  playingSystem.playbackStatus == QLatin1String("playing"));
 
     m_systemMedia->pressForTest(QStringLiteral("pause"));
     const bool pausedAgain = waitFor([this]() { return m_player->paused(); }, 3000);
     checks.insert(QStringLiteral("pauseButtonPauses"), pausedAgain);
+
+    // 3b) 系统通道（只有 Linux 有：第二条 D-Bus 连接真的发一次 PlayPause）。
+    // Windows/macOS 没有可注入的通道，这条断言不出现，硬件键仍属真人验收项。
+    if (SystemMediaControls::backendName() == QLatin1String("linux-mpris")) {
+        const bool beforePaused = m_player->paused();
+        const bool dispatched = m_systemMedia->dispatchSystemButton(QStringLiteral("playPause"));
+        const bool flipped = dispatched
+            && waitFor([this, beforePaused]() { return m_player->paused() != beforePaused; }, 4000);
+        checks.insert(QStringLiteral("systemChannelPlayPauseReachesPlayer"), flipped);
+        // 回到暂停态，后面的断言才能稳定读 paused。
+        if (dispatched && !m_player->paused()) {
+            m_systemMedia->dispatchSystemButton(QStringLiteral("playPause"));
+            waitFor([this]() { return m_player->paused(); }, 4000);
+        }
+    }
 
     // 4) 浮层拖进度条：给绝对秒数，位置应跳过去
     const double target = qMin(m_player->duration() * 0.5, m_player->position() + 45.0);
@@ -459,19 +490,19 @@ void AppController::runSmtcProbe()
     report.insert(QStringLiteral("seek"), seekInfo);
     checks.insert(QStringLiteral("seekApplies"), seeked);
 
-    // 5) 设置里关掉 → Shell 侧会话应当消失；再打开 → 会话回来
+    // 5) 设置里关掉 → 系统侧会话应当消失；再打开 → 会话回来
     m_systemMedia->setEnabled(false);
     sleepMs(900);
-    const SystemMediaControls::Readback offShell = m_systemMedia->readback(true, 6000);
-    report.insert(QStringLiteral("disabledShell"), toJson(offShell));
-    checks.insert(QStringLiteral("disableDropsShellSession"), !offShell.error.isEmpty());
+    const SystemMediaControls::Readback offSystem = m_systemMedia->readback(true, 6000);
+    report.insert(QStringLiteral("disabledSystem"), toJson(offSystem));
+    checks.insert(QStringLiteral("disableDropsSystemSession"), !offSystem.error.isEmpty());
 
     m_systemMedia->setEnabled(true);
     sleepMs(900);
-    const SystemMediaControls::Readback backShell = m_systemMedia->readback(true, 6000);
-    report.insert(QStringLiteral("reenabledShell"), toJson(backShell));
-    checks.insert(QStringLiteral("reenableRestoresShellSession"), backShell.error.isEmpty()
-                       && !backShell.title.isEmpty());
+    const SystemMediaControls::Readback backSystem = m_systemMedia->readback(true, 6000);
+    report.insert(QStringLiteral("reenabledSystem"), toJson(backSystem));
+    checks.insert(QStringLiteral("reenableRestoresSystemSession"), backSystem.error.isEmpty()
+                       && !backSystem.title.isEmpty());
 
     bool ok = true;
     for (auto it = checks.begin(); it != checks.end(); ++it) {
@@ -876,8 +907,8 @@ void AppController::startNormal()
     if (m_options.libraryGateProbe)
         runLibraryGateProbe();
 
-    if (m_options.smtcProbe)
-        runSmtcProbe();
+    if (m_options.mediaControlsProbe)
+        runMediaControlsProbe();
 
     if (m_options.resumeProbe) {
         QTimer::singleShot(300, this, [this, path]() {

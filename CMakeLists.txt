@@ -24,7 +24,8 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Quick QuickControls2 Network Test)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Quick QuickControls2 Network Test
+    OPTIONAL_COMPONENTS DBus)
 qt_standard_project_setup()
 
 add_library(palune_core STATIC
@@ -101,6 +102,7 @@ add_library(palune_core STATIC
     src/diag/Log.h
     src/system/SystemMediaControls.cpp
     src/system/SystemMediaControls.h
+    src/system/SystemMediaControls_p.h
 )
 target_include_directories(palune_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
@@ -123,6 +125,29 @@ if(WIN32)
     # WindowsApp：SystemMediaControls 用 C++/WinRT（RoGetActivationFactory、
     # ISystemMediaTransportControlsInterop、GlobalSystemMediaTransportControlsSessionManager）。
     target_link_libraries(palune_core PUBLIC user32 dwmapi shell32 psapi ole32 advapi32 WindowsApp)
+endif()
+
+# 系统媒体控制：三平台各一份后端 TU（facade 在 SystemMediaControls.cpp）。
+#   Windows  SMTC（C++/WinRT）
+#   macOS    Now Playing（MPNowPlayingInfoCenter + MPRemoteCommandCenter，Objective-C++）
+#   Linux    MPRIS2（QtDBus 服务）
+if(WIN32)
+    target_sources(palune_core PRIVATE src/system/SystemMediaControls_win.cpp)
+elseif(APPLE)
+    enable_language(OBJCXX)
+    target_sources(palune_core PRIVATE src/system/SystemMediaControls_mac.mm)
+    # MediaPlayer：MPNowPlayingInfoCenter / MPRemoteCommandCenter。
+    # Foundation：NSMutableDictionary/NSArray（Now Playing 的 info 字典）。
+    target_link_libraries(palune_core PUBLIC "-framework MediaPlayer" "-framework Foundation")
+elseif(UNIX)
+    target_sources(palune_core PRIVATE src/system/SystemMediaControls_linux.cpp)
+    # QtDBus 随 qtbase 一起发布；缺失时该 TU 退化成「本平台无实现」，构建不失败。
+    if(TARGET Qt6::DBus)
+        target_link_libraries(palune_core PUBLIC Qt6::DBus)
+        target_compile_definitions(palune_core PUBLIC PALUNE_HAVE_QTDBUS=1)
+    else()
+        message(WARNING "找不到 Qt6::DBus：Linux 的 MPRIS 系统媒体控制不可用（设置里该行不显示）")
+    endif()
 endif()
 
 # MSVC 运行时 vcruntime140 / msvcp140 必须与 exe 同目录，否则干净机器双击 0xC0000135。

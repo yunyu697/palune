@@ -2817,8 +2817,8 @@
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="672"/>
-        <source>播放/暂停、上一集、下一集键，以及音量浮层与锁屏卡片都接管本进程；关掉即交还其它播放器</source>
-        <translation>Play/Pause, previous and next keys, plus the volume flyout and lock screen, control this app; turn it off to hand them back to other players</translation>
+        <source>播放/暂停、上一集、下一集键，以及系统媒体面板与锁屏卡片都接管本进程；关掉即交还其它播放器</source>
+        <translation>Play/Pause, previous and next keys, plus the system media panel and lock screen, control this app; turn it off to hand them back to other players</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="2370"/>

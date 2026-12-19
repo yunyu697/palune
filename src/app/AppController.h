@@ -71,7 +71,9 @@ public:
         QString seekPreviewShot;     // --seek-preview-shot：离屏渲染进度条拖动气泡并落盘
         bool qmlCheck = false;       // --qml-check：加载 qrc 里全部 QML，有编译错误即失败
         bool p0Probe = false;        // --p0-probe：用真实 libmpv 验证章节/比例/字幕样式/截图
-        bool smtcProbe = false;      // --smtc-probe：验证系统媒体会话（Windows SMTC）整条链
+        // --media-controls-probe（旧名 --smtc-probe 仍可用）：验证系统媒体控制整条链。
+        // Windows=SMTC、macOS=Now Playing、Linux=MPRIS2，同一份断言。
+        bool mediaControlsProbe = false;
         // 播放质量逐秒采样：解码器/HDR/像素格式/掉帧/音画偏差/RSS。
         bool pqProbe = false;        // --pq-probe
         int pqSeconds = 20;          // --pq-seconds
@@ -126,12 +128,13 @@ private:
     void runPqProbe();
     // S1–S6 设置项端到端探针：走真实 Preferences → mpv → settings.toml，输出证据 JSON。
     void runPreferencesProbe(const QString &path);
-    // 系统媒体控制（Windows SMTC）：建立会话、跟随播放状态、把系统按钮转成动作。
+    // 系统媒体控制（Windows SMTC / macOS Now Playing / Linux MPRIS2）：
+    // 建立会话、跟随播放状态、把系统按钮转成动作。
     void setupSystemMediaControls();
     void syncSystemMedia();
-    // --smtc-probe：会话建立、元数据/状态/时间轴回读（本进程视角 + Shell 视角）、
+    // --media-controls-probe：会话建立、元数据/状态/时间轴回读（本进程视角 + 系统侧视角）、
     // 按钮路径真打到播放器、关开关后会话消失、重新打开后恢复。
-    void runSmtcProbe();
+    void runMediaControlsProbe();
     QStringList collectMedia() const;
     bool waitFor(const std::function<bool()> &predicate, int timeoutMs);
     void sleepMs(int ms);

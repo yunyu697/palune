@@ -144,7 +144,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo timeout 300 apt-get update || echo "apt-get update 超时，沿用镜像自带索引"
-          sudo timeout 240 apt-get install -y --no-install-recommends libsodium23 ffmpeg libmpv2
+          sudo timeout 240 apt-get install -y --no-install-recommends libsodium23 ffmpeg libmpv2 dbus
 
       - name: 安装系统依赖（macOS）
         if: runner.os == 'macOS'
@@ -299,6 +299,54 @@ jobs:
             [ -n "$LATEST" ] && head -80 "$LATEST" || true
             exit 1
           }
+
+      - name: 系统媒体控制探针（macOS / Linux）
+        # 三平台同一份断言：会话建立 → 元数据/状态/时间轴写进去 → 从系统侧读回
+        # （macOS=MPNowPlayingInfoCenter，Linux=D-Bus 属性）→ 按钮打到播放器 →
+        # seek 生效 → 关开关后系统侧会话消失 → 再打开恢复。
+        # Linux 用 dbus-run-session 起真实 session bus，否则 MPRIS 服务无处注册。
+        if: runner.os != 'Windows'
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PALUNE_CONFIG_DIR: ${{ github.workspace }}/qa/runtime/config-ci
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            BIN=$(find build -type f -name Palune -path '*MacOS*' | head -1)
+            DRIVER=""
+          else
+            BIN=$(find build -maxdepth 3 -type f -name Palune -perm -u+x | head -1)
+            DRIVER="dbus-run-session --"
+          fi
+          SAMPLE=$(find qa/runtime/samples -name '*.mkv' | head -1)
+          echo "二进制：$BIN"
+          echo "样本：$SAMPLE"
+          $DRIVER "$BIN" --media-controls-probe --video "$SAMPLE" \
+            --report qa/runtime/media-controls-probe.json
+          python - <<'PY'
+          import json, sys
+          report = json.load(open("qa/runtime/media-controls-probe.json", encoding="utf-8"))
+          checks = report.get("checks", {})
+          failed = [name for name, value in checks.items() if not value]
+          print("backend =", report.get("backend"), " ok =", report.get("ok"))
+          for name, value in checks.items():
+              print(f"  {name}: {value}")
+          if failed:
+              print("失败断言：", ", ".join(failed))
+          for key in ("loadedSystem", "disabledSystem", "reenabledSystem"):
+              entry = report.get(key, {})
+              print(f"{key}: status={entry.get('playbackStatus')!r} title={entry.get('title')!r} "
+                    f"duration={entry.get('durationSec')} error={entry.get('error')!r}")
+          sys.exit(0 if report.get("ok") and not failed else 1)
+          PY
+
+      - name: 上传媒体控制探针报告
+        if: always() && runner.os != 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: media-controls-probe-${{ matrix.name }}
+          path: qa/runtime/media-controls-probe.json
+          if-no-files-found: warn
 
       - name: headless 冒烟（Windows）
         if: runner.os == 'Windows' && steps.win_runtime.outcome == 'success'

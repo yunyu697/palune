@@ -396,7 +396,9 @@ int main(int argc, char *argv[])
     options.seekPreviewShot = valueArg(argc, argv, "--seek-preview-shot");
     options.qmlCheck = hasArg(argc, argv, "--qml-check");
     options.p0Probe = hasArg(argc, argv, "--p0-probe");
-    options.smtcProbe = hasArg(argc, argv, "--smtc-probe");
+    // 系统媒体控制探针：--media-controls-probe 是正式名，--smtc-probe 是 1.3.0 的旧名，保留兼容。
+    options.mediaControlsProbe = hasArg(argc, argv, "--media-controls-probe")
+        || hasArg(argc, argv, "--smtc-probe");
     options.pqProbe = hasArg(argc, argv, "--pq-probe");
     if (hasArg(argc, argv, "--pq-seconds"))
         options.pqSeconds = valueArg(argc, argv, "--pq-seconds").toInt();
@@ -422,6 +424,7 @@ int main(int argc, char *argv[])
         || options.p0Probe
         || options.pqProbe
         || options.libraryGateProbe
+        || options.mediaControlsProbe
         || !options.shotDir.isEmpty();
 
     // 位置参数作为待打开文件（跳过已知的取值参数，避免把 flag 的值误当文件）

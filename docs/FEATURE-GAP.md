@@ -68,7 +68,7 @@ P0 缺口共 8 条：**片单/播放列表 2 条**（队列 + 拖放）、**字�
 | 字幕轨切换 / 关闭 | 已有且可用 | `MpvClient::setSubtitleTrack` 写 `sid`（-1 关闭）；`V` / `Shift+V` 走动作表；设置页列出轨道并可点选。 | P0 | —（已实现） |
 | 在线字幕搜索 / 下载 | 没有 | 全仓无字幕站点 API、无搜索 UI、无下载目录与落盘逻辑；字幕设置组只有轨道、样式、延迟、位置、编码、外挂文件。 | P0 | 大 |
 | 时间轴整体位移 | 已有且可用 | `MpvClient::setSubtitleDelayAbsolute` 读写 `sub-delay`；`Shift+Z` / `Shift+X` 微调；设置页步进器与播放中调节共用同一属性。 | P0 | —（已实现） |
-| 双字幕（主 / 次） | 没有 | 全仓未命中 `secondary-sid` / `secondary-sub-*` 写入，UI 无双字幕选择。 | P1 | 中 |
+| 双字幕（主 / 次） | 已有且可用（1.3.0） | `MpvClient::setSecondarySubtitleTrack` 写 `secondary-sid`（关闭写 `no`）、`setSecondarySubtitlePos` 写 `secondary-sub-pos = 100 - 距底%`；字幕菜单「第二字幕」段可选轨，`Shift+B` / `Ctrl+Shift+V`，设置页「第二字幕位置」0–60%（默认 18）持久化到 `sub.secondaryPos`。缺：第二字幕独立样式、`secondary-sub-delay`、跨会话记忆上次选的轨。 | P1 | —（本批已落地） |
 | 字体与样式 | 有但残缺 | 已有：字号、颜色、描边、垂直位置，经 `MpvClient::setSubtitleStyle` 写 `sub-font-size` / `sub-color` / `sub-border-size` / `sub-pos`。缺：字体族、字重、背景框、阴影、行距、左右边距；没有 `sub-fonts-dir` 配置。 | P0 | 小 |
 | ASS 特效支持度 | 有但残缺 | 字幕由 libmpv 绘制在视频窗（设置页的样式块只是预览，不是实际渲染链路），ASS 效果取决于随包 `third_party/libmpv/libmpv-2.dll` 内置的 libass。应用未写 `sub-ass-override` / `sub-ass-vsfilter-*`，无法强制或关闭 ASS 样式；仓库内无 ASS 特效实机证据。 | P1 | 小 |
 | 字幕编码 | 已有且可用 | `MpvClient::setSubtitleEncoding` 写 `sub-codepage`（auto / utf-8 / gb18030），设置页可选并落盘。 | P2 | —（已实现） |

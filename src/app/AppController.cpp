@@ -824,6 +824,52 @@ void AppController::runP0Probe()
             style.insert(key, player.propertyString(key));
         report.insert(QStringLiteral("subtitleStyle"), style);
 
+        // 3b) 双字幕：主字幕 + 第二字幕同时挂上，回读 secondary-sid / secondary-sub-pos。
+        // 样本没有两条字幕轨时这一项跳过（chapters 样本就是单轨），
+        // 需要覆盖时用双轨样本再跑一次（docs/evidence/secondary-sub-2026-12-19 里的命令）。
+        QJsonObject secondary;
+        const QVariantList subTracks = player.subtitleTracks();
+        const bool secondaryTested = subTracks.size() >= 2;
+        bool secondaryOk = true;
+        if (secondaryTested) {
+            const int primaryId = subTracks.at(0).toMap().value(QStringLiteral("id")).toInt();
+            const int secondaryId = subTracks.at(1).toMap().value(QStringLiteral("id")).toInt();
+            player.setSubtitleTrack(primaryId);
+            player.setSecondarySubtitleTrack(secondaryId);
+            waitFor([]() { return false; }, 400);
+            secondary.insert(QStringLiteral("primaryId"), primaryId);
+            secondary.insert(QStringLiteral("secondaryId"), secondaryId);
+            secondary.insert(QStringLiteral("sidReadback"),
+                             player.propertyString(QStringLiteral("secondary-sid")));
+            secondary.insert(QStringLiteral("defaultPosReadback"),
+                             player.propertyString(QStringLiteral("secondary-sub-pos")));
+            secondary.insert(QStringLiteral("modelId"), player.secondarySubtitleId());
+            player.setSecondarySubtitlePos(30);
+            waitFor([]() { return false; }, 400);
+            secondary.insert(QStringLiteral("shiftedPosReadback"),
+                             player.propertyString(QStringLiteral("secondary-sub-pos")));
+            // 视觉证据：把两行字幕一起截进图（默认截图只留画面，不带字幕）。
+            const QString dualShot = player.screenshotToDir(shotDir, true);
+            secondary.insert(QStringLiteral("dualShot"), dualShot);
+            secondaryOk = qAbs(secondary.value(QStringLiteral("sidReadback")).toString().toDouble()
+                               - double(secondaryId)) < 0.01
+                && qAbs(secondary.value(QStringLiteral("defaultPosReadback")).toString().toDouble()
+                        - 82.0) < 0.01
+                && secondary.value(QStringLiteral("modelId")).toInt() == secondaryId
+                && qAbs(secondary.value(QStringLiteral("shiftedPosReadback")).toString().toDouble()
+                        - 70.0) < 0.01;
+            player.setSecondarySubtitleTrack(-1);
+            waitFor([]() { return false; }, 400);
+            const QString closedSid = player.propertyString(QStringLiteral("secondary-sid"));
+            secondary.insert(QStringLiteral("afterCloseSid"), closedSid);
+            secondaryOk = secondaryOk && player.secondarySubtitleId() == -1
+                && (closedSid.isEmpty() || closedSid == QLatin1String("no"));
+            player.setSecondarySubtitlePos(18);
+        } else {
+            secondary.insert(QStringLiteral("skipped"), QStringLiteral("样本少于两条字幕轨"));
+        }
+        report.insert(QStringLiteral("secondary"), secondary);
+
         // 4) 截图：screenshot-to-file 真写盘，检查文件存在且非空。
         const QString shot = player.screenshotToDir(shotDir);
         bool shotOk = !shot.isEmpty();
@@ -864,20 +910,26 @@ void AppController::runP0Probe()
         const int afterH = afterInfo.value(QStringLiteral("height")).toInt();
         const bool frameOk = beforeW > 0 && beforeH > 0 && beforeW != beforeH
             && afterW == beforeH && afterH == beforeW;
-        report.insert(QStringLiteral("checks"),
-                      QJsonObject{{QStringLiteral("chapters"), chapterOk},
-                                  {QStringLiteral("aspect"), aspectOk},
-                                  {QStringLiteral("subtitleStyle"), styleOk},
-                                  {QStringLiteral("screenshot"), shotOk},
-                                  {QStringLiteral("rotation"), rotateOk},
-                                  {QStringLiteral("mirror"), mirrorOk},
-                                  {QStringLiteral("rotationFrame"), frameOk}});
-        ok = chapterOk && aspectOk && styleOk && shotOk && rotateOk && mirrorOk && frameOk;
+        QJsonObject checks{{QStringLiteral("chapters"), chapterOk},
+                           {QStringLiteral("aspect"), aspectOk},
+                           {QStringLiteral("subtitleStyle"), styleOk},
+                           {QStringLiteral("screenshot"), shotOk},
+                           {QStringLiteral("rotation"), rotateOk},
+                           {QStringLiteral("mirror"), mirrorOk},
+                           {QStringLiteral("rotationFrame"), frameOk}};
+        // 只有样本真的带两条字幕轨时才把双字幕算进结论，否则报「跳过」而不是假绿。
+        if (secondaryTested)
+            checks.insert(QStringLiteral("secondarySubtitle"), secondaryOk);
+        report.insert(QStringLiteral("checks"), checks);
+        ok = chapterOk && aspectOk && styleOk && shotOk && rotateOk && mirrorOk && frameOk
+            && secondaryOk;
         if (!ok)
             error = QStringLiteral("片段未通过：chapters=%1 aspect=%2 style=%3 screenshot=%4 "
-                                   "rotation=%5 mirror=%6 frame=%7")
+                                   "rotation=%5 mirror=%6 frame=%7 secondary=%8")
                         .arg(chapterOk).arg(aspectOk).arg(styleOk).arg(shotOk)
-                        .arg(rotateOk).arg(mirrorOk).arg(frameOk);
+                        .arg(rotateOk).arg(mirrorOk).arg(frameOk)
+                        .arg(secondaryTested ? QString::number(secondaryOk)
+                                             : QStringLiteral("跳过（单字幕样本）"));
         player.stop();
     }
 

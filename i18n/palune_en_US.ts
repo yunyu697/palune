@@ -1643,6 +1643,16 @@
 <context>
     <name>SettingsPanel</name>
     <message>
+        <location filename="../qml/SettingsPanel.qml" line="1267"/>
+        <source>第二字幕位置</source>
+        <translation>Secondary subtitle position</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1268"/>
+        <source>默认 18%；第二字幕挂在字幕菜单里，这里只调高度</source>
+        <translation>Default 18%; pick the secondary track in the subtitle menu — this only sets its height</translation>
+    </message>
+    <message>
         <location filename="../qml/SettingsPanel.qml" line="504"/>
         <source>媒体库（可选）</source>
         <translation>Library (optional)</translation>
@@ -3442,6 +3452,16 @@
 </context>
 <context>
     <name>TrackMenu</name>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="199"/>
+        <source>第二字幕</source>
+        <translation>Secondary subtitle</translation>
+    </message>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="229"/>
+        <source>关闭第二字幕</source>
+        <translation>Turn off secondary subtitle</translation>
+    </message>
     <message>
         <location filename="../qml/TrackMenu.qml" line="191"/>
         <source>上一章</source>

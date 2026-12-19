@@ -216,5 +216,95 @@ TrackSwitch toggleSubtitle(const QVariantList &tracks)
     return result;
 }
 
+namespace {
+
+// 第二字幕的候选：排除主字幕正在用的那条，别的都能挂。
+QList<int> secondaryCandidates(const QVariantList &tracks, int primaryId)
+{
+    QList<int> ids;
+    for (const QVariant &value : tracks) {
+        const int id = value.toMap().value(QStringLiteral("id")).toInt();
+        if (id > 0 && id != primaryId)
+            ids << id;
+    }
+    return ids;
+}
+
+QString secondaryOff() { return QCoreApplication::translate("Palune", "第二字幕已关闭"); }
+
+} // namespace
+
+TrackSwitch cycleSecondarySubtitle(const QVariantList &tracks, int currentId, int primaryId)
+{
+    TrackSwitch result;
+    if (tracks.isEmpty()) {
+        result.notice = noSubtitle();
+        return result;
+    }
+    const QList<int> ids = secondaryCandidates(tracks, primaryId);
+    if (ids.isEmpty()) {
+        // 只有一条字幕：它已经在主字幕位置上，再挂第二字幕没有意义。
+        result.notice = QCoreApplication::translate("Palune", "只有一条字幕，没有可作第二字幕的轨道");
+        return result;
+    }
+    // 关 → 第一条候选；最后一条 → 关；否则下一条。
+    int next = 0;
+    const int pos = ids.indexOf(currentId);
+    if (pos >= 0)
+        next = pos + 1;
+    if (next >= ids.size()) {
+        result.trackId = -1;
+        result.changed = true;
+        result.notice = secondaryOff();
+        return result;
+    }
+    const int id = ids.at(next);
+    for (const QVariant &value : tracks) {
+        const QVariantMap track = value.toMap();
+        if (track.value(QStringLiteral("id")).toInt() != id)
+            continue;
+        result.trackId = id;
+        result.changed = true;
+        result.notice = QCoreApplication::translate("Palune", "第二字幕 %1/%2 · %3")
+                            .arg(next + 1)
+                            .arg(ids.size())
+                            .arg(describeTrack(track));
+        break;
+    }
+    return result;
+}
+
+TrackSwitch toggleSecondarySubtitle(const QVariantList &tracks, int currentId, int primaryId)
+{
+    TrackSwitch result;
+    if (tracks.isEmpty()) {
+        result.notice = noSubtitle();
+        return result;
+    }
+    if (currentId >= 0) {
+        result.trackId = -1;
+        result.changed = true;
+        result.notice = secondaryOff();
+        return result;
+    }
+    const QList<int> ids = secondaryCandidates(tracks, primaryId);
+    if (ids.isEmpty()) {
+        result.notice = QCoreApplication::translate("Palune", "只有一条字幕，没有可作第二字幕的轨道");
+        return result;
+    }
+    const int id = ids.first();
+    for (const QVariant &value : tracks) {
+        const QVariantMap track = value.toMap();
+        if (track.value(QStringLiteral("id")).toInt() != id)
+            continue;
+        result.trackId = id;
+        result.changed = true;
+        result.notice = QCoreApplication::translate("Palune", "第二字幕已开启：%1")
+                            .arg(describeTrack(track));
+        break;
+    }
+    return result;
+}
+
 } // namespace trackcycle
 } // namespace palune

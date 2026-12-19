@@ -1,0 +1,34 @@
+[
+  {
+    "id": "N6-设置字幕页-窄窗下半",
+    "chain": "N 双字幕",
+    "title": "设置 → 字幕页（560 窄窗，滚到 700）：底部位置 8% 与第二字幕位置 18% 两行相邻、hint 完整",
+    "theme": "A",
+    "mode": "qml",
+    "actions": "",
+    "open": "",
+    "startupLibrary": false,
+    "status": "OK",
+    "elapsedMs": 7250,
+    "png": "N6-设置字幕页-窄窗下半.png",
+    "pngBytes": 111749,
+    "exitCode": 0,
+    "stderr": null
+  },
+  {
+    "id": "N7-设置字幕页-宽窗下半",
+    "chain": "N 双字幕",
+    "title": "设置 → 字幕页（1020 宽窗，滚到 800）：第二字幕位置行在宽窗的样子（hint 不折行）",
+    "theme": "A",
+    "mode": "qml",
+    "actions": "",
+    "open": "",
+    "startupLibrary": false,
+    "status": "OK",
+    "elapsedMs": 5664,
+    "png": "N7-设置字幕页-宽窗下半.png",
+    "pngBytes": 346666,
+    "exitCode": 0,
+    "stderr": null
+  }
+]

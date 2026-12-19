@@ -51,6 +51,7 @@ const QString kSubColor = QStringLiteral("sub.color");
 const QString kSubOutline = QStringLiteral("sub.outline");
 const QString kSubDelay = QStringLiteral("sub.delay");
 const QString kSubPos = QStringLiteral("sub.position");
+const QString kSubSecondaryPos = QStringLiteral("sub.secondaryPos");
 const QString kSubAuto = QStringLiteral("sub.autoLoad");
 const QString kSubEncoding = QStringLiteral("sub.encoding");
 const QString kSubApiKey = QStringLiteral("sub.openSubtitlesApiKey");
@@ -219,6 +220,7 @@ void Preferences::reload()
     m_subtitleOutline = doubleValue(kSubOutline, 1.0);
     m_subtitleDelay = doubleValue(kSubDelay, 0.0);
     m_subtitlePosition = intValue(kSubPos, 8);
+    m_secondarySubtitlePos = intValue(kSubSecondaryPos, 18);
     m_autoLoadSubtitles = boolValue(kSubAuto, true);
     m_subtitleEncoding = stringValue(kSubEncoding, QStringLiteral("auto"));
     m_openSubtitleApiKey = stringValue(kSubApiKey, QString());
@@ -478,6 +480,16 @@ void Preferences::setSubtitlePosition(int value)
     if (value == m_subtitlePosition) return;
     m_subtitlePosition = value;
     store(kSubPos, value);
+    applySubtitles();
+    emit preferencesChanged();
+}
+
+void Preferences::setSecondarySubtitlePos(int value)
+{
+    value = qBound(0, value, 60);
+    if (value == m_secondarySubtitlePos) return;
+    m_secondarySubtitlePos = value;
+    store(kSubSecondaryPos, value);
     applySubtitles();
     emit preferencesChanged();
 }
@@ -795,6 +807,8 @@ void Preferences::applySubtitles()
     m_player->setSubtitleDelayAbsolute(m_subtitleDelay);
     m_player->setSubtitleAutoLoad(m_autoLoadSubtitles);
     m_player->setSubtitleEncoding(m_subtitleEncoding);
+    // 双字幕位置：开关在字幕菜单里，高度是长期偏好，所以放这里统一下发。
+    m_player->setSecondarySubtitlePos(m_secondarySubtitlePos);
 }
 
 void Preferences::applyAudio()

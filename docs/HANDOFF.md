@@ -560,6 +560,18 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 8. **顺带修一个探针竞态**：`chapter-list` 在 `duration` 之后才到，同一份样本曾一次 3 章、一次 0 章；现在等章节非空再读，连跑两次均 `exit=0`。证据在 `docs/evidence/orientation-2026-12-19/`（`p0-probe.json` + 旋转前后两帧 + M1–M4 四张弹层图）。
 9. **版本口径待定**：项目规则是「加功能升 MINOR」，这一批严格讲应落 `1.3.0`；`1.2.2` 留给补丁。`VERSION` 目前仍是 `1.2.1`，收口发版时再定。
 
+### 3.4aa 1.3.0 功能线第二批：双字幕（第二字幕轨 + 高度，2026-12-19）
+
+1. **版本口径已定**：用户确认这批功能线直接进 1.3.0，后续补丁在 1.3.0 上继续进位；`VERSION` 从 1.2.1 改 1.3.0，`check_version.py` 通过。
+2. **内核**：`MpvClient` 新增 `secondarySubtitleId` / `secondarySubtitlePos` 两个属性与 `setSecondarySubtitleTrack(int)` / `setSecondarySubtitlePos(percentFromBottom)`。写 mpv 的是 `secondary-sid`（关闭写 `"no"`）与 `secondary-sub-pos = 100 - 距底百分比`（与 `sub-pos` 同向，100 贴底）。
+3. **换片复位**：`MPV_EVENT_START_FILE` 里除清状态位，还**显式写 `secondary-sid = "no"`**——轨号是 per-file 的，旧值在新片里可能正好命中另一条字幕轨。
+4. **候选集**：`TrackCycler::cycleSecondarySubtitle / toggleSecondarySubtitle` 排除主字幕正在用的那条（同一条轨挂两次等于没开）；只有一条字幕轨时提示「只有一条字幕，没有可作第二字幕的轨道」，不静默失败。
+5. **入口**：`TrackMenu` 在字幕菜单下半段插「第二字幕」caption + 第二个列表（行高 42 与主列表一致，上限 126；第一版 34/102 在 660×500 下压到控制条，已改回）。点行派 `secondarySubtitleSet` 并关弹层；仅当字幕轨 ≥2 时才出现这一段（单字幕样本是负向对照）。
+6. **设置项**：字幕页「底部位置」之下新增「第二字幕位置」（0–60 步 2，默认 18%），hint 写明「第二字幕挂在字幕菜单里，这里只调高度」。持久化键 `sub.secondaryPos`。
+7. **快捷键**：`cycleSecondarySubtitle`（`Shift+B`）、`toggleSecondarySubtitle`（`Ctrl+Shift+V`），动作数 61 → 63。
+8. **取证**：`--p0-probe` 新增 `secondarySubtitle` 断言（回读 `secondary-sid` / `secondary-sub-pos`、改值、关闭、模型 id、同帧带字幕截图），双字幕样本 `exit=0` 八项全真；单字幕样本自动跳过并写明「跳过（单字幕样本）」。证据在 `docs/evidence/secondary-sub-2026-12-19/`（探针 JSON + 同帧落帧 + N1–N7 七张）。
+9. **取证坑（写进台账）**：`PALUNE_SHOT_SETTINGS_SCROLL_AFTER` 传 9999 会把内容滚出视口截成一片空白，看着像页面 bug；实际要按内容实测给具体值（本轮 560 宽取 700、1020 宽取 800）。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |
@@ -579,7 +591,7 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 > ① **1.2.x 补丁线** —— 只收缺陷，流程照 `docs/runbook-1.0.0.md`（含 §4.1 tag 重指的唯一例外），下一版 `VERSION` 进 `1.2.2`。门禁与更新演练都已改成版本无关（§3.4w 第 8/9 条），升版本不需要改脚本。
 > ② **实机取证线** —— 自动化证不了的项，见 `docs/manual-acceptance.md`（11 项）与 `docs/MAINPATH-1.0.md` §2.5 第 2/3/4 条（关库进程级无出站 / 重启后配置仍在 / 面板打开时关库）。
 > ③ **1.1 第二批 / 1.2 范围线** —— A1（画面比例入口）、A2（在线字幕搜索）与 EX-02（拖入目录 / 粘贴路径）等，见 `docs/MAINPATH-1.0.md` §6.1 + 本节 A1/A2 两条。
-> ④ **功能线（1.2.2 起）** —— 2026-12-19 已开工，第一批「画面方向（旋转 + 镜像）」完成，见 §3.4z。剩余候选三批：双字幕（`secondary-sub` + 第二轨道选择器）、音频体验（音量归一化 / 夜间模式 / `audio-spdif` 直通）、系统集成（全局媒体键 + Windows SMTC）。**版本口径待定**：项目规则「加功能升 MINOR」，这批严格讲应进 `1.3.0`，`1.2.2` 留给补丁。
+> ④ **功能线（1.3.0）** —— 2026-12-19 已开工，第一批「画面方向（旋转 + 镜像）」见 §3.4z，第二批「双字幕」见 §3.4aa。版本口径已定：功能线整体进 `1.3.0`，后续补丁在 `1.3.0` 上继续进位（`VERSION` 已是 1.3.0，未打 tag）。剩余候选两批：音频体验（音量归一化 / 夜间模式 / `audio-spdif` 直通）、系统集成（全局媒体键 + Windows SMTC）。双字幕本批边界：只做轨选择 + 高度，未做独立样式、`secondary-sub-delay`、跨会话记忆上次选过的轨。
 
 ### P0 — 体验走查阻塞项（2026-12-15，Windows RC4 构建，12 场景全抓到图、无崩溃）
 

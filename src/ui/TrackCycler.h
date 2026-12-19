@@ -31,6 +31,9 @@ QString labelFor(const QVariantMap &track);
 TrackSwitch cycleAudio(const QVariantList &tracks);
 TrackSwitch cycleSubtitle(const QVariantList &tracks);
 TrackSwitch toggleSubtitle(const QVariantList &tracks);
+// 第二字幕：-1 关闭。主字幕轨占着的那条不再重复选（同一个 sid 挂两次等于没双字幕）。
+TrackSwitch cycleSecondarySubtitle(const QVariantList &tracks, int currentId, int primaryId);
+TrackSwitch toggleSecondarySubtitle(const QVariantList &tracks, int currentId, int primaryId);
 
 } // namespace trackcycle
 } // namespace palune

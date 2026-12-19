@@ -509,6 +509,42 @@ bool MpvClient::setSubtitleTrack(int id)
     return true;
 }
 
+bool MpvClient::setSecondarySubtitleTrack(int id)
+{
+    if (!m_initialized)
+        return false;
+    // mpv 的第二字幕走 secondary-sid，与主字幕 sid 各管一条；
+    // 关闭写 "no"（与 sid 同口径，属性写入比命令数组稳，DT-1075）。
+    const QByteArray value = id < 0 ? QByteArray("no") : QByteArray::number(id);
+    if (!setStringProperty("secondary-sid", value.constData())) {
+        Log::warn(QStringLiteral("切换第二字幕轨失败：%1").arg(id));
+        return false;
+    }
+    const int normalized = id < 0 ? -1 : id;
+    if (m_secondarySubtitleId != normalized) {
+        m_secondarySubtitleId = normalized;
+        emit secondarySubtitleChanged();
+    }
+    // 位置是全局选项，换文件也留着；这里补写一次，避免首帧前就被别处改掉。
+    setSecondarySubtitlePos(m_secondarySubtitlePos);
+    Log::info(QStringLiteral("第二字幕轨切换为 %1")
+                  .arg(normalized < 0 ? QStringLiteral("关闭") : QString::number(normalized)));
+    return true;
+}
+
+void MpvClient::setSecondarySubtitlePos(int percentFromBottom)
+{
+    const int clamped = qBound(0, percentFromBottom, 60);
+    if (m_secondarySubtitlePos != clamped) {
+        m_secondarySubtitlePos = clamped;
+        emit secondarySubtitleChanged();
+    }
+    // mpv 的 secondary-sub-pos 与 sub-pos 同向：100 = 贴底，越小越靠上。
+    // 界面上给人看的是「距底部百分比」，所以这里取反。
+    setStringProperty("secondary-sub-pos",
+                      QByteArray::number(100 - clamped).constData());
+}
+
 bool MpvClient::setStringProperty(const char *name, const char *value)
 {
     if (!m_initialized) {
@@ -1249,6 +1285,13 @@ void MpvClient::handleEvents()
                 m_videoMirror = false;
                 emit videoOrientationChanged();
             }
+            // 第二字幕同样是 per-file 的：新片没有第二条字幕就别在菜单里留着上一部片的勾。
+            // 轨号是 per-file 的，旧值可能正好命中新片的另一条字幕，所以必须显式写 no。
+            if (m_secondarySubtitleId != -1) {
+                m_secondarySubtitleId = -1;
+                emit secondarySubtitleChanged();
+            }
+            setStringProperty("secondary-sid", "no");
             Log::info(QStringLiteral("mpv START_FILE（第 %1 次）").arg(m_startFileCount));
             emit playbackEventsChanged();
             break;

@@ -51,6 +51,9 @@ Write-Host ("配置目录（隔离）：{0}" -f $ConfigDir)
 
 $sample1080 = Join-Path $RepoRoot 'qa\runtime\samples\01-h264-1080p-aac.mp4'
 $sampleSub = Join-Path $RepoRoot 'qa\runtime\samples\13-h264-1080p-subtitle.mkv'
+# 双字幕样本：在 13 号基础上再挂一条英文字幕轨（内嵌两条 sub），
+# 字幕菜单的「第二字幕」段只有 ≥2 条字幕轨时才出现。
+$sampleDualSub = Join-Path $RepoRoot 'qa\runtime\samples\14-h264-1080p-dualsub.mkv'
 # 长片：A-B 端点、截图时间码需要片子明显长于动作时间（8s 的样本会被夹到片尾）。
 $sampleLong = Join-Path $RepoRoot 'qa\runtime\samples\21-h264-480p-long60s.mp4'
 # 章节样本 / 字幕默认打开的样本：A7 的「有章节」态与 A6 的「样式改到画面」都缺它俩。
@@ -126,6 +129,15 @@ $scenarios = @(
     @{ Id = 'M2-比例方向菜单B'; Chain = 'M 画面方向'; Title = '播放中打开画面比例弹层（含画面方向分组，主题 B）'; Theme = 'B'; Panel = ''; Actions = 'showAspectMenu'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'M3-比例方向菜单C'; Chain = 'M 画面方向'; Title = '播放中打开画面比例弹层（含画面方向分组，主题 C）'; Theme = 'C'; Panel = ''; Actions = 'showAspectMenu'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'M4-比例方向菜单-窄窗'; Chain = 'M 画面方向'; Title = '画面比例弹层（660×500 窄窗）：分组不被窗口上沿吃掉'; Theme = 'A'; Panel = ''; Actions = 'showAspectMenu'; Open = $sample1080; Size = '660x500'; Env = @{}; Mode = 'qml'; Wait = 0 }
+    # 1.3.0 双字幕：字幕菜单多出「第二字幕」一段（关闭行 + 非主字幕轨），
+    # 三主题各一张；窄窗那张专门看两段列表叠起来之后弹层是否越界。
+    @{ Id = 'N1-双字幕菜单A'; Chain = 'N 双字幕'; Title = '播放中打开字幕菜单（双字幕样本，主题 A）'; Theme = 'A'; Panel = ''; Actions = 'showTrackMenu:subtitle'; Open = $sampleDualSub; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'N2-双字幕菜单B'; Chain = 'N 双字幕'; Title = '播放中打开字幕菜单（双字幕样本，主题 B）'; Theme = 'B'; Panel = ''; Actions = 'showTrackMenu:subtitle'; Open = $sampleDualSub; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'N3-双字幕菜单C'; Chain = 'N 双字幕'; Title = '播放中打开字幕菜单（双字幕样本，主题 C）'; Theme = 'C'; Panel = ''; Actions = 'showTrackMenu:subtitle'; Open = $sampleDualSub; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'N4-双字幕菜单-窄窗'; Chain = 'N 双字幕'; Title = '字幕菜单两段列表（660×500 窄窗）：弹层不越界、不压控制条'; Theme = 'A'; Panel = ''; Actions = 'showTrackMenu:subtitle'; Open = $sampleDualSub; Size = '660x500'; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'N5-设置字幕页-窄窗'; Chain = 'N 双字幕'; Title = '设置 → 字幕页（560 窄窗）：新增「第二字幕位置」行不挤坏排版'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Size = '560x470'; Env = @{ PALUNE_SETTINGS_PAGE = '2'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'N6-设置字幕页-窄窗下半'; Chain = 'N 双字幕'; Title = '设置 → 字幕页（560 窄窗，滚到 700）：底部位置 8% 与第二字幕位置 18% 两行相邻、hint 完整'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Size = '560x470'; Env = @{ PALUNE_SETTINGS_PAGE = '2'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470'; PALUNE_SHOT_SETTINGS_SCROLL_AFTER = '700' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'N7-设置字幕页-宽窗下半'; Chain = 'N 双字幕'; Title = '设置 → 字幕页（1020 宽窗，滚到 800）：第二字幕位置行在宽窗的样子（hint 不折行）'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Size = '1020x900'; Env = @{ PALUNE_SETTINGS_PAGE = '2'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '900'; PALUNE_SHOT_SETTINGS_SCROLL_AFTER = '800' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'A4-媒体库面板';   Chain = 'A 本地播放';     Title = '播放中打开媒体库面板（无来源时的空态）';  Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'A5-设置字幕页';   Chain = 'A 本地播放';     Title = '设置 → 字幕页（字幕样式可调项）';         Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '2' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'B1-媒体库设置页'; Chain = 'B 本地媒体库';   Title = '设置 → 媒体库页（添加目录入口）';         Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '5' }; Mode = 'qml'; Wait = 0 }

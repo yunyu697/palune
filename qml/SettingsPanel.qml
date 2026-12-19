@@ -1264,6 +1264,19 @@ Item {
                             }
                         }
                         SettingRow {
+                            label: qsTr("第二字幕位置")
+                            hint: qsTr("默认 18%；第二字幕挂在字幕菜单里，这里只调高度")
+                            tech: "[sub] secondaryPos → mpv secondary-sub-pos"
+                            SettingStepper {
+                                value: prefs.secondarySubtitlePos
+                                minimum: 0
+                                maximum: 60
+                                step: 2
+                                suffix: "%"
+                                onChanged: function (v) { prefs.secondarySubtitlePos = v }
+                            }
+                        }
+                        SettingRow {
                             label: qsTr("自动加载外挂字幕")
                             hint: qsTr("默认开（模糊匹配同名字幕）")
                             tech: "[sub] autoLoad"

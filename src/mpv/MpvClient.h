@@ -32,6 +32,9 @@ class MpvClient : public QObject
     Q_PROPERTY(double speed READ speed NOTIFY speedChanged)
     Q_PROPERTY(QVariantList audioTracks READ audioTracks NOTIFY tracksChanged)
     Q_PROPERTY(QVariantList subtitleTracks READ subtitleTracks NOTIFY tracksChanged)
+    // 双字幕：第二条字幕轨（-1 = 未启用）与它在画面上的高度（距底部百分比）。
+    Q_PROPERTY(int secondarySubtitleId READ secondarySubtitleId NOTIFY secondarySubtitleChanged)
+    Q_PROPERTY(int secondarySubtitlePos READ secondarySubtitlePos NOTIFY secondarySubtitleChanged)
     Q_PROPERTY(QVariantList chapters READ chapters NOTIFY chaptersChanged)
     Q_PROPERTY(int currentChapter READ currentChapter NOTIFY positionChanged)
     Q_PROPERTY(QString backendVersion READ mpvVersion CONSTANT)
@@ -86,6 +89,10 @@ Q_INVOKABLE void frameStep(bool forward);
     Q_INVOKABLE void setAudioTrack(int id);
     // 返回 false 表示 mpv 拒绝了本次设置（自动选择会据此做有限次重试）。
     Q_INVOKABLE bool setSubtitleTrack(int id); // -1 = 关闭字幕
+    // 双字幕：第二条字幕轨，-1 = 关闭。与主字幕互不影响（mpv 的 secondary-sid）。
+    Q_INVOKABLE bool setSecondarySubtitleTrack(int id);
+    // 第二字幕在画面上的高度：距底部百分比（越大越靠上），默认避开主字幕。
+    Q_INVOKABLE void setSecondarySubtitlePos(int percentFromBottom);
     // 诊断/自动化：读取 mpv 属性字符串（不存在返回空串）。
     Q_INVOKABLE QString propertyString(const QString &name) const;
     // 设置项（Preferences 调用）：均为 mpv 属性写入，可在播放中即时生效。
@@ -150,6 +157,8 @@ Q_INVOKABLE void frameStep(bool forward);
     double subtitleDelay() const { return m_subtitleDelay; }
     QVariantList audioTracks() const { return m_audioTracks; }
     QVariantList subtitleTracks() const { return m_subtitleTracks; }
+    int secondarySubtitleId() const { return m_secondarySubtitleId; }
+    int secondarySubtitlePos() const { return m_secondarySubtitlePos; }
     QVariantList chapters() const { return m_chapters; }
     int currentChapter() const { return chapterIndexAt(m_position); }
     QString aspectRatio() const { return m_aspectRatio; }
@@ -189,6 +198,7 @@ signals:
     void filePathChanged();
     void speedChanged();
     void tracksChanged();
+    void secondarySubtitleChanged();
     void chaptersChanged();
     void aspectRatioChanged();
     void videoOrientationChanged();
@@ -278,6 +288,9 @@ private:
     double m_audioPts = 0.0;
     QVariantList m_audioTracks;
     QVariantList m_subtitleTracks;
+    // 双字幕：位置默认 18%（主字幕在 8% 附近，18% 刚好叠在它上方一行）。
+    int m_secondarySubtitleId = -1;
+    int m_secondarySubtitlePos = 18;
     QVariantList m_chapters;
     qint64 m_chapterCount = -1;
     QString m_aspectRatio = QStringLiteral("auto");

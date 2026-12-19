@@ -60,6 +60,9 @@ class Preferences : public QObject
                    NOTIFY preferencesChanged)
     Q_PROPERTY(int subtitlePosition READ subtitlePosition WRITE setSubtitlePosition
                    NOTIFY preferencesChanged)
+    // 双字幕：第二条字幕距底部的百分比（越大越靠上），设置页可调，播放中即时生效。
+    Q_PROPERTY(int secondarySubtitlePos READ secondarySubtitlePos WRITE setSecondarySubtitlePos
+                   NOTIFY preferencesChanged)
     Q_PROPERTY(bool autoLoadSubtitles READ autoLoadSubtitles WRITE setAutoLoadSubtitles
                    NOTIFY preferencesChanged)
     Q_PROPERTY(QString subtitleEncoding READ subtitleEncoding WRITE setSubtitleEncoding
@@ -181,6 +184,8 @@ public:
     void setSubtitleDelay(double value);
     int subtitlePosition() const { return m_subtitlePosition; }
     void setSubtitlePosition(int value);
+    int secondarySubtitlePos() const { return m_secondarySubtitlePos; }
+    void setSecondarySubtitlePos(int value);
     bool autoLoadSubtitles() const { return m_autoLoadSubtitles; }
     void setAutoLoadSubtitles(bool value);
     QString subtitleEncoding() const { return m_subtitleEncoding; }
@@ -319,6 +324,8 @@ private:
     double m_subtitleOutline = 1.0;
     double m_subtitleDelay = 0.0;
     int m_subtitlePosition = 8;
+    // 18%：主字幕在 8% 一行，第二字幕正好叠在它上方一行，不压主字幕。
+    int m_secondarySubtitlePos = 18;
     bool m_autoLoadSubtitles = true;
     QString m_subtitleEncoding = QStringLiteral("auto");
     QString m_openSubtitleApiKey;

@@ -36,7 +36,7 @@ private slots:
     void tableHasUniqueActions()
     {
         ActionRegistry registry;
-        QCOMPARE(registry.count(), 61);
+        QCOMPARE(registry.count(), 63);
         QStringList ids;
         for (const QVariant &item : registry.actions()) {
             const QVariantMap entry = item.toMap();
@@ -51,7 +51,7 @@ private slots:
             QVERIFY(keys.contains(QStringLiteral("macos")));
             QVERIFY(keys.contains(QStringLiteral("linux")));
         }
-        QCOMPARE(ids.size(), 61);
+        QCOMPARE(ids.size(), 63);
         QCOMPARE(ids.removeDuplicates(), 0);
     }
 
@@ -293,7 +293,45 @@ private slots:
         QVERIFY(bare.notice.contains(QStringLiteral("第 7 条")));
     }
 
-    // EX-12：轨道行不能只有「轨道 1 subrip」这种内部口径，要给人读得懂的名字。
+    // 双字幕：第二字幕必须避开主字幕那条，且从「关」开始循环、到最后回到「关」。
+    void secondarySubtitleCycler()
+    {
+        using namespace trackcycle;
+
+        const QVariantList dual = {makeTrack(QStringLiteral("sub"), 1, true, QStringLiteral("中文")),
+                                   makeTrack(QStringLiteral("sub"), 2, false, QStringLiteral("英语"))};
+
+        // 主字幕是 1，第二字幕候选只有 2：关 → 2 → 关。
+        const auto first = cycleSecondarySubtitle(dual, -1, 1);
+        QVERIFY(first.changed);
+        QCOMPARE(first.trackId, 2);
+        QVERIFY(first.notice.contains(QStringLiteral("第二字幕")));
+        QVERIFY(first.notice.contains(QStringLiteral("1/1")));
+
+        const auto wrapped = cycleSecondarySubtitle(dual, 2, 1);
+        QVERIFY(wrapped.changed);
+        QCOMPARE(wrapped.trackId, -1);
+        QVERIFY(wrapped.notice.contains(QStringLiteral("关闭")));
+
+        // 只有一条字幕：它已经在主字幕位置，第二字幕没有候选。
+        const auto single = cycleSecondarySubtitle({makeTrack(QStringLiteral("sub"), 5, true)}, -1, 5);
+        QVERIFY(!single.changed);
+        QVERIFY(single.notice.contains(QStringLiteral("只有一条字幕")));
+
+        // toggle：关着就开（仍避开主字幕），开着就关。
+        const auto opened = toggleSecondarySubtitle(dual, -1, 1);
+        QVERIFY(opened.changed);
+        QCOMPARE(opened.trackId, 2);
+        const auto closedAgain = toggleSecondarySubtitle(dual, 2, 1);
+        QVERIFY(closedAgain.changed);
+        QCOMPARE(closedAgain.trackId, -1);
+
+        // 主字幕没选中时，第一条就是候选。
+        const auto noPrimary = toggleSecondarySubtitle(dual, -1, -1);
+        QCOMPARE(noPrimary.trackId, 1);
+    }
+
+    // 轨道行不能只有「轨道 1 subrip」这种内部口径，要给人读得懂的名字。
     void trackLabelsAreReadable()
     {
         using namespace trackcycle;

@@ -64,6 +64,9 @@ const QVector<ActionRegistry::Action> &ActionRegistry::actionTable()
         {QStringLiteral("toggleSubtitle"), QStringLiteral("显示/隐藏字幕"), QStringLiteral("Toggle subtitles"), QStringLiteral("subtitle"), QStringLiteral("global"), QStringLiteral("Shift+V")},
         {QStringLiteral("subtitleDelayUp"), QStringLiteral("字幕提前 0.1s"), QStringLiteral("Subtitle delay +0.1s"), QStringLiteral("subtitle"), QStringLiteral("global"), QStringLiteral("Shift+Z")},
         {QStringLiteral("subtitleDelayDown"), QStringLiteral("字幕延后 0.1s"), QStringLiteral("Subtitle delay -0.1s"), QStringLiteral("subtitle"), QStringLiteral("global"), QStringLiteral("Shift+X")},
+        // 双字幕：第二条字幕单独一条通路，主字幕的 V / Shift+V 不受影响。
+        {QStringLiteral("cycleSecondarySubtitle"), QStringLiteral("切换第二字幕"), QStringLiteral("Cycle secondary subtitle"), QStringLiteral("subtitle"), QStringLiteral("global"), QStringLiteral("Shift+B")},
+        {QStringLiteral("toggleSecondarySubtitle"), QStringLiteral("显示/隐藏第二字幕"), QStringLiteral("Toggle secondary subtitles"), QStringLiteral("subtitle"), QStringLiteral("global"), QStringLiteral("Ctrl+Shift+V")},
         // 速度（3）
         {QStringLiteral("speedUp"), QStringLiteral("加速"), QStringLiteral("Speed up"), QStringLiteral("speed"), QStringLiteral("global"), QStringLiteral("Shift+]")},
         {QStringLiteral("speedDown"), QStringLiteral("减速"), QStringLiteral("Speed down"), QStringLiteral("speed"), QStringLiteral("global"), QStringLiteral("Shift+[")},

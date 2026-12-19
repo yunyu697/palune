@@ -35,6 +35,15 @@ Popup {
         return player.currentChapter
     }
 
+    // 双字幕：第二字幕列表 = 「关闭」行 + 所有非主字幕轨。
+    // 主字幕已占着的那条不再列出来——同一个 sid 挂两次等于没开双字幕。
+    readonly property var secondaryRows: {
+        if (menuKind !== "subtitle" || typeof player === "undefined")
+            return []
+        const others = player.subtitleTracks.filter(function (t) { return t.selected !== true })
+        return [{ closeRow: true, id: -1 }].concat(others)
+    }
+
     // 打开章节列表时直接定位到当前章，长章节列表不再每次都从头开始。
     onOpened: {
         if (menuKind === "subtitle" && fontStepper) {
@@ -176,6 +185,69 @@ Popup {
                             win.action("subtitleSet", modelData.id)
                         else
                             win.action("setChapter", modelData.index)
+                        trackMenu.close()
+                    }
+                }
+            }
+        }
+
+        // 双字幕：第二条字幕一行一条，位置与样式沿用全局字幕设置；
+        // 只有一条字幕时不显示这一段（没有可对照的第二条）。
+        Text {
+            Layout.fillWidth: true
+            visible: trackMenu.menuKind === "subtitle" && trackMenu.rows.length > 1
+            text: qsTr("第二字幕")
+            color: tokens.textMuted
+            font.pixelSize: tokens.fontCaption
+        }
+
+        ListView {
+            id: secondaryList
+            Layout.fillWidth: true
+            visible: trackMenu.menuKind === "subtitle" && trackMenu.rows.length > 1
+            Layout.preferredHeight: Math.min(trackMenu.secondaryRows.length * 42, 126)
+            clip: true
+            model: trackMenu.secondaryRows
+            boundsBehavior: Flickable.StopAtBounds
+
+            delegate: Rectangle {
+                width: secondaryList.width
+                height: 42
+                radius: tokens.radiusS
+                color: secMouse.containsMouse ? tokens.stateHover : "transparent"
+
+                Text {
+                    anchors.left: parent.left
+                    anchors.leftMargin: tokens.spaceM
+                    anchors.right: secCheck.left
+                    anchors.rightMargin: tokens.spaceM
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: modelData.closeRow === true ? qsTr("关闭第二字幕")
+                                                      : win.trackLabel(modelData)
+                    color: modelData.closeRow === true ? tokens.textMuted : tokens.text
+                    font.pixelSize: tokens.fontS
+                    elide: Text.ElideRight
+                }
+
+                Text {
+                    id: secCheck
+                    anchors.right: parent.right
+                    anchors.rightMargin: tokens.spaceM
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 18
+                    text: (typeof player !== "undefined" && player.secondarySubtitleId === modelData.id)
+                          ? "✓" : ""
+                    color: tokens.accent
+                    font.pixelSize: tokens.fontS
+                }
+
+                MouseArea {
+                    id: secMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        win.action("secondarySubtitleSet", modelData.id)
                         trackMenu.close()
                     }
                 }

@@ -76,6 +76,17 @@ bool isSubtitleFile(const QFileInfo &info)
     return info.isFile() && suffixes.contains(info.suffix().toLower());
 }
 
+// 第二字幕要避开主字幕正在用的那条：同一 sid 挂两次等于没开双字幕。
+int primarySubtitleTrackId(const QVariantList &tracks)
+{
+    for (const QVariant &value : tracks) {
+        const QVariantMap track = value.toMap();
+        if (track.value(QStringLiteral("selected")).toBool())
+            return track.value(QStringLiteral("id")).toInt();
+    }
+    return -1;
+}
+
 // toast 里的时间口径：与进度条一致（超一小时才带小时位），不引毫秒。
 QString clockText(double seconds)
 {
@@ -2073,6 +2084,27 @@ void WindowController::action(const QString &name, const QVariant &value)
         const auto result = trackcycle::cycleAudio(m_player->audioTracks());
         if (result.changed)
             m_player->setAudioTrack(result.trackId);
+        if (!result.notice.isEmpty())
+            emit uiActionRequested(QStringLiteral("notice"), result.notice);
+    } else if (name == QLatin1String("secondarySubtitleSet")) {
+        if (m_player)
+            m_player->setSecondarySubtitleTrack(value.toInt());
+    } else if (name == QLatin1String("cycleSecondarySubtitle")) {
+        if (!m_player)
+            return;
+        const auto result = trackcycle::cycleSecondarySubtitle(
+            m_player->subtitleTracks(), m_player->secondarySubtitleId(), primarySubtitleTrackId(m_player->subtitleTracks()));
+        if (result.changed)
+            m_player->setSecondarySubtitleTrack(result.trackId);
+        if (!result.notice.isEmpty())
+            emit uiActionRequested(QStringLiteral("notice"), result.notice);
+    } else if (name == QLatin1String("toggleSecondarySubtitle")) {
+        if (!m_player)
+            return;
+        const auto result = trackcycle::toggleSecondarySubtitle(
+            m_player->subtitleTracks(), m_player->secondarySubtitleId(), primarySubtitleTrackId(m_player->subtitleTracks()));
+        if (result.changed)
+            m_player->setSecondarySubtitleTrack(result.trackId);
         if (!result.notice.isEmpty())
             emit uiActionRequested(QStringLiteral("notice"), result.notice);
     } else if (name == QLatin1String("cycleSubtitle")) {

@@ -27,7 +27,9 @@ foreach ($s in 'check_layers','check_brand_terms','check_hardcoded_text','check_
 
 全部为 0 / 全绿才继续。
 
-出包后必跑 `tools\release\verify_windows_install.ps1`，判决以 `verdict = PASS` 为准。脚本会起两次窗：一次干净配置（回退布局 A），一次 `[ui] theme="B"`。**只看第一次等于没验 B**——1.1.1 时代 B 皮肤的关窗崩溃就是这么漏过去的（2026-12-19 出包才被发现，详见 HANDOFF §3.4v / 台账 DT-1037）。
+出包后必跑 `tools\release\verify_windows_install.ps1`，判决以 `verdict = PASS` 为准。脚本按主题各起一次窗（`cfg-theme-a` / `cfg-theme-b` 两份临时配置，谁也不依赖机器现状），两次都要过三关：**退出码 = 0、报告 verdict = PASS 且主题对得上、配置目录里没有 `crashes/crash-*.json`**。报告是在收尾之前写出的，进程在析构阶段崩掉时报告照样 PASS，所以退出码优先。**只看第一次等于没验 B**——1.1.1 时代 B 皮肤的关窗崩溃就是这么漏过去的（2026-12-19 出包才被发现，详见 HANDOFF §3.4v / 台账 DT-1037、DT-1038）。
+
+macOS / Linux 是同一件事，用 `tools/release/verify_dual_theme.sh`：`bash tools/release/verify_dual_theme.sh <二进制> qa/runtime`。它已接进 CI 矩阵（macOS / Linux）与 Release 的两个打包作业（macOS 跑装出来的 `.app`，Linux 跑要发出去的 AppImage）。
 
 ## 2. 改版本号（T-1 或 T 日早上）
 

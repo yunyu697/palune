@@ -122,10 +122,17 @@ $env:PALUNE_CONFIG_DIR = $themeADir
 $launchCode = $LASTEXITCODE
 Remove-Item Env:\PALUNE_CONFIG_DIR -ErrorAction SilentlyContinue
 $launchReport = if (Test-Path $report) { Get-Content $report -Raw | ConvertFrom-Json } else { $null }
+# 崩溃记录优先于报告：报告是在收尾之前写出的，进程在析构阶段崩掉时报告仍是 PASS。
+# 只看报告会让「报告 PASS、退出码 3」这种组合混过去（本轮 B 皮肤关窗崩溃就是这个形态）。
+$crashA = @(Get-ChildItem (Join-Path $themeADir "crashes") -Filter "crash-*.json" -ErrorAction SilentlyContinue)
+$evidence.launch["crashFiles"] = @($crashA | ForEach-Object { $_.Name })
+if ($launchCode -ne 0 -and $null -ne $launchReport -and $launchReport.verdict -eq "PASS") {
+    Write-Output "::error::theme A 自检报告 PASS 但进程退出码 $launchCode；退出码优先，判失败"
+}
 $evidence.launch["exitCode"] = $launchCode
 $evidence.launch["report"] = $launchReport
 $evidence.launch["ok"] = ($launchCode -eq 0) -and $null -ne $launchReport -and
-    $launchReport.verdict -eq "PASS" -and $launchReport.theme -eq "A"
+    $launchReport.verdict -eq "PASS" -and $launchReport.theme -eq "A" -and $crashA.Count -eq 0
 
 # 第二个主题：B。历史门禁只用干净配置起窗，而干净配置会回退到布局 A，B 布局的收尾缺陷
 # （2026-12-19 实测：Component.onDestruction 回调在覆盖窗销毁途中 SIGABRT，退出码 3）
@@ -143,11 +150,17 @@ $env:PALUNE_CONFIG_DIR = $themeBDir
 $launchCodeB = $LASTEXITCODE
 Remove-Item Env:\PALUNE_CONFIG_DIR -ErrorAction SilentlyContinue
 $launchReportB = if (Test-Path $reportB) { Get-Content $reportB -Raw | ConvertFrom-Json } else { $null }
+$crashB = @(Get-ChildItem (Join-Path $themeBDir "crashes") -Filter "crash-*.json" -ErrorAction SilentlyContinue)
+if ($launchCodeB -ne 0 -and $null -ne $launchReportB -and $launchReportB.verdict -eq "PASS") {
+    Write-Output "::error::theme B 自检报告 PASS 但进程退出码 $launchCodeB；退出码优先，判失败"
+}
 $evidence.launch["themeB"] = @{
-    exitCode = $launchCodeB
-    report   = $launchReportB
-    ok       = ($launchCodeB -eq 0) -and $null -ne $launchReportB -and
-               $launchReportB.verdict -eq "PASS" -and $launchReportB.theme -eq "B"
+    exitCode   = $launchCodeB
+    report     = $launchReportB
+    crashFiles = @($crashB | ForEach-Object { $_.Name })
+    ok         = ($launchCodeB -eq 0) -and $null -ne $launchReportB -and
+                 $launchReportB.verdict -eq "PASS" -and $launchReportB.theme -eq "B" -and
+                 $crashB.Count -eq 0
 }
 
 # 安装树里的 QML 全量加载自检：任何 QML 编译错误都意味着窗口起不来，

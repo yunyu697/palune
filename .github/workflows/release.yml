@@ -184,6 +184,26 @@ jobs:
       - name: 打包（dmg）
         run: bash tools/release/package_macos.sh
 
+      - name: 双主题起窗自检（装出来的 .app，A + B 各一次）
+        # 装出来的 .app 里库和插件都已就位，跑它才算验到真产物。
+        # 报告在收尾前写出，析构阶段崩掉时报告仍是 PASS，所以退出码与崩溃记录都要看。
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          set -euo pipefail
+          APP="build/stage/Palune.app/Contents/MacOS/Palune"
+          [ -x "$APP" ] || { echo "[FAIL] 找不到 $APP" >&2; exit 1; }
+          TIMEOUT=180 bash tools/release/verify_dual_theme.sh "$APP" qa/runtime
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-dual-theme
+          path: |
+            qa/runtime/dual-theme.json
+            qa/runtime/launch-theme-*.json
+          if-no-files-found: warn
+
       - uses: actions/upload-artifact@v4
         with:
           name: macos-dist
@@ -235,6 +255,27 @@ jobs:
 
       - name: 打包（AppImage + deb + rpm）
         run: bash tools/release/package_linux.sh
+
+      - name: 双主题起窗自检（AppImage，A + B 各一次）
+        # 直接跑要发出去的 AppImage：APPIMAGE_EXTRACT_AND_RUN=1 不需要 FUSE。
+        # 报告在收尾前写出，析构阶段崩掉时报告仍是 PASS，所以退出码与崩溃记录都要看。
+        env:
+          QT_QPA_PLATFORM: offscreen
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          set -euo pipefail
+          APPIMAGE="$(ls dist/Palune-*-linux-x86_64.AppImage | head -1)"
+          echo "被测 AppImage：$APPIMAGE"
+          TIMEOUT=240 bash tools/release/verify_dual_theme.sh "$APPIMAGE" qa/runtime
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-dual-theme
+          path: |
+            qa/runtime/dual-theme.json
+            qa/runtime/launch-theme-*.json
+          if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         with:

@@ -217,6 +217,32 @@ jobs:
         shell: pwsh
         run: ./tools/release/check_qml.ps1 -OutFile qa/runtime/qmllint.txt
 
+      - name: 双主题起窗自检（macOS / Linux）
+        # 报告是在收尾之前写出的：进程在析构阶段崩掉时报告照样 PASS，只看报告的门禁
+        # 抓不到这类崩溃（B 布局的关窗崩溃 DT-1037 就这么漏了三个版本）。这里按主题
+        # 各起一次窗，退出码、报告 verdict/theme、崩溃记录三者都要过。
+        if: runner.os != 'Windows'
+        env:
+          QT_QPA_PLATFORM: offscreen
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            BIN=$(find build -type f -name Palune -path '*MacOS*' | head -1)
+          else
+            BIN=$(find build -maxdepth 3 -type f -name Palune -perm -u+x | head -1)
+          fi
+          TIMEOUT=180 bash tools/release/verify_dual_theme.sh "$BIN" qa/runtime
+
+      - name: 上传双主题自检证据
+        if: always() && runner.os != 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dual-theme-${{ matrix.name }}
+          path: |
+            qa/runtime/dual-theme.json
+            qa/runtime/launch-theme-*.json
+          if-no-files-found: warn
+
       - name: 生成 20 个冒烟样本
         # Windows 上 ffmpeg 跟运行时依赖同属「外部下载」，缺失时跳过而不是把矩阵拉红。
         if: runner.os != 'Windows' || steps.win_runtime.outcome == 'success'

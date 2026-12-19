@@ -511,6 +511,14 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 4. **修法**：`WindowController` 新增 `m_tearingDown`，析构第一句置位；`setVideoInsets()` 开头直接返回。这样保留「主题热切换时 B 把内缩归零」的既有语义，同时析构期不再碰窗口。
 5. **门禁补洞（重要）**：`verify_windows_install.ps1` 原来只用干净配置起一次窗，空配置回退到布局 A —— 1.1.1 时代就存在的 B 关窗崩溃因此从未被这道门禁看见。现在脚本写一份 `[ui] theme="B"` 的配置再起一次窗，`launch.themeB.ok` 纳入 `verdict`。**发版前若只跑一次干净配置，等于没验 B。**
 
+### 3.4w 门禁补齐：退出码优先 + 三平台双主题（2026-12-19）
+
+1. **为什么还要补**：§3.4v 只是让 Windows 验装多了「B 主题也起一次窗」，但门禁的判据仍然是报告。报告在收尾之前写出，进程在析构阶段崩掉时报告照样 `PASS` —— 这次是退出码 3 救了场，如果哪天崩溃在 `finishWithCode` 之后但被 `atexit` 吞掉，报告+退出码都会是绿的。
+2. **Windows**：`verify_windows_install.ps1` 两次起窗都加了 `crashes/crash-*.json` 断言（`launch.crashFiles` / `launch.themeB.crashFiles`），报告 `PASS` 而退出码非 0 时直接打 `::error::` 并按失败处理。`dist\verify-120d` 复跑判决 `PASS`（A/B 双 0、崩溃记录为空、QML 30 文件）。
+3. **mac/Linux 原来完全没有起窗这一步**：新增 `tools/release/verify_dual_theme.sh`，同一个二进制按 A/B 各起一次窗，三关都过才算通过（退出码 0、报告 `verdict=PASS` 且主题对得上、无 `crash-*.json`），证据写 `qa/runtime/dual-theme.json`。已接进 `ci.yml` 矩阵（macOS / Linux，构建树二进制）与 `release.yml` 两个打包作业（macOS 跑 `build/stage/Palune.app`，Linux 跑要发出去的 AppImage，`APPIMAGE_EXTRACT_AND_RUN=1`）。
+4. **反向验证过**：拿 1.1.1 时代的 `build\Release\Palune.exe` 跑同一脚本，A 通过、B `exitCode=3` 且报告 `PASS`、`crashFiles=1`，整体判 `FAIL` —— 说明这道门禁确实能抓住 §3.4v 那类缺陷。
+5. **踩到的坑**：`crashes/breadcrumbs.txt` 是每次启动都会写的滚动痕迹，不是崩溃标记；第一版脚本拿它的字节数判崩溃，结果两个主题全被误判失败。只有 `crash-*.json` 才代表真崩过。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |

@@ -91,6 +91,10 @@ public:
     // 的通道，返回 false——这两个平台的「OS 投递」只能由真人按键覆盖。
     bool dispatchSystemButton(const QString &button);
 
+    // 上一次 dispatchSystemButton 的失败原因（空表示成功）。探针把它写进报告，
+    // 免得 CI 上只看到 dispatched=false，却看不出是方法名、接口还是总线的问题。
+    QString lastDispatchError() const;
+
 signals:
     void playPauseRequested();
     void playRequested();

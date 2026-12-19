@@ -182,6 +182,11 @@ bool SystemMediaControls::dispatchSystemButton(const QString &button)
     return d->dispatchSystemButton(button);
 }
 
+QString SystemMediaControls::lastDispatchError() const
+{
+    return d ? d->lastError() : QString();
+}
+
 SystemMediaControls::Readback SystemMediaControls::readback(bool systemSide, int timeoutMs) const
 {
     Readback rb;

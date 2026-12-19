@@ -420,7 +420,14 @@ void AppController::runMediaControlsProbe()
     // 1) 打开样本，等真实时长
     if (!m_options.videoPath.isEmpty())
         m_player->openFile(m_options.videoPath);
-    waitFor([this]() { return m_player && m_player->duration() > 0.0; }, 15000);
+    bool gotDuration = waitFor([this]() { return m_player && m_player->duration() > 0.0; }, 30000);
+    if (!gotDuration && !m_options.videoPath.isEmpty()) {
+        // CI 容器里偶发首帧加载超时：重开一次比放宽断言可靠（不拿 0 当通过）。
+        m_player->openFile(m_options.videoPath);
+        gotDuration = waitFor([this]() { return m_player && m_player->duration() > 0.0; }, 20000);
+    }
+    report.insert(QStringLiteral("playerDuration"), m_player ? m_player->duration() : 0.0);
+    report.insert(QStringLiteral("durationWaitTimedOut"), !gotDuration);
     // 停下播放再读数：位置持续前进会让「时间轴是否写进去」这类断言变成碰运气。
     if (m_player && !m_player->paused())
         m_player->togglePause();
@@ -475,6 +482,7 @@ void AppController::runMediaControlsProbe()
         channelInfo.insert(QStringLiteral("dispatched"), dispatched);
         channelInfo.insert(QStringLiteral("pausedBefore"), beforePaused);
         channelInfo.insert(QStringLiteral("pausedAfter"), m_player->paused());
+        channelInfo.insert(QStringLiteral("error"), m_systemMedia->lastDispatchError());
         report.insert(QStringLiteral("systemChannel"), channelInfo);
         // 回到暂停态，后面的断言才能稳定读 paused。
         if (dispatched && !m_player->paused()) {
@@ -491,14 +499,19 @@ void AppController::runMediaControlsProbe()
         waitFor([this]() { return !m_player->paused(); }, 2000);
     }
     const double target = qMin(m_player->duration() * 0.5, m_player->position() + 45.0);
-    m_systemMedia->requestSeekForTest(target);
-    const bool seeked = waitFor([this, target]() {
+    // duration 拿不到时 target 会是 0，位置本来就在 0——那种情况必须判红，
+    // 不能让「什么都没拖」冒充 seek 生效。
+    const bool seekable = target > 1.0;
+    if (seekable)
+        m_systemMedia->requestSeekForTest(target);
+    const bool seeked = seekable && waitFor([this, target]() {
         return qAbs(m_player->position() - target) < 3.0;
     }, 5000);
     if (!m_player->paused())
         m_player->togglePause();
     QJsonObject seekInfo;
     seekInfo.insert(QStringLiteral("target"), target);
+    seekInfo.insert(QStringLiteral("seekable"), seekable);
     seekInfo.insert(QStringLiteral("position"), m_player->position());
     report.insert(QStringLiteral("seek"), seekInfo);
     checks.insert(QStringLiteral("seekApplies"), seeked);

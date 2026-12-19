@@ -53,6 +53,32 @@ constexpr const char *kPlayerIface = "org.mpris.MediaPlayer2.Player";
 constexpr const char *kNoTrack = "/org/mpris/MediaPlayer2/TrackList/NoTrack";
 constexpr const char *kProbeConnection = "palune-mpris-probe";
 
+// `a{sv}` 读回来可能是已解好的 QVariantMap，也可能是包着原始签名的 QDBusArgument。
+// 直接 qdbus_cast<QVariantMap>(QVariant) 遇到前一种会静默返回空表（不报错），
+// 于是系统侧读数是「什么都没有」、断言全红而原因看不出来。两种形态都认。
+QVariantMap dbusMap(const QVariant &value)
+{
+    if (value.metaType().id() == qMetaTypeId<QDBusArgument>()) {
+        const QDBusArgument arg = value.value<QDBusArgument>();
+        if (arg.currentType() == QDBusArgument::MapType)
+            return qdbus_cast<QVariantMap>(arg);
+        return {};
+    }
+    return value.toMap();
+}
+
+// 同理：`as` 可能是 QStringList，也可能是 QDBusArgument。
+QStringList dbusStringList(const QVariant &value)
+{
+    if (value.metaType().id() == qMetaTypeId<QDBusArgument>()) {
+        const QDBusArgument arg = value.value<QDBusArgument>();
+        if (arg.currentType() == QDBusArgument::ArrayType)
+            return qdbus_cast<QStringList>(arg);
+        return {};
+    }
+    return value.toStringList();
+}
+
 } // namespace
 
 class SmcLinuxBackend;
@@ -319,7 +345,7 @@ public:
                 : QStringLiteral("%1：%2").arg(reply.errorName(), reply.errorMessage());
             return rb;
         }
-        const QVariantMap props = qdbus_cast<QVariantMap>(reply.arguments().value(0));
+        const QVariantMap props = dbusMap(reply.arguments().value(0));
         // MPRIS 规范里 PlaybackStatus 是 Playing/Paused/Stopped；对外统一小写，和
         // Windows/macOS 的 readback 口径一致（探针同一份断言，不该按平台改期望值）。
         rb.playbackStatus = props.value(QStringLiteral("PlaybackStatus")).toString().toLower();
@@ -329,13 +355,10 @@ public:
         rb.canNext = props.value(QStringLiteral("CanGoNext")).toBool();
         rb.canPrev = props.value(QStringLiteral("CanGoPrevious")).toBool();
         rb.positionSec = static_cast<double>(props.value(QStringLiteral("Position")).toLongLong()) / 1e6;
-        const QVariantMap metadata = qdbus_cast<QVariantMap>(props.value(QStringLiteral("Metadata")));
+        const QVariantMap metadata = dbusMap(props.value(QStringLiteral("Metadata")));
         rb.title = metadata.value(QStringLiteral("xesam:title")).toString();
         const QVariant artist = metadata.value(QStringLiteral("xesam:artist"));
-        if (artist.canConvert<QStringList>())
-            rb.subtitle = artist.toStringList().join(QStringLiteral(", "));
-        else
-            rb.subtitle = artist.toString();
+        rb.subtitle = dbusStringList(artist).join(QStringLiteral(", "));
         if (metadata.contains(QStringLiteral("mpris:length")))
             rb.durationSec = static_cast<double>(metadata.value(QStringLiteral("mpris:length")).toLongLong()) / 1e6;
         if (rb.title.isEmpty())

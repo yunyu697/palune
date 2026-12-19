@@ -139,13 +139,15 @@ private:
     void finishDownload();
     bool verifyPackage(const QString &path, QString *error);
     bool verifyManifestSignature(QString *error);
+    bool verifySignature(const QByteArray &message, const QByteArray &signatureBase64,
+                         QString *error) const;
     void launchInstaller(const QString &path);
     void rebuildMirrors();
     bool tryNextChannel(const QString &reason);
     QUrl selectedArtifactUrl() const;
     QString targetDirectory() const;
     QString packageFileName() const;
-    QByteArray publicKey() const;
+    QList<QByteArray> publicKeys() const;
     void recordLastCheck();
     void loadLastCheck();
     static QString readableError(const QString &code);

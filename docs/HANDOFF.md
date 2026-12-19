@@ -475,6 +475,16 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 5. **门槛同步抬到 75**：`ci.yml` 覆盖率作业 `--fail-under-line` 从 70 提到 75（当前 79%，留 4 个点余量）。抬地上限而不是只写进文档，是为了让「下次改动吃掉覆盖」直接红在 PR 上。
 6. **踩坑**：新用例里凡是触发 `refreshAllServers` 的，**用例结束前必须 `QTRY_VERIFY(!serverBusy())` 等后台任务收尾**，否则测试函数早退时线程池还有在跑的拉取任务，进程在「Finished testing」之后不退出（本机表现为 `tst_media_server.exe` 挂住，直到被外部杀掉）。同理 `cancelPlexPinLogin()` 之后轮询线程不会立刻停，用例里别在取消后马上等退出。
 
+### 3.4s B2 落地：客户端支持多把更新公钥（2026-12-19）
+
+**为什么做**：`resources/trust/update.pub` 与 `test-update.pub` 内容完全相同（都是 `1ef63fe4…`），客户端只读前者一把。一旦真要换钥，新钥签发的那一版会让**所有老客户端**判定「清单/安装包签名不可信」而拒绝更新——这正是 DP 里「改名没重签 → 客户端判文件不可信」那类事故的换钥版本。
+
+1. **解析**：`UpdateCrypto::parsePublicKeys()` 认一行一把，也认一行多把（空白/逗号分隔），`#` 注释与空行忽略，重复去重；**坏条目只跳过并记原因，不整份作废**（一条脏行不该废掉整串信任链）。`publicKeysFromResource()` 走同一套解析。
+2. **校验**：新增 `UpdateCrypto::verifyEd25519Base64Any(message, sig, keys, error)`——任一钥验过即通过；都不匹配时错误里写明「已尝试 N 个」，日志能直接看出是不是还在用单钥。清单签名与安装包签名两处都换成它（`UpdateService::verifySignature`），不再各自读一把钥。
+3. **钥来源**：`UpdateService::publicKeys()` = `PALUNE_UPDATE_PUBKEY_HEX`（可写多把，逗号/空白分隔，非法条目忽略并告警）∪ `:/resources/trust/update.pub` ∪ `:/resources/trust/test-update.pub`，去重。**因此换钥只需要在 `update.pub` 里同时放新旧两把**，客户端自动双信任，下一版再把旧钥删掉。
+4. **证据**：`tst_update` 新增两例——公钥文本解析（注释/空行/一行多把/重复/脏行）、多钥校验用**真实 Ed25519 向量**（本地 libsodium 生成，签名由「第二把」签发：单钥失败、双钥通过、顺序无关、全不匹配时错误含尝试次数、空签名/空钥表直接拒绝）。`tst_update` 7 passed，`ctest 22/22`，8 项门禁全绿。
+5. **换钥操作顺序**（写进 runbook §4.3）：先发「双钥版」（`update.pub` 两行）→ 等覆盖面够了再用新钥签清单与安装包 → 之后再发一版删旧钥。**不能跳步**：先删旧钥再换签，等于把没更新的客户端永久锁在旧版本。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |
@@ -541,7 +551,7 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 | # | 待办 | 现状 |
 |---|---|---|
 | B1 | **Plex 真机全链路** | PIN 登录起点 CI Mock 测过，分区/续播/timeline/scrobble 也测过，但真实 Plex 账号+服务器没走一遍。特别是"Plex Pass Required" 那条分支（只返回远程地址的服务器标需 Plex Pass） |
-| B2 | **客户端多公钥支持** | 审计发现 update.pub 和 test-update.pub 内容相同，但客户端是否支持同时放两个公钥未验证。生产签名后这个变成必做 |
+| B2 | **客户端多公钥支持** | **已完成（2026-12-19）**：`UpdateCrypto::parsePublicKeys` + `verifyEd25519Base64Any`，`UpdateService::publicKeys()` 合并 `update.pub` / `test-update.pub` / 环境变量覆盖并去重；清单与安装包签名都改为「任一钥验过即通过」。换钥按「先发双钥版 → 再用新钥签 → 最后删旧钥」三步走，见 §3.4s 与 runbook §4.3。`tst_update` 7 passed（含真实 Ed25519 换钥向量） |
 | B3 | **截图功能** | **已完成**（走查批次 9，chain-I 6 场景含落盘帧像素比对）。原表「FEATURE-GAP §5 标没有」已作废 |
 | B4 | **字幕字体样式** | **已完成**，不是残缺：`Preferences` 有 `subtitleFontFamily/Weight/Background/Shadow/Spacing`，`MpvClient.cpp:548-557` 下发 `sub-font/sub-bold/sub-back-color/sub-shadow-offset/sub-spacing`，设置页 `SettingsPanel.qml:1041-1104` 有控件且带实时预览；字号/描边/底部位置另在字幕菜单（`TrackMenu`，批次 12）。SETTINGS-GAP 的这条描述已过期 |
 | B5 | **MediaLibraryService 覆盖率到 80%** | **已完成（2026-12-19）**：CI 实测 `MediaLibraryService.cpp` 1756 行 / 覆盖 1421 / **80%**（TOTAL 79%，门槛已同步从 70 提到 75）。做法是给 `CredentialStore` 加仅测试用的 `PALUNE_CREDENTIAL_DIR` 文件后端缝隙，让无 Secret Service 的 CI 也能跑通「认证→落会话→拉条目」，再补 5 组链路用例；`tst_media_server` 41 passed / 0 skipped。细节与未覆盖大块见 §3.4r |

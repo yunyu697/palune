@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QList>
 #include <QString>
 
 namespace palune {
@@ -21,8 +22,17 @@ public:
                                     const QByteArray &publicKey,
                                     QString *error);
 
-    // 从资源读取十六进制公钥（32 字节）。
-    static QByteArray publicKeyFromResource(const QString &resourcePath, QString *error);
+    // 从资源读取公钥。支持一行一个十六进制 key（`#` 注释与空行忽略），也支持一行多个。
+    static QList<QByteArray> publicKeysFromResource(const QString &resourcePath, QString *error);
+
+    // 多公钥校验：任一把能验过就通过（线上换钥期间要同时信任新旧两把）。
+    static bool verifyEd25519Base64Any(const QByteArray &message,
+                                       const QByteArray &signatureBase64,
+                                       const QList<QByteArray> &publicKeys,
+                                       QString *error);
+
+    // 解析公钥文本（供资源与单测共用）；坏条目跳过并在 error 里说明，不整份作废。
+    static QList<QByteArray> parsePublicKeys(const QString &content, QString *error);
 
     static bool sodiumAvailable();
 };

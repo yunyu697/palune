@@ -14,6 +14,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
@@ -581,27 +582,51 @@ void UpdateService::handleManifestReply(QNetworkReply *reply, const ManifestSour
 
 bool UpdateService::verifyManifestSignature(QString *error)
 {
-    const QByteArray key = publicKey();
-    if (key.isEmpty()) {
-        if (error) *error = QCoreApplication::translate("Palune", "内置更新公钥不可用");
-        return false;
-    }
-    return UpdateCrypto::verifyEd25519Base64(m_manifest.canonicalSignedPayload(),
-                                             m_manifest.signatureBase64.toUtf8(),
-                                             key, error);
+    return verifySignature(m_manifest.canonicalSignedPayload(),
+                           m_manifest.signatureBase64.toUtf8(), error);
 }
 
-QByteArray UpdateService::publicKey() const
+// 多公钥：线上主密钥轮换期间，客户端要同时信任「当前」与「下一把」，
+// 否则换钥那一版会让所有老客户端判定「文件不可信」（DP 里记过同类事故）。
+bool UpdateService::verifySignature(const QByteArray &message, const QByteArray &signatureBase64,
+                                    QString *error) const
 {
+    const QList<QByteArray> keys = publicKeys();
+    return UpdateCrypto::verifyEd25519Base64Any(message, signatureBase64, keys, error);
+}
+
+QList<QByteArray> UpdateService::publicKeys() const
+{
+    QList<QByteArray> keys;
     const QString override = qEnvironmentVariable("PALUNE_UPDATE_PUBKEY_HEX");
     if (!override.isEmpty()) {
-        const QByteArray key = QByteArray::fromHex(override.toLatin1());
-        if (key.size() == 32)
-            return key;
-        Log::warn(QStringLiteral("PALUNE_UPDATE_PUBKEY_HEX 不是 32 字节十六进制，忽略"));
+        // 测试/演练用：允许一行多把（逗号或空白分隔）。
+        const QStringList tokens = override.split(QRegularExpression(QStringLiteral("[\\s,]+")),
+                                                  Qt::SkipEmptyParts);
+        for (const QString &token : tokens) {
+            const QByteArray key = QByteArray::fromHex(token.toLatin1());
+            if (key.size() == 32) {
+                if (!keys.contains(key))
+                    keys << key;
+            } else {
+                Log::warn(QStringLiteral("PALUNE_UPDATE_PUBKEY_HEX 条目不是 32 字节十六进制，忽略"));
+            }
+        }
     }
-    QString error;
-    return UpdateCrypto::publicKeyFromResource(QStringLiteral(":/resources/trust/update.pub"), &error);
+    // 主密钥与备用密钥各存一份资源；轮换时只要在其中一份里同时放两把即可平滑过渡。
+    const QStringList resources{QStringLiteral(":/resources/trust/update.pub"),
+                                QStringLiteral(":/resources/trust/test-update.pub")};
+    for (const QString &path : resources) {
+        QString error;
+        const QList<QByteArray> loaded = UpdateCrypto::publicKeysFromResource(path, &error);
+        if (!error.isEmpty())
+            Log::warn(QStringLiteral("更新公钥资源 %1：%2").arg(path, error));
+        for (const QByteArray &key : loaded) {
+            if (!keys.contains(key))
+                keys << key;
+        }
+    }
+    return keys;
 }
 
 void UpdateService::rebuildMirrors()
@@ -898,8 +923,7 @@ bool UpdateService::verifyPackage(const QString &path, QString *error)
     }
     // 信封格式还要求产物本身带 Ed25519 签名（防镜像/仓库被替换安装包）。
     if (!m_manifest.artifactSignatureBase64.isEmpty()) {
-        if (!UpdateCrypto::verifyEd25519Base64(data, m_manifest.artifactSignatureBase64.toUtf8(),
-                                               publicKey(), &sigError)) {
+        if (!verifySignature(data, m_manifest.artifactSignatureBase64.toUtf8(), &sigError)) {
             if (error) *error = QCoreApplication::translate("Palune", "安装包签名校验失败：%1").arg(sigError);
             return false;
         }

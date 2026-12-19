@@ -4,6 +4,7 @@
 
 #include <QCoreApplication>
 #include <QLibrary>
+#include <QRegularExpression>
 #include <QResource>
 
 namespace palune {
@@ -108,20 +109,72 @@ bool UpdateCrypto::verifyEd25519Base64(const QByteArray &message,
     return verifyEd25519(message, sig, publicKey, error);
 }
 
-QByteArray UpdateCrypto::publicKeyFromResource(const QString &resourcePath, QString *error)
+bool UpdateCrypto::verifyEd25519Base64Any(const QByteArray &message,
+                                          const QByteArray &signatureBase64,
+                                          const QList<QByteArray> &publicKeys,
+                                          QString *error)
+{
+    if (signatureBase64.isEmpty()) {
+        if (error) *error = QCoreApplication::translate("Palune", "缺少签名");
+        return false;
+    }
+    if (publicKeys.isEmpty()) {
+        if (error) *error = QCoreApplication::translate("Palune", "内置更新公钥不可用");
+        return false;
+    }
+    QString lastError;
+    for (const QByteArray &key : publicKeys) {
+        QString keyError;
+        if (verifyEd25519Base64(message, signatureBase64, key, &keyError))
+            return true;
+        lastError = keyError;
+    }
+    if (error) {
+        *error = publicKeys.size() > 1
+                     ? QCoreApplication::translate("Palune",
+                                                   "所有内置更新公钥都无法验证签名（已尝试 %1 个）：%2")
+                           .arg(publicKeys.size())
+                           .arg(lastError)
+                     : lastError;
+    }
+    return false;
+}
+
+QList<QByteArray> UpdateCrypto::publicKeysFromResource(const QString &resourcePath, QString *error)
 {
     QFile f(resourcePath);
     if (!f.open(QIODevice::ReadOnly)) {
         if (error) *error = QCoreApplication::translate("Palune", "无法读取内置公钥资源：%1").arg(resourcePath);
         return {};
     }
-    const QString hex = QString::fromUtf8(f.readAll()).trimmed();
-    const QByteArray key = QByteArray::fromHex(hex.toLatin1());
-    if (key.size() != 32) {
-        if (error) *error = QCoreApplication::translate("Palune", "内置公钥不是 32 字节十六进制");
-        return {};
+    return parsePublicKeys(QString::fromUtf8(f.readAll()), error);
+}
+
+QList<QByteArray> UpdateCrypto::parsePublicKeys(const QString &content, QString *error)
+{
+    QList<QByteArray> keys;
+    const QStringList lines = content.split(QLatin1Char('\n'));
+    for (const QString &raw : lines) {
+        QString line = raw.trimmed();
+        if (line.isEmpty() || line.startsWith(QLatin1Char('#')))
+            continue;
+        // 兼容「一行多个 key（空格/逗号分隔）」与「一行一个」两种写法。
+        for (const QString &token : line.split(QRegularExpression(QStringLiteral("[\\s,]+")),
+                                               Qt::SkipEmptyParts)) {
+            const QByteArray key = QByteArray::fromHex(token.toLatin1());
+            if (key.size() != 32) {
+                // 坏行不整份作废：跳过并记下原因，别让一条脏行废掉整串信任链。
+                if (error)
+                    *error = QCoreApplication::translate(
+                                 "Palune", "内置公钥条目不是 32 字节十六进制，已跳过：%1")
+                                 .arg(token.left(16));
+                continue;
+            }
+            if (!keys.contains(key))
+                keys << key;
+        }
     }
-    return key;
+    return keys;
 }
 
 } // namespace palune

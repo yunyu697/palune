@@ -1076,7 +1076,43 @@
         <source>正在准备…</source>
         <translation>Getting ready…</translation>
     </message>
-</context>
+
+    <message>
+        <source>循环播放</source>
+        <translation>Loop</translation>
+    </message>
+    <message>
+        <source>关</source>
+        <translation>Off</translation>
+    </message>
+    <message>
+        <source>单个文件</source>
+        <translation>Single file</translation>
+    </message>
+    <message>
+        <source>整个队列</source>
+        <translation>Whole queue</translation>
+    </message>
+    <message>
+        <source>跳过片头</source>
+        <translation>Skip intro</translation>
+    </message>
+    <message>
+        <source>跳到片尾</source>
+        <translation>Skip to credits</translation>
+    </message>
+    <message>
+        <source>迷你模式</source>
+        <translation>Mini player</translation>
+    </message>
+    <message>
+        <source>退出迷你模式</source>
+        <translation>Exit mini player</translation>
+    </message>
+    <message>
+        <source>暂停</source>
+        <translation>Pause</translation>
+    </message></context>
 <context>
     <name>MediaLibraryEmpty</name>
     <message>
@@ -3474,7 +3510,47 @@
         <source>立即同步</source>
         <translation>Sync now</translation>
     </message>
-</context>
+
+    <message>
+        <source>循环播放</source>
+        <translation>Loop</translation>
+    </message>
+    <message>
+        <source>关</source>
+        <translation>Off</translation>
+    </message>
+    <message>
+        <source>单个文件</source>
+        <translation>Single file</translation>
+    </message>
+    <message>
+        <source>整个队列</source>
+        <translation>Whole queue</translation>
+    </message>
+    <message>
+        <source>关 / 单个文件 / 整个队列；整个队列在只有一项时等同单文件循环。快捷键 L</source>
+        <translation>Off / single file / whole queue; whole queue with one item behaves like single file. Shortcut: L</translation>
+    </message>
+    <message>
+        <source>跳过片头秒数</source>
+        <translation>Intro skip (seconds)</translation>
+    </message>
+    <message>
+        <source>跳片尾秒数</source>
+        <translation>Credits skip (seconds)</translation>
+    </message>
+    <message>
+        <source>0 = 不跳；按 I 或右键菜单「跳过片头」跳到这个位置，最长 600 秒</source>
+        <translation>0 = off; press I or use Skip intro in the context menu, up to 600 seconds</translation>
+    </message>
+    <message>
+        <source>0 = 不跳；按 Shift+I 跳到「总时长 − 这个秒数」，用于跳过片尾字幕</source>
+        <translation>0 = off; press Shift+I to jump to duration minus this many seconds</translation>
+    </message>
+    <message>
+        <source> 秒</source>
+        <translation> s</translation>
+    </message></context>
 <context>
     <name>SubtitleSearch</name>
     <message>

@@ -2,6 +2,7 @@
 #include "media/MediaSuffixes.h"
 
 #include "diag/Log.h"
+#include "mpv/LoopMode.h"
 #include "mpv/MpvClient.h"
 #include "settings/Settings.h"
 #include "ui/ActionRegistry.h"
@@ -41,6 +42,9 @@ const QString kDeinterlace = QStringLiteral("playback.deinterlace");
 const QString kScaleAlgorithm = QStringLiteral("playback.scale");
 const QString kResume = QStringLiteral("playback.resume");
 const QString kAutoNext = QStringLiteral("playback.autoNext");
+const QString kLoopMode = QStringLiteral("playback.loop");
+const QString kIntroSkip = QStringLiteral("playback.introSkip");
+const QString kOutroSkip = QStringLiteral("playback.outroSkip");
 const QString kFitWindowToVideo = QStringLiteral("ui.fitWindowToVideo");
 const QString kVolume = QStringLiteral("audio.volume");
 const QString kMuted = QStringLiteral("audio.muted");
@@ -230,6 +234,11 @@ void Preferences::reload()
     m_scaleAlgorithm = stringValue(kScaleAlgorithm, QStringLiteral("auto"));
     m_resumePlayback = boolValue(kResume, true);
     m_autoNext = boolValue(kAutoNext, false);
+    m_loopMode = normalizeLoopMode(stringValue(kLoopMode, QStringLiteral("off")));
+    // 上限 600 秒：片头/片尾都是「几分钟级」的配置，比这更长的更像误输入，
+    // 直接夹住比让它跳到一个随意位置好。
+    m_introSkipSeconds = qBound(0, intValue(kIntroSkip, 0), 600);
+    m_outroSkipSeconds = qBound(0, intValue(kOutroSkip, 0), 600);
     m_fitWindowToVideo = boolValue(kFitWindowToVideo, true);
 
     m_subtitleFontSize = intValue(kSubFont, 15);
@@ -446,6 +455,37 @@ void Preferences::setAutoNext(bool value)
     if (value == m_autoNext) return;
     m_autoNext = value;
     store(kAutoNext, value);
+    emit preferencesChanged();
+}
+
+void Preferences::setLoopMode(const QString &value)
+{
+    const QString mode = normalizeLoopMode(value);
+    if (mode == m_loopMode) return;
+    m_loopMode = mode;
+    store(kLoopMode, mode);
+    // 即时生效：切到 one 时 loop-file 立刻写进 mpv，切出去立刻清掉。
+    // all 档这里不写任何 mpv 属性，由 WindowController 在 end-file 时处理队列回绕。
+    if (m_player)
+        m_player->setLoopFile(loopFileEnabled(mode));
+    emit preferencesChanged();
+}
+
+void Preferences::setIntroSkipSeconds(int value)
+{
+    value = qBound(0, value, 600);
+    if (value == m_introSkipSeconds) return;
+    m_introSkipSeconds = value;
+    store(kIntroSkip, value);
+    emit preferencesChanged();
+}
+
+void Preferences::setOutroSkipSeconds(int value)
+{
+    value = qBound(0, value, 600);
+    if (value == m_outroSkipSeconds) return;
+    m_outroSkipSeconds = value;
+    store(kOutroSkip, value);
     emit preferencesChanged();
 }
 
@@ -862,6 +902,9 @@ void Preferences::applyPlayback()
     m_player->setToneMapping(m_toneMapping, m_targetPeakNits);
     m_player->setDeinterlace(m_deinterlace);
     m_player->setScaleAlgorithm(m_scaleAlgorithm);
+    // 启动回读：循环档位与跳片头/片尾都是「下次开还在」的设置，
+    // 只有 one 档需要写 mpv；all 档由 end-file 的队列回绕实现。
+    m_player->setLoopFile(loopFileEnabled(m_loopMode));
 }
 
 void Preferences::applySubtitles()

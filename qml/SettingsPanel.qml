@@ -991,6 +991,46 @@ Item {
                                 onToggled: function (v) { prefs.autoNext = v }
                             }
                         }
+                        SettingRow {
+                            label: qsTr("循环播放")
+                            hint: qsTr("关 / 单个文件 / 整个队列；整个队列在只有一项时等同单文件循环。快捷键 L")
+                            tech: "[playback] loop"
+                            SettingCycle {
+                                current: prefs.loopMode
+                                options: [
+                                    { label: qsTr("关"), value: "off" },
+                                    { label: qsTr("单个文件"), value: "one" },
+                                    { label: qsTr("整个队列"), value: "all" }
+                                ]
+                                onPicked: function (v) { win.action("toggleLoop", v) }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("跳过片头秒数")
+                            hint: qsTr("0 = 不跳；按 I 或右键菜单「跳过片头」跳到这个位置，最长 600 秒")
+                            tech: "[playback] introSkip"
+                            SettingStepper {
+                                value: prefs.introSkipSeconds
+                                minimum: 0
+                                maximum: 600
+                                step: 15
+                                suffix: qsTr(" 秒")
+                                onChanged: function (v) { prefs.introSkipSeconds = Math.round(v) }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("跳片尾秒数")
+                            hint: qsTr("0 = 不跳；按 Shift+I 跳到「总时长 − 这个秒数」，用于跳过片尾字幕")
+                            tech: "[playback] outroSkip"
+                            SettingStepper {
+                                value: prefs.outroSkipSeconds
+                                minimum: 0
+                                maximum: 600
+                                step: 15
+                                suffix: qsTr(" 秒")
+                                onChanged: function (v) { prefs.outroSkipSeconds = Math.round(v) }
+                            }
+                        }
                         Text { text: qsTr("播放速度在退出时写入 [playback] speed，下次启动恢复。")
                                color: panelRoot.mutedColor; font.pixelSize: tokens.fontSmall; wrapMode: Text.WordWrap; Layout.fillWidth: true }
 

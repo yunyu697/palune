@@ -24,6 +24,10 @@
   "optional": [
     "openFile",
     "cycleTheme",
-    "abLoopClear"
+    "abLoopClear",
+    "toggleLoop",
+    "skipIntro",
+    "skipOutro",
+    "toggleMiniMode"
   ]
 }

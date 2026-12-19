@@ -12,7 +12,9 @@
 #include "media/MediaSuffixes.h"
 #include "mpv/LiveDetection.h"
 #include "mpv/LiveRetry.h"
+#include "mpv/LoopMode.h"
 #include "mpv/MpvClient.h"
+#include "mpv/SkipWindow.h"
 #include "settings/Preferences.h"
 #include "settings/Settings.h"
 #include "system/SystemMediaControls.h"
@@ -135,7 +137,13 @@ WindowController::WindowController(MpvClient *player,
         return m_library ? m_library->canonicalPersistUrl(path) : path;
     });
     connect(m_queue, &PlayQueue::playRequested, this, &WindowController::playQueueIndex);
+    // 循环档位：「整个队列」时 loop-file 必须关掉（否则同一个文件无限循环，队列走不动），
+    // 「单个文件」或队列只有一项时 loop-file 要打开。队列增删与设置变更都可能改变结论，
+    // 所以两条信号都回到同一个计算入口，而不是各自写一遍。
+    connect(m_queue, &PlayQueue::changed, this, [this]() { applyLoopToPlayer(); });
+    connect(m_preferences, &Preferences::preferencesChanged, this, [this]() { applyLoopToPlayer(); });
     m_queue->load(m_queue->persistPath());
+    applyLoopToPlayer();
     // 字幕记忆：「这部片上次用过的字幕」。在线下载的字幕落在缓存目录，不在片源同目录，
     // mpv 的 sidetrack 捡不到，只能靠这条记录挂回来。只记指向关系，不往片库写文件。
     m_subtitleMemory.setFilePath(
@@ -291,6 +299,14 @@ WindowController::WindowController(MpvClient *player,
             // 也有「看完」这回事，钻取层的下一集推荐要立刻生效。
             if (m_library && !m_currentPersistPath.isEmpty())
                 m_library->markWatched(m_currentPersistPath);
+            // 队列循环（「整个队列」档）：与自动下一集独立——循环是用户明确打开的行为，
+            // 不该被「自动播放下一集」这个默认关闭的开关挡住。末项回到首项。
+            if (m_preferences && m_preferences->loopMode() == QLatin1String("all")
+                && m_queue && m_queue->count() > 1) {
+                const int next = m_queue->currentIndex() + 1;
+                m_queue->setCurrentIndex(next < m_queue->count() ? next : 0);
+                return;
+            }
             // 剧集连播：用户点的是「继续第 N 集」，看完一集就该接下一集，
             // 不必再去设置里打开「自动播放下一集」（那条是给散装文件用的）。
             const bool sequence = m_playingSequence;
@@ -904,8 +920,17 @@ void WindowController::saveWindowState()
 {
     if (!m_settings || !m_overlay)
         return;
-    if (!m_fullscreen)
+    if (m_miniMode) {
+        // 迷你几何单独存一份：用户在迷你窗里退出程序，下次进迷你还是这个尺寸/位置；
+        // 主窗几何保持进迷你之前那一份，不能被 420×236 覆盖掉。
+        const QRect mini = m_overlay->geometry();
+        m_settings->setValue(QStringLiteral("ui.miniX"), mini.x());
+        m_settings->setValue(QStringLiteral("ui.miniY"), mini.y());
+        m_settings->setValue(QStringLiteral("ui.miniW"), mini.width());
+        m_settings->setValue(QStringLiteral("ui.miniH"), mini.height());
+    } else if (!m_fullscreen) {
         m_settings->setWindowGeometry(m_overlay->geometry());
+    }
     m_settings->setWindowMaximized(m_overlay->visibility() == QWindow::Maximized);
     QString error;
     if (!m_settings->save(&error))
@@ -1084,9 +1109,9 @@ ApplyResult WindowController::applyGeometry(const QRect &rect)
     HWND overlayHwnd = m_overlay ? reinterpret_cast<HWND>(m_overlay->winId()) : nullptr;
     const qreal dpr = m_overlay ? m_overlay->devicePixelRatio() : 1.0;
     // 视频区可以按布局要求内缩（B 的 344px 检查器）：覆盖窗仍是整窗，视频窗只占主区。
-    const QRect videoRect(rect.x() + qRound(m_insetLeft), rect.y() + qRound(m_insetTop),
-                          qMax(0, rect.width() - qRound(m_insetLeft) - qRound(m_insetRight)),
-                          qMax(0, rect.height() - qRound(m_insetTop) - qRound(m_insetBottom)));
+    const QRect videoRect(rect.x() + qRound(insetLeft()), rect.y() + qRound(insetTop()),
+                          qMax(0, rect.width() - qRound(insetLeft()) - qRound(insetRight())),
+                          qMax(0, rect.height() - qRound(insetTop()) - qRound(insetBottom())));
     const QRect native(qRound(rect.x() * dpr), qRound(rect.y() * dpr),
                        qRound(rect.width() * dpr), qRound(rect.height() * dpr));
     const QRect videoNative(qRound(videoRect.x() * dpr), qRound(videoRect.y() * dpr),
@@ -1342,10 +1367,10 @@ void WindowController::syncVideoToOverlay()
         RECT rc{};
         GetWindowRect(overlayHwnd, &rc);
         const qreal dpr = m_overlay->devicePixelRatio();
-        const int left = qRound(m_insetLeft * dpr);
-        const int top = qRound(m_insetTop * dpr);
-        const int right = qRound(m_insetRight * dpr);
-        const int bottom = qRound(m_insetBottom * dpr);
+        const int left = qRound(insetLeft() * dpr);
+        const int top = qRound(insetTop() * dpr);
+        const int right = qRound(insetRight() * dpr);
+        const int bottom = qRound(insetBottom() * dpr);
         const int w = qMax(0, (rc.right - rc.left) - left - right);
         const int h = qMax(0, (rc.bottom - rc.top) - top - bottom);
         SetWindowPos(videoHwnd, overlayHwnd, rc.left + left, rc.top + top, w, h,
@@ -2015,6 +2040,23 @@ void WindowController::action(const QString &name, const QVariant &value)
     } else if (name == QLatin1String("seekToEnd")) {
         if (m_player && m_player->duration() > 0.0)
             m_player->seek(m_player->duration() - 0.5);
+    } else if (name == QLatin1String("toggleLoop")) {
+        if (!m_preferences)
+            return;
+        // 一键三段：关 → 单个文件 → 整个队列 → 关。带参数时直接设档（设置页与菜单用）。
+        const QString requested = value.toString();
+        const QString next = requested.isEmpty() ? nextLoopMode(m_preferences->loopMode())
+                                                 : normalizeLoopMode(requested);
+        m_preferences->setLoopMode(next);
+        // 设置页与快捷键共用同一套说法，避免「设置里写队列循环、提示里写列表循环」。
+        const QString text = next == QLatin1String("one") ? QStringLiteral("循环：单个文件")
+            : (next == QLatin1String("all") ? QStringLiteral("循环：整个队列")
+                                            : QStringLiteral("循环：关"));
+        emit uiActionRequested(QStringLiteral("notice"), text);
+    } else if (name == QLatin1String("skipIntro")) {
+        skipTo(SkipKind::Intro);
+    } else if (name == QLatin1String("skipOutro")) {
+        skipTo(SkipKind::Outro);
     } else if (name == QLatin1String("frameStepForward")) {
         if (m_player)
             m_player->frameStep(true);
@@ -2238,6 +2280,8 @@ void WindowController::action(const QString &name, const QVariant &value)
         minimizeWindow();
     } else if (name == QLatin1String("toggleAlwaysOnTop")) {
         toggleAlwaysOnTop();
+    } else if (name == QLatin1String("toggleMiniMode")) {
+        toggleMiniMode();
     } else if (name == QLatin1String("windowScaleUp") || name == QLatin1String("windowScaleDown")) {
         if (m_overlay) {
             const double factor = name == QLatin1String("windowScaleUp") ? 1.25 : 0.8;
@@ -2348,6 +2392,131 @@ void WindowController::closeSettingsWindow()
     m_settingsWindow->hide();
     if (m_overlay)
         m_overlay->requestActivate();
+}
+
+void WindowController::applyLoopToPlayer()
+{
+    if (!m_player || !m_preferences)
+        return;
+    const QString mode = m_preferences->loopMode();
+    // 「整个队列」在队列只有一项时等价于单文件循环：这种情况下必须开 loop-file，
+    // 否则唯一那个文件播完就停在结尾，用户会觉得「设了循环却没循环」。
+    const bool singleFile = loopFileEnabled(mode)
+        || (mode == QLatin1String("all") && (!m_queue || m_queue->count() <= 1));
+    m_player->setLoopFile(singleFile);
+}
+
+void WindowController::skipTo(SkipKind kind)
+{
+    if (!m_player || !m_preferences)
+        return;
+    const bool intro = kind == SkipKind::Intro;
+    const int seconds = intro ? m_preferences->introSkipSeconds()
+                              : m_preferences->outroSkipSeconds();
+    const auto decision = computeSkip(kind, m_player->position(), m_player->duration(), seconds);
+    if (decision.ok) {
+        m_player->seek(decision.target);
+        emit uiActionRequested(QStringLiteral("notice"),
+                               QStringLiteral("%1：%2")
+                                   .arg(intro ? QStringLiteral("已跳过片头")
+                                              : QStringLiteral("已跳到片尾"))
+                                   .arg(clockText(decision.target)));
+        return;
+    }
+    // 失败也要说话：循环里「按了没反应」是最难排查的一种，宁可唠叨一句原因。
+    QString reason;
+    if (decision.reason == QLatin1String("unknown-duration")) {
+        reason = QStringLiteral("还没有总时长（直播或未加载完），跳不了");
+    } else if (decision.reason == QLatin1String("unset")) {
+        reason = QStringLiteral("设置 → 播放 里还没填%1秒数").arg(intro ? QStringLiteral("片头")
+                                                                      : QStringLiteral("片尾"));
+    } else if (decision.reason == QLatin1String("passed")) {
+        reason = QStringLiteral("已经在%1之后了").arg(intro ? QStringLiteral("片头")
+                                                          : QStringLiteral("片尾"));
+    } else {
+        reason = QStringLiteral("%1秒数设置不合理（目标点落在片头/片尾之外）")
+                     .arg(intro ? QStringLiteral("片头") : QStringLiteral("片尾"));
+    }
+    emit uiActionRequested(QStringLiteral("notice"), reason);
+}
+
+void WindowController::toggleMiniMode()
+{
+    if (!m_overlay || !m_video)
+        return;
+
+    if (!m_miniMode) {
+        // 进迷你：先退出全屏（全屏几何不能当主窗几何用），记住主窗几何与置顶状态。
+        if (m_fullscreen)
+            setFullscreen(false);
+        m_preMiniGeometry = m_overlay->geometry();
+        m_preMiniAlwaysOnTop = m_alwaysOnTop;
+
+        QRect target;
+        if (m_settings) {
+            const int x = m_settings->value(QStringLiteral("ui.miniX"), -1000000).toInt();
+            const int y = m_settings->value(QStringLiteral("ui.miniY"), -1000000).toInt();
+            const int w = m_settings->value(QStringLiteral("ui.miniW"), 0).toInt();
+            const int h = m_settings->value(QStringLiteral("ui.miniH"), 0).toInt();
+            if (x > -1000000 && y > -1000000 && w >= 240 && h >= 135)
+                target = QRect(x, y, w, h);
+        }
+        QScreen *screen = m_overlay->screen();
+        if (!screen)
+            screen = QGuiApplication::primaryScreen();
+        const QRect available = screen ? screen->availableGeometry() : QRect(0, 0, 1280, 720);
+        if (target.isNull()) {
+            // 默认 420×236（16:9 的小窗），贴屏幕右下角留 24px——与主窗位置无关，
+            // 免得主窗贴边时迷你窗一半落在屏幕外。
+            const int w = qMin(420, available.width());
+            const int h = qMin(236, available.height());
+            target = QRect(available.right() - w - 24, available.bottom() - h - 24, w, h);
+        }
+        // 屏幕拔掉/分辨率变化后旧坐标可能整个落在画面外：夹回可用区域。
+        if (!available.contains(target.center()))
+            target.moveCenter(available.center());
+        target.setWidth(qBound(240, target.width(), available.width()));
+        target.setHeight(qBound(135, target.height(), available.height()));
+
+        m_miniMode = true;
+        // 迷你窗必须置顶（否则「边看边干别的」这个用法不成立），退出时再还原。
+        if (!m_alwaysOnTop) {
+            m_alwaysOnTop = true;
+            m_overlay->setFlag(Qt::WindowStaysOnTopHint, true);
+            if (m_overlay->isVisible())
+                m_overlay->show();
+            emit alwaysOnTopChanged();
+        }
+        applyGeometry(target);
+        enforceLayering();
+        emit miniModeChanged();
+        emit uiActionRequested(QStringLiteral("notice"),
+                               QStringLiteral("迷你模式：Esc 或再按一次退出"));
+        Log::info(QStringLiteral("进入迷你模式：%1×%2").arg(target.width()).arg(target.height()));
+        return;
+    }
+
+    // 退出迷你：还原主窗几何与置顶状态，迷你几何留在 settings 里下次继续用。
+    m_miniMode = false;
+    if (m_settings && m_overlay) {
+        const QRect mini = m_overlay->geometry();
+        m_settings->setValue(QStringLiteral("ui.miniX"), mini.x());
+        m_settings->setValue(QStringLiteral("ui.miniY"), mini.y());
+        m_settings->setValue(QStringLiteral("ui.miniW"), mini.width());
+        m_settings->setValue(QStringLiteral("ui.miniH"), mini.height());
+    }
+    if (m_alwaysOnTop != m_preMiniAlwaysOnTop) {
+        m_alwaysOnTop = m_preMiniAlwaysOnTop;
+        m_overlay->setFlag(Qt::WindowStaysOnTopHint, m_alwaysOnTop);
+        if (m_overlay->isVisible())
+            m_overlay->show();
+        emit alwaysOnTopChanged();
+    }
+    if (!m_preMiniGeometry.isNull())
+        applyGeometry(m_preMiniGeometry);
+    enforceLayering();
+    emit miniModeChanged();
+    Log::info(QStringLiteral("退出迷你模式"));
 }
 
 void WindowController::playSibling(int delta)

@@ -46,6 +46,14 @@ class Preferences : public QObject
     Q_PROPERTY(bool resumePlayback READ resumePlayback WRITE setResumePlayback
                    NOTIFY preferencesChanged)
     Q_PROPERTY(bool autoNext READ autoNext WRITE setAutoNext NOTIFY preferencesChanged)
+    // 循环档位：off / one / all（见 mpv/LoopMode.h）。one 写 mpv loop-file，
+    // all 由 WindowController 在 end-file 时回到队列首项。即时生效并落盘。
+    Q_PROPERTY(QString loopMode READ loopMode WRITE setLoopMode NOTIFY preferencesChanged)
+    // 跳片头 / 片尾的秒数：0 = 不做（手动入口会给「没设时长」的提示）。即时生效。
+    Q_PROPERTY(int introSkipSeconds READ introSkipSeconds WRITE setIntroSkipSeconds
+                   NOTIFY preferencesChanged)
+    Q_PROPERTY(int outroSkipSeconds READ outroSkipSeconds WRITE setOutroSkipSeconds
+                   NOTIFY preferencesChanged)
     // 打开文件时按视频宽高比贴合窗口高度（宽度不变）；默认开。
     Q_PROPERTY(bool fitWindowToVideo READ fitWindowToVideo WRITE setFitWindowToVideo
                    NOTIFY preferencesChanged)
@@ -183,6 +191,12 @@ public:
     void setResumePlayback(bool value);
     bool autoNext() const { return m_autoNext; }
     void setAutoNext(bool value);
+    QString loopMode() const { return m_loopMode; }
+    void setLoopMode(const QString &value);
+    int introSkipSeconds() const { return m_introSkipSeconds; }
+    void setIntroSkipSeconds(int value);
+    int outroSkipSeconds() const { return m_outroSkipSeconds; }
+    void setOutroSkipSeconds(int value);
     bool fitWindowToVideo() const { return m_fitWindowToVideo; }
     void setFitWindowToVideo(bool value);
 
@@ -339,6 +353,9 @@ private:
     QString m_scaleAlgorithm = QStringLiteral("auto");
     bool m_resumePlayback = true;
     bool m_autoNext = false;
+    QString m_loopMode = QStringLiteral("off");
+    int m_introSkipSeconds = 0;
+    int m_outroSkipSeconds = 0;
     bool m_fitWindowToVideo = true;
 
     int m_subtitleFontSize = 15;

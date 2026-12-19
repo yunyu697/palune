@@ -54,6 +54,11 @@ const QVector<ActionRegistry::Action> &ActionRegistry::actionTable()
         {QStringLiteral("prevEpisode"), QStringLiteral("上一集"), QStringLiteral("Previous episode"), QStringLiteral("transport"), QStringLiteral("global"), QStringLiteral("P")},
         {QStringLiteral("seekToStart"), QStringLiteral("回到开头"), QStringLiteral("Go to start"), QStringLiteral("transport"), QStringLiteral("global"), QStringLiteral("Home")},
         {QStringLiteral("seekToEnd"), QStringLiteral("跳到结尾"), QStringLiteral("Go to end"), QStringLiteral("transport"), QStringLiteral("global"), QStringLiteral("End")},
+        // 循环与跳片头/片尾：三个档位（关/单个/队列）共用一条 L 键循环，
+        // 片头与片尾用 I / Shift+I，和「按一下跳到哪儿」的习惯一致。
+        {QStringLiteral("toggleLoop"), QStringLiteral("循环播放"), QStringLiteral("Loop"), QStringLiteral("transport"), QStringLiteral("global"), QStringLiteral("L")},
+        {QStringLiteral("skipIntro"), QStringLiteral("跳过片头"), QStringLiteral("Skip intro"), QStringLiteral("transport"), QStringLiteral("global"), QStringLiteral("I")},
+        {QStringLiteral("skipOutro"), QStringLiteral("跳到片尾"), QStringLiteral("Skip to end credits"), QStringLiteral("transport"), QStringLiteral("global"), QStringLiteral("Shift+I")},
         // 音量与轨道（5）
         {QStringLiteral("volumeUp"), QStringLiteral("音量 +5"), QStringLiteral("Volume +5"), QStringLiteral("audio"), QStringLiteral("global"), QStringLiteral("Up")},
         {QStringLiteral("volumeDown"), QStringLiteral("音量 -5"), QStringLiteral("Volume -5"), QStringLiteral("audio"), QStringLiteral("global"), QStringLiteral("Down")},
@@ -82,6 +87,8 @@ const QVector<ActionRegistry::Action> &ActionRegistry::actionTable()
         {QStringLiteral("windowScaleUp"), QStringLiteral("窗口放大"), QStringLiteral("Scale window up"), QStringLiteral("window"), QStringLiteral("window"), QStringLiteral("Shift+=")},
         {QStringLiteral("windowScaleDown"), QStringLiteral("窗口缩小"), QStringLiteral("Scale window down"), QStringLiteral("window"), QStringLiteral("window"), QStringLiteral("Shift+-")},
         {QStringLiteral("toggleAlwaysOnTop"), QStringLiteral("窗口置顶"), QStringLiteral("Always on top"), QStringLiteral("window"), QStringLiteral("global"), QStringLiteral("Ctrl+T")},
+        // 迷你模式：同一条窗口换成小窗壳层、置顶、独立几何记忆，进出不重开文件。
+        {QStringLiteral("toggleMiniMode"), QStringLiteral("迷你模式"), QStringLiteral("Mini player"), QStringLiteral("window"), QStringLiteral("global"), QStringLiteral("Ctrl+Shift+M")},
         // 打开与面板（6）
         {QStringLiteral("openFile"), QStringLiteral("打开文件"), QStringLiteral("Open file"), QStringLiteral("file"), QStringLiteral("ui"), QStringLiteral("Ctrl+O")},
         {QStringLiteral("openFolder"), QStringLiteral("打开文件夹"), QStringLiteral("Open folder"), QStringLiteral("file"), QStringLiteral("ui"), QStringLiteral("Shift+O")},

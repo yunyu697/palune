@@ -156,6 +156,24 @@ TRANSLATIONS = {
     "音频轨道": "Audio tracks",
     "（静音）": " (muted)",
     # P0 界面语言、存储、媒体库与 B 布局新增文案
+    # 1.6.0：循环档位、跳片头/片尾、迷你模式
+    "循环播放": "Loop",
+    "关": "Off",
+    "单个文件": "Single file",
+    "整个队列": "Whole queue",
+    "关 / 单个文件 / 整个队列；整个队列在只有一项时等同单文件循环。快捷键 L":
+        "Off / single file / whole queue; whole queue with a single item behaves like single file. Shortcut: L",
+    "跳过片头": "Skip intro",
+    "跳到片尾": "Skip to credits",
+    "跳过片头秒数": "Intro skip (seconds)",
+    "跳片尾秒数": "Credits skip (seconds)",
+    "0 = 不跳；按 I 或右键菜单「跳过片头」跳到这个位置，最长 600 秒":
+        "0 = off; press I or use Skip intro in the context menu to jump here, up to 600 seconds",
+    "0 = 不跳；按 Shift+I 跳到「总时长 − 这个秒数」，用于跳过片尾字幕":
+        "0 = off; press Shift+I to jump to duration minus this many seconds, for skipping end credits",
+    " 秒": " s",
+    "迷你模式": "Mini player",
+    "退出迷你模式": "Exit mini player",
     " / ": " / ",
     " · 切换语言需重启 Palune": " · Restart Palune to apply",
     " · 滞回 ±": " · hysteresis ±",

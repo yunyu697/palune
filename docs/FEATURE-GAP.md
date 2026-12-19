@@ -15,22 +15,26 @@
 
 ---
 
+> **2026-12-20 第三轮回填（1.6.0 收口）**：§2.4 循环播放、§2.7 跳片头/片尾、§7.2 迷你模式三行随 1.6.0 落地改判为"已有且可用"。本轮汇总按表内实际行重算（旧表 §7 少算一行，行数与合计曾差 1）：50 / 3 / 4 / 3。
+
+---
+
 ## 0. 汇总
 
 | 功能域 | 已有且可用 | 有但残缺 | 没有 | 不该做 | 其中 P0 缺口 |
 |---|---:|---:|---:|---:|---:|
 | 1 播放核心 | 9 | 1 | 1 | 0 | 0 |
-| 2 播放控制 | 5 | 1 | 2 | 0 | 0 |
+| 2 播放控制 | 7 | 0 | 1 | 0 | 0 |
 | 3 字幕 | 8 | 1 | 0 | 0 | 0 |
 | 4 音频 | 5 | 1 | 0 | 0 | 0 |
 | 5 画面 | 2 | 0 | 2 | 1 | 0 |
 | 6 媒体库与片单 | 5 | 0 | 0 | 0 | 0 |
-| 7 窗口与交互 | 8 | 0 | 1 | 0 | 0 |
+| 7 窗口与交互 | 8 | 0 | 0 | 0 | 0 |
 | 8 快捷键与遥控 | 3 | 0 | 0 | 1 | 0 |
 | 9 网络播放 | 3 | 0 | 0 | 1 | 0 |
-| **合计** | **48** | **4** | **6** | **3** | **0** |
+| **合计** | **50** | **3** | **4** | **3** | **0** |
 
-P0 缺口 0 条。剩余 4 条"有但残缺"、6 条"没有"全部是 P1/P2，按 §10 的顺序排期。
+P0 缺口 0 条。剩余 3 条"有但残缺"、4 条"没有"全部是 P1/P2，按 §10 的顺序排期。
 
 ---
 
@@ -57,10 +61,10 @@ P0 缺口 0 条。剩余 4 条"有但残缺"、6 条"没有"全部是 P1/P2，�
 | 逐帧前进 / 后退 | 已有且可用 | `MpvClient::frameStep(bool)` 调 mpv `frame-step` / `frame-back-step`；`F` / `Shift+F`。 | P1 | —（已实现） |
 | 精细 seek（±1s / ±10s / ±60s / 拖拽） | 已有且可用 | `MpvClient::seek` 用 `absolute+exact`；`qml/components/SeekBar.qml` 支持拖拽定位与章节刻度。 | P0 | —（已实现） |
 | A-B 循环 | 已有且可用 | `MpvClient` 写 `ab-loop-a` / `ab-loop-b`（`no` 表示清空），动作 `abLoopCycle` / `abLoopClear` 在 `ActionRegistry`。 | P1 | —（已实现） |
-| 循环播放（单文件 / 列表） | 有但残缺 | `MpvClient::setLoopFile` 只写 `loop-file=inf`，注释写明"长时压测用"；`ActionRegistry` 无循环动作、设置页无开关，用户侧无法打开。 | P1 | 小 |
+| 循环播放（单文件 / 列表） | 已有且可用 | 1.6.0：`src/mpv/LoopMode.h` 定义 off / one / all 三档，`Preferences::setLoopMode` 落到 `playback.loop` 并即时写 mpv；`WindowController::applyLoopToPlayer` 是唯一写 `loop-file` 的地方（只有单文件档或队列只剩一项时才开，避免队列走不动），`all` 档在 `endFile` 里回到队列首项。入口：动作 `toggleLoop`（L）、右键菜单循环子菜单、设置页「循环播放」。 | P1 | —（已实现） |
 | 书签 | 没有 | 全仓无书签读写；`Settings` 只持久化窗口几何、音量、速度、续播位置等。 | P2 | 中 |
 | 章节（列出 + 跳转） | 已有且可用 | `qml/components/TrackMenu.qml` 的 `menuKind === "chapters"` 整套列表 + `currentChapter` 高亮；`qml/components/SeekBar.qml` 有 `chapters` 属性与 `chapterAt(x)` 刻度；`AppController` 的 P0 探针读 `chapter-list` 落证据。 | P0 | —（已实现） |
-| 跳片头 / 片尾 | 没有 | 无片头尾时间点配置、无自动跳过；`m_pendingResume` / `resumePosition` 只处理"上次播放位置"。 | P1 | 中 |
+| 跳片头 / 片尾 | 已有且可用 | 1.6.0：`src/mpv/SkipWindow.h::computeSkip` 判定「该不该跳」，四类失败原因（无时长 / 未配置 / 目标点太靠边 / 已过目标点）由 `tst_playback_polish` 钉住；`WindowController::skipTo` 据判定 seek 并提示。只做手动跳（不自动跳），片头/片尾秒数可配（0–600，键 `playback.introSkip` / `playback.outroSkip`）；入口：动作 `skipIntro`（I）/ `skipOutro`（Shift+I）、右键菜单两项、设置页两行。 | P1 | —（已实现） |
 | 上一集 / 下一集 | 已有且可用 | `WindowController::playSibling(±1)` 按文件名排序取同目录相邻媒体（`N` / `P`），`endFile` 路径可自动续。 | P1 | —（已实现） |
 
 ## 3. 字幕（在线搜索 / 整体位移 / 双字幕 / 字体样式 / ASS）
@@ -113,7 +117,7 @@ P0 缺口 0 条。剩余 4 条"有但残缺"、6 条"没有"全部是 P1/P2，�
 | 条目 | 状态 | 判定依据（文件 / 行为） | 优先级 | 成本 |
 |---|---|---|---|---|
 | 窗口置顶 | 已有且可用 | `ActionRegistry` 的 `toggleAlwaysOnTop`（Ctrl+T）调 `WindowController::toggleAlwaysOnTop()` 设 `Qt::WindowStaysOnTopHint`。 | P1 | —（已实现） |
-| 迷你模式 | 没有 | `CompactController` 是窄窗断点布局（同一窗口内的密度切换），不是独立迷你小窗；无独立几何记忆。 | P1 | 中 |
+| 迷你模式 | 已有且可用（真机观感待验） | 1.6.0：不做第二个顶层原生窗（mpv 只有一个 vo 目标，另开一路要重新同步音频/字幕），改为同一对原生窗换壳——`WindowController::toggleMiniMode` 存主窗几何与置顶态、套 420×236 小窗几何、内缩按 0 生效；`Main.qml` 的 `miniShell` 只留 24px 拖拽带 + 播放/暂停 + 进度 + 退出。迷你几何单独记 `ui.mini*`，退出即还原主窗与内缩。入口：动作 `toggleMiniMode`（Ctrl+Shift+M）、右键菜单、Esc 退出。 | P1 | —（已实现） |
 | 全屏控制 | 已有且可用 | `WindowController::toggleFullscreen`（F11 / 双击）；`Main.qml` 控制层自动隐藏 + 悬停恢复。 | P0 | —（已实现） |
 | 多实例 | 已有且可用 | `src/app/main.cpp` 用 `SingleInstanceGuard`（`keyForConfigDir` + `forward`），二次启动把待打开文件转给主实例后退出。 | P1 | —（已实现） |
 | 播放列表拖放 | 已有且可用 | `WindowController::handleDrop` → `expandDropUrls`：多文件、目录递归、外挂字幕分流；拖入追加到 `PlayQueue`，空态直接起播。 | P0 | —（已实现） |
@@ -148,11 +152,11 @@ P0 缺口 0 条。剩余 4 条"有但残缺"、6 条"没有"全部是 P1/P2，�
 1. **直播流语义**（§9.2）：识别直播 / 不可 seek，进度条显示「直播」、禁用拖拽、断线自动重连两次（`docs/release-notes/1.5.0.md`）。
 2. **macOS 文档类型声明**（§7.6）：`Info.plist.in` 补 `CFBundleDocumentTypes` + UTI，`LSHandlerRank=Alternate` 只进「打开方式」（Windows 侧此前已完成）。
 
-**1.6.0**
+**1.6.0（已完成，2026-12-20）**
 
-3. **迷你模式独立小窗**（§7.2）：独立无边框小窗、置顶、独立几何记忆。
-4. **循环播放入口**（§2.4）：把 `loop-file` 从压测路径提到动作表与设置页。
-5. **跳片头 / 片尾**（§2.7）：手动跳转 + 可配片头时长。
+3. **迷你模式独立小窗**（§7.2）：同一对原生窗换壳 + 小窗几何 + 临时置顶 + 独立几何记忆（不做第二路 vo）。
+4. **循环播放入口**（§2.4）：off / one / all 三档进动作表、右键菜单与设置页，`loop-file` 收敛到唯一写入口。
+5. **跳片头 / 片尾**（§2.7）：手动跳转 + 可配秒数，判定抽 `computeSkip` 单测。
 
 **更后**
 

@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Layouts
 import "shell"
 import "tokens"
 import "components"
@@ -201,6 +202,12 @@ Item {
             checked: win.alwaysOnTop
             onTriggered: win.action("toggleAlwaysOnTop")
         }
+        MenuItem {
+            text: qsTr("迷你模式")
+            checkable: true
+            checked: win.miniMode
+            onTriggered: win.action("toggleMiniMode")
+        }
         MenuItem { text: qsTr("打开文件…"); onTriggered: win.action("openFile") }
         MenuItem { text: qsTr("打开文件夹…"); onTriggered: win.action("openFolder") }
         MenuItem { text: qsTr("打开路径或地址…"); onTriggered: win.action("openUrl") }
@@ -252,6 +259,50 @@ Item {
         MenuItem {
             text: player.abLoopB >= 0 ? qsTr("取消 A-B 循环") : qsTr("A-B 循环")
             onTriggered: player.abLoopB >= 0 ? win.action("abLoopClear") : win.action("abLoopCycle")
+        }
+        // 循环档位：三档直接列出来，比「点一下切一档」更快认出当前在哪档。
+        Menu {
+            id: loopMenu
+            title: qsTr("循环播放")
+            palette.text: tokens.text
+            palette.windowText: tokens.text
+            palette.window: "#0d0e11"
+            background: Rectangle {
+                color: tokens.layerCard
+                radius: tokens.radiusM
+                border.width: tokens.stroke
+                border.color: tokens.borderStrong
+            }
+            MenuItem {
+                text: qsTr("关")
+                checkable: true
+                checked: prefs.loopMode === "off"
+                onTriggered: win.action("toggleLoop", "off")
+            }
+            MenuItem {
+                text: qsTr("单个文件")
+                checkable: true
+                checked: prefs.loopMode === "one"
+                onTriggered: win.action("toggleLoop", "one")
+            }
+            MenuItem {
+                text: qsTr("整个队列")
+                checkable: true
+                checked: prefs.loopMode === "all"
+                onTriggered: win.action("toggleLoop", "all")
+            }
+        }
+        // 跳片头/片尾：只在设了秒数时才有意义，但菜单项常驻（隐藏入口比多点一下更糟），
+        // 没设秒数时动作会给出「去设置里填」的提示。
+        MenuItem {
+            text: qsTr("跳过片头")
+            visible: root.hasFile && !player.live
+            onTriggered: win.action("skipIntro")
+        }
+        MenuItem {
+            text: qsTr("跳到片尾")
+            visible: root.hasFile && !player.live
+            onTriggered: win.action("skipOutro")
         }
         MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
         MenuItem { text: qsTr("截图"); onTriggered: win.action("screenshot") }
@@ -315,6 +366,70 @@ Item {
         objectName: "layoutSlot"
         anchors.fill: parent
         z: 1
+        // 迷你模式下整块让位：控制条、检查器、标题条在 420px 的小窗里都摆不下，
+        // 由下面的 miniShell 接管。视频层（VideoHost）不受影响，所以播放不会中断。
+        visible: !win.miniMode
+    }
+
+    // 迷你模式壳层（1.6.0）：同一对原生窗换壳，只保留「播放/暂停 + 进度 + 退出」。
+    // mpv 只有一个渲染目标窗，真开第二个顶层窗就得分两路 vo 并同步音频/字幕；
+    // 这里选择换几何 + 换壳，换来的是进出迷你不重开文件、字幕与音轨原地不动。
+    Item {
+        id: miniShell
+        objectName: "miniShell"
+        anchors.fill: parent
+        z: 1
+        visible: win.miniMode
+
+        // 顶部拖拽区：迷你窗只有 236 高，沿用主题的 84/94 拖拽带会把画面中段也吃掉，
+        // 所以固定压到 space3XL（24），剩余区域照常单击播放/暂停。
+        Item {
+            anchors { top: parent.top; left: parent.left; right: parent.right }
+            height: tokens.space3XL
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.LeftButton
+                onPressed: win.startSystemMove()
+            }
+        }
+
+        Rectangle {
+            id: miniBar
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: tokens.ctrlH + tokens.spaceM * 2
+            color: tokens.glass
+            border.width: tokens.stroke
+            border.color: tokens.border
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: tokens.spaceM
+                anchors.rightMargin: tokens.spaceM
+                spacing: tokens.spaceM
+
+                IconButton {
+                    actionId: "playPause"
+                    label: player.paused ? qsTr("播放") : qsTr("暂停")
+                    icon: "qrc:/resources/icons/" + (player.paused ? "play.svg" : "pause.svg")
+                    onClicked: win.action("playPause")
+                }
+
+                SeekBar {
+                    Layout.fillWidth: true
+                    position: player.position
+                    duration: player.duration
+                    live: player.live
+                    onSeekRequested: function (value) { win.action("seekTo", value) }
+                }
+
+                IconButton {
+                    actionId: "toggleMiniMode"
+                    label: qsTr("退出迷你模式")
+                    icon: "qrc:/resources/icons/fullscreen-exit.svg"
+                    onClicked: win.action("toggleMiniMode")
+                }
+            }
+        }
     }
 
     // 队列浮窗的「点外面收起」层：未固定时铺满整窗，吃掉这一下点击并把面板收起。
@@ -693,9 +808,25 @@ Item {
         function onCloseRequested() { root.closePanel() }
     }
 
+    // 进迷你时把覆盖面板收回：420×236 的小窗里，设置/媒体库面板会挤成一团，
+    // 而且面板本来就要占整窗，留在迷你里等于什么都看不见。
+    Connections {
+        target: win
+        function onMiniModeChanged() {
+            if (win.miniMode && (root.queueDockOpen || root.overlayPanel !== ""))
+                root.closePanel()
+        }
+    }
+
     // 快捷键统一走 C++ ActionRegistry（40 个 P0 动作、平台键位、冲突检测）。
     Keys.onPressed: function (event) {
         if (event.key === Qt.Key_Escape) {
+            // 迷你模式优先：小窗里唯一显眼的出口是底栏那个按钮，Esc 是肌肉记忆的备用出口。
+            if (win.miniMode) {
+                win.action("toggleMiniMode")
+                event.accepted = true
+                return
+            }
             // 队列侧栏不再走 overlayPanel，Esc 必须显式认它，否则会直接跳去退全屏。
             if (root.queueDockOpen || root.overlayPanel !== "")
                 root.closePanel()

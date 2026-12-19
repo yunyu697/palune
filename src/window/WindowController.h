@@ -15,6 +15,7 @@ class QTimer;
 #include "ui/PlayQueue.h"
 #include "subtitle/SubtitleFinder.h"
 #include "subtitle/SubtitleMemory.h"
+#include "mpv/SkipWindow.h"
 
 namespace palune {
 
@@ -45,6 +46,9 @@ class WindowController : public QObject
     Q_PROPERTY(bool fullscreen READ isFullscreen NOTIFY fullscreenChanged)
     Q_PROPERTY(bool maximized READ isMaximized NOTIFY maximizedChanged)
     Q_PROPERTY(bool alwaysOnTop READ isAlwaysOnTop NOTIFY alwaysOnTopChanged)
+    // 迷你模式：同一对原生窗（mpv 只有一个渲染目标，开第二个窗就得分两路 vo），
+    // 换成迷你壳层 + 小窗几何 + 临时置顶，退出时把主窗几何原样放回去。
+    Q_PROPERTY(bool miniMode READ isMiniMode NOTIFY miniModeChanged)
     Q_PROPERTY(int windowRadius READ windowRadius NOTIFY windowRadiusChanged)
     Q_PROPERTY(QString windowTitle READ windowTitle NOTIFY windowTitleChanged)
     Q_PROPERTY(bool ready READ ready CONSTANT)
@@ -180,6 +184,11 @@ public:
     Q_INVOKABLE void minimizeWindow();
     // 「始终置顶」：只抬覆盖窗，视频窗仍锁在覆盖窗下方，否则透明区会漏出桌面。
     Q_INVOKABLE void toggleAlwaysOnTop();
+    // 迷你模式：进小窗 / 回正常窗。mpv 只有一个 vo 目标窗，真开第二个窗就得
+    // 另起一路渲染并处理音频/字幕同步，收益不抵风险；这里换壳 + 独立几何记忆，
+    // 播放不重开、字幕与音轨不动，退出时主窗几何原样恢复。
+    Q_INVOKABLE void toggleMiniMode();
+    bool isMiniMode() const { return m_miniMode; }
     // 布局 B 等需要给侧栏让位时，由布局下发视频区在窗口内的逻辑像素内缩。
     // 布局切换时新布局会在 onCompleted 里重新下发，A/C 下发 0 即恢复满窗。
     Q_INVOKABLE void setVideoInsets(double left, double top, double right, double bottom);
@@ -224,6 +233,7 @@ signals:
     void fullscreenChanged();
     void maximizedChanged();
     void alwaysOnTopChanged();
+    void miniModeChanged();
     void windowRadiusChanged();
     void windowTitleChanged();
     void recentFilesChanged();
@@ -263,6 +273,10 @@ private:
     void playQueueIndex(int index);
     void beginQueuePlayback(const QString &path);
     void setAspectAndNotify(const QString &mode);
+    // 循环档位落到 mpv 的唯一入口：只有「单个文件」或「队列只剩一项」才开 loop-file。
+    void applyLoopToPlayer();
+    // 跳片头/片尾：判定在 mpv/SkipWindow.h，这里只负责 seek 与提示文案。
+    void skipTo(SkipKind kind);
     // 打开文件后按 video-params 的 DAR 贴合窗口高度（宽度不变）。
     void scheduleFitToVideo();
     void tryFitToVideo();
@@ -318,6 +332,10 @@ private:
     bool m_minimized = false;
     bool m_maximized = false;
     bool m_alwaysOnTop = false;
+    // 迷你模式：进之前的几何/置顶状态要原样存着；迷你几何单独记一份。
+    bool m_miniMode = false;
+    bool m_preMiniAlwaysOnTop = false;
+    QRect m_preMiniGeometry;
     bool m_syncing = false;
     bool m_forceQuit = false;
     int m_cornerRadius = 14;
@@ -326,6 +344,13 @@ private:
     double m_insetTop = 0.0;
     double m_insetRight = 0.0;
     double m_insetBottom = 0.0;
+    // 迷你模式下内缩一律按 0 生效：B 的检查器在迷你窗里是隐藏的，
+    // 若继续让视频窗按 344px 内缩，420 宽的迷你窗会只剩一条竖条画面。
+    // 请求值仍保留，退出迷你后 applyGeometry 重新用真实值。
+    double insetLeft() const { return m_miniMode ? 0.0 : m_insetLeft; }
+    double insetTop() const { return m_miniMode ? 0.0 : m_insetTop; }
+    double insetRight() const { return m_miniMode ? 0.0 : m_insetRight; }
+    double insetBottom() const { return m_miniMode ? 0.0 : m_insetBottom; }
     // 析构期标志：QML 的 Component.onDestruction 会在覆盖窗销毁途中回调 setVideoInsets，
     // 此时覆盖窗/视频窗已进入 Qt 的拆解流程，再对齐几何会踩到半销毁对象（实测 SIGABRT）。
     // 析构一开始置位，任何来自 QML 的回调直接丢弃。

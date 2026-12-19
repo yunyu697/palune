@@ -696,6 +696,11 @@ add_test(NAME watchhistory COMMAND tst_watchhistory)
 add_executable(tst_live_detection tests/unit/tst_live_detection.cpp)
 target_link_libraries(tst_live_detection PRIVATE palune_core Qt6::Test)
 add_test(NAME live_detection COMMAND tst_live_detection)
+
+# 循环档位与跳片头/片尾的判定：「按了没反应」和「循环停不下来」都出在这里。
+add_executable(tst_playback_polish tests/unit/tst_playback_polish.cpp)
+target_link_libraries(tst_playback_polish PRIVATE palune_core Qt6::Test)
+add_test(NAME playback_polish COMMAND tst_playback_polish)
 set_tests_properties(subtitle_autoselect PROPERTIES ENVIRONMENT
     "QT_QPA_PLATFORM=offscreen;PALUNE_CONFIG_DIR=${CMAKE_BINARY_DIR}/qa/cfg-subauto")
 
@@ -705,7 +710,7 @@ foreach(_tst_target tst_version tst_manifest tst_settings tst_theme tst_media ts
                      tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
                      tst_droppaths tst_subtitlesearch tst_subtitlememory tst_seriesresume tst_watchhistory
-                     tst_live_detection)
+                     tst_live_detection tst_playback_polish)
     palune_deploy_dependencies(${_tst_target})
 endforeach()
 
@@ -723,7 +728,7 @@ if(WIN32 AND Python3_Interpreter_FOUND)
                      tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
                      tst_droppaths tst_subtitlesearch tst_subtitlememory tst_seriesresume tst_watchhistory
-                     tst_live_detection)
+                     tst_live_detection tst_playback_polish)
 endif()
 
 # QML 启动自检：逐个加载 qrc 里的 QML，任何“属性名写错/类型缺失”都会让

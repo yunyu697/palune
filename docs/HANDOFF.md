@@ -639,21 +639,25 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 ```
 1. VERSION 改版本号
 2. python tools/version/check_version.py          ← 版本校验
-3. python tools/ci/check_layers.py                ← 6 个静态门禁全 0
+3. python tools/ci/check_layers.py                ← 8 项静态门禁全 0
 4. python tools/ci/check_i18n.py
 5. python tools/ci/check_hardcoded_text.py
 6. python tools/ci/check_design_tokens.py
 7. python tools/ci/check_brand_terms.py
-8. python tools/ci/check_exe_deps.py --root build-693/Release
-9. cmake --build build --config Release --target tst_media_server -- /m
-10. ctest --test-dir build -C Release --output-on-failure   ← 15/15
-11. git tag -a "1.0.0-RCx" -m "..."
-12. git push origin main --tags
-13. gh run watch <release-run-id> --exit-status      ← 等 CI 产物出来
-14. python tools/release/verify_manifest.py          ← 独立验签
-15. SHA256SUMS / manifest payload / GitHub digest 三方核对
-16. 更新 docs/RELEASES.md、docs/release-notes/、README.md
-17. 再推一次 docs commit
+8. python tools/ci/check_action_parity.py
+9. python tools/ci/check_qml_imports.py qml
+10. python tools/ci/check_exe_deps.py --root build-693/Release
+11. cmake --build build-693 --config Release
+12. ctest --test-dir build-693 -C Release --output-on-failure   ← 22/22
+13. build-693\Release\Palune.exe --library-gate-probe --report qa\runtime\gate-probe.json
+    ← MAINPATH §2.5 第 4 条（面板开着时关库），退出码 0 才算过；探针会自己还原库开关
+14. git tag -a "1.0.0-RCx" -m "..."
+15. git push origin main --tags
+16. gh run watch <release-run-id> --exit-status      ← 等 CI 产物出来
+17. python tools/release/verify_manifest.py          ← 独立验签
+18. SHA256SUMS / manifest payload / GitHub digest 三方核对
+19. 更新 docs/RELEASES.md、docs/release-notes/、README.md
+20. 再推一次 docs commit
 ```
 
 ### 5.2 Ubuntu CI 上 Secret Service 不可用

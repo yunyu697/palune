@@ -11,7 +11,9 @@
 - **1.2.0 已于 2026-12-19 收口**：B 布局常驻层合并（134 → 88）、更新签名改多公钥、构建基线抬到 Qt 6.9.3；配置向后兼容，无迁移。
 - RC 期均以 `prerelease=true` 发布、不接管 `releases/latest`，自动更新走固定指针 release `update-rc`；**1.0.0 起由 `releases/latest` 接管主线**，`update-rc` 作为回退通道保留。
 
-## [未发布]
+## [1.2.1] — 2026-12-19
+
+1.2.0 之后的补丁版：两处用户可见的界面缺陷（慢启动提示缺失、媒体库面板叠字），外加宽屏非首屏取证补齐。不含播放内核改动，配置向后兼容。完整说明见 `docs/release-notes/1.2.1.md`。
 
 ### 修复
 
@@ -22,7 +24,7 @@
 
 - 抓图钩子新增 `PALUNE_SHOT_SEED_QUEUE`：按目录递归收集媒体文件后灌进 `PlayQueue`，用来拍队列长列表（此前空态没法造长列表）。配套 `tools/qa/make_queue_fixture.ps1` 生成「第一季 6 + 花絮 4」的夹具，走查脚本新增 D2「队列长列表分组」场景。
 - 宽屏非首屏取证补齐：`docs/evidence/wide-states-2026-12-19/` 下 9 张 1440×900（A3 字幕菜单 / A4 媒体库面板 / D1 播放队列空态 / D2 队列长列表分组 / E1-E3 三主题同态 / K1 慢启动 / K2 远程缓冲百分比），1.2.0 发布说明里「宽屏非首屏未取证」这条已知限制随之关闭。
-
+- **体积口径定案（DP-32）**：对外只认 Release 资产体积；本机 NSIS 包与 CI 包相差 6.8MB 属工具链差异，本机包只用于本地验装，不再追平。口径写进 `docs/runbook-1.0.0.md` §6。
 - **门禁改成「退出码优先」**：自检报告是在收尾之前写出的，进程在析构阶段崩掉时报告照样是 PASS —— B 布局关窗崩溃（1.2.0 已修）就是这么漏过三个版本。现在 `verify_windows_install.ps1` 在退出码与报告之外，还断言配置目录里没有 `crashes/crash-*.json`；报告 PASS 而退出码非 0 时直接打 `::error::` 并按失败处理。
 - 新增 `tools/release/verify_dual_theme.sh`：同一个二进制按 theme A / B 各起一次窗，退出码、报告 verdict/theme、崩溃记录三者都过才算通过。已接进 CI 矩阵（macOS / Linux）与 Release 的两个打包作业 —— macOS 跑装出来的 `.app`，Linux 跑要发出去的 AppImage（`APPIMAGE_EXTRACT_AND_RUN=1`，不需要 FUSE）。
 - 单测 `theme` 的切换耗时判据改为取 3 次里的最好成绩（判据仍是 300ms）：共享 runner 上单次冷切换会被磁盘/杀软拖过线，2026-12-19 Windows 矩阵因此偶发红过一次。CI 单测失败时同时上传 `LastTest.log`，排障不再只有一行结论。

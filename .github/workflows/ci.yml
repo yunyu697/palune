@@ -318,7 +318,12 @@ jobs:
             BIN=$(find build -maxdepth 3 -type f -name Palune -perm -u+x | head -1)
             DRIVER="dbus-run-session --"
           fi
-          SAMPLE=$(find qa/runtime/samples -name '*.mkv' | head -1)
+          # 样本要「时长确定」：22-chapters 那支 MKV 在部分 Linux 上 demuxer 读不出
+          # duration（时间轴断言会假红），所以优先用显式 60s 的样本，取不到再退回。
+          SAMPLE="qa/runtime/samples/21-h264-480p-long60s.mp4"
+          if [ ! -f "$SAMPLE" ]; then
+            SAMPLE=$(find qa/runtime/samples -name '*.mkv' | head -1)
+          fi
           echo "二进制：$BIN"
           echo "样本：$SAMPLE"
           $DRIVER "$BIN" --media-controls-probe --video "$SAMPLE" \
@@ -329,6 +334,10 @@ jobs:
           checks = report.get("checks", {})
           failed = [name for name, value in checks.items() if not value]
           print("backend =", report.get("backend"), " ok =", report.get("ok"))
+          if report.get("diagnostics"):
+              print("diagnostics =", report["diagnostics"])
+          print("playerDuration =", report.get("playerDuration"),
+                "durationWaitTimedOut =", report.get("durationWaitTimedOut"))
           for name, value in checks.items():
               print(f"  {name}: {value}")
           if failed:

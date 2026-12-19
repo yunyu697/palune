@@ -187,6 +187,11 @@ QString SystemMediaControls::lastDispatchError() const
     return d ? d->lastError() : QString();
 }
 
+QString SystemMediaControls::diagnostics() const
+{
+    return d ? d->diagnostics() : QString();
+}
+
 SystemMediaControls::Readback SystemMediaControls::readback(bool systemSide, int timeoutMs) const
 {
     Readback rb;

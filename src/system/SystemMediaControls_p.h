@@ -64,6 +64,11 @@ public:
     virtual bool dispatchSystemButton(const QString &button) = 0;
 
     virtual QString name() const = 0;
+
+    // 诊断串：本平台后端眼里「系统侧应该看到什么」。失败时写进报告，
+    // 免得只看到一句「总线上的 Metadata 里没有 xesam:title」却不知道是
+    // 接口没导出、属性类型错了还是元数据没写。无诊断的平台返回空串。
+    virtual QString diagnostics() const { return {}; }
 };
 
 // 本平台有没有实现（不建对象，便宜）。Linux 上还要看 session bus 是否连得上。

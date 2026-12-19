@@ -449,6 +449,9 @@ void AppController::runMediaControlsProbe()
     // 2) 从系统侧读同一份数据
     const SystemMediaControls::Readback loadedSystem = m_systemMedia->readback(true, 6000);
     report.insert(QStringLiteral("loadedSystem"), toJson(loadedSystem));
+    const QString diagnostics = m_systemMedia->diagnostics();
+    if (!diagnostics.isEmpty())
+        report.insert(QStringLiteral("diagnostics"), diagnostics);
     checks.insert(QStringLiteral("systemSeesSession"), loadedSystem.error.isEmpty());
     checks.insert(QStringLiteral("systemTitleMatches"), loadedSystem.title == expectedTitle);
     checks.insert(QStringLiteral("systemStatePaused"),

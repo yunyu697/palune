@@ -95,6 +95,10 @@ public:
     // 免得 CI 上只看到 dispatched=false，却看不出是方法名、接口还是总线的问题。
     QString lastDispatchError() const;
 
+    // 后端自述的系统侧导出情况（Linux：adaptor 的 classinfo + 总线上真实接口列表）。
+    // 只在探针里写进报告，正常运行时没人读。
+    QString diagnostics() const;
+
 signals:
     void playPauseRequested();
     void playRequested();

@@ -41,6 +41,7 @@ SmcBackend *createSmcBackend()
 #include <QDBusPendingCall>
 #include <QElapsedTimer>
 #include <QMetaObject>
+#include <QRegularExpression>
 #include <QThread>
 #include <QVariantMap>
 
@@ -271,6 +272,53 @@ public:
     }
 
     QString lastError() const override { return m_error; }
+
+    // 诊断：adaptor 的 Q_CLASSINFO 与实际导出到总线上的接口列表。
+    // 上一轮 CI 上报「No such interface 'org.mpris.MediaPlayer2.Player'」，
+    // 只凭这句话分不清是 adaptor 没挂上、classinfo 丢了还是总线那边没这个节点。
+    QString diagnostics() const override
+    {
+        QStringList parts;
+        if (!m_object) {
+            parts << QStringLiteral("object=null");
+            return parts.join(QStringLiteral(" | "));
+        }
+        const auto adaptors = m_object->findChildren<QDBusAbstractAdaptor *>();
+        QStringList declared;
+        for (const QDBusAbstractAdaptor *adaptor : adaptors) {
+            const QMetaObject *mo = adaptor->metaObject();
+            const int idx = mo->indexOfClassInfo("D-Bus Interface");
+            declared << QStringLiteral("%1=%2")
+                            .arg(QString::fromLatin1(mo->className()),
+                                 idx >= 0 ? QString::fromLatin1(mo->classInfo(idx).value())
+                                          : QStringLiteral("<无 classinfo>"));
+        }
+        parts << QStringLiteral("adaptors=%1[%2]")
+                     .arg(adaptors.size())
+                     .arg(declared.join(QStringLiteral(", ")));
+        if (ensureProbeConnection()) {
+            QDBusMessage message = QDBusMessage::createMethodCall(
+                QString::fromLatin1(kService), QString::fromLatin1(kPath),
+                QStringLiteral("org.freedesktop.DBus.Introspectable"),
+                QStringLiteral("Introspect"));
+            const QDBusMessage reply = m_probe.call(message, QDBus::BlockWithGui, 5000);
+            if (reply.type() == QDBusMessage::ReplyMessage) {
+                const QString xml = reply.arguments().value(0).toString();
+                QStringList ifaces;
+                const QRegularExpression re(QStringLiteral("<interface name=\"([^\"]+)\""));
+                auto it = re.globalMatch(xml);
+                while (it.hasNext())
+                    ifaces << it.next().captured(1);
+                parts << QStringLiteral("bus=[%1]").arg(ifaces.join(QStringLiteral(", ")));
+            } else {
+                parts << QStringLiteral("introspect 失败：%1 %2")
+                             .arg(reply.errorName(), reply.errorMessage());
+            }
+        } else {
+            parts << QStringLiteral("probe 连接不可用");
+        }
+        return parts.join(QStringLiteral(" | "));
+    }
 
     bool dispatchSystemButton(const QString &button) override
     {

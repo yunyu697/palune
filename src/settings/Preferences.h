@@ -104,6 +104,8 @@ class Preferences : public QObject
                    NOTIFY preferencesChanged)
     Q_PROPERTY(bool audioNightMode READ audioNightMode WRITE setAudioNightMode
                    NOTIFY preferencesChanged)
+    // 均衡器预设：off / vocal / bass / cinema / bright（固定曲线，见 MpvClient::equalizerChain）。
+    Q_PROPERTY(QString audioEq READ audioEq WRITE setAudioEq NOTIFY preferencesChanged)
     // 系统媒体控制（Windows SMTC）：媒体键与系统音量浮层是否接管本进程。默认开。
     Q_PROPERTY(bool systemMediaControls READ systemMediaControls WRITE setSystemMediaControls
                    NOTIFY preferencesChanged)
@@ -231,6 +233,8 @@ public:
     void setAudioNormalize(bool value);
     bool audioNightMode() const { return m_audioNightMode; }
     void setAudioNightMode(bool value);
+    QString audioEq() const { return m_audioEq; }
+    void setAudioEq(const QString &value);
     bool systemMediaControls() const { return m_systemMediaControls; }
     void setSystemMediaControls(bool value);
     QStringList associationFormats() const { return m_associationFormats; }
@@ -363,6 +367,7 @@ private:
     bool m_audioSpdif = false;
     bool m_audioNormalize = false;
     bool m_audioNightMode = false;
+    QString m_audioEq = QStringLiteral("off");
     bool m_systemMediaControls = true;
     QStringList m_associationFormats;
 

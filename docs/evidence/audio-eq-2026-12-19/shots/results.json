@@ -1,0 +1,50 @@
+[
+  {
+    "id": "R1-设置均衡器-宽窗",
+    "chain": "R 均衡器",
+    "title": "设置 → 音频页（1020 宽窗，滚到 700）：「均衡器」段与「音色预设」行、说明、参数入口完整",
+    "theme": "A",
+    "mode": "qml",
+    "actions": "",
+    "open": "",
+    "startupLibrary": false,
+    "status": "OK",
+    "elapsedMs": 10774,
+    "png": "R1-设置均衡器-宽窗.png",
+    "pngBytes": 167864,
+    "exitCode": 0,
+    "stderr": null
+  },
+  {
+    "id": "R2-设置均衡器-窄窗",
+    "chain": "R 均衡器",
+    "title": "设置 → 音频页（560 窄窗，滚到 660）：响度段与均衡器段同屏，音色预设行与三行说明不挤出、值不被裁",
+    "theme": "A",
+    "mode": "qml",
+    "actions": "",
+    "open": "",
+    "startupLibrary": false,
+    "status": "OK",
+    "elapsedMs": 6197,
+    "png": "R2-设置均衡器-窄窗.png",
+    "pngBytes": 156312,
+    "exitCode": 0,
+    "stderr": null
+  },
+  {
+    "id": "R3-设置均衡器-已选人声清晰",
+    "chain": "R 均衡器",
+    "title": "设置 → 音频页（560 窄窗，滚到 660）：预置 audio.eq=vocal 后音色预设显示「人声清晰」",
+    "theme": "A",
+    "mode": "qml",
+    "actions": "",
+    "open": "",
+    "startupLibrary": false,
+    "status": "OK",
+    "elapsedMs": 6217,
+    "png": "R3-设置均衡器-已选人声清晰.png",
+    "pngBytes": 157743,
+    "exitCode": 0,
+    "stderr": null
+  }
+]

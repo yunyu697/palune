@@ -3200,6 +3200,50 @@
         <source>默认关。压缩动态范围：突发巨响被压低、对白相对抬起，夜里看片不吵人；音乐片和讲究原味动态的片源别开。与归一化同开时先归一化再压缩。</source>
         <translation>Off by default. Compresses dynamic range: sudden loud hits are pushed down and dialogue comes up, so late-night viewing stays quiet; keep it off for music films and sources whose dynamics you want intact. When both are on, normalization runs first, then compression.</translation>
     </message>    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1493"/>
+        <source>默认原样输出。耳机用「立体声」，接功放或回音壁按实际摆位选；把 5.1 压成立体声会丢环绕信息，反过来把立体声拆成 5.1 只是把声音分到更多喇叭。</source>
+        <translation>Outputs the original layout by default. Use Stereo for headphones; for an amp or soundbar pick the layout you actually have. Downmixing 5.1 to stereo loses surround information, while upmixing stereo to 5.1 only spreads the same sound across more speakers.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1499"/>
+        <source>单声道</source>
+        <translation>Mono</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1570"/>
+        <source>均衡器</source>
+        <translation>Equalizer</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1572"/>
+        <source>音色预设</source>
+        <translation>Tone preset</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1573"/>
+        <source>默认关。固定曲线，一键换音色：「人声清晰」削低频抬齿音区，对白听不清时用；「低音增强」抬下潜；「影院」低频厚、高频亮；「清亮」收低频染色。要逐段自己调（十段滑杆）属于另一件事，这里不做假滑杆。</source>
+        <translation>Off by default. Fixed curves, one click per tone: Vocal clarity cuts the low end and lifts the presence range when dialogue is hard to follow; Bass boost lifts the sub-bass; Cinema gives thicker lows with brighter highs; Bright trims low-end colour. Adjusting individual bands (a ten-band EQ) is a separate job; no fake sliders here.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1576"/>
+        <source>人声清晰</source>
+        <translation>Vocal clarity</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1577"/>
+        <source>低音增强</source>
+        <translation>Bass boost</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1578"/>
+        <source>影院</source>
+        <translation>Cinema</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1579"/>
+        <source>清亮</source>
+        <translation>Bright</translation>
+    </message>    <message>
         <location filename="../qml/SettingsPanel.qml" line="1409"/>
         <source>音频轨道</source>
         <translation>Audio tracks</translation>

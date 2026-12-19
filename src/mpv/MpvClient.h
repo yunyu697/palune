@@ -132,15 +132,20 @@ Q_INVOKABLE void frameStep(bool forward);
     void setAudioDelay(double seconds);
     // 音频增益（dB），映射 mpv volume-gain，范围 [-20, 20]。
     void setAudioGain(double db);
+    // 声道映射：auto / mono / stereo / 2.1 / 5.1 / 7.1，映射 mpv audio-channels。
+    // 白名单之外一律回落 auto（写错布局名 mpv 会整条忽略，界面却显示已选中）。
     void setAudioChannels(const QString &channels);
     // 音频直通（SPDIF/HDMI）：开启后 AC3/E-AC3/DTS/DTS-HD/TrueHD 比特流原样交给
     // 功放/回音壁解码；关闭写 "no"，由 mpv 自己解。对模拟输出无效果。
     void setAudioSpdif(bool enabled);
-    // 响度处理：音量归一化（dynaudnorm）与夜间模式（acompressor）。
-    // 两者共用同一条 mpv `af` 链，必须一起下发，否则后写的那次会把前一次整条覆盖。
-    void setAudioFilters(bool normalize, bool nightMode);
+    // 均衡器预设：off / vocal / bass / cinema / bright，固定曲线，不做逐段滑杆。
+    // 取值为预设 id；未知 id 等同 off。
+    void setAudioFilters(bool normalize, bool nightMode, const QString &eqPreset = QString());
     // 纯函数形式，便于回归测试断言链内容（不含 lavfi 包装）。
-    static QString audioFilterChain(bool normalize, bool nightMode);
+    // 顺序固定：均衡（音色）→ 归一化（拉平响度）→ 压缩（削峰）。
+    static QString audioFilterChain(bool normalize, bool nightMode, const QString &eqPreset = QString());
+    // 均衡预设对应的 libavfilter 条目串（逗号分隔，不含 lavfi 包装）；off 返回空。
+    static QString equalizerChain(const QString &preset);
     void setAudioDevice(const QString &device);
     QVariantList audioDevices() const;
     void setHwdecMode(const QString &mode);
@@ -338,6 +343,7 @@ private:
     void writeAudioFilterChain();
     bool m_audioNormalize = false;
     bool m_audioNightMode = false;
+    QString m_audioEq;          // 均衡预设 id，空 = 关
     QString m_afWritten;
     QTimer *m_uiEmitTimer = nullptr;
 };

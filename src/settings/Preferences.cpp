@@ -70,6 +70,7 @@ const QString kAudioGain = QStringLiteral("audio.gain");
 const QString kAudioSpdif = QStringLiteral("audio.spdif");
 const QString kAudioNormalize = QStringLiteral("audio.normalize");
 const QString kAudioNightMode = QStringLiteral("audio.nightMode");
+const QString kAudioEq = QStringLiteral("audio.eq");
 const QString kAssociationFormats = QStringLiteral("integration.formats");
 // 系统媒体控制（Windows SMTC）：默认开，关掉后系统浮层与媒体键交还其它播放器。
 const QString kSystemMediaControls = QStringLiteral("integration.mediaControls");
@@ -96,6 +97,17 @@ const QString normalizeAssOverride(const QString &value)
     if (lowered == QLatin1String("force") || lowered == QLatin1String("strip"))
         return lowered;
     return QStringLiteral("no");
+}
+
+// 均衡预设只认这五个值；写坏的（旧配置、手改 toml、未来删掉的档）一律按 off，
+// 免得拿着一个不存在的 id 去拼滤镜链、最后 af 整条写失败。
+const QString normalizeAudioEq(const QString &value)
+{
+    const QString lowered = value.trimmed().toLower();
+    if (lowered == QLatin1String("vocal") || lowered == QLatin1String("bass")
+        || lowered == QLatin1String("cinema") || lowered == QLatin1String("bright"))
+        return lowered;
+    return QStringLiteral("off");
 }
 
 // 递归统计目录字节数（只用于展示占用，忽略符号链接与错误）。
@@ -245,6 +257,7 @@ void Preferences::reload()
     m_audioSpdif = boolValue(kAudioSpdif, false);
     m_audioNormalize = boolValue(kAudioNormalize, false);
     m_audioNightMode = boolValue(kAudioNightMode, false);
+    m_audioEq = normalizeAudioEq(stringValue(kAudioEq, QStringLiteral("off")));
     m_systemMediaControls = boolValue(kSystemMediaControls, true);
     const QVariant rawFormats = m_settings ? m_settings->value(kAssociationFormats) : QVariant();
     m_associationFormats = rawFormats.isValid() ? rawFormats.toStringList() : mediaSuffixes();
@@ -679,6 +692,16 @@ void Preferences::setAudioNightMode(bool value)
     emit preferencesChanged();
 }
 
+void Preferences::setAudioEq(const QString &value)
+{
+    const QString normalized = normalizeAudioEq(value);
+    if (normalized == m_audioEq) return;
+    m_audioEq = normalized;
+    store(kAudioEq, normalized);
+    applyAudio();
+    emit preferencesChanged();
+}
+
 void Preferences::setSystemMediaControls(bool value)
 {
     if (value == m_systemMediaControls) return;
@@ -865,7 +888,7 @@ void Preferences::applyAudio()
     m_player->setAudioDelay(m_audioDelay);
     m_player->setAudioGain(m_audioGain);
     m_player->setAudioSpdif(m_audioSpdif);
-    m_player->setAudioFilters(m_audioNormalize, m_audioNightMode);
+    m_player->setAudioFilters(m_audioNormalize, m_audioNightMode, m_audioEq);
 }
 
 void Preferences::applyUpdates()

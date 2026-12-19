@@ -1490,14 +1490,17 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("声道")
-                            hint: qsTr("可选 auto / stereo / 5.1，即时生效")
-                            tech: "[audio] channels"
+                            hint: qsTr("默认原样输出。耳机用「立体声」，接功放或回音壁按实际摆位选；把 5.1 压成立体声会丢环绕信息，反过来把立体声拆成 5.1 只是把声音分到更多喇叭。")
+                            tech: "[audio] channels → mpv audio-channels"
                             SettingCycle {
                                 current: prefs.audioChannels
                                 options: [
                                     { label: qsTr("自动（原样）"), value: "auto" },
+                                    { label: qsTr("单声道"), value: "mono" },
                                     { label: qsTr("立体声"), value: "stereo" },
-                                    { label: "5.1", value: "5.1" }
+                                    { label: "2.1", value: "2.1" },
+                                    { label: "5.1", value: "5.1" },
+                                    { label: "7.1", value: "7.1" }
                                 ]
                                 onPicked: function (v) { prefs.audioChannels = v }
                             }
@@ -1559,6 +1562,26 @@ Item {
                             SettingSwitch {
                                 checked: prefs.audioNightMode
                                 onToggled: function (v) { prefs.audioNightMode = v }
+                            }
+                        }
+
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
+
+                        Text { text: qsTr("均衡器"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
+                        SettingRow {
+                            label: qsTr("音色预设")
+                            hint: qsTr("默认关。固定曲线，一键换音色：「人声清晰」削低频抬齿音区，对白听不清时用；「低音增强」抬下潜；「影院」低频厚、高频亮；「清亮」收低频染色。要逐段自己调（十段滑杆）属于另一件事，这里不做假滑杆。")
+                            tech: "[audio] eq → mpv af lavfi equalizer"
+                            SettingCycle {
+                                current: prefs.audioEq
+                                options: [
+                                    { label: qsTr("关闭"), value: "off" },
+                                    { label: qsTr("人声清晰"), value: "vocal" },
+                                    { label: qsTr("低音增强"), value: "bass" },
+                                    { label: qsTr("影院"), value: "cinema" },
+                                    { label: qsTr("清亮"), value: "bright" }
+                                ]
+                                onPicked: function (v) { prefs.audioEq = v }
                             }
                         }
 

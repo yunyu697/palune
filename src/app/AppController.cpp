@@ -1185,6 +1185,17 @@ void AppController::runP0Probe()
         waitFor([]() { return false; }, 800);
         const QString afAfterReload = player.propertyString(QStringLiteral("af"));
         audioFilters.insert(QStringLiteral("afterReloadReadback"), afAfterReload);
+
+        // 均衡器：单开一个预设、再叠一条归一化，看回读里条目数与先后顺序。
+        player.setAudioFilters(false, false, QStringLiteral("bass"));
+        waitFor([]() { return false; }, 400);
+        const QString afEq = player.propertyString(QStringLiteral("af"));
+        audioFilters.insert(QStringLiteral("eqReadback"), afEq);
+
+        player.setAudioFilters(true, false, QStringLiteral("vocal"));
+        waitFor([]() { return false; }, 400);
+        const QString afEqPlusNormalize = player.propertyString(QStringLiteral("af"));
+        audioFilters.insert(QStringLiteral("eqPlusNormalizeReadback"), afEqPlusNormalize);
         player.setAudioFilters(false, false);
         waitFor([]() { return false; }, 300);
 
@@ -1198,8 +1209,37 @@ void AppController::runP0Probe()
             && afBoth.indexOf(QLatin1String("dynaudnorm")) < afBoth.indexOf(QLatin1String("acompressor"));
         const bool audioFiltersOk = normalizeOk && nightOk && bothOk && afOff.isEmpty()
             && afAfterReload.contains(QLatin1String("dynaudnorm"))
-            && afAfterReload.contains(QLatin1String("acompressor"));
+            && afAfterReload.contains(QLatin1String("acompressor"))
+            // 均衡：单开三档只有三条 equalizer，混进响度链时也必须排在它前面。
+            && afEq.contains(QLatin1String("equalizer=f=60"))
+            && afEq.count(QLatin1String("equalizer=")) == 3
+            && afEqPlusNormalize.contains(QLatin1String("equalizer="))
+            && afEqPlusNormalize.indexOf(QLatin1String("equalizer="))
+                < afEqPlusNormalize.indexOf(QLatin1String("dynaudnorm"));
         report.insert(QStringLiteral("audioFilters"), audioFilters);
+
+        // 3e) 声道映射：写布局名后回读，白名单外的值必须回落 auto（mpv 会静默忽略错误布局）。
+        QJsonObject channels;
+        const auto channelsReadback = [&player, this](const QString &layout) {
+            player.setAudioChannels(layout);
+            waitFor([]() { return false; }, 300);
+            return player.propertyString(QStringLiteral("audio-channels"));
+        };
+        const QString chTwoOne = channelsReadback(QStringLiteral("2.1"));
+        channels.insert(QStringLiteral("twoOneReadback"), chTwoOne);
+        const QString chSevenOne = channelsReadback(QStringLiteral("7.1"));
+        channels.insert(QStringLiteral("sevenOneReadback"), chSevenOne);
+        const QString chMono = channelsReadback(QStringLiteral("mono"));
+        channels.insert(QStringLiteral("monoReadback"), chMono);
+        const QString chUnknown = channelsReadback(QStringLiteral("nonsense-layout"));
+        channels.insert(QStringLiteral("unknownReadback"), chUnknown);
+        player.setAudioChannels(QStringLiteral("auto"));
+        waitFor([]() { return false; }, 300);
+        const bool channelsOk = chTwoOne.contains(QLatin1String("2.1"))
+            && chSevenOne.contains(QLatin1String("7.1"))
+            && chMono.contains(QLatin1String("mono"))
+            && chUnknown == QLatin1String("auto");
+        report.insert(QStringLiteral("audioChannels"), channels);
 
         // 4) 截图：screenshot-to-file 真写盘，检查文件存在且非空。
         const QString shot = player.screenshotToDir(shotDir);
@@ -1247,6 +1287,7 @@ void AppController::runP0Probe()
                            {QStringLiteral("screenshot"), shotOk},
                            {QStringLiteral("audioSpdif"), spdifOk},
                            {QStringLiteral("audioFilters"), audioFiltersOk},
+                           {QStringLiteral("audioChannels"), channelsOk},
                            {QStringLiteral("rotation"), rotateOk},
                            {QStringLiteral("mirror"), mirrorOk},
                            {QStringLiteral("rotationFrame"), frameOk}};
@@ -1255,16 +1296,17 @@ void AppController::runP0Probe()
             checks.insert(QStringLiteral("secondarySubtitle"), secondaryOk);
         report.insert(QStringLiteral("checks"), checks);
         ok = chapterOk && aspectOk && styleOk && shotOk && rotateOk && mirrorOk && frameOk
-            && secondaryOk && spdifOk && audioFiltersOk;
+            && secondaryOk && spdifOk && audioFiltersOk && channelsOk;
         if (!ok)
             error = QStringLiteral("片段未通过：chapters=%1 aspect=%2 style=%3 screenshot=%4 "
-                                   "rotation=%5 mirror=%6 frame=%7 secondary=%8 spdif=%9 filters=%10")
+                                   "rotation=%5 mirror=%6 frame=%7 secondary=%8 spdif=%9 filters=%10 channels=%11")
                         .arg(chapterOk).arg(aspectOk).arg(styleOk).arg(shotOk)
                         .arg(rotateOk).arg(mirrorOk).arg(frameOk)
                         .arg(secondaryTested ? QString::number(secondaryOk)
                                              : QStringLiteral("跳过（单字幕样本）"))
                         .arg(spdifOk)
-                        .arg(audioFiltersOk);
+                        .arg(audioFiltersOk)
+                        .arg(channelsOk);
         player.stop();
     }
 

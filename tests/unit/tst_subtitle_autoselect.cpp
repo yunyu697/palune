@@ -207,6 +207,22 @@ void TestSubtitleAutoSelect::audioFilterChainIsStable()
     const QString both = MpvClient::audioFilterChain(true, true);
     QVERIFY(both.indexOf(QStringLiteral("dynaudnorm")) < both.indexOf(QStringLiteral("acompressor")));
     QCOMPARE(both.count(QLatin1Char(',')), 1);
+
+    // 均衡器：关着不出条目；开了只出自己那几条 equalizer，且必须排在响度处理之前。
+    QCOMPARE(MpvClient::equalizerChain(QStringLiteral("off")), QString());
+    QCOMPARE(MpvClient::equalizerChain(QStringLiteral("nope")), QString());
+    const QString eqOnly = MpvClient::audioFilterChain(false, false, QStringLiteral("bass"));
+    QVERIFY(eqOnly.contains(QStringLiteral("equalizer=f=60")));
+    QCOMPARE(eqOnly.count(QStringLiteral("equalizer=")), 3);
+    QVERIFY(!eqOnly.contains(QStringLiteral("dynaudnorm")));
+    // 均衡在前：先塑音色，后面的响度处理才作用在「用户要的声音」上。
+    const QString stacked = MpvClient::audioFilterChain(true, true, QStringLiteral("vocal"));
+    QVERIFY(stacked.indexOf(QStringLiteral("equalizer=")) < stacked.indexOf(QStringLiteral("dynaudnorm")));
+    QVERIFY(stacked.indexOf(QStringLiteral("dynaudnorm")) < stacked.indexOf(QStringLiteral("acompressor")));
+    QCOMPARE(stacked.count(QStringLiteral("equalizer=")), 4);
+    // 未知预设按关处理，链里不能留半条 equalizer。
+    QVERIFY(!MpvClient::audioFilterChain(false, false, QStringLiteral("nope"))
+                 .contains(QStringLiteral("equalizer")));
 }
 
 // 真机：样本 13 的内嵌 subrip 轨 disposition default=0，mpv 本来不选；

@@ -148,6 +148,12 @@ $scenarios = @(
     # 必须两档都滚到可见处；窄窗重点看 hint 折行后开关有没有被裁。
     @{ Id = 'Q1-设置系统媒体控制-宽窗'; Chain = 'Q 系统媒体'; Title = '设置 → 通用页（1020 宽窗）：系统集成段的「系统媒体控制」一行与说明'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Size = '1020x900'; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '900'; PALUNE_SHOT_SETTINGS_SCROLL_AFTER = '760' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'Q2-设置系统媒体控制-窄窗'; Chain = 'Q 系统媒体'; Title = '设置 → 通用页（560 窄窗，滚到 1230）：段标题、行、开关与说明全在屏内，开关不被右侧裁'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Size = '560x470'; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470'; PALUNE_SHOT_SETTINGS_SCROLL_AFTER = '1230' }; Mode = 'qml'; Wait = 0 }
+    # R 链：均衡器（音色预设）。段在音频页最末，宽窄两档都要滚到「均衡器」标题与
+    # 「音色预设」行同时可见；R3 用 SeedSettings 把 audio.eq 预置成 vocal，
+    # 拍的是「持久化值读回来会显示成人声清晰」——这是选中态的唯一可复现拍法。
+    @{ Id = 'R1-设置均衡器-宽窗'; Chain = 'R 均衡器'; Title = '设置 → 音频页（1020 宽窗，滚到 700）：「均衡器」段与「音色预设」行、说明、参数入口完整'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Size = '1020x900'; Env = @{ PALUNE_SETTINGS_PAGE = '3'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '900'; PALUNE_SHOT_SETTINGS_SCROLL_AFTER = '700' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'R2-设置均衡器-窄窗'; Chain = 'R 均衡器'; Title = '设置 → 音频页（560 窄窗，滚到 660）：响度段与均衡器段同屏，音色预设行与三行说明不挤出、值不被裁'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Size = '560x470'; Env = @{ PALUNE_SETTINGS_PAGE = '3'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470'; PALUNE_SHOT_SETTINGS_SCROLL_AFTER = '660' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'R3-设置均衡器-已选人声清晰'; Chain = 'R 均衡器'; Title = '设置 → 音频页（560 窄窗，滚到 660）：预置 audio.eq=vocal 后音色预设显示「人声清晰」'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Size = '560x470'; SeedSettings = @{ 'audio.eq' = 'vocal' }; Env = @{ PALUNE_SETTINGS_PAGE = '3'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470'; PALUNE_SHOT_SETTINGS_SCROLL_AFTER = '660' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'A4-媒体库面板';   Chain = 'A 本地播放';     Title = '播放中打开媒体库面板（无来源时的空态）';  Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'A5-设置字幕页';   Chain = 'A 本地播放';     Title = '设置 → 字幕页（字幕样式可调项）';         Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '2' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'B1-媒体库设置页'; Chain = 'B 本地媒体库';   Title = '设置 → 媒体库页（添加目录入口）';         Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '5' }; Mode = 'qml'; Wait = 0 }
@@ -435,6 +441,22 @@ foreach ($s in $scenarios) {
     $sceneCfg = Join-Path $ConfigDir ($s.Id -replace '[\\/:*?"<>|]', '_')
     if (Test-Path -LiteralPath $sceneCfg) { [IO.Directory]::Delete($sceneCfg, $true) }
     New-Item -ItemType Directory -Force -Path $sceneCfg | Out-Null
+    # 设置项种子：把「非默认值」先写进本场景自己的 settings.toml，用来拍「已选中/已开启」态。
+    # 抓图只有一帧，靠脚本点界面留不住点选后的状态，所以持久化值才是指标。
+    # 例：SeedSettings = @{ 'audio.eq' = 'vocal' }（键必须是 section.key）。
+    if ($s.SeedSettings) {
+        $groups = [ordered]@{}
+        foreach ($k in $s.SeedSettings.Keys) {
+            $parts = ([string]$k).Split('.', 2)
+            if ($parts.Count -ne 2 -or -not $parts[0] -or -not $parts[1]) { throw "SeedSettings 键必须是 section.key：$k" }
+            if (-not $groups.Contains($parts[0])) { $groups[$parts[0]] = @() }
+            $groups[$parts[0]] += ('{0} = "{1}"' -f $parts[1], $s.SeedSettings[$k])
+        }
+        $toml = New-Object System.Collections.Generic.List[string]
+        $toml.Add('# Palune 配置文件（M1 起格式冻结，未知键会保留）')
+        foreach ($g in $groups.Keys) { $toml.Add("[$g]"); foreach ($l in $groups[$g]) { $toml.Add($l) } }
+        [IO.File]::WriteAllText((Join-Path $sceneCfg 'settings.toml'), (($toml -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+    }
     # 每个场景都带上隔离配置目录，与场景自带的变量合并（后者可覆盖）。
     # 媒体库默认按「开启」跑：A/B/C/E/F 各链的取证对象就是库存在时的界面，
     # 全新安装默认关闭这件事由 G 链显式覆盖（'off'），两边不能混。

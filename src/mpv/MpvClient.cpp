@@ -939,9 +939,14 @@ void MpvClient::setAudioGain(double db)
 
 void MpvClient::setAudioChannels(const QString &channels)
 {
-    const QByteArray value = channels == QLatin1String("stereo") ? QByteArray("stereo")
-        : (channels == QLatin1String("5.1") ? QByteArray("5.1") : QByteArray("auto"));
-    setStringProperty("audio-channels", value.constData());
+    // 只放行 mpv 真的认的布局名；写错（比如 "2.0" 之外的花样）mpv 会静默忽略，
+    // 界面却仍显示已选中，用户以为切了其实没切。
+    static const QStringList kLayouts = {
+        QStringLiteral("auto"), QStringLiteral("mono"), QStringLiteral("stereo"),
+        QStringLiteral("2.1"), QStringLiteral("5.1"), QStringLiteral("7.1")
+    };
+    const QString value = kLayouts.contains(channels) ? channels : QStringLiteral("auto");
+    setStringProperty("audio-channels", value.toUtf8().constData());
 }
 
 void MpvClient::setAudioSpdif(bool enabled)
@@ -952,13 +957,52 @@ void MpvClient::setAudioSpdif(bool enabled)
                       enabled ? "ac3,eac3,dts,dts-hd,truehd" : "no");
 }
 
-QString MpvClient::audioFilterChain(bool normalize, bool nightMode)
+QString MpvClient::equalizerChain(const QString &preset)
 {
-    // 两个滤波器都是 libavfilter 的，mpv 侧必须经 lavfi 桥接（直接写 dynaudnorm
-    // 会被 af 解析器当成未知的 mpv 内建滤波器）。
-    // 顺序：先归一化再压缩。先压缩会把本来响度不一的素材压成更乱的对比，
-    // 反过来先拉平整体响度、再削峰，夜间模式才真的在「削爆炸声、抬对白」。
+    // 五档固定曲线。都写成 libavfilter 的 equalizer（Q=1 ≈ 1.4 个八度），
+    // 不给逐段滑杆：十段滑杆要先有「当前曲线可见 + 重置」的交互，属于另一件事，
+    // 先把「一键换音色」这条主路径做实。
+    // 单位：f 为 Hz，g 为 dB（正增益）。
+    struct Band { int hz; double gain; };
+    QVector<Band> bands;
+    if (preset == QLatin1String("vocal")) {
+        // 人声：削掉掩盖对白的低频，抬 3k 附近的齿音区。
+        bands = {{100, -3.0}, {300, -2.0}, {3000, 3.5}, {6000, 2.0}};
+    } else if (preset == QLatin1String("bass")) {
+        // 低音增强：抬下潜与鼓点，稍微收一点 300 免得糊。
+        bands = {{60, 5.0}, {120, 4.0}, {300, -1.5}};
+    } else if (preset == QLatin1String("cinema")) {
+        // 影院：低频厚一点、中频让位、高频提亮，适合大场面。
+        bands = {{60, 4.0}, {200, 1.5}, {1000, -1.0}, {4000, 2.0}, {8000, 2.5}};
+    } else if (preset == QLatin1String("bright")) {
+        // 清亮：收一点低频染色，抬 3k–12k 的空气感。
+        bands = {{100, -2.0}, {3000, 3.0}, {8000, 4.0}, {12000, 3.0}};
+    } else {
+        return QString();
+    }
+
     QStringList filters;
+    for (const Band &band : bands) {
+        filters << QStringLiteral("equalizer=f=%1:t=q:w=1:g=%2")
+                       .arg(band.hz)
+                       .arg(band.gain, 0, 'g', 1);
+    }
+    return filters.join(QLatin1Char(','));
+}
+
+QString MpvClient::audioFilterChain(bool normalize, bool nightMode, const QString &eqPreset)
+{
+    // 全部是 libavfilter 的滤波器，mpv 侧必须经 lavfi 桥接（直接写 dynaudnorm
+    // 会被 af 解析器当成未知的 mpv 内建滤波器）。
+    // 顺序固定：均衡 → 归一化 → 压缩。
+    //   - 均衡放最前：先把音色塑好，后面的响度处理才是在「用户要的声音」上做拉平；
+    //     放在归一化之后，dynaudnorm 会跟着 EQ 的增益一起动，削峰又会把刚抬起来的
+    //     频段压回去，等于自己抵消自己。
+    //   - 归一化在压缩之前：先拉平整体响度、再削峰，夜间模式才真的在「削爆炸声、抬对白」。
+    QStringList filters;
+    const QString eq = equalizerChain(eqPreset);
+    if (!eq.isEmpty())
+        filters << eq;
     if (normalize)
         filters << QStringLiteral("dynaudnorm=f=250:g=15");
     if (nightMode)
@@ -966,12 +1010,13 @@ QString MpvClient::audioFilterChain(bool normalize, bool nightMode)
     return filters.join(QLatin1Char(','));
 }
 
-void MpvClient::setAudioFilters(bool normalize, bool nightMode)
+void MpvClient::setAudioFilters(bool normalize, bool nightMode, const QString &eqPreset)
 {
     if (!m_initialized)
         return;
     m_audioNormalize = normalize;
     m_audioNightMode = nightMode;
+    m_audioEq = eqPreset;
     m_afWritten.clear();
     writeAudioFilterChain();
 }
@@ -980,7 +1025,7 @@ void MpvClient::writeAudioFilterChain()
 {
     if (!m_initialized)
         return;
-    const QString chain = audioFilterChain(m_audioNormalize, m_audioNightMode);
+    const QString chain = audioFilterChain(m_audioNormalize, m_audioNightMode, m_audioEq);
     // 关闭同样写空串而不是 `af clr` 命令：与画面镜像那条链一样，属性写入是稳的，
     // 命令形式在这台 libmpv 上会回「required argument value not set」。
     // 方括号是 mpv 选项列表的引号语法，链里的逗号不会被当成分隔符。
@@ -1347,7 +1392,7 @@ void MpvClient::handleEvents()
             setStringProperty("secondary-sid", "no");
             // af 是 per-file 选项：换片会被 mpv 清空，这里按记忆的开关重写一次，
             // 否则「开了归一化」的用户播到第二部片就悄悄失效。
-            if (m_audioNormalize || m_audioNightMode)
+            if (m_audioNormalize || m_audioNightMode || !m_audioEq.isEmpty())
                 writeAudioFilterChain();
             Log::info(QStringLiteral("mpv START_FILE（第 %1 次）").arg(m_startFileCount));
             emit playbackEventsChanged();
@@ -1355,7 +1400,7 @@ void MpvClient::handleEvents()
         case MPV_EVENT_FILE_LOADED:
             m_pendingFile = false;
             // 文件真正加载完成后 af 才会被最终重置：这里再补写一次，保证这一部片从头就带着响度链。
-            if (m_audioNormalize || m_audioNightMode) {
+            if (m_audioNormalize || m_audioNightMode || !m_audioEq.isEmpty()) {
                 m_afWritten.clear();
                 writeAudioFilterChain();
             }

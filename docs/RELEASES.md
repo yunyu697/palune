@@ -582,3 +582,24 @@ stable 之前的轮转步骤（未开始）：
 
 - **五批一次收口**：1.3.0 从开工到收口都在同一天，`[未发布]` 段堆了五批才转正；每批仍各自带探针 + 走查 + 证据目录，收口只做版本口径（`VERSION` 本来就已是 1.3.0）。
 - **打 tag 前先等收口提交的 CI 全绿**：`2cc6b3e` 的 CI `50498961935` 六作业 success 之后才打 tag（runbook §3.1 的硬前置）。
+
+## 11.18 1.4.0（2026-12-19，功能线完成，**未发版**）
+
+**功能版（未打 tag）**：把 1.3.0 只在 Windows 有的「系统媒体控制」补齐到 macOS Now Playing 与 Linux MPRIS2，三平台同一开关、同一语义、同一份探针断言。配置向后兼容，未新增用户可见设置项（沿用 1.3.0 的「系统媒体控制」开关）。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `1.4.0`（**tag 未打，Release 未出**；发不发由下一轮决定） |
+| 上一版 | `1.3.0`（功能版，2026-12-19，已发布） |
+| 提交链 | `9fd802e`（CI 探针加 null 输出）← `bb9faea`（MPRIS 改 `QDBusVirtualObject`）← `9eac7b3` ← `da0a262` ← `8c90a76` ← `1b13c28` ← `e1dbf74`（三平台媒体控制，`VERSION`→1.4.0） |
+| 门禁 | `check_version` `[OK] 版本号合规：1.4.0`；layers / brand / hardcoded / i18n / tokens / action_parity / qml_imports / exe_deps 全 0 |
+| 单测 | 本机 `ctest` 22/22（约 24s）；CI 覆盖率作业 success |
+| 探针 | Windows 本机 15/15（`backend=win-smtc`，dur=60，seek 30→30）；CI `50513550939` 的 macOS 15/15、Linux 16/16（`backend=linux-mpris`，含系统通道一次真实 `PlayPause`） |
+| 证据 | `docs/evidence/media-controls-2026-12-19/`（README + 三份探针 JSON） |
+| CI | run `50513550939`（`9fd802e`）**六作业全 success** |
+
+流程记录：
+
+- **macOS / Linux 无本机可测环境**：两者全靠 CI runner 出结论，Windows 靠本机。三平台的证据都是 JSON 报告，**没有一张系统面板截图**——runner 是 headless，面板外观只能留给真人验收（`docs/manual-acceptance.md` §4 两项）。
+- **六轮 CI 才绿**：真因不是业务逻辑，而是 D-Bus 接口没被导出（`QDBusAbstractAdaptor` 在 Qt 6.9 上对话见得到、总线看不到），改手写 `QDBusVirtualObject` 才通；另一条是 runner 无声卡无 GPU，mpv 的 `ao`/`vo` 初始化失败会把文件整体中止，`duration` 恒 0——探针步骤显式给 `PALUNE_MPV_AO=null`、`PALUNE_MPV_VO=null` 才对得上。
+- **实机（真人）验收继续搁置**：本轮按用户明确要求不推进 §4 任何一项，硬件媒体键与系统面板外观都记为未取证面。

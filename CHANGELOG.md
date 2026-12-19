@@ -11,7 +11,27 @@
 - **1.2.0 已于 2026-12-19 收口**：B 布局常驻层合并（134 → 88）、更新签名改多公钥、构建基线抬到 Qt 6.9.3；配置向后兼容，无迁移。
 - **1.2.1 已于 2026-12-19 发布**：慢启动提示恢复 + 媒体库面板叠字修复的补丁版。
 - **1.3.0 已于 2026-12-19 收口**：功能版本，五批功能——画面方向（旋转 + 镜像）、双字幕、音频体验（直通 + 响度）、系统集成（Windows 媒体控制）、音频增强（均衡器 + 声道映射）。配置向后兼容，无迁移。
+- **1.4.0 已于 2026-12-19 收口**：把「系统媒体控制」补齐到三平台——macOS Now Playing 与 Linux MPRIS2，语义与 Windows SMTC 对齐；`--media-controls-probe` 三平台同一份断言。配置向后兼容，无迁移。
 - RC 期均以 `prerelease=true` 发布、不接管 `releases/latest`，自动更新走固定指针 release `update-rc`；**1.0.0 起由 `releases/latest` 接管主线**，`update-rc` 作为回退通道保留。
+
+## [1.4.0] - 2026-12-19
+
+### 新增
+
+- **系统媒体控制补齐 macOS 与 Linux**。1.3.0 只在 Windows 上有媒体控制，非 Windows 上设置页那行不显示。现在三平台同一个开关、同一套语义：
+  - **macOS（Now Playing）**：`MPNowPlayingInfoCenter` 写片名、副标题、总时长、当前位置与播放态，`MPRemoteCommandCenter` 挂播放/暂停/切换/停止/上一集/下一集/拖进度七个远端命令。控制中心、锁屏、AirPods 双击与妙控键盘的媒体键都在这个通道上。
+  - **Linux（MPRIS2）**：注册 `org.mpris.MediaPlayer2.palune` 服务，路径 `/org/mpris/MediaPlayer2` 上带 `org.mpris.MediaPlayer2` 与 `...Player` 两个接口。KDE/GNOME 媒体面板、锁屏部件、蓝牙耳机按键、`playerctl` 都走这里；Wayland 上没有「抢全局热键」这条路，MPRIS 是唯一正解。
+  - **语义对齐**：没在播片时系统面板显示「无曲目」而不是空标题；关掉开关系统侧整个播放器消失、媒体键交还上一个播放器，重开即回来；没有上一集/下一集时按钮置灰（`CanGoNext`/`CanGoPrevious`）；副标题在 macOS 落 artist、在 Linux 落 `xesam:artist`——面板只有两行可显示，位置对齐比字段名重要。
+  - **不刷屏**：位置不参与 `PropertiesChanged`（按规范由客户端自己推算），只有元数据、播放态、能力变化才发通知，避免面板每秒重绘。
+  - 设置页文案从「音量浮层与锁屏卡片」改成「系统媒体面板与锁屏卡片」，三平台通用。
+
+### 内部
+
+- **`--smtc-probe` 更名 `--media-controls-probe`**（旧名保留为别名），断言全部改成中性命名，三平台跑同一份：会话建立 → 元数据/状态/时间轴写进去 → **从系统侧读回**（Windows 会话管理器 / macOS `nowPlayingInfo` / Linux 第二条 D-Bus 连接）→ 按钮打到播放器 → 拖进度生效 → 关开关系统侧消失 → 重开恢复。Linux 多一条 `systemChannelPlayPauseReachesPlayer`：第二条连接真的过总线发一次 `PlayPause`。
+- 报告新增诊断字段：`diagnostics`（Linux 报总线 introspection 里真实存在的接口）、`systemChannel`（系统通道那次调用的结果与错误）、`playerDuration` / `durationWaitTimedOut`；`seek` 段在拿不到时长时判红，不再拿「目标 0 秒」冒充通过。
+- CI 新增「系统媒体控制探针（macOS / Linux）」与报告 artifact；Linux 用 `dbus-run-session` 起真实 session bus，无声卡无 GPU 的 runner 上设 `PALUNE_MPV_AO=null` / `PALUNE_MPV_VO=null`，否则 mpv 的 `ao` 初始化失败会把文件整体中止、时长恒 0。
+- 后端拆成 facade（`SystemMediaControls`）+ `SmcBackend` 抽象（`SystemMediaControls_p.h`）+ 四个平台实现：`_win.cpp`、`_mac.mm`、`_linux.cpp`，另加缺 QtDBus 时的退化分支。
+- 证据与边界见 `docs/evidence/media-controls-2026-12-19/`（三份探针 JSON + README）。硬件媒体键投递仍属真人验收项，本轮未推进。
 
 ## [1.3.0] - 2026-12-19
 

@@ -258,10 +258,12 @@ qt_add_resources(Palune "app_resources"
         resources/icons/library.svg
         resources/icons/load.svg
         resources/icons/media.svg
+        resources/icons/next-episode.svg
         resources/icons/pause.svg
         resources/icons/pin.svg
         resources/icons/play.svg
         resources/icons/plus.svg
+        resources/icons/prev-episode.svg
         resources/icons/queue.svg
         resources/icons/recent.svg
         resources/icons/repeat.svg

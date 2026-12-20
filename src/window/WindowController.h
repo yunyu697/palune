@@ -54,6 +54,9 @@ class WindowController : public QObject
     Q_PROPERTY(bool ready READ ready CONSTANT)
     // 走查钩子：把启动覆盖层冻住，截图才拍得到「首帧前用户看到什么」（默认关）。
     Q_PROPERTY(bool holdStartupCover READ holdStartupCover CONSTANT)
+    // 走查钩子：迷你信息条平时只在「刚进迷你 / 鼠标进窗」亮，抓图时鼠标不在窗内，
+    // 不钉住就永远拍到没有信息的那一版（PALUNE_SHOT_MINI_INFO=1 常亮）。
+    Q_PROPERTY(bool shotMiniInfoPeek READ shotMiniInfoPeek CONSTANT)
     // 续播提示：打开文件时若真的从上次位置继续，给一条带「从头播放」出口的提示。
     // position <= 0 表示当前没有提示；文案在 C++ 里按 mm:ss 拼好，QML 只负责显示。
     Q_PROPERTY(double resumeNoticePosition READ resumeNoticePosition NOTIFY resumeNoticeChanged)
@@ -98,6 +101,7 @@ public:
     QVariantList recentFiles() const;
     bool libraryEnabled() const;
     bool holdStartupCover() const { return qEnvironmentVariableIsSet("PALUNE_SHOT_HOLD_COVER"); }
+    bool shotMiniInfoPeek() const { return qEnvironmentVariableIsSet("PALUNE_SHOT_MINI_INFO"); }
     double resumeNoticePosition() const { return m_resumeNoticePos; }
     QString resumeNoticeText() const { return m_resumeNoticeText; }
     // 设置页开关直接写这里；落盘与后台停止都在 MediaLibraryService 内部完成。

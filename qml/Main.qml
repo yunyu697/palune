@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import "shell"
 import "tokens"
 import "components"
+import "components/NameText.js" as NameText
 
 // shell：视频承载 + 布局槽位 + 覆盖层。
 // 布局由 C++ LayoutHost 挂到 layoutSlot；VideoHost 永远在布局树外。
@@ -412,6 +413,140 @@ Item {
             }
         }
 
+        // 顶部信息带（1.6.1）：迷你窗原来只有两条时间码，看不出在放什么。
+        // 高 ctrlH（32）——再矮放不下 22 高的图标按钮，再高就白吃画面。
+        // 默认 opacity 0：只在「刚进迷你」「换片/切集」「鼠标进窗」三个时机亮，
+        // 静置 2.5s 淡出，所以该满的画面还是满的。
+        // 底栏一个控件都没加：420 宽下 seek 条硬下限 240 + 两个 32 按钮 + 边距已经 336，
+        // 再塞上一集/下一集就得把时间码压没（DPP §7.4 SP5 的 240 是最小值，不能再缩）。
+        Item {
+            id: miniHead
+            objectName: "miniHead"
+            anchors { top: parent.top; left: parent.left; right: parent.right }
+            height: tokens.ctrlH
+            opacity: 0
+            // 没文件时不说废话：空态的迷你窗只有底栏（00:00 + 退出），没有"在放什么"可报。
+            visible: miniHead.headTitle !== ""
+            Behavior on opacity {
+                NumberAnimation { duration: tokens.durationNormal; easing.type: tokens.easingStandard }
+            }
+
+            // 走查钩子：抓图时鼠标不在窗内，不钉住就永远拍到"没有信息"那一版。
+            readonly property bool peek: typeof win !== "undefined" && win.shotMiniInfoPeek
+            // 标题口径与队列行一致：只剥真正的视频扩展名（S01E01.1080p 里的点要留着）。
+            readonly property string headTitle: {
+                if (typeof player === "undefined")
+                    return ""
+                const title = String(player.title || "").trim()
+                return NameText.displayName(title !== "" ? title : root.currentFileName)
+            }
+            readonly property var queueRef: typeof queue !== "undefined" ? queue : null
+            readonly property int queueCount: queueRef && queueRef.items ? queueRef.items.length : 0
+            readonly property int queueIndex: queueRef ? queueRef.currentIndex : -1
+            // 队列为空时 currentIndex 是 -1，别报成「0 / 0」。
+            readonly property bool multi: queueCount > 1
+            readonly property int holdMs: 2500
+
+            function reveal(ms) {
+                hideTimer.stop()
+                opacity = 1
+                if (ms > 0) {
+                    hideTimer.interval = ms
+                    hideTimer.start()
+                }
+            }
+            // 悬停续亮：鼠标每动一下重置计时，停在按钮上不会突然淡掉。
+            function stay() {
+                if (peek) {
+                    opacity = 1
+                    return
+                }
+                reveal(headTitle !== "" ? holdMs : 0)
+            }
+            // 进场/换片给一次短亮相：不用先摸鼠标也知道在放哪一集。
+            function flash() {
+                if (peek) {
+                    opacity = 1
+                    return
+                }
+                if (headTitle !== "")
+                    reveal(1600)
+            }
+
+            Timer {
+                id: hideTimer
+                interval: miniHead.holdMs
+                onTriggered: miniHead.opacity = 0
+            }
+
+            onHeadTitleChanged: {
+                if (typeof win !== "undefined" && win.miniMode)
+                    miniHead.flash()
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                color: tokens.glass
+            }
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: tokens.spaceM
+                anchors.rightMargin: tokens.spaceS
+                spacing: tokens.spaceS
+
+                Text {
+                    Layout.fillWidth: true
+                    text: miniHead.headTitle
+                    elide: Text.ElideRight
+                    color: tokens.text
+                    font.pixelSize: tokens.fontSmall
+                }
+
+                // 队列位置：与队列面板同一份 PlayQueue，只读。单文件时整段不出现。
+                Text {
+                    visible: miniHead.multi && miniHead.queueIndex >= 0
+                    text: (miniHead.queueIndex + 1) + " / " + miniHead.queueCount
+                    color: tokens.textMuted
+                    font.pixelSize: tokens.fontSmall
+                    font.family: tokens.fontMono
+                }
+
+                IconButton {
+                    actionId: "prevEpisode"
+                    visible: miniHead.multi
+                    enabled: miniHead.opacity > 0.5
+                    buttonSize: tokens.ctrlHS
+                    iconSize: tokens.iconM
+                    showToolTip: false
+                    label: miniHead.multi ? qsTr("上一集") : ""
+                    icon: "qrc:/resources/icons/prev-episode.svg"
+                    onClicked: win.action("prevEpisode")
+                }
+
+                IconButton {
+                    actionId: "nextEpisode"
+                    visible: miniHead.multi
+                    enabled: miniHead.opacity > 0.5
+                    buttonSize: tokens.ctrlHS
+                    iconSize: tokens.iconM
+                    showToolTip: false
+                    label: miniHead.multi ? qsTr("下一集") : ""
+                    icon: "qrc:/resources/icons/next-episode.svg"
+                    onClicked: win.action("nextEpisode")
+                }
+            }
+        }
+
+        // 悬停只认「鼠标进了这个小窗」，不是「进了顶部 32px」：窗一共 236 高，
+        // 鼠标在画面上就是在看它，这时该报出在放什么。HoverHandler 不消费点击，
+        // 所以不会把下面的「单击播放/暂停」和拖拽吃掉。
+        HoverHandler {
+            id: miniHover
+            onHoveredChanged: miniHead.stay()
+            onPointChanged: miniHead.stay()
+        }
+
         Rectangle {
             id: miniBar
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
@@ -628,10 +763,13 @@ Item {
     // 续播提示：打开文件时若真的从上次位置接着放，给一条能撤销的提示。
     // 纵向位置必须让开 toast 整条高度（原来只让了 24，胶囊和 toast 压在一起，
     // 「已加入队列：3 个文件」会盖住「已从 00:07 继续」）；10 秒后自动收起。
+    // 迷你模式不显示（1.6.1）：它的位置在画面正中，而迷你窗只有 236 高，
+    // 会和「迷你模式：Esc 再按一次退出」那枚胶囊叠在一起，把画面中心整块吃掉。
+    // 迷你窗也不是做「从头还是接着放」决策的地方——那件事回主窗做。
     Rectangle {
         id: resumeChip
         z: 2
-        visible: win.resumeNoticePosition > 0 && !bufferChip.visible
+        visible: win.resumeNoticePosition > 0 && !bufferChip.visible && !win.miniMode
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: tokens.toastInset + tokens.ctrlHXXL + tokens.spaceM
@@ -834,6 +972,9 @@ Item {
         function onMiniModeChanged() {
             if (win.miniMode && (root.queueDockOpen || root.overlayPanel !== ""))
                 root.closePanel()
+            // 刚进迷你给一次短亮相：小窗里第一时间就能看到在放哪一集（1.6.1 信息带）。
+            if (win.miniMode)
+                miniHead.flash()
         }
     }
 

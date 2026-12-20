@@ -233,7 +233,11 @@ $scenarios = @(
     # 同一帧、两套样式：字号 15→34、描边 1→3、底部位置 8%→20%，字幕块的像素面积必须变。
     # 应用内抓图看不到 mpv 画面，所以判据落在 mpv 自己写的截图（带字幕）上。
     @{ Id = 'L5-字幕样式-默认';     Chain = 'L 主链路·A6A7'; Title = '默认样式（字号 15 / 描边 1 / 底部 8%）下的字幕'; Theme = 'A'; Panel = ''; Actions = 'playPause,seekTo:10,frameStepForward,screenshot'; Open = $sampleSubs; Env = @{}; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'L6-字幕样式-放大';     Chain = 'L 主链路·A6A7'; Title = '字号 34 / 描边 3 / 底部 20% 下的同一个字幕（对照 L5，画面必须变）'; Theme = 'A'; Panel = ''; Actions = 'playPause,seekTo:10,frameStepForward,screenshot'; Open = $sampleSubs; Env = @{ PALUNE_SHOT_SUB_STYLE = '34;3.0;20' }; Mode = 'qml'; Wait = 0 })
+    @{ Id = 'L6-字幕样式-放大';     Chain = 'L 主链路·A6A7'; Title = '字号 34 / 描边 3 / 底部 20% 下的同一个字幕（对照 L5，画面必须变）'; Theme = 'A'; Panel = ''; Actions = 'playPause,seekTo:10,frameStepForward,screenshot'; Open = $sampleSubs; Env = @{ PALUNE_SHOT_SUB_STYLE = '34;3.0;20' }; Mode = 'qml'; Wait = 0 }
+    # S 链：迷你窗信息带（1.6.1）。小窗原来只有两条时间码，看不出在放什么。
+    # 信息带平时只在「刚进迷你 / 换片 / 鼠标进窗」亮，抓图时鼠标不在窗内，
+    # 所以用 PALUNE_SHOT_MINI_INFO=1 钉住，才拍得到「它真的报出文件名与队列位置」。
+    @{ Id = 'S1-迷你信息条A'; Chain = 'S 迷你窗'; Title = '迷你模式（主题 A）：顶部信息带报出文件名、队列位置与上一集/下一集'; Theme = 'A'; Panel = ''; Actions = 'toggleMiniMode'; Open = $sampleLong; Size = '420x236'; SeedQueue = 'qa\runtime\wide-queue'; Env = @{ PALUNE_SHOT_MINI_INFO = '1' }; Mode = 'qml'; Wait = 0 })
 
 # 覆盖断言（先查「这屏有没有场景」，再谈判据）：对场景表本身做静态检查，与 -Only 无关。
 # 起因 2026-12-16：设置 → 通用页压根没有场景，用户小屏截图一眼三处硬伤，走查却报通过。

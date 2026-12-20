@@ -17,6 +17,9 @@ Item {
     property string actionId: ""
     property bool active: false        // 常驻/已选中的状态（例如「已固定」）
     property bool danger: false
+    // 悬停提示默认开；迷你窗这类 420×236 的小壳里 tooltip 会直接盖住画面，
+    // 且那两枚图标是通用语义（上一集/下一集），没有歧义可解释。
+    property bool showToolTip: true
     // 默认按控件高度走；紧凑场景可传更小的 24 档（热区仍是 32，靠 hitPad 外扩）。
     property int buttonSize: tokens.ctrlH
     // 图标尺寸走 Tokens 既有阶梯（iconS 10 / iconM 14 / iconL 20 / iconXL 24）：
@@ -79,7 +82,7 @@ Item {
         }
     }
 
-    ToolTip.visible: hoverArea.containsMouse && btn.label !== ""
+    ToolTip.visible: hoverArea.containsMouse && btn.label !== "" && btn.showToolTip
     ToolTip.delay: 500
     ToolTip.text: btn.label
 

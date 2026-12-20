@@ -865,6 +865,14 @@
 <context>
     <name>Main</name>
     <message>
+        <source>上一集</source>
+        <translation>Previous episode</translation>
+    </message>
+    <message>
+        <source>下一集</source>
+        <translation>Next episode</translation>
+    </message>
+    <message>
         <location filename="../qml/Main.qml" line="195"/>
         <source>打开最近</source>
         <translation>Open recent</translation>

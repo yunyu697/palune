@@ -67,11 +67,15 @@ Item {
     // 「哪个面板能成列」只由 Dock.js 判一次：队列三主题都能，媒体库只有 A（B 居中 / C 抽屉）。
     // 这三行以前各自抄一份判定，B/C 上抄漏一处就是「画面让了、面板还浮着」。
     readonly property bool dockSqueeze: typeof prefs !== "undefined" && prefs.panelDock === "squeeze"
+    // 列宽也算进判定：媒体库要 352 才装得下（Dock.js 的 libraryMinColumn），
+    // 且让出列后画面还得剩 420；窄窗口两条都满足不了就退回滑出栏，不给一条装不下的列。
+    readonly property int dockColumnWidth: Dock.panelColumn(tokens, root.overlayPanel, width, root.compactUi)
     readonly property bool dockColumnOpen: Dock.squeezePanel(root.themeId,
                                                              typeof prefs !== "undefined" ? prefs.panelDock : "float",
                                                              root.overlayPanel,
-                                                             root.queueDockOpen) !== ""
-    readonly property int dockColumnWidth: Dock.columnWidth(tokens, width, root.compactUi)
+                                                             root.queueDockOpen,
+                                                             root.dockColumnWidth,
+                                                             width) !== ""
     readonly property bool dockSqueezing: root.dockSqueeze && root.dockColumnOpen
     // 视频让位：右缘让出列宽（不留缝，列与画面严丝合缝；挤出的缝在控制条那一侧留）。
     function syncDockInsets() {

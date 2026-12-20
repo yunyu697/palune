@@ -48,7 +48,7 @@ Item {
     // 「画面让出 360，面板还是浮的」，右缘空出一条带。
     readonly property bool squeeze: Dock.squeezePanel(queuePanel.themeId,
                                                       typeof prefs !== "undefined" ? prefs.panelDock : "float",
-                                                      "", true) === "queue"
+                                                      "", true, queuePanel.columnWidth, width) === "queue"
     readonly property int columnWidth: Dock.columnWidth(tokens, width, queuePanel.compact)
     // 上下边界由令牌统一给（顶栏下沿 / 控制条上沿），媒体库滑出栏读同一对函数。
     readonly property int topReserve: tokens.dockTopAt(queuePanel.themeId)

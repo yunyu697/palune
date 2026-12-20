@@ -39,13 +39,17 @@ Item {
     // 都从这里取，避免两处各算一遍、改一处忘另一处。
     // 检查器让位时（面板打开）若走挤压档，右缘让给队列列宽；悬浮档画面回到整幅。
     // 判定与 A/C 同一份（components/Dock.js）：B 的队列也是同一张浮窗，能成列。
+    readonly property string overlayName: typeof uiState !== "undefined" ? uiState.overlayName : ""
+    readonly property int columnWidth: Dock.panelColumn(tokens, layoutB.overlayName, layoutB.width, layoutB.compact)
     readonly property bool columnOpen: Dock.squeezePanel("B",
                                                           typeof prefs !== "undefined" ? prefs.panelDock : "float",
-                                                          typeof uiState !== "undefined" ? uiState.overlayName : "",
-                                                          typeof uiState !== "undefined" && uiState.overlayName === "queue") !== ""
-    readonly property int columnReserve: Dock.chromeReserve(tokens, layoutB.width, layoutB.compact)
+                                                          layoutB.overlayName,
+                                                          layoutB.overlayName === "queue",
+                                                          layoutB.columnWidth,
+                                                          layoutB.width) !== ""
+    readonly property int columnReserve: Dock.chromeReserve(tokens, layoutB.width, layoutB.compact, layoutB.overlayName)
     readonly property int videoInsetRight: dock.visible ? dock.width + 12
-                                                         : (layoutB.columnOpen ? Dock.columnWidth(tokens, layoutB.width, layoutB.compact) : 0)
+                                                         : (layoutB.columnOpen ? layoutB.columnWidth : 0)
 
     // 技术条按宽度分档：字段全摆出来时窗口一窄就互相挤，最后两个字直接被截掉
     // （实机表现为「时长 00:0…」「工作台」贴边）。宁可少显示两栏，也不要显示半截。

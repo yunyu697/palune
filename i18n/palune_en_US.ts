@@ -3586,8 +3586,8 @@
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="2531"/>
-        <source>悬浮＝面板浮在画面上，视频不动；挤压＝面板贴右缘成一列，视频与控制条一起收窄（媒体库的挤压仅 A 主题生效，B 是居中面板、C 是抽屉）</source>
-        <translation>Float = the panel hovers over the picture and the video stays put; Squeeze = the panel docks to the right edge as a column and the video and control bar narrow together (for the library, squeeze applies to theme A only: B uses a centered panel, C a drawer)</translation>
+        <source>悬浮＝面板浮在画面上，视频不动；挤压＝面板贴右缘成一列，视频与控制条一起收窄（媒体库的挤压仅 A 主题生效，B 是居中面板、C 是抽屉；窗口窄到这条列装不下媒体库——列要 352、画面还得剩 420——时也回到悬浮）</source>
+        <translation>Float = the panel hovers over the picture and the video stays put; Squeeze = the panel docks to the right edge as a column and the video and control bar narrow together (for the library, squeeze applies to theme A only: B uses a centered panel, C a drawer; it also falls back to float when the window cannot fit that column: the column needs 352 px and the picture still 420 px)</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="2536"/>

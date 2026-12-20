@@ -5,6 +5,7 @@ import "tokens"
 import "components"
 import "library"
 import "components/Dock.js" as Dock
+import "components/ListColumns.js" as ListColumns
 
 // 媒体库覆盖层（shell 层，不属于任何布局）。
 // 形态跟随布局（设计稿 §1.3）：A = 右侧 352px 滑出侧栏；B = 居中宽面板；C = 右侧 76% 抽屉。
@@ -466,12 +467,16 @@ Item {
     // 判定走 components/Dock.js：媒体库只有 A 是「右侧整列」，B 居中模态 / C 抽屉不成列，
     // 那两个主题下即使选了挤压也按悬浮渲染（设置页文案已写明）。
     readonly property string themeId: typeof themeRegistry !== "undefined" ? themeRegistry.currentTheme : "A"
+    readonly property bool compactUi: typeof compactMode !== "undefined" && compactMode.compact
+    // 列宽走 Dock.js 的同一把尺子：媒体库是列表，宽度按「装得下」算（352），
+    // 不跟随队列的紧凑档缩到 240——那样工具行会伸出面板右缘。
+    readonly property int railColumnWidth: Dock.panelColumn(tokens, "library", parent.width, libraryPanel.compactUi)
     readonly property bool squeezeRail: libraryPanel.railMode
                                         && Dock.squeezePanel(libraryPanel.themeId,
                                                              typeof prefs !== "undefined" ? prefs.panelDock : "float",
-                                                             "library", false) === "library"
-    readonly property int railColumnWidth: Dock.columnWidth(tokens, parent.width, false)
-    readonly property bool compactUi: typeof compactMode !== "undefined" && compactMode.compact
+                                                             "library", false,
+                                                             libraryPanel.railColumnWidth,
+                                                             parent.width) === "library"
     // C 的抽屉是全高的，底部控制条胶囊画在它上层：内容列按胶囊带收底，末几行才不被压住。
     // 胶囊显隐只认静置计时，所以这里的让位是常量——不做「胶囊藏了就回收内距」，
     // 否则鼠标静置 2.5s 列表会整体往下跳一截（§13.6）。
@@ -1221,21 +1226,25 @@ Item {
                         height: 28
                         color: tokens.stateHeader
                         Row {
+                            id: headerRow
                             anchors.fill: parent
                             anchors.leftMargin: tokens.spaceM
                             anchors.rightMargin: tokens.spaceM
                             spacing: tokens.spaceM
+                            // 列集合由 components/ListColumns.js 按可用宽度算（表头与行同源）。
+                            readonly property var cols: ListColumns.plan(width, libraryPanel.railMode)
                             Text {
-                                width: 96
+                                width: headerRow.cols.preview
                                 text: qsTr("预览")
                                 color: tokens.textFaint
                                 font.pixelSize: tokens.fontS
                             }
                             Text {
-                                width: parent.width - 96 - (libraryPanel.railMode ? 118 : 324)
+                                width: headerRow.cols.name
                                 text: qsTr("名称") + libraryPanel.sortArrow("name")
                                 color: libraryPanel.sortMode === "name" ? tokens.text : tokens.textFaint
                                 font.pixelSize: tokens.fontS
+                                elide: Text.ElideRight
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
@@ -1243,16 +1252,19 @@ Item {
                                 }
                             }
                             Text {
-                                width: 52
+                                visible: headerRow.cols.format > 0
+                                width: headerRow.cols.format
                                 text: qsTr("格式")
                                 color: tokens.textFaint
                                 font.pixelSize: tokens.fontS
                             }
                             Text {
-                                width: 76
+                                visible: headerRow.cols.size > 0
+                                width: headerRow.cols.size
                                 text: qsTr("大小/时长") + libraryPanel.sortArrow("size")
                                 color: libraryPanel.sortMode === "size" ? tokens.text : tokens.textFaint
                                 font.pixelSize: tokens.fontS
+                                elide: Text.ElideRight
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
@@ -1260,11 +1272,12 @@ Item {
                                 }
                             }
                             Text {
-                                visible: !libraryPanel.railMode
-                                width: 92
+                                visible: headerRow.cols.date > 0
+                                width: headerRow.cols.date
                                 text: qsTr("修改日期") + libraryPanel.sortArrow("date")
                                 color: libraryPanel.sortMode === "date" ? tokens.text : tokens.textFaint
                                 font.pixelSize: tokens.fontS
+                                elide: Text.ElideRight
                                 MouseArea {
                                     anchors.fill: parent
                                     cursorShape: Qt.PointingHandCursor
@@ -1272,11 +1285,12 @@ Item {
                                 }
                             }
                             Text {
-                                visible: !libraryPanel.railMode
-                                width: 100
+                                visible: headerRow.cols.dir > 0
+                                width: headerRow.cols.dir
                                 text: qsTr("目录")
                                 color: tokens.textFaint
                                 font.pixelSize: tokens.fontS
+                                elide: Text.ElideRight
                             }
                         }
                     }
@@ -1294,13 +1308,15 @@ Item {
                             radius: tokens.radiusXS
 
                             Row {
+                                id: delegateRow
                                 anchors.fill: parent
                                 anchors.leftMargin: tokens.spaceM
                                 anchors.rightMargin: tokens.spaceM
                                 spacing: tokens.spaceM
+                                readonly property var cols: ListColumns.plan(width, libraryPanel.railMode)
 
                                 Rectangle {
-                                    width: 96
+                                    width: delegateRow.cols.preview
                                     height: 54
                                     anchors.verticalCenter: parent.verticalCenter
                                     radius: tokens.radiusXS
@@ -1324,7 +1340,7 @@ Item {
                                 }
 
                                 Column {
-                                    width: parent.width - 96 - (libraryPanel.railMode ? 118 : 324)
+                                    width: delegateRow.cols.name
                                     anchors.verticalCenter: parent.verticalCenter
                                     spacing: tokens.spaceHair
                                     Text {
@@ -1348,30 +1364,34 @@ Item {
                                     }
                                 }
                                 Text {
-                                    width: 52
+                                    visible: delegateRow.cols.format > 0
+                                    width: delegateRow.cols.format
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: (modelData.suffix || "").toUpperCase()
                                     color: tokens.textMuted
                                     font.pixelSize: tokens.fontS
                                 }
                                 Text {
-                                    width: 76
+                                    visible: delegateRow.cols.size > 0
+                                    width: delegateRow.cols.size
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: modelData.sizeText || ""
                                     color: tokens.textMuted
                                     font.pixelSize: tokens.fontS
+                                    elide: Text.ElideRight
                                 }
                                 Text {
-                                    visible: !libraryPanel.railMode
-                                    width: 92
+                                    visible: delegateRow.cols.date > 0
+                                    width: delegateRow.cols.date
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: modelData.modifiedText || ""
                                     color: tokens.textMuted
                                     font.pixelSize: tokens.fontS
+                                    elide: Text.ElideRight
                                 }
                                 Text {
-                                    visible: !libraryPanel.railMode
-                                    width: 100
+                                    visible: delegateRow.cols.dir > 0
+                                    width: delegateRow.cols.dir
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: {
                                         const folder = String(modelData.folder || "").replace(/\\/g, "/")

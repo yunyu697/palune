@@ -25,11 +25,15 @@ Item {
     // 1400 宽窗口里胶囊只有 980，按窗口宽度算会把按钮放进一个塞不下的盒子。
     // 挤压档下胶囊只能在画面里居中：宽度扣掉列宽，中心左移半个列宽，
     // 否则胶囊右半截会钻到面板底下（A/B 的对应处理分别是收控制条、收顶栏与走带行）。
+    readonly property string overlayName: typeof uiState !== "undefined" ? uiState.overlayName : ""
+    readonly property int columnWidth: Dock.panelColumn(tokens, layoutC.overlayName, layoutC.width, layoutC.compact)
     readonly property bool columnOpen: Dock.squeezePanel("C",
                                                           typeof prefs !== "undefined" ? prefs.panelDock : "float",
-                                                          typeof uiState !== "undefined" ? uiState.overlayName : "",
-                                                          typeof uiState !== "undefined" && uiState.overlayName === "queue") !== ""
-    readonly property int columnReserve: Dock.chromeReserve(tokens, layoutC.width, layoutC.compact)
+                                                          layoutC.overlayName,
+                                                          layoutC.overlayName === "queue",
+                                                          layoutC.columnWidth,
+                                                          layoutC.width) !== ""
+    readonly property int columnReserve: Dock.chromeReserve(tokens, layoutC.width, layoutC.compact, layoutC.overlayName)
     readonly property real capsuleW: Math.min(width - (compact ? 24 : 48)
                                              - (columnOpen ? columnReserve : 0),
                                              compact ? 720 : 980)
@@ -68,8 +72,12 @@ Item {
     }
 
     // 左上标题胶囊
+    // 媒体库抽屉打开时收起：抽屉宽 = 窗口 × 0.76，左缘落在画面里，而胶囊最宽 392，
+    // 任何实用窗宽下都会与抽屉标题撞在一起（660 窄窗实测「媒体库」被胶囊压住一半）。
+    // 抽屉盖住画面时，画面上的信息胶囊本来也就没有价值，让位比叠着更好读。
+    readonly property bool drawerCovering: typeof uiState !== "undefined" && uiState.overlayName === "library"
     Rectangle {
-        visible: uiState.chromeVisible && layoutC.hasFile
+        visible: uiState.chromeVisible && layoutC.hasFile && !layoutC.drawerCovering
         anchors { top: parent.top; left: parent.left; margins: tokens.spaceXL }
         height: 36
         width: titleText.implicitWidth + 32

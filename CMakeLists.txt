@@ -225,6 +225,7 @@ qt_add_resources(Palune "app_resources"
         qml/components/LinkButton.qml
         qml/components/NameText.js
     qml/components/Dock.js
+    qml/components/ListColumns.js
         qml/components/IconButton.qml
         qml/components/SpeedMenu.qml
         qml/components/AspectPopup.qml

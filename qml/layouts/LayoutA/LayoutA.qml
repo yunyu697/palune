@@ -17,11 +17,15 @@ Item {
     readonly property bool queueOpen: typeof uiState !== "undefined" && uiState.overlayName === "queue"
     // 悬浮方式不推画面、也不缩控制条；挤压方式才让出侧栏列宽（列宽 + 一道缝）。
     // 判定统一走 components/Dock.js（队列三主题可挤压、媒体库只有 A 可挤压）。
+    readonly property string overlayName: typeof uiState !== "undefined" ? uiState.overlayName : ""
+    readonly property int columnWidth: Dock.panelColumn(tokens, layoutA.overlayName, layoutA.width, layoutA.compact)
     readonly property bool squeezeReserve: Dock.squeezePanel("A",
                                                               typeof prefs !== "undefined" ? prefs.panelDock : "float",
-                                                              typeof uiState !== "undefined" ? uiState.overlayName : "",
-                                                              layoutA.queueOpen) !== ""
-    readonly property int dockReserve: Dock.chromeReserve(tokens, width, layoutA.compact)
+                                                              layoutA.overlayName,
+                                                              layoutA.queueOpen,
+                                                              layoutA.columnWidth,
+                                                              layoutA.width) !== ""
+    readonly property int dockReserve: Dock.chromeReserve(tokens, layoutA.width, layoutA.compact, layoutA.overlayName)
     readonly property bool overlayAny: typeof uiState !== "undefined" && uiState.overlayOpen
     readonly property real barWidth: width - tokens.spaceM * 2
                                        - (layoutA.squeezeReserve ? layoutA.dockReserve : 0)

@@ -2654,7 +2654,7 @@ ColumnLayout {
 
                         SettingRow {
                             label: qsTr("侧栏打开方式")
-                            hint: qsTr("悬浮＝面板浮在画面上，视频不动；挤压＝面板贴右缘成一列，视频与控制条一起收窄（媒体库的挤压仅 A 主题生效，B 是居中面板、C 是抽屉）")
+                            hint: qsTr("悬浮＝面板浮在画面上，视频不动；挤压＝面板贴右缘成一列，视频与控制条一起收窄（媒体库的挤压仅 A 主题生效，B 是居中面板、C 是抽屉；窗口窄到这条列装不下媒体库——列要 352、画面还得剩 420——时也回到悬浮）")
                             tech: "[ui] panelDock"
                             SettingCycle {
                                 current: prefs.panelDock

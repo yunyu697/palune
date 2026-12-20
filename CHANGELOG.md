@@ -60,7 +60,9 @@
 
 - **媒体库的让位取证补到 C 的两档 + 造数夹具**。C 的抽屉两档不改面板宽度，差的是「抽屉内容有没有让开胶囊」，只有一张图时那条底内距是多是少都看不出来，所以走查器新增 `D11-库C悬浮`（D 链 10 → 11 场景），断言从「B/C 各一张挤压」改为「B 一张挤压反证 + C 挤压/悬浮成对」，并加一条静态锁：`LibraryPanel` 的抽屉底内距必须走 `Tokens.capsuleBandAt`。为此新增取证钩子 `PALUNE_SHOT_SEED_LIBRARY=<目录>`（把目录加进媒体库并起扫描）与夹具脚本 `tools/qa/make_library_fixture.ps1`（40 条同构条目）：空库拍出来永远是一屏居中空态，列表压根没铺到底，这类「末尾被压住」的问题在空库上不存在。
 
-> 本轮为界面打磨第一批 + 侧栏占位统一 + 动效归一 + 控制条解剖 + 设置页拆页 + 迷你窗信息密度 + 控制条显隐取证（已固化进走查 T 链），未发版；规则见 `docs/DESIGN-SYSTEM.md` §6 / §13.4 / §13.5 / §13.6 / §11.1e / §11.1f / §11.1g / §11.1h / §9（D13），证据见 `docs/evidence/ui-polish-2026-12-20/`、`docs/evidence/dock-modes-2026-12-20/`、`docs/evidence/controlbar-anatomy-2026-12-20/`、`docs/evidence/settings-pages-2026-12-20/`、`docs/evidence/mini-info-2026-12-20/`、`docs/evidence/chrome-hover-2026-12-20/` 与 `docs/evidence/drawer-capsule-2026-12-20/`。
+- **同一副抽屉的列表视图也补上取证**。媒体库有两种形态（海报墙 / 列表，`library.viewMode` 是持久化项），此前 D10/D11 只拍海报墙，列表视图等于没人看过——而列表被压住的观感完全不是一回事：海报墙是「少了半张卡」，列表是「末行读不全、下一行的标题从胶囊底下透出来」。新增 `D12-库C列表挤压` / `D13-库C列表悬浮`（D 链 11 → 13，`SeedSettings` 种 `library.viewMode = list`），断言加一条「C 必须有列表视图的两档」。实测：改前行卡铺到 872，与胶囊上沿 814 重叠 58，第 10 行标题直接压在胶囊里；改后内容底边 801.5、间隙 12.5，与海报墙同读数。证据 `docs/evidence/drawer-capsule-list-2026-12-20/`。
+
+> 本轮为界面打磨第一批 + 侧栏占位统一 + 动效归一 + 控制条解剖 + 设置页拆页 + 迷你窗信息密度 + 控制条显隐取证（已固化进走查 T 链），未发版；规则见 `docs/DESIGN-SYSTEM.md` §6 / §13.4 / §13.5 / §13.6 / §11.1e / §11.1f / §11.1g / §11.1h / §9（D13），证据见 `docs/evidence/ui-polish-2026-12-20/`、`docs/evidence/dock-modes-2026-12-20/`、`docs/evidence/controlbar-anatomy-2026-12-20/`、`docs/evidence/settings-pages-2026-12-20/`、`docs/evidence/mini-info-2026-12-20/`、`docs/evidence/chrome-hover-2026-12-20/`、`docs/evidence/drawer-capsule-2026-12-20/` 与 `docs/evidence/drawer-capsule-list-2026-12-20/`。
 
 ## [1.6.0] - 2026-12-20
 

@@ -185,6 +185,11 @@ $scenarios = @(
     # 而在「抽屉里的内容有没有让开胶囊」——只有一张图时，那条底内距是多是少都看不出来。
     # 两张都带 lib-40（40 条），否则空库拍出来是一屏居中空态，列表压根没铺到底。
     @{ Id = 'D11-库C悬浮'; Chain = 'D 队列'; Title = '主题 C：悬浮档打开媒体库（抽屉内容底部让开控制条胶囊，末行不被压住）'; Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'float' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
+    # D12/D13：同一副抽屉，换成**列表/表格**视图（`library.viewMode=list`，持久化项）。
+    # 海报墙一行是一整块，被压住是「少了半张卡」；列表一行只有行高 64，被压住是
+    # 「最后一行读不全、行间分隔线被胶囊截断」，是两种不同的观感，必须各拍一张。
+    @{ Id = 'D12-库C列表挤压'; Chain = 'D 队列'; Title = '主题 C：挤压档 + 列表视图打开媒体库（列表末行完整、行底线不被胶囊截断）'; Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'squeeze'; 'library.viewMode' = 'list' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'D13-库C列表悬浮'; Chain = 'D 队列'; Title = '主题 C：悬浮档 + 列表视图打开媒体库（与 D12 同几何，证明让位与档位无关）'; Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'float'; 'library.viewMode' = 'list' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E1-主题A同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 A）';           Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E2-主题B同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 B）';           Theme = 'B'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E3-主题C同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 C）';           Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
@@ -498,6 +503,15 @@ $libQmlPath = Join-Path $RepoRoot 'qml\LibraryPanel.qml'
 $libQml = [IO.File]::ReadAllText($libQmlPath)
 if ($libQml -notmatch 'capsuleBandAt') {
     throw "LibraryPanel 的抽屉底内距没有走 Tokens.capsuleBandAt：C 的抽屉是全高的，胶囊会重新压住列表末行。"
+}
+# 列表视图也要覆盖：海报墙被压住是「少了半张卡」，列表被压住是「末行读不全 + 行底线被截」，
+# 两种观感不同；`library.viewMode` 是持久化项，只拍海报墙等于默认列表视图没人看过。
+foreach ($mode in @('squeeze', 'float')) {
+    if (-not ($libScenes | Where-Object {
+                $_.Theme -eq 'C' -and $_.SeedSettings -and
+                $_.SeedSettings['ui.panelDock'] -eq $mode -and $_.SeedSettings['library.viewMode'] -eq 'list' })) {
+        throw ("主题 C 缺少「列表视图 + {0} 档」的媒体库场景：列表末行被胶囊截断这件事没有任何覆盖。" -f $mode)
+    }
 }
 if ($Only) { $scenarios = $scenarios | Where-Object { $_.Id -match $Only -or $_.Chain -match $Only } }
 # OutDir 必须是绝对路径：Start-Process 的 WorkingDirectory 是 exe 目录，

@@ -173,6 +173,14 @@ $scenarios = @(
     @{ Id = 'D4-队列B悬浮'; Chain = 'D 队列'; Title = '主题 B：打开播放队列（悬浮档 = 卡片浮在画面上，视频保持整幅）'; Theme = 'B'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; SeedQueue = 'qa\runtime\wide-queue'; SeedSettings = @{ 'ui.panelDock' = 'float' }; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'D5-队列C挤压'; Chain = 'D 队列'; Title = '主题 C：打开播放队列（挤压档 = 贴右缘通高列，胶囊与控制条一起左收）'; Theme = 'C'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; SeedQueue = 'qa\runtime\wide-queue'; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'D6-队列C悬浮'; Chain = 'D 队列'; Title = '主题 C：打开播放队列（悬浮档 = 卡片浮在画面上，胶囊居中不动）'; Theme = 'C'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; SeedQueue = 'qa\runtime\wide-queue'; SeedSettings = @{ 'ui.panelDock' = 'float' }; Env = @{}; Mode = 'qml'; Wait = 0 }
+    # 媒体库的两档（D7/D8）与「挤压对库不生效」的旁证（D9/D10）。
+    # 库只有 A 是右侧常驻列（B 居中模态、C 抽屉），判定见 qml/components/Dock.js；
+    # D9/D10 拍的正是「选了挤压，库仍是居中/抽屉」——这是设计口径，不是缺陷，
+    # 没有这两张，后面很容易有人把它当 bug 又改回去。
+    @{ Id = 'D7-库A挤压'; Chain = 'D 队列'; Title = '主题 A：打开媒体库（挤压档 = 贴右缘通高列，控制条与窗控让出列宽）'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'D8-库A悬浮'; Chain = 'D 队列'; Title = '主题 A：打开媒体库（悬浮档 = 滑出栏浮在画面上，控制条满宽）'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedSettings = @{ 'ui.panelDock' = 'float' }; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'D9-库B挤压'; Chain = 'D 队列'; Title = '主题 B：选了挤压打开媒体库（库是居中模态，按设计不让位，控制条仍满宽）'; Theme = 'B'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'D10-库C挤压'; Chain = 'D 队列'; Title = '主题 C：选了挤压打开媒体库（库是抽屉，按设计不让位，胶囊居中不动）'; Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E1-主题A同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 A）';           Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E2-主题B同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 B）';           Theme = 'B'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E3-主题C同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 C）';           Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
@@ -461,6 +469,20 @@ foreach ($theme in @('B', 'C')) {
         throw ("主题 {0} 缺少「队列悬浮」场景：没有对照，挤压那张无法说明画面真的让了宽。" -f $theme)
     }
 }
+# 媒体库的让位断言：A 要有一对（库在 A 是右侧常驻列，两档都成立），B/C 各要有一张
+# 「选了挤压」的图作为「按设计不让位」的旁证。缺 A 的两档 = 库的让位没人查；
+# 缺 B/C 的挤压图 = 以后有人把「库在 B/C 不平移」当缺陷改回去时没有任何反证。
+$libScenes = @($scenarios | Where-Object { $_.Actions -match 'openLibrary' })
+foreach ($mode in @('squeeze', 'float')) {
+    if (-not ($libScenes | Where-Object { $_.Theme -eq 'A' -and $_.SeedSettings -and $_.SeedSettings['ui.panelDock'] -eq $mode })) {
+        throw ("主题 A 缺少「媒体库 {0}」场景：库是 A 唯一成列的侧栏，这一档没有覆盖。" -f $mode)
+    }
+}
+foreach ($theme in @('B', 'C')) {
+    if (-not ($libScenes | Where-Object { $_.Theme -eq $theme -and $_.SeedSettings -and $_.SeedSettings['ui.panelDock'] -eq 'squeeze' })) {
+        throw ("主题 {0} 缺少「选了挤压仍打开媒体库」的场景：无法证明库在该主题按设计不让位。" -f $theme)
+    }
+}
 if ($Only) { $scenarios = $scenarios | Where-Object { $_.Id -match $Only -or $_.Chain -match $Only } }
 # OutDir 必须是绝对路径：Start-Process 的 WorkingDirectory 是 exe 目录，
 # 相对路径会被应用按自己的 CWD 解析，截图就写进了 build\Release\docs\... 而脚本永远等不到文件。
@@ -581,7 +603,9 @@ foreach ($s in $scenarios) {
         # 等图上限要跟着抓图点走：PALUNE_SHOT_DELAY 大的场景（如 T 链推到 10s）本来就要等
         # 10s 才出图，再叠启动遮罩淡出（最多 6s）与落盘，固定 20s 会把慢机上的正常场景
         # 判成「未拿到截图」（2026-12-20 T1 实测 20051ms 撞线）。15 + delay(秒) 留足余量。
-        $waitCapSec = 20
+        # 没写 delay 的场景给 30s：一轮里的**第一条**是冷启动（Defender 首扫 + 字体/着色器缓存
+        # 未热），实测要到 20.1–21.3s，20s 恰好把它判成失败；后面的场景 6–15s 就出图。
+        $waitCapSec = 30
         if ($s.Env.PALUNE_SHOT_DELAY) { $waitCapSec = 15 + [int]([int]$s.Env.PALUNE_SHOT_DELAY / 1000) }
         while ($sw.Elapsed.TotalSeconds -lt $waitCapSec) {
             if (Test-Path -LiteralPath $png) { $captured = $true; break }

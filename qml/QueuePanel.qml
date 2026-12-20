@@ -40,10 +40,15 @@ Item {
 
     // 只让出顶栏与控制条那一带：浮窗再怎么浮也不该盖住播放控制。
     readonly property string themeId: typeof themeRegistry !== "undefined" ? themeRegistry.currentTheme : "A"
-    readonly property int topReserve: tokens.capsuleHeight + tokens.spaceM
-    readonly property int bottomReserve: (themeId === "A" ? tokens.transportHeight + tokens.spaceM
-                                       : themeId === "C" ? tokens.capsuleHeight + tokens.space3XL
-                                                         : tokens.controlBarB) + tokens.spaceM
+    // 打开方式（设置项 ui.panelDock）：悬浮 = 卡片浮在画面上；挤压 = 贴右缘整列推画面。
+    // 挤压只在 A 主题成立：B 的媒体库是居中面板、C 是抽屉，都不占据右侧整列，
+    // 队列单独挤压会让同一皮肤里两个侧栏行为不一致，所以 B/C 恒悬浮。
+    readonly property bool squeeze: typeof prefs !== "undefined" && prefs.panelDock === "squeeze"
+                                    && queuePanel.themeId === "A"
+    readonly property int columnWidth: tokens.queueDockWidthAt(width, queuePanel.compact)
+    // 上下边界由令牌统一给（顶栏下沿 / 控制条上沿），媒体库滑出栏读同一对函数。
+    readonly property int topReserve: tokens.dockTopAt(queuePanel.themeId)
+    readonly property int bottomReserve: tokens.dockBottomAt(queuePanel.themeId)
     readonly property int usableHeight: Math.max(0, height - topReserve - bottomReserve)
     // 矮窗口里「最近打开」会把队列本体挤没：低于 520（≈4 行队列 + 组头 + 最近区标题）
     // 就先让位给队列条目。320 / 420 两档都实测过：640 高的窗口里队列只剩三行多，
@@ -114,28 +119,42 @@ Item {
         return list
     }
 
-    // 浮窗卡片：右缘贴齐（留 spaceL 外边距），纵向落在顶栏与控制条之间。
+    // 浮窗卡片：悬浮时右缘贴齐（留 spaceL 外边距），纵向落在顶栏与控制条之间；
+    // 挤压时贴右缘成一整列（通高、无圆角），视频与控制条让出列宽。
     Rectangle {
         id: dock
         objectName: "queueDock"
-        width: queuePanel.floatWidth
-        height: queuePanel.usableHeight
+        width: queuePanel.squeeze ? queuePanel.columnWidth : queuePanel.floatWidth
+        height: queuePanel.squeeze ? parent.height : queuePanel.usableHeight
         anchors.right: parent.right
-        anchors.rightMargin: tokens.spaceL
-        y: queuePanel.topReserve
-        radius: tokens.radiusM
+        anchors.rightMargin: queuePanel.squeeze ? 0 : tokens.spaceL
+        y: queuePanel.squeeze ? 0 : queuePanel.topReserve
+        radius: queuePanel.squeeze ? 0 : tokens.radiusM
         // 必须不透明：layerCard 带 95% 透明度，视频亮部会从下面透上来，
         // 实机表现为条目文字后面有影子、长列表整体发花。浮窗改走 layerPopover（不透明）。
         color: tokens.layerPopover
-        border.width: tokens.stroke
+        // 挤压列贴窗沿，画外框会多出一条贴边的线，只在左缘留一条分隔。
+        border.width: queuePanel.squeeze ? 0 : tokens.stroke
         border.color: tokens.borderStrong
 
         // 卡片自身吃掉点击：不吃的话单击会落到下层视频层，变成"点队列却暂停了播放"。
         MouseArea { anchors.fill: parent }
 
+        Rectangle {
+            // 挤压列与画面之间的分隔线：面板没有描边时靠它把两层分开。
+            visible: queuePanel.squeeze
+            width: tokens.stroke
+            height: parent.height
+            color: tokens.border
+        }
+
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: tokens.spaceL
+            // 挤压列通高：内容从顶栏下沿开始，避开右上角窗控，其余按 spaceL 收边。
+            anchors.topMargin: queuePanel.squeeze ? queuePanel.topReserve : tokens.spaceL
+            anchors.leftMargin: tokens.spaceL
+            anchors.rightMargin: tokens.spaceL
+            anchors.bottomMargin: tokens.spaceL
             spacing: tokens.spaceM
 
             // 标题行：标题 + 固定 + 关闭。固定后点面板以外不再收起。

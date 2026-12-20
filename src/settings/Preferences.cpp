@@ -87,6 +87,7 @@ const QString kDownloadDir = QStringLiteral("update.downloadDir");
 const QString kThumbCacheLimit = QStringLiteral("storage.thumbCacheLimitMb");
 const QString kLogRetention = QStringLiteral("storage.logRetentionDays");
 const QString kLanguage = QStringLiteral("ui.language");
+const QString kPanelDock = QStringLiteral("ui.panelDock");
 const QString kQueuePinned = QStringLiteral("queue.pinned");
 const QString kQueueWatchEnabled = QStringLiteral("queue.watchEnabled");
 const QString kQueueWatchFolders = QStringLiteral("queue.watchFolders");
@@ -281,6 +282,11 @@ void Preferences::reload()
     m_language = stringValue(kLanguage, QStringLiteral("system"));
     if (m_language != QLatin1String("zh_CN") && m_language != QLatin1String("en_US"))
         m_language = QStringLiteral("system");
+
+    m_panelDock = stringValue(kPanelDock, QStringLiteral("float"));
+    // 只认这两档；写坏的值一律按悬浮，与 1.6.x 之前的行为一致（面板不推视频）。
+    if (m_panelDock != QLatin1String("float") && m_panelDock != QLatin1String("squeeze"))
+        m_panelDock = QStringLiteral("float");
 
     m_queuePinned = boolValue(kQueuePinned, false);
     // 监控默认关：这是"替用户动队列"的自动化，必须由用户显式打开。
@@ -815,6 +821,17 @@ void Preferences::setLanguage(const QString &value)
     m_language = normalized;
     store(kLanguage, normalized);
     // 翻译在 QApplication 启动时装载，切换后需重启才生效。
+    emit preferencesChanged();
+}
+
+void Preferences::setPanelDock(const QString &value)
+{
+    const QString mode = value == QLatin1String("squeeze") ? QStringLiteral("squeeze")
+                                                          : QStringLiteral("float");
+    if (mode == m_panelDock)
+        return;
+    m_panelDock = mode;
+    store(kPanelDock, mode);
     emit preferencesChanged();
 }
 

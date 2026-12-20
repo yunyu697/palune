@@ -2526,6 +2526,20 @@ Item {
                             }
                         }
 
+                        SettingRow {
+                            label: qsTr("侧栏打开方式")
+                            hint: qsTr("悬浮＝面板浮在画面上，视频不动；挤压＝面板贴右缘成一列，视频与控制条一起收窄（仅 A 主题生效）")
+                            tech: "[ui] panelDock"
+                            SettingCycle {
+                                current: prefs.panelDock
+                                options: [
+                                    { label: qsTr("悬浮"), value: "float" },
+                                    { label: qsTr("挤压"), value: "squeeze" }
+                                ]
+                                onPicked: function (v) { prefs.panelDock = v }
+                            }
+                        }
+
                         Text {
                             visible: library.roots.length === 0
                             text: qsTr("还没有添加视频目录。点击「添加目录…」后会扫描并生成缩略图。")

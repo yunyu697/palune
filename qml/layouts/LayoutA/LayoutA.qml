@@ -11,11 +11,17 @@ Item {
 
     readonly property bool compact: typeof compactMode !== "undefined" && compactMode.compact
     // 控制条容量按「控制条自身可用宽度」判断，不按窗口宽度：
-    // 媒体库侧栏打开时控制条要收 368px，用窗口宽度判断会把按钮挤到被裁掉（体验走查 EX-01）。
+    // 挤压方式下侧栏把控制条缩短，用窗口宽度判断会把按钮挤到被裁掉（体验走查 EX-01）。
     readonly property bool libraryOpen: typeof uiState !== "undefined" && uiState.overlayName === "library"
+    readonly property bool queueOpen: typeof uiState !== "undefined" && uiState.overlayName === "queue"
+    // 悬浮方式不推画面、也不缩控制条；挤压方式才让出侧栏列宽（列宽 + 一道缝）。
+    readonly property bool squeezeReserve: (layoutA.libraryOpen || layoutA.queueOpen)
+                                           && typeof prefs !== "undefined"
+                                           && prefs.panelDock === "squeeze"
+    readonly property int dockReserve: tokens.dockSqueezeReserveAt(width, layoutA.compact)
     readonly property bool overlayAny: typeof uiState !== "undefined" && uiState.overlayOpen
     readonly property real barWidth: width - tokens.spaceM * 2
-                                       - (layoutA.libraryOpen ? tokens.libraryDockReserve : 0)
+                                       - (layoutA.squeezeReserve ? layoutA.dockReserve : 0)
     // 常驻动作（播放 40 + 后退/前进/静音/设置/全屏各 32）与它们之间的间距，
     // 以及给中间弹簧留的最小 0 宽——这是「收按钮之前必须先扣掉的账」。
     readonly property real permanentWidth: (tokens.ctrlH + 8) + tokens.ctrlH * 5 + tokens.spaceM * 6
@@ -45,7 +51,12 @@ Item {
     // 空态下标题条隐藏，但仍需要能关闭/最小化窗口（窗口按钮单独浮在右上）。
     WindowButtons {
         visible: !layoutA.hasFile && uiState.chromeVisible
-        anchors { top: parent.top; right: parent.right; margins: tokens.spaceXL }
+        anchors {
+            top: parent.top
+            right: parent.right
+            topMargin: tokens.spaceXL
+            rightMargin: layoutA.squeezeReserve ? layoutA.dockReserve : tokens.spaceXL
+        }
         compact: layoutA.compact
     }
 
@@ -53,11 +64,15 @@ Item {
     Rectangle {
         id: topBar
         visible: uiState.chromeVisible && layoutA.hasFile
+        // 挤压档下顶栏也要收窄：窗口按钮必须停在画面右缘，不能浮在侧栏列上
+        // （否则按钮压在面板背景上，对比度随面板底色变化，等于把系统控件画进了面板）。
         anchors {
             top: parent.top
             left: parent.left
             right: parent.right
-            margins: tokens.spaceM
+            topMargin: tokens.spaceM
+            leftMargin: tokens.spaceM
+            rightMargin: layoutA.squeezeReserve ? layoutA.dockReserve : tokens.spaceM
         }
         height: tokens.topBarHeight
         radius: tokens.radiusL
@@ -106,7 +121,7 @@ Item {
             topMargin: 0
             bottomMargin: tokens.spaceM
             leftMargin: tokens.spaceM
-            rightMargin: layoutA.libraryOpen ? tokens.libraryDockReserve : tokens.spaceM
+            rightMargin: layoutA.squeezeReserve ? layoutA.dockReserve : tokens.spaceM
         }
         height: layoutA.compact ? tokens.compactBarH : tokens.transportHeight
         radius: tokens.radiusL

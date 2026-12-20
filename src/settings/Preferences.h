@@ -138,6 +138,12 @@ class Preferences : public QObject
     // 界面语言（P0）：system / zh_CN / en_US，默认跟随系统，重启生效。
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY preferencesChanged)
 
+    // 右侧侧栏（媒体库滑出栏 / 播放队列）的打开方式：
+    //   float  = 悬浮：面板浮在画面上，纵向让开顶栏与控制条，视频与控制条尺寸不变；
+    //   squeeze= 挤压：面板贴右缘成一整列，视频画面与控制条按列宽左移收窄。
+    // 两种方式都保留（1.6.x 界面打磨），默认悬浮——挤压会让画面随开合跳尺寸。
+    Q_PROPERTY(QString panelDock READ panelDock WRITE setPanelDock NOTIFY preferencesChanged)
+
     // 播放队列「固定」：固定后点面板以外的地方不再自动收起（跨会话记住）。
     Q_PROPERTY(bool queuePinned READ queuePinned WRITE setQueuePinned NOTIFY preferencesChanged)
     // 监控播放文件夹：开启后按 queueWatchFolders 扫描，新文件自动入队、失效条目自动移除。
@@ -262,6 +268,9 @@ public:
 
     QString language() const { return m_language; }
     void setLanguage(const QString &value);
+
+    QString panelDock() const { return m_panelDock; }
+    void setPanelDock(const QString &value);
 
     bool queuePinned() const { return m_queuePinned; }
     void setQueuePinned(bool value);
@@ -397,6 +406,7 @@ private:
     int m_logRetentionDays = 14;
     QString m_storageNotice;
     QString m_language = QStringLiteral("system");
+    QString m_panelDock = QStringLiteral("float");
     bool m_queuePinned = false;
     bool m_queueWatchEnabled = false;
     QStringList m_queueWatchFolders;

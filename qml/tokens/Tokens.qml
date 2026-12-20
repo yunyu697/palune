@@ -234,4 +234,30 @@ QtObject {
                                  winWidth - queueDockMinVideo,
                                  Math.round(winWidth * queueDockMaxRatio)))
     }
+
+    // ---------- 右侧侧栏槽位（媒体库滑出栏 / 播放队列共用） ----------
+    // 两个面板是同一族的"右侧停靠列"，上下边界必须由壳层统一给，不能各自算：
+    // 之前队列按 capsuleHeight、媒体库按固定 104，同屏差 34px，切换时面板会跳。
+    // 上边界 = 该主题顶栏下沿；下边界 = 该主题控制条上沿（含外边距）。
+    function dockTopAt(themeId) {
+        if (themeId === "B")
+            return topBarB + techBarB
+        if (themeId === "C")
+            return spaceXL + capsuleHeight + spaceM
+        return topBarHeight + spaceM
+    }
+
+    function dockBottomAt(themeId) {
+        if (themeId === "B")
+            return controlBarB + spaceS
+        if (themeId === "C")
+            return capsuleHeight + space3XL
+        return transportHeight + spaceM
+    }
+
+    // 挤压方式下控制条要让出的宽度：列宽 + 列与画面之间的 spaceM 缝。
+    // 与 libraryDockReserve 同值（360 + 8 = 368），保留旧令牌名给既有的 A 布局读。
+    function dockSqueezeReserveAt(winWidth, compact) {
+        return queueDockWidthAt(winWidth, compact) + spaceM
+    }
 }

@@ -3550,6 +3550,26 @@
     <message>
         <source> 秒</source>
         <translation> s</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="2530"/>
+        <source>侧栏打开方式</source>
+        <translation>Side panel mode</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="2531"/>
+        <source>悬浮＝面板浮在画面上，视频不动；挤压＝面板贴右缘成一列，视频与控制条一起收窄（仅 A 主题生效）</source>
+        <translation>Float = the panel hovers over the picture and the video stays put; Squeeze = the panel docks to the right edge as a column and the video and control bar narrow together (theme A only)</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="2536"/>
+        <source>悬浮</source>
+        <translation>Float</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="2537"/>
+        <source>挤压</source>
+        <translation>Squeeze</translation>
     </message></context>
 <context>
     <name>SubtitleSearch</name>

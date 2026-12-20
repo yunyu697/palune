@@ -459,22 +459,36 @@ Item {
         }
     }
 
+    // 滑出栏的两种打开方式（设置项 ui.panelDock）：
+    //   悬浮 = 卡片浮在画面上，纵向让开顶栏与控制条（与播放队列同一槽位）；
+    //   挤压 = 贴右缘整列通高，视频与控制条让出列宽（画面不出现空带）。
+    readonly property bool squeezeRail: libraryPanel.railMode
+                                        && typeof prefs !== "undefined"
+                                        && prefs.panelDock === "squeeze"
+    readonly property int railColumnWidth: tokens.queueDockWidthAt(parent.width, false)
+    readonly property string themeId: typeof themeRegistry !== "undefined" ? themeRegistry.currentTheme : "A"
+
     Rectangle {
         id: card
-        width: libraryPanel.railMode ? Math.min(libraryPanel.railWidth, parent.width - 20)
+        width: libraryPanel.railMode ? libraryPanel.railColumnWidth
               : libraryPanel.drawerMode ? libraryPanel.drawerWidth
               : Math.min(1120, parent.width - 96)
-        height: libraryPanel.railMode ? parent.height - 114
+        height: libraryPanel.railMode
+                ? (libraryPanel.squeezeRail ? parent.height
+                                            : parent.height - tokens.dockTopAt(libraryPanel.themeId) - tokens.dockBottomAt(libraryPanel.themeId))
               : libraryPanel.drawerMode ? parent.height
               : Math.min(640, parent.height - 96)
-        x: libraryPanel.railMode || libraryPanel.drawerMode ? parent.width - width - (libraryPanel.railMode ? 10 : 0)
-                                                            : (parent.width - width) / 2
-        y: libraryPanel.railMode ? 104 : (libraryPanel.drawerMode ? 0 : (parent.height - height) / 2)
-        radius: libraryPanel.drawerMode ? 0 : tokens.radiusL
+        x: libraryPanel.railMode || libraryPanel.drawerMode
+           ? parent.width - width - (libraryPanel.railMode && !libraryPanel.squeezeRail ? tokens.spaceL : 0)
+           : (parent.width - width) / 2
+        y: libraryPanel.railMode
+           ? (libraryPanel.squeezeRail ? 0 : tokens.dockTopAt(libraryPanel.themeId))
+           : (libraryPanel.drawerMode ? 0 : (parent.height - height) / 2)
+        radius: libraryPanel.drawerMode || libraryPanel.squeezeRail ? 0 : tokens.radiusL
         // 与队列浮窗同一口径：卡片底必须不透明。layerCard 带 95% 透明度，
         // 亮画面（以及启动遮罩的「正在打开视频…」）会从卡片下面透上来，字叠字。
         color: libraryPanel.drawerMode ? tokens.layerSolid : tokens.layerPopover
-        border.width: libraryPanel.drawerMode ? 0 : tokens.stroke
+        border.width: libraryPanel.drawerMode || libraryPanel.squeezeRail ? 0 : tokens.stroke
         border.color: tokens.border
 
         // 卡片自身的点击不关闭面板（只处理边距区域的点击）。
@@ -482,7 +496,15 @@ Item {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: libraryPanel.railMode ? tokens.spaceXL : tokens.space3XL
+            // 挤压列通高：内容从顶栏下沿开始（避开右上角窗控），其余按 spaceL 收边；
+            // 悬浮卡片维持原有内边距。
+            anchors.leftMargin: libraryPanel.squeezeRail ? tokens.spaceL
+                                                         : (libraryPanel.railMode ? tokens.spaceXL : tokens.space3XL)
+            anchors.rightMargin: anchors.leftMargin
+            anchors.bottomMargin: anchors.leftMargin
+            anchors.topMargin: libraryPanel.squeezeRail
+                               ? tokens.dockTopAt(libraryPanel.themeId) + tokens.spaceM
+                               : anchors.leftMargin
             spacing: tokens.spaceM
 
             RowLayout {

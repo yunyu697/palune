@@ -59,6 +59,25 @@ Item {
     readonly property int controlZoneMargin: root.themeId === "A" ? tokens.spaceM
                                              : (root.themeId === "C" ? (root.compactUi ? tokens.spaceL : tokens.space3XL) : 0)
 
+    // ---------- 右侧侧栏：悬浮 / 挤压（设置项 ui.panelDock） ----------
+    // float   = 悬浮：面板是浮在画面上的卡片，纵向让开顶栏与控制条，视频与控制条尺寸不变。
+    // squeeze = 挤压：面板贴右缘成一整列，视频画面与控制条一起左移，让出列宽。
+    // 只有"面板本身就是右侧整列"时才挤压：B 的居中面板与 C 的抽屉是模态层，压画面反而怪。
+    readonly property bool dockSqueeze: typeof prefs !== "undefined" && prefs.panelDock === "squeeze"
+    readonly property bool dockColumnOpen: root.queueDockOpen
+                                           || (root.overlayPanel === "library" && root.themeId === "A")
+    readonly property int dockColumnWidth: tokens.queueDockWidthAt(width, root.compactUi)
+    readonly property bool dockSqueezing: root.dockSqueeze && root.dockColumnOpen
+    // 视频让位：右缘让出列宽（不留缝，列与画面严丝合缝；挤出的缝在控制条那一侧留）。
+    function syncDockInsets() {
+        if (typeof win === "undefined" || typeof win.setVideoInsets !== "function")
+            return
+        win.setVideoInsets(0, 0, root.dockSqueezing ? root.dockColumnWidth : 0, 0)
+    }
+    onDockSqueezingChanged: syncDockInsets()
+    onDockColumnWidthChanged: syncDockInsets()
+    Component.onCompleted: syncDockInsets()
+
     Tokens { id: tokens }
 
     // 窗口轮廓只由系统圆角决定，系统那圈 1px 边线已在 C++ 里关掉（DWMWA_COLOR_NONE），

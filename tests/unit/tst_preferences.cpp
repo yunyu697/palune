@@ -214,6 +214,27 @@ private slots:
         QCOMPARE(prefs.logLevel(), QStringLiteral("info"));
     }
 
+    void panelDockRoundTripsAndRejectsUnknown()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("settings.toml"));
+        Settings settings(path);
+        Settings probe(path);
+        Preferences prefs(&settings, nullptr, nullptr, nullptr, nullptr);
+
+        // 默认悬浮：未配置时面板浮在画面上，不让位视频。
+        QCOMPARE(prefs.panelDock(), QStringLiteral("float"));
+
+        prefs.setPanelDock(QStringLiteral("squeeze"));
+        QCOMPARE(prefs.panelDock(), QStringLiteral("squeeze"));
+        QVERIFY(probe.load());
+        QCOMPARE(probe.value(QStringLiteral("ui.panelDock")).toString(), QStringLiteral("squeeze"));
+
+        // 只认 float / squeeze：写坏回落悬浮，不能让脏配置把面板几何搞成第三种形态。
+        prefs.setPanelDock(QStringLiteral("docked"));
+        QCOMPARE(prefs.panelDock(), QStringLiteral("float"));
+    }
+
     void settersClampAndPersist()
     {
         QTemporaryDir dir;

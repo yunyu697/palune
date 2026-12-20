@@ -1456,6 +1456,10 @@ void WindowController::setWindowSize(int width, int height)
         m_video->setMaximumSize(QSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX));
     const QRect current = m_overlay->geometry();
     applyGeometry(QRect(current.topLeft(), QSize(width, height)));
+    // 钉住的尺寸必须终局：贴合视频比例是 150ms 一次的异步重试，谁先跑完不确定，
+    // 放过它就会出现「同一条命令、同一台机器，两次证据一张 1440x900 一张 1440x809」。
+    m_sizePinned = true;
+    m_fitVideoPending = false;
     Log::info(QStringLiteral("钉窗口尺寸：请求 %1x%2 → 实际 %3x%4")
                   .arg(width).arg(height).arg(m_overlay->width()).arg(m_overlay->height()));
 }
@@ -1917,6 +1921,12 @@ void WindowController::tryFitToVideo()
     if (!m_fitVideoPending)
         return;
     if (!m_preferences || !m_preferences->fitWindowToVideo() || !m_overlay) {
+        m_fitVideoPending = false;
+        return;
+    }
+    // 尺寸被显式钉住时不再贴合：钉尺寸就是「这张图要多高由我说了算」，
+    // 让异步的贴合比例改写它，等于把证据尺寸交给调度顺序。
+    if (m_sizePinned) {
         m_fitVideoPending = false;
         return;
     }

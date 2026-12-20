@@ -338,6 +338,9 @@ private:
     // 「贴合视频比例」的延迟重试状态（mpv 的 video-params 在文件加载后才可用）。
     bool m_fitVideoPending = false;
     int m_fitVideoTries = 0;
+    // 尺寸被显式钉住（--ui-size / setWindowSize 动作）。贴合比例是异步重试，
+    // 与钉尺寸谁先到不确定：不挡住它，同一条命令两次会拍出不同高度的图。
+    bool m_sizePinned = false;
     // 首帧覆盖层是否已允许淡出（只触发一次）。
     bool m_startupCoverDone = false;
     // 系统窗框不再画边框线（见 SystemChrome.h「关键约束二」），这里不保留主题边框色。

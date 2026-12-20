@@ -11,7 +11,8 @@
 # 两种抓图方式（见场景表 Mode）：
 #   qml —— 走应用内 --ui-capture，只截 QML 覆盖层：面板、设置窗、二级菜单可靠；
 #          视频画面由 mpv 独立子窗承载，因此播放态会是纯黑（这本身是取证边界）。
-#   os  —— 用系统级窗口截图，包含 mpv 视频子窗与控件条，用于播放态与控件自动隐藏。
+#   os  —— 用系统级窗口截图，包含 mpv 视频子窗与控件条，用于播放态画面（逐帧 / 字幕样式）。
+#          控件显隐不进 os：鼠标此刻在哪儿由不得脚本，判据会随桌面状态漂移（见 T 链）。
 #
 # 依赖：build/Release/Palune.exe、qa/runtime/samples 里的样本。
 # 产物：<OutDir>/<场景>.png、results.json、summary.md。
@@ -236,8 +237,17 @@ $scenarios = @(
     @{ Id = 'L6-字幕样式-放大';     Chain = 'L 主链路·A6A7'; Title = '字号 34 / 描边 3 / 底部 20% 下的同一个字幕（对照 L5，画面必须变）'; Theme = 'A'; Panel = ''; Actions = 'playPause,seekTo:10,frameStepForward,screenshot'; Open = $sampleSubs; Env = @{ PALUNE_SHOT_SUB_STYLE = '34;3.0;20' }; Mode = 'qml'; Wait = 0 }
     # S 链：迷你窗信息带（1.6.1）。小窗原来只有两条时间码，看不出在放什么。
     # 信息带平时只在「刚进迷你 / 换片 / 鼠标进窗」亮，抓图时鼠标不在窗内，
-    # 所以用 PALUNE_SHOT_MINI_INFO=1 钉住，才拍得到「它真的报出文件名与队列位置」。
-    @{ Id = 'S1-迷你信息条A'; Chain = 'S 迷你窗'; Title = '迷你模式（主题 A）：顶部信息带报出文件名、队列位置与上一集/下一集'; Theme = 'A'; Panel = ''; Actions = 'toggleMiniMode'; Open = $sampleLong; Size = '420x236'; SeedQueue = 'qa\runtime\wide-queue'; Env = @{ PALUNE_SHOT_MINI_INFO = '1' }; Mode = 'qml'; Wait = 0 })
+    # 所以用 PALUNE_SHOT_PIN=mini-info 钉住，才拍得到「它真的报出文件名与队列位置」。
+    @{ Id = 'S1-迷你信息条A'; Chain = 'S 迷你窗'; Title = '迷你模式（主题 A）：顶部信息带报出文件名、队列位置与上一集/下一集'; Theme = 'A'; Panel = ''; Actions = 'toggleMiniMode'; Open = $sampleLong; Size = '420x236'; SeedQueue = 'qa\runtime\wide-queue'; Env = @{ PALUNE_SHOT_PIN = 'mini-info' }; Mode = 'qml'; Wait = 0 }
+    # T 链：控制条常显 / 自动隐藏（1.6.1）。这条规则此前从来没进过走查，原因很具体：
+    # 抓图流程为了让证据"有内容"，抓图前会强制 setChromeVisible(true)，把显隐规则一起盖掉，
+    # 于是无论鼠标在不在热区、计时器怎么走，拍出来一律常显（两张对照只差 4 字节）。
+    # 所以 T 链必须显式带 PALUNE_SHOT_CHROME=auto 让真实计时器说话，且「钉住 / 不钉」成对出现：
+    # 只有一张时，拍到的常显既可能是「悬停生效」也可能是「强制常显」，两种结论无法区分。
+    # 抓图点推到进程启动后 10s（播放约 8.5s，越过 2.5s 阈值 3 倍以上），否则计时器还没走完。
+    @{ Id = 'T1-控制条-钉住热区'; Chain = 'T 控制条显隐'; Title = '播放中把鼠标钉在控制条热区：控制条与时间码始终在，不排期隐藏'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'T2-控制条-静置隐藏'; Chain = 'T 控制条显隐'; Title = '播放中鼠标不在热区：静置 2.5s 后控制条自己消失，整窗无控件（对照 T1）'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 }
+)
 
 # 覆盖断言（先查「这屏有没有场景」，再谈判据）：对场景表本身做静态检查，与 -Only 无关。
 # 起因 2026-12-16：设置 → 通用页压根没有场景，用户小屏截图一眼三处硬伤，走查却报通过。
@@ -390,6 +400,35 @@ if (@($styleScenes | Where-Object { $_.Env.PALUNE_SHOT_SUB_STYLE }).Count -eq 0 
     @($styleScenes | Where-Object { -not $_.Env.PALUNE_SHOT_SUB_STYLE }).Count -eq 0) {
     throw "缺少「字幕样式对照」场景：必须同一帧、两套样式各截一张（带字幕的 mpv 截图），否则「改了样式画面有没有变」无从判断。"
 }
+# T 链断言：控制条「悬停不隐藏 / 静置隐藏」必须有成对场景，且两张都必须关掉抓图前的强制常显。
+# 起因 2026-12-20：这两个状态只能靠鼠标进入，走查里一次都没拍过；而抓图流程自带
+# 「拍图前 setChromeVisible(true)」，不关掉它，钉不钉、等多久都拍成同一张常显图
+# （实测两张对照只差 4 字节），等于这条规则永远无法被证伪。
+$chromeScenes = @($scenarios | Where-Object { $_.Chain -match 'T 控制条显隐' })
+if ($chromeScenes.Count -eq 0) {
+    throw "缺少「控制条显隐」场景（T 链）：悬停不隐藏与静置隐藏两个状态没有任何覆盖。"
+}
+$chromeAuto = @($chromeScenes | Where-Object { $_.Env.PALUNE_SHOT_CHROME -eq 'auto' })
+if ($chromeAuto.Count -lt 2) {
+    throw "控制条显隐场景不足两张（需成对：一张钉住热区、一张不钉）：只有一张时，拍到的常显既可能是悬停生效也可能是强制常显，两种结论无法区分。"
+}
+if (-not ($chromeAuto | Where-Object { $_.Env.PALUNE_SHOT_PIN -match 'chrome-hover' })) {
+    throw "缺少「钉住控制条热区」场景：悬停不隐藏这一半没有覆盖。"
+}
+if (-not ($chromeAuto | Where-Object { -not $_.Env.PALUNE_SHOT_PIN })) {
+    throw "缺少「不钉」的对照场景：没有它，钉住那张永远无法说明规则真的跑过。"
+}
+if (-not ($chromeAuto | Where-Object { [int]$_.Env.PALUNE_SHOT_DELAY -ge 2500 })) {
+    throw "控制条显隐场景的抓图点早于隐藏阈值 2500ms：计时器还没走完就拍了，两张必然一样。"
+}
+# 静态锁：抓图路径里的强制常显必须挂在 forceChrome 开关上。谁把它改回无条件执行，
+# 上面两张图会重新变成「一模一样」，而图本身不会报错——所以这条断言要在跑之前先拦。
+$appCppPath = Join-Path $RepoRoot 'src\app\AppController.cpp'
+$appCpp = [IO.File]::ReadAllText($appCppPath)
+if ($appCpp -notmatch 'PALUNE_SHOT_CHROME' -or $appCpp -notmatch 'forceChrome') {
+    throw "AppController 抓图前的 setChromeVisible(true) 丢了 PALUNE_SHOT_CHROME=auto 开关：控制条显隐从此拍不出来（T 链两张图会退化成同一张常显图）。"
+}
+# 覆盖断言全部针对场景表本身（与 -Only 无关），所以过滤放在这些断言之后。
 if ($Only) { $scenarios = $scenarios | Where-Object { $_.Id -match $Only -or $_.Chain -match $Only } }
 # OutDir 必须是绝对路径：Start-Process 的 WorkingDirectory 是 exe 目录，
 # 相对路径会被应用按自己的 CWD 解析，截图就写进了 build\Release\docs\... 而脚本永远等不到文件。
@@ -618,6 +657,39 @@ if ($styleScenes.Count -ge 2 -and (Test-Path -LiteralPath $shotDir)) {
         throw ("字幕样式改了但画面几乎没变：字号 15→34、描边 1→3 之后差异只有 {0:P2}" -f $ratio)
     } else {
         Write-Host ("字幕样式核对通过：默认 vs 放大 画面差异 {0:P2}（{1} vs {2}）" -f $ratio, $styleShots[0].Name, $styleShots[1].Name)
+    }
+}
+# 控制条显隐判定（T 链）：钉住与不钉这两张必须画面上不一样（控件在 / 控件消失）。
+# 这条判据防的不是产品代码，是取证链路：抓图前那段强制常显一旦复活，
+# 两张图会重新变成同一张常显图，而运行记录照样是 OK、字节数也照样有值。
+$chromeShots = @($results | Where-Object { $_.chain -match 'T 控制条显隐' })
+if ($chromeShots.Count -ge 2) {
+    $pinShot = @($chromeShots | Where-Object { $_.id -match 'T1' })[0]
+    $idleShot = @($chromeShots | Where-Object { $_.id -match 'T2' })[0]
+    if ($pinShot -and $idleShot -and $pinShot.png -and $idleShot.png) {
+        $pinPath = Join-Path $OutDir $pinShot.png
+        $idlePath = Join-Path $OutDir $idleShot.png
+        # 尺寸先对齐：两张图尺寸不同时像素比对无从谈起，而尺寸不同本身就说明
+        # 「钉住的窗口尺寸」没终局——2026-12-20 实测同一条命令一次 1440x900、一次 1440x809，
+        # 差在「贴合视频比例」的异步重试抢在钉尺寸之后改了高度。
+        $pinBmp = [System.Drawing.Bitmap]::FromFile($pinPath)
+        $idleBmp = [System.Drawing.Bitmap]::FromFile($idlePath)
+        try {
+            if ($pinBmp.Width -ne $idleBmp.Width -or $pinBmp.Height -ne $idleBmp.Height) {
+                throw ("控制条显隐两张对照尺寸不一致（{0}x{1} vs {2}x{3}）：钉住的窗口尺寸被别的逻辑改过，同一条命令两次的证据不可比" -f
+                    $pinBmp.Width, $pinBmp.Height, $idleBmp.Width, $idleBmp.Height)
+            }
+        } finally {
+            $pinBmp.Dispose(); $idleBmp.Dispose()
+        }
+        $ratio = Compare-ShotPixels -A $pinPath -B $idlePath
+        if ($ratio -lt 0) {
+            throw "控制条显隐对照比对失败：截图读不出。"
+        } elseif ($ratio -lt 0.005) {
+            throw ("控制条显隐两张对照几乎一样（差异 {0:P2}）：钉住热区与静置隐藏拍成了同一张，抓图前的强制常显又回来了" -f $ratio)
+        } else {
+            Write-Host ("控制条显隐核对通过：钉住 vs 静置 画面差异 {0:P2}" -f $ratio)
+        }
     }
 }
 # 冷启动判据（A1）：日志里的 interactive 打点＝覆盖层开始淡出、界面可点的时刻。

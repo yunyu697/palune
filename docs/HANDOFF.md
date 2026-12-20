@@ -27,6 +27,8 @@
 
 **控制条显隐取证（2026-12-20，收口方向 6 的取证缺口）**：此前所有「播放中」的证据图都是控制条常显版，一度被当成「自动隐藏没生效」。真实原因在抓图流程里——`AppController` 抓图前会 `setChromeVisible(true)` 并等 60ms，那是修「第一版三主题证据被拍空」的历史补丁，代价是它把显隐规则本身盖掉了。现在新增 `PALUNE_SHOT_CHROME=auto` 跳过这条强制，让真实计时器决定显隐；同时把控制条热区单源化（`controlZone.hoveredRaw` 由 `HoverHandler` 写，只读 `hovered` 供 `chromeHideTimer` 与亮相逻辑共用），配 `PALUNE_SHOT_PIN=chrome-hover` 钉住「鼠标在热区」这个输入。两张对照：同一命令、抓图点在播放 10.1s 后（越过 2.5s 阈值 4 倍），钉住的那张控制条在、不钉的那张整层消失。顺带把两个一次性钩子收成统一入口 `PALUNE_SHOT_PIN=<token>`（`win.shotPin(token)`，`mini-info` / `mini-hover` 与旧变量等价）。规则见 §13.6，证据 `docs/evidence/chrome-hover-2026-12-20/`。取证边界记一笔：`--ui-capture` 只抓 Qt 壳层，mpv 画面在独立子窗上，所以「播放中」的证据图画面区恒为黑，判据看控件与时间码、不看像素。
 
+**已固化进走查（同日第二轮）**：`tools/qa/run_experience_audit.ps1` 新增 `T 控制条显隐` 链（`T1-控制条-钉住热区` / `T2-控制条-静置隐藏`，抓图点 `PALUNE_SHOT_DELAY=10000`），并对场景表加断言（成对、都带 `auto`、抓图点不得早于 2500ms）、对 `AppController` 加强制常显静态锁、跑完比像素（差异 9.35%，阈值 0.5%）。S1 迷你窗场景的钉子同步改成 `PALUNE_SHOT_PIN=mini-info`（旧变量仍是别名），回归通过。第一次跑就抓到尺寸不可比：T1 1440×809 / T2 1440×900，原因是「贴合视频比例」的异步重试与钉尺寸抢顺序；修法是 `setWindowSize` 之后置 `m_sizePinned`、后续贴合放弃，现在两条都是 1440×900。**待定**：`-Only` 过滤与覆盖断言的前后顺序要一直保持在断言之后（本轮踩过一次：过滤写在 T 链断言之前，`-Only '^T'` 之外任何过滤都会让断言误报「缺 T 链」）。
+
 **上一版 1.5.1 的实体（仍在用，别改坏）**：
 
 - `qml/components/IconButton.qml` 与 `PillButton` 同口径 `activeFocusOnTab: restorable`——两组带动作 ID 的控件都要能进 Tab 链，改其中一个时另一个必须同步看。

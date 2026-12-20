@@ -3,6 +3,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "tokens"
 import "components"
+import "components/TimeText.js" as TimeText
 
 // 播放内二级菜单：音轨 / 字幕 / 章节共用，A/B/C 三套布局都通过
 // win.action("showTrackMenu", "audio|subtitle|chapters") 打开。
@@ -74,13 +75,8 @@ Popup {
     }
 
     function timeText(seconds) {
-        const total = Math.max(0, Math.round(Number(seconds) || 0))
-        const h = Math.floor(total / 3600)
-        const m = Math.floor((total % 3600) / 60)
-        const s = total % 60
-        return h > 0
-               ? h + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0")
-               : m + ":" + String(s).padStart(2, "0")
+        // 换算规则收在 components/TimeText.js（与媒体库、队列共用一份）。
+        return TimeText.clock(seconds)
     }
 
     background: Rectangle {

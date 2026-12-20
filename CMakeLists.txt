@@ -226,6 +226,7 @@ qt_add_resources(Palune "app_resources"
         qml/components/NameText.js
     qml/components/Dock.js
     qml/components/ListColumns.js
+    qml/components/TimeText.js
         qml/components/IconButton.qml
         qml/components/SpeedMenu.qml
         qml/components/AspectPopup.qml
@@ -707,6 +708,13 @@ add_test(NAME live_detection COMMAND tst_live_detection)
 add_executable(tst_playback_polish tests/unit/tst_playback_polish.cpp)
 target_link_libraries(tst_playback_polish PRIVATE palune_core Qt6::Test)
 add_test(NAME playback_polish COMMAND tst_playback_polish)
+
+# QML 侧判据的回归：列预算（ListColumns.js）与挤压门槛（Dock.js）只有截图能证明
+# 「这一次对了」，证明不了「下次改列宽还对」。这里把两个 .js 直接交给 QJSEngine 求值，
+# 按界面上的真实读数钉住——列算错、门槛放松都会红。
+add_executable(tst_docklayout tests/unit/tst_docklayout.cpp)
+target_link_libraries(tst_docklayout PRIVATE palune_core Qt6::Test Qt6::Qml)
+add_test(NAME docklayout COMMAND tst_docklayout)
 set_tests_properties(subtitle_autoselect PROPERTIES ENVIRONMENT
     "QT_QPA_PLATFORM=offscreen;PALUNE_CONFIG_DIR=${CMAKE_BINARY_DIR}/qa/cfg-subauto")
 
@@ -716,7 +724,7 @@ foreach(_tst_target tst_version tst_manifest tst_settings tst_theme tst_media ts
                      tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
                      tst_droppaths tst_subtitlesearch tst_subtitlememory tst_seriesresume tst_watchhistory
-                     tst_live_detection tst_playback_polish)
+                     tst_live_detection tst_playback_polish tst_docklayout)
     palune_deploy_dependencies(${_tst_target})
 endforeach()
 
@@ -734,7 +742,7 @@ if(WIN32 AND Python3_Interpreter_FOUND)
                      tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
                      tst_droppaths tst_subtitlesearch tst_subtitlememory tst_seriesresume tst_watchhistory
-                     tst_live_detection tst_playback_polish)
+                     tst_live_detection tst_playback_polish tst_docklayout)
 endif()
 
 # QML 启动自检：逐个加载 qrc 里的 QML，任何“属性名写错/类型缺失”都会让

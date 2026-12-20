@@ -861,6 +861,16 @@
         <source>预览</source>
         <translation>Preview</translation>
     </message>
+    <message>
+        <location filename="../qml/LibraryPanel.qml" line="388"/>
+        <source>已按海报显示（窗口过矮）</source>
+        <translation>Showing posters instead (window too short)</translation>
+    </message>
+    <message>
+        <location filename="../qml/LibraryPanel.qml" line="391"/>
+        <source>已按悬浮显示（窗口不足）</source>
+        <translation>Showing as floating instead (window too small)</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -3598,7 +3608,17 @@
         <location filename="../qml/SettingsPanel.qml" line="2537"/>
         <source>挤压</source>
         <translation>Squeeze</translation>
-    </message></context>
+    </message>    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1800"/>
+        <source>筛选动作名或键位，例如「字幕」「Ctrl+Shift」</source>
+        <translation>Filter by action or key, e.g. "subtitle" or "Ctrl+Shift"</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1812"/>
+        <source>没有匹配的动作。清掉筛选框可以看全部。</source>
+        <translation>No matching action. Clear the filter to see them all.</translation>
+    </message>
+</context>
 <context>
     <name>SubtitleSearch</name>
     <message>
@@ -3861,6 +3881,11 @@
         <location filename="../qml/components/ViewModeToggle.qml" line="22"/>
         <source>列表</source>
         <translation>List</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/ViewModeToggle.qml" line="48"/>
+        <source>窗口过矮，列表放不下：先拉高窗口，或继续用海报墙</source>
+        <translation>Window too short for the list: raise the window height, or keep using poster view</translation>
     </message>
 </context>
 <context>

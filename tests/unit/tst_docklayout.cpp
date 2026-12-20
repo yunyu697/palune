@@ -1,0 +1,247 @@
+// 「面板宽度」这条判据的回归测试。
+//
+// 为什么要有它：媒体库列预算与挤压门槛原来只靠走查截图断言（D14–D18）。截图能证明
+// 「这一次对了」，证明不了「下次改列宽还对」——本轮的三个缺陷全是在截图之外静默发生的：
+// 列预算写死 118（少了间距）、媒体库复用了队列的窗口夹取（窄窗缩到 240）、窄窗里
+// 抽屉标题撞上文件名胶囊。它们都不是崩溃，只是数字算错，ctest 当时一条都报不出来。
+//
+// 这里直接把 QML 侧的两个判据源（components/ListColumns.js、components/Dock.js）
+// 交给 QJSEngine 求值，按界面上的真实读数钉住：
+//   - ListColumns.plan 的列集合（表头与行共用，算错就是「列头写着、格子对不上」）；
+//   - Dock.squeezePanel 的三道门（档位 / 主题 / 列宽 + 画面下限）；
+//   - TimeText 的时长格式（队列时长列与播放内菜单同一份）。
+#include <QtTest>
+#include <QFile>
+#include <QJSEngine>
+#include <QJSValue>
+
+class TestDockLayout : public QObject
+{
+    Q_OBJECT
+
+private:
+    // .pragma library 是 QML 脚本的加载指示，QJSEngine 直接求值会当成语法错误：
+    // 求值前去掉这一行（文件本体一个字不改）。
+    static QString source(const QString &relative)
+    {
+        QFile file(QStringLiteral(PALUNE_SOURCE_DIR "/qml/") + relative);
+        if (!file.open(QIODevice::ReadOnly))
+            return QString();
+        QString text = QString::fromUtf8(file.readAll());
+        const int lineEnd = text.indexOf('\n');
+        if (text.startsWith(QStringLiteral(".pragma")) && lineEnd > 0)
+            text.remove(0, lineEnd + 1);
+        return text;
+    }
+
+    static bool evaluate(QJSEngine &engine, const QString &relative)
+    {
+        const QString text = source(relative);
+        if (text.isEmpty())
+            return false;
+        const QJSValue result = engine.evaluate(text, relative);
+        if (result.isError()) {
+            qWarning("%s 求值失败：%s", qPrintable(relative),
+                     qPrintable(result.toString()));
+            return false;
+        }
+        return true;
+    }
+
+    static QJSValue call(QJSEngine &engine, const char *name, const QJSValueList &args)
+    {
+        return engine.globalObject().property(QString::fromLatin1(name)).call(args);
+    }
+
+private slots:
+    void initTestCase()
+    {
+        QVERIFY2(evaluate(m_engine, QStringLiteral("components/ListColumns.js")),
+                 "ListColumns.js 必须可求值");
+        QVERIFY2(evaluate(m_engine, QStringLiteral("components/Dock.js")),
+                 "Dock.js 必须可求值");
+        QVERIFY2(evaluate(m_engine, QStringLiteral("components/TimeText.js")),
+                 "TimeText.js 必须可求值");
+        QVERIFY(m_engine.globalObject().property(QStringLiteral("plan")).isCallable());
+        QVERIFY(m_engine.globalObject().property(QStringLiteral("squeezePanel")).isCallable());
+    }
+
+    // A 的挤压列：面板 352，行宽 328。改前这里只出「预览 + 名称 + 格式」却没给格式留间距，
+    // 「大小时长」被面板右缘切掉 26。
+    void railColumnKeepsFormatOnly()
+    {
+        const QJSValue cols = call(m_engine, "plan", { QJSValue(328), QJSValue(true) });
+        QCOMPARE(cols.property(QStringLiteral("preview")).toInt(), 96);
+        QCOMPARE(cols.property(QStringLiteral("format")).toInt(), 52);
+        QCOMPARE(cols.property(QStringLiteral("size")).toInt(), 0);
+        QCOMPARE(cols.property(QStringLiteral("date")).toInt(), 0);
+        QCOMPARE(cols.property(QStringLiteral("dir")).toInt(), 0);
+        QCOMPARE(cols.property(QStringLiteral("name")).toInt(), 164);
+    }
+
+    // 滑出栏（352 卡片减内距 = 行宽 320）：仍只放得下格式列，名称 156。
+    void floatRailKeepsNameReadable()
+    {
+        const QJSValue cols = call(m_engine, "plan", { QJSValue(320), QJSValue(true) });
+        QCOMPARE(cols.property(QStringLiteral("format")).toInt(), 52);
+        QCOMPARE(cols.property(QStringLiteral("size")).toInt(), 0);
+        QCOMPARE(cols.property(QStringLiteral("name")).toInt(), 156);
+    }
+
+    // C 的 660 抽屉（行宽 453）：名称 205 + 格式 + 大小，日期放不下整列收起。
+    void drawerKeepsThreeColumns()
+    {
+        const QJSValue cols = call(m_engine, "plan", { QJSValue(453), QJSValue(false) });
+        QCOMPARE(cols.property(QStringLiteral("format")).toInt(), 52);
+        QCOMPARE(cols.property(QStringLiteral("size")).toInt(), 76);
+        QCOMPARE(cols.property(QStringLiteral("date")).toInt(), 0);
+        QCOMPARE(cols.property(QStringLiteral("name")).toInt(), 205);
+    }
+
+    // 不变量：任何行宽下，可见列的宽度之和不得超过行宽，名称列不得为 0。
+    // 这一条是「列会不会被切」的总闸——本轮三个缺陷里有两条都会踩红它。
+    void planNeverOverflows()
+    {
+        for (int width = 160; width <= 720; width += 7) {
+            for (int rail = 0; rail <= 1; ++rail) {
+                const QJSValue cols = call(m_engine, "plan",
+                                           { QJSValue(width), QJSValue(rail == 1) });
+                const int preview = cols.property(QStringLiteral("preview")).toInt();
+                const int name = cols.property(QStringLiteral("name")).toInt();
+                const int format = cols.property(QStringLiteral("format")).toInt();
+                const int size = cols.property(QStringLiteral("size")).toInt();
+                const int date = cols.property(QStringLiteral("date")).toInt();
+                const int dir = cols.property(QStringLiteral("dir")).toInt();
+                QVERIFY2(name > 0, qPrintable(QStringLiteral("行宽 %1（rail=%2）名称列算成 0")
+                                                  .arg(width).arg(rail)));
+                const int visible = (format > 0 ? 1 : 0) + (size > 0 ? 1 : 0)
+                                    + (date > 0 ? 1 : 0) + (dir > 0 ? 1 : 0);
+                const int gaps = 1 + visible; // 预览与名称之间 + 每个可见列前一道
+                const int used = preview + name + format + size + date + dir + gaps * 8;
+                QVERIFY2(used <= width,
+                         qPrintable(QStringLiteral("行宽 %1（rail=%2）算出了 %3：多出 %4")
+                                        .arg(width).arg(rail).arg(used).arg(used - width)));
+            }
+        }
+    }
+
+    // 悬浮档永远不成列。
+    void floatModeNeverSqueezes()
+    {
+        const QJSValue result = call(m_engine, "squeezePanel",
+                                     { QJSValue(QStringLiteral("A")),
+                                       QJSValue(QStringLiteral("float")),
+                                       QJSValue(QStringLiteral("library")), QJSValue(false),
+                                       QJSValue(352), QJSValue(1440) });
+        QCOMPARE(result.toString(), QString());
+    }
+
+    // 队列三个主题都成列（同一份浮窗，没有「只有 A 能挤压」这回事）。
+    void queueSqueezesInEveryTheme()
+    {
+        for (const char *theme : { "A", "B", "C" }) {
+            const QJSValue result = call(m_engine, "squeezePanel",
+                                         { QJSValue(QString::fromLatin1(theme)),
+                                           QJSValue(QStringLiteral("squeeze")),
+                                           QJSValue(QString()), QJSValue(true),
+                                           QJSValue(360), QJSValue(1440) });
+            QCOMPARE(result.toString(), QStringLiteral("queue"));
+        }
+    }
+
+    // 媒体库只有 A 有挤压列；B/C 是模态与抽屉，压成列会推翻骨架。
+    void librarySqueezesOnlyInThemeA()
+    {
+        for (const char *theme : { "B", "C" }) {
+            const QJSValue result = call(m_engine, "squeezePanel",
+                                         { QJSValue(QString::fromLatin1(theme)),
+                                           QJSValue(QStringLiteral("squeeze")),
+                                           QJSValue(QStringLiteral("library")), QJSValue(false),
+                                           QJSValue(352), QJSValue(1440) });
+            QCOMPARE(result.toString(), QString());
+        }
+        const QJSValue ok = call(m_engine, "squeezePanel",
+                                 { QJSValue(QStringLiteral("A")),
+                                   QJSValue(QStringLiteral("squeeze")),
+                                   QJSValue(QStringLiteral("library")), QJSValue(false),
+                                   QJSValue(352), QJSValue(1440) });
+        QCOMPARE(ok.toString(), QStringLiteral("library"));
+    }
+
+    // 两道门：列宽不足 352，或让位后画面不足 420 —— 都回退悬浮（而不是给一条装不下的列）。
+    void libraryFallsBackWhenColumnOrVideoTooSmall()
+    {
+        const QJSValue narrowColumn = call(m_engine, "squeezePanel",
+                                           { QJSValue(QStringLiteral("A")),
+                                             QJSValue(QStringLiteral("squeeze")),
+                                             QJSValue(QStringLiteral("library")), QJSValue(false),
+                                             QJSValue(240), QJSValue(1440) });
+        QCOMPARE(narrowColumn.toString(), QString());
+
+        const QJSValue narrowVideo = call(m_engine, "squeezePanel",
+                                          { QJSValue(QStringLiteral("A")),
+                                            QJSValue(QStringLiteral("squeeze")),
+                                            QJSValue(QStringLiteral("library")), QJSValue(false),
+                                            QJSValue(352), QJSValue(660) });
+        QCOMPARE(narrowVideo.toString(), QString()); // 660 - 352 - 8 = 300 < 420
+
+        const QJSValue justFits = call(m_engine, "squeezePanel",
+                                       { QJSValue(QStringLiteral("A")),
+                                         QJSValue(QStringLiteral("squeeze")),
+                                         QJSValue(QStringLiteral("library")), QJSValue(false),
+                                         QJSValue(352), QJSValue(780) });
+        QCOMPARE(justFits.toString(), QStringLiteral("library")); // 780 - 352 - 8 = 420
+    }
+
+    // 两把尺子：队列按窗口夹取，媒体库只认「装得下」（352），窗口更窄才按窗口收。
+    void panelColumnUsesDifferentRulers()
+    {
+        const QJSValue tokens = m_engine.evaluate(QStringLiteral(
+            "({ libraryRailW: 352, spaceL: 12, spaceM: 8,"
+            "   queueDockWidthAt: function (w, compact) { return compact ? 240 : Math.min(360, Math.max(240, w - 420)); } })"));
+        QVERIFY(!tokens.isError());
+
+        const QJSValue queue = call(m_engine, "panelColumn",
+                                    { tokens, QJSValue(QString()), QJSValue(1440), QJSValue(false) });
+        QCOMPARE(queue.toInt(), 360);
+
+        const QJSValue library = call(m_engine, "panelColumn",
+                                      { tokens, QJSValue(QStringLiteral("library")),
+                                        QJSValue(1440), QJSValue(false) });
+        QCOMPARE(library.toInt(), 352);
+
+        // 660 窄窗：队列被夹到 240，媒体库仍然是 352 —— 这正是本轮修掉的那处混用。
+        const QJSValue queueNarrow = call(m_engine, "panelColumn",
+                                          { tokens, QJSValue(QString()), QJSValue(660), QJSValue(true) });
+        QCOMPARE(queueNarrow.toInt(), 240);
+        const QJSValue libraryNarrow = call(m_engine, "panelColumn",
+                                            { tokens, QJSValue(QStringLiteral("library")),
+                                              QJSValue(660), QJSValue(false) });
+        QCOMPARE(libraryNarrow.toInt(), 352);
+
+        // 窗口窄到连 352 都放不下时按窗口收（两侧各留 spaceL），不出负数。
+        const QJSValue tiny = call(m_engine, "panelColumn",
+                                   { tokens, QJSValue(QStringLiteral("library")),
+                                     QJSValue(340), QJSValue(false) });
+        QCOMPARE(tiny.toInt(), 316);
+    }
+
+    // 时长文本：三处（媒体库、播放内菜单、队列）共用一份，格式不许分叉。
+    void timeTextFormatsConsistently()
+    {
+        QCOMPARE(call(m_engine, "clock", { QJSValue(63) }).toString(), QStringLiteral("1:03"));
+        QCOMPARE(call(m_engine, "clock", { QJSValue(3723) }).toString(),
+                 QStringLiteral("1:02:03"));
+        QCOMPARE(call(m_engine, "clock", { QJSValue(3600) }).toString(),
+                 QStringLiteral("1:00:00"));
+        QCOMPARE(call(m_engine, "clockOrEmpty", { QJSValue(0) }).toString(), QString());
+        QCOMPARE(call(m_engine, "clockOrEmpty", { QJSValue(95) }).toString(),
+                 QStringLiteral("1:35"));
+    }
+
+private:
+    QJSEngine m_engine;
+};
+
+QTEST_MAIN(TestDockLayout)
+#include "tst_docklayout.moc"

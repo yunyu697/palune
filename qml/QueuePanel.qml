@@ -6,6 +6,7 @@ import "tokens"
 import "components"
 import "components/NameText.js" as NameText
 import "components/Dock.js" as Dock
+import "components/TimeText.js" as TimeText
 
 // 播放队列（shell 层，不属于任何布局）。
 // A/B/C 共用同一个入口：右键菜单「播放队列…」、Ctrl+Shift+Q、A/C 工具栏「队列」按钮。
@@ -92,6 +93,17 @@ Item {
     // 两处各写一份迟早会走岔（同屏一个带 .mkv、一个不带）。
     function displayName(value) {
         return NameText.displayName(value)
+    }
+
+    // 这一条的时长：只认本机观看历史里记过的那个值（播过才有），没播过留空。
+    // 不为了填一列去挨个打开 40 个文件——那是拖一次目录就要预扫全片的代价。
+    // 读一次 watchHistoryCount 是为了让绑定挂上依赖：某个文件第一次被记进历史
+    // （或时长从无到有）时这一列要自己补上，不能等下次重开面板。
+    function durationLabel(path) {
+        if (typeof library === "undefined")
+            return ""
+        const revision = library.watchHistoryCount
+        return revision >= 0 ? TimeText.clockOrEmpty(library.localKnownDuration(path)) : ""
     }
 
     readonly property var rows: {
@@ -359,7 +371,7 @@ Item {
                             id: rowTitle
                             anchors.left: playSlot.right
                             anchors.leftMargin: tokens.spaceS
-                            anchors.right: actions.left
+                            anchors.right: rowDuration.visible ? rowDuration.left : parent.right
                             anchors.rightMargin: tokens.spaceM
                             anchors.verticalCenter: parent.verticalCenter
                             // 组头行没有 name：按 kind 取，避免 undefined 赋给 QString。
@@ -367,6 +379,23 @@ Item {
                             color: rowItem.modelData.current ? tokens.accent : tokens.text
                             font.pixelSize: tokens.fontS
                             elide: Text.ElideMiddle
+                        }
+
+                        // 时长列：定宽右对齐，行首行尾因此齐成一条线。
+                        // 悬停时动作组占住右端，这一格让开（不叠在按钮底下）。
+                        Text {
+                            id: rowDuration
+                            anchors.right: actions.visible ? actions.left : parent.right
+                            anchors.rightMargin: tokens.spaceM
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 44
+                            horizontalAlignment: Text.AlignRight
+                            visible: text !== ""
+                            text: rowItem.modelData.kind === "item"
+                                  ? queuePanel.durationLabel(rowItem.modelData.path) : ""
+                            color: tokens.textFaint
+                            font.pixelSize: tokens.fontCaption
+                            elide: Text.ElideRight
                         }
 
                         MouseArea {

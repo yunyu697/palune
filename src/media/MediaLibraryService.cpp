@@ -1261,9 +1261,13 @@ void MediaLibraryService::recordWatchProgress(const QString &path, double positi
         return;
     // 与续播位置同一把钥匙：服务器地址先脱敏，配置目录里不留 api_key。
     const int before = m_watch.count();
-    m_watch.record(canonicalPersistUrl(path), positionSeconds, durationSeconds);
+    const QString key = canonicalPersistUrl(path);
+    const double knownBefore = m_watch.entry(key).value(QStringLiteral("duration")).toDouble();
+    m_watch.record(key, positionSeconds, durationSeconds);
     // 设置页那条「已记 N 条」只在第一次记下某个文件时变，不必每秒刷。
-    if (m_watch.count() != before)
+    // 但「时长这一列从无到有」也要发一次：队列里那一行就是靠它才从空白变成 1:23:45。
+    const double knownAfter = m_watch.entry(key).value(QStringLiteral("duration")).toDouble();
+    if (m_watch.count() != before || (knownBefore <= 0.0 && knownAfter > 0.0))
         emit watchHistoryChanged();
 }
 
@@ -1303,6 +1307,11 @@ bool MediaLibraryService::watched(const QString &path) const
 double MediaLibraryService::localResumeSeconds(const QString &path) const
 {
     return m_watch.resumeSeconds(canonicalPersistUrl(path));
+}
+
+double MediaLibraryService::localKnownDuration(const QString &path) const
+{
+    return m_watch.entry(canonicalPersistUrl(path)).value(QStringLiteral("duration")).toDouble();
 }
 
 void MediaLibraryService::flushWatchHistory()

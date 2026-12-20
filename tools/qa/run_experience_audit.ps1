@@ -197,8 +197,14 @@ $scenarios = @(
     @{ Id = 'D14-库A列表挤压'; Chain = 'D 队列'; Title = '主题 A：挤压档 + 列表视图（列宽 360 下列表四列是否被裁）'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'squeeze'; 'library.viewMode' = 'list' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'D15-库A列表悬浮'; Chain = 'D 队列'; Title = '主题 A：悬浮档 + 列表视图（352 滑出栏下列表四列）'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'float'; 'library.viewMode' = 'list' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'D16-库B列表挤压'; Chain = 'D 队列'; Title = '主题 B：列表视图（居中模态，四列 + 两列日期目录都要排下）'; Theme = 'B'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'squeeze'; 'library.viewMode' = 'list' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'D17-库C列表窄窗'; Chain = 'D 队列'; Title = '主题 C：660 窄窗（<bpCompact 720）+ 列表视图，紧凑胶囊带 56 的让位是否够'; Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; Size = '660x500'; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'squeeze'; 'library.viewMode' = 'list' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'D18-库A列表窄窗'; Chain = 'D 队列'; Title = '主题 A：660 窄窗 + 挤压列（紧凑列宽 240）下的列表，四列必须让位而不是互相压'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; Size = '660x500'; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'squeeze'; 'library.viewMode' = 'list' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'D17-库C列表窄窗'; Chain = 'D 队列'; Title = '主题 C：660 窄窗 + 请求列表（矮窗禁用列表：回退海报、列表 chip 置灰、一行说明出处）'; Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; Size = '660x500'; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'squeeze'; 'library.viewMode' = 'list' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'D18-库A列表窄窗'; Chain = 'D 队列'; Title = '主题 A：660 窄窗 + 挤压档 + 请求列表（回退海报；两条回退原因合成一行，不各占一行）'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; Size = '660x500'; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'squeeze'; 'library.viewMode' = 'list' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
+    # D19–D21：矩阵原来只在 660 窄窗覆盖了 A/C 的列表，海报墙 660、队列 660、B 主题 660 三格没拍过。
+    # 「静默回退 / 元素被切」最爱藏在这三格——D18 那个工具行溢出就是从这儿找出来的。
+    @{ Id = 'D19-库A海报窄窗'; Chain = 'D 队列'; Title = '主题 A：660 窄窗 + 挤压档 + 海报墙，卡片不被顶栏与控制条挤没、回退提示出现'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; Size = '660x500'; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'D20-队列B窄窗挤压'; Chain = 'D 队列'; Title = '主题 B：660 窄窗 + 挤压档打开播放队列（列宽被夹到 240），行内标题与动作键互不压'; Theme = 'B'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; Size = '660x500'; SeedQueue = 'qa\runtime\wide-queue'; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'D21-库B海报窄窗'; Chain = 'D 队列'; Title = '主题 B：660 窄窗 + 海报墙（居中模态宽 564），工具行不折、卡片不出窗'; Theme = 'B'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; Size = '660x500'; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
+@{ Id = 'D22-队列时长列'; Chain = 'D 队列'; Title = '主题 A：宽屏队列 + 观看历史（播过的条目右侧标出时长，未知留空），标题/时长/动作键三段不互压'; Theme = 'A'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; SeedQueue = 'qa\runtime\wide-queue'; SeedHistory = @{ 'qa\runtime\wide-queue\第一季\第02集-夜航.mp4' = @(95, 1445); 'qa\runtime\wide-queue\第一季\第03集-回声.mp4' = @(3723, 3723) }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E1-主题A同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 A）';           Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E2-主题B同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 B）';           Theme = 'B'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E3-主题C同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 C）';           Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
@@ -605,6 +611,26 @@ foreach ($s in $scenarios) {
         $toml.Add('# Palune 配置文件（M1 起格式冻结，未知键会保留）')
         foreach ($g in $groups.Keys) { $toml.Add("[$g]"); foreach ($l in $groups[$g]) { $toml.Add($l) } }
         [IO.File]::WriteAllText((Join-Path $sceneCfg 'settings.toml'), (($toml -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+    }
+    # 观看历史：队列里的时长列只对「播过的条目」有值，而每个场景都用全新隔离配置目录，
+    # 天然一条历史都没有 —— 时长列等于永远拍不到。SeedHistory 按「文件（相对仓库根）= 已看秒, 总时长秒」
+    # 种进本场景的 watch-history.json，格式与应用自己写的一致（version/records[path,seconds,duration,finished,updated]）。
+    if ($s.SeedHistory) {
+        $rows = @()
+        $stamp = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+        foreach ($k in $s.SeedHistory.Keys) {
+            $pair = $s.SeedHistory[$k]
+            $rows += [ordered]@{
+                # 键必须与应用一致：绝对路径 + 正斜杠（WatchHistory::normalizeKey 的归一化结果）。
+                # 写成反斜杠会查不到 —— 2026-12-20 实测：历史里有记录，队列里时长列还是空的。
+                path = ([IO.Path]::GetFullPath($k, $RepoRoot)).Replace('\', '/')
+                seconds = [double]$pair[0]; duration = [double]$pair[1]
+                finished = $false; updated = $stamp
+            }
+        }
+        $hist = [ordered]@{ version = 1; records = $rows }
+        [IO.File]::WriteAllText((Join-Path $sceneCfg 'watch-history.json'),
+            ($hist | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding($false)))
     }
     # 每个场景都带上隔离配置目录，与场景自带的变量合并（后者可覆盖）。
     # 媒体库默认按「开启」跑：A/B/C/E/F 各链的取证对象就是库存在时的界面，

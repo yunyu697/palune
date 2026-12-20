@@ -1753,12 +1753,31 @@ ColumnLayout {
 
                     // 5 快捷键
                     ColumnLayout {
+                        id: shortcutsPage
                         Layout.fillWidth: true
                         visible: panelRoot.page === panelRoot.pageIndex("shortcuts")
                         spacing: tokens.spaceM
 
+                        // 动作表已经四十多条：一张平铺长表找人靠肉眼扫太慢。
+                        // 筛选只作用于展示，不改绑定本身（解绑/改键仍按 id 走）。
+                        property string keyFilter: ""
+
+                        function filteredKeyRows() {
+                            const rows = prefs.keyRows()
+                            const needle = shortcutsPage.keyFilter.trim().toLowerCase()
+                            if (needle === "")
+                                return rows
+                            return rows.filter(function (row) {
+                                return String(row.label).toLowerCase().indexOf(needle) >= 0
+                                       || String(row.key).toLowerCase().indexOf(needle) >= 0
+                                       || String(row.group).toLowerCase().indexOf(needle) >= 0
+                            })
+                        }
+
                         Text {
-                            text: qsTr("快捷键（共 ") + prefs.keyRows().length + qsTr(" 项）")
+                            text: qsTr("快捷键（共 ") + shortcutsPage.filteredKeyRows().length
+                                  + (shortcutsPage.keyFilter === "" ? "" : " / " + prefs.keyRows().length)
+                                  + qsTr(" 项）")
                             color: panelRoot.textColor
                             font.pixelSize: tokens.fontSubtitle
                             font.weight: Font.DemiBold
@@ -1770,6 +1789,38 @@ ColumnLayout {
                             wrapMode: Text.WordWrap
                             Layout.fillWidth: true
                         }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: tokens.spaceS
+                            TextField {
+                                id: keyFilterField
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 30
+                                placeholderText: qsTr("筛选动作名或键位，例如「字幕」「Ctrl+Shift」")
+                                placeholderTextColor: tokens.textFaint
+                                color: panelRoot.textColor
+                                font.pixelSize: tokens.fontBody
+                                selectByMouse: true
+                                leftPadding: tokens.spaceM
+                                rightPadding: tokens.spaceM
+                                background: Rectangle {
+                                    radius: tokens.radiusS
+                                    color: tokens.stateRest
+                                    border.width: tokens.stroke
+                                    border.color: keyFilterField.activeFocus ? panelRoot.accent : panelRoot.lineColor
+                                }
+                                onTextChanged: shortcutsPage.keyFilter = text
+                            }
+                        }
+
+                        Text {
+                            visible: shortcutsPage.filteredKeyRows().length === 0
+                            Layout.fillWidth: true
+                            text: qsTr("没有匹配的动作。清掉筛选框可以看全部。")
+                            color: panelRoot.mutedColor
+                            font.pixelSize: tokens.fontSmall
+                        }
+
                         Text {
                             visible: panelRoot.captureActionId !== ""
                             text: qsTr("正在等待新快捷键…按 Esc 取消")
@@ -1812,7 +1863,7 @@ ColumnLayout {
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
 
                         Repeater {
-                            model: prefs.keyRows()
+                            model: shortcutsPage.filteredKeyRows()
                             delegate: RowLayout {
                                 required property var modelData
                                 Layout.fillWidth: true

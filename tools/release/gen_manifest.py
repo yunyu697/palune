@@ -92,6 +92,10 @@ def main() -> int:
     ap.add_argument("--channel", required=True, choices=["alpha", "stable", "beta"])
     ap.add_argument("--base-url", required=True, help="Release 资产下载前缀（不含文件名）")
     ap.add_argument("--notes", default="")
+    ap.add_argument("--notes-en", default="",
+                    help="英文更新说明。缺省时：--notes 是纯 ASCII 就照用，"
+                         "否则（例如中文 commit 标题）只写版本号——不能让英文界面"
+                         "把中文说明原样显示出来，那比没有说明更像坏掉。")
     ap.add_argument("--key-id", default=os.environ.get("PALUNE_UPDATE_KEY_ID", "palune-update-2026"))
     ap.add_argument("--mirrors-file", default="",
                     help="可选 JSON 文件：[{\"name\":\"...\",\"url\":\"...\"}]。"
@@ -131,14 +135,16 @@ def main() -> int:
         print("[FAIL] 没有识别到任何主产物（exe/dmg/AppImage）", file=sys.stderr)
         return 1
 
+    notes_zh = args.notes or f"Palune {args.version}"
+    notes_en = args.notes_en or (args.notes if args.notes.isascii() else f"Palune {args.version}")
     payload = {
         "schemaVersion": 1,
         "channel": args.channel,
         "version": args.version,
         "publishedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "notes": {
-            "zh-CN": args.notes or f"Palune {args.version}",
-            "en": args.notes or f"Palune {args.version}",
+            "zh-CN": notes_zh,
+            "en": notes_en,
         },
         "artifacts": artifacts,
     }

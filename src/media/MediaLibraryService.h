@@ -180,6 +180,10 @@ public:
     Q_INVOKABLE void markWatched(const QString &path);
     Q_INVOKABLE bool watched(const QString &path) const;
     Q_INVOKABLE double localResumeSeconds(const QString &path) const;
+    // 这个路径已知的时长（观看历史里那一列），不知道返回 0。
+    // 队列用它给「播过的条目」标时长：不猜、不预扫描——没播过的文件时长未知，
+    // 列表留空比给一个估算值诚实，也不会为了填一列去挨个打开 40 个文件。
+    Q_INVOKABLE double localKnownDuration(const QString &path) const;
     // 历史是本机自己的数据，给设置页一个能清掉的入口：清之前先看得出有多少条。
     int watchHistoryCount() const;
     // 返回实际清掉的条数；文件立即落盘（不能等 10 秒节流的下一跳）。

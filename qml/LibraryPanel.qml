@@ -6,6 +6,7 @@ import "components"
 import "library"
 import "components/Dock.js" as Dock
 import "components/ListColumns.js" as ListColumns
+import "components/TimeText.js" as TimeText
 
 // 媒体库覆盖层（shell 层，不属于任何布局）。
 // 形态跟随布局（设计稿 §1.3）：A = 右侧 352px 滑出侧栏；B = 居中宽面板；C = 右侧 76% 抽屉。
@@ -93,12 +94,8 @@ Item {
         return serverId + "|" + seriesKey
     }
     function clockText(seconds) {
-        const total = Math.max(0, Math.round(Number(seconds) || 0))
-        const h = Math.floor(total / 3600)
-        const m = Math.floor((total % 3600) / 60)
-        const s = total % 60
-        return h > 0 ? h + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0")
-                     : m + ":" + String(s).padStart(2, "0")
+        // 换算规则收在 components/TimeText.js：队列时长列与播放内菜单用同一份。
+        return TimeText.clock(seconds)
     }
     readonly property var serverGroups: {
         let out = []
@@ -378,7 +375,26 @@ Item {
         return parts.join(" · ")
     }
     readonly property bool hasItems: displayItems.length > 0
-    readonly property bool posterMode: typeof library === "undefined" || library.viewMode !== "list"
+    // 矮窗里的列表：660×500 实测内容区只够一条表头，整块列表等于消失。列表要占
+    // 「表头 28 + 三行 30」再留一点余量，按窗口高度判（`bpShort` 520），而不是按内容区
+    // 实测高度判——提示行本身会占高度，用实测值会触发「出现提示 → 高度变小 → 提示消失」的循环。
+    readonly property bool listFits: libraryPanel.height >= tokens.bpShort
+    // 存的是「列表」但窗口放不下：渲染回海报，工具行给一行原因。
+    readonly property bool listTooShort: typeof library !== "undefined"
+                                        && library.viewMode === "list" && !libraryPanel.listFits
+    // 两种「不是你选的那个形态」合成一行说明，不各占一行：矮窗里每行 chrome 都从内容区扣。
+    // 1) 选了列表但窗口太矮 → 本次按海报显示；2) 选了挤压但列宽/画面不够 → 本次按悬浮显示。
+    readonly property string fallbackNote: {
+        const bits = []
+        if (libraryPanel.listTooShort)
+            bits.push(qsTr("已按海报显示（窗口过矮）"))
+        if (libraryPanel.railMode && typeof prefs !== "undefined" && prefs.panelDock === "squeeze"
+                && !libraryPanel.squeezeRail)
+            bits.push(qsTr("已按悬浮显示（窗口不足）"))
+        return bits.join("；")
+    }
+    readonly property bool posterMode: typeof library === "undefined"
+                                       || library.viewMode !== "list" || !libraryPanel.listFits
     // 有没有可筛的东西：一个目录都没有、也一条素材都没有时，先别把 8 个筛选控件摆出来
     // （体验走查 EX-04：空态下两排筛选 + 搜索 + 排序全是无效操作）。
     readonly property bool hasRoots: typeof library !== "undefined" && library.roots.length > 0
@@ -602,9 +618,11 @@ Item {
 
             // 类型筛选：本地按后缀、服务器统一按视频归类。
             // 钻取层里全是剧集（只可能是视频），这行纯占位，隐藏掉换集列表的空间。
+            // 矮窗里也收起：660×500 实测这几排工具把内容区压到只剩一行，海报墙等于没内容。
             RowLayout {
                 Layout.fillWidth: true
                 visible: libraryPanel.filterRelevant && libraryPanel.seriesFilter === ""
+                         && libraryPanel.listFits
                 spacing: tokens.spaceS
                 PillButton {
                     label: qsTr("全部")
@@ -720,6 +738,8 @@ Item {
                     }
                 }
                 PillButton {
+                    // 矮窗压缩：排序让位给内容（搜索保留，它是找片的主入口）。
+                    visible: libraryPanel.listFits
                     label: (libraryPanel.sortMode === "name" ? qsTr("名称")
                            : libraryPanel.sortMode === "size" ? qsTr("大小")
                            : qsTr("日期")) + (libraryPanel.sortDescending ? " ↓" : " ↑")
@@ -803,6 +823,17 @@ Item {
                 ViewModeToggle {
                     panel: libraryPanel
                 }
+            }
+
+            // 两种「不是你选的那个形态」都要说明出处，不能悄悄换掉（合成一行见 fallbackNote）。
+            Text {
+                Layout.fillWidth: true
+                objectName: "dockFallbackNote"
+                visible: libraryPanel.fallbackNote !== ""
+                text: libraryPanel.fallbackNote
+                color: tokens.textMuted
+                font.pixelSize: tokens.fontCaption
+                elide: Text.ElideRight
             }
 
             // 粘路径行：回车即加入；失败就地说明，不弹对话框。
@@ -895,7 +926,9 @@ Item {
             // 扫描状态放在工具栏下方，不覆盖内容区（alpha10 之后发现底部叠加会压住最后一排条目）。
             Text {
                 Layout.fillWidth: true
+                // 扫描计数在矮窗里也收起：它是「有变化」的提示，不该占掉最后一行内容的高度。
                 visible: typeof library !== "undefined" && library.scanStatus !== ""
+                         && libraryPanel.listFits
                 text: typeof library !== "undefined" ? library.scanStatus : ""
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS

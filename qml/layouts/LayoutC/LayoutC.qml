@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../../tokens"
 import "../../components"
+import "../../components/Dock.js" as Dock
 
 // 布局 C：紧凑影院（设计稿 3.C）。
 // 窗口圆角 20（由壳层控制）；顶部细进度仅全屏显示；底部悬浮胶囊 62px 单行，
@@ -22,7 +23,16 @@ Item {
     readonly property bool showPanelEntries: capacity.showPanels
     // 胶囊自身宽度：封顶 980（紧凑 720）。判断容量必须用胶囊宽度，不是窗口宽度——
     // 1400 宽窗口里胶囊只有 980，按窗口宽度算会把按钮放进一个塞不下的盒子。
-    readonly property real capsuleW: Math.min(width - (compact ? 24 : 48), compact ? 720 : 980)
+    // 挤压档下胶囊只能在画面里居中：宽度扣掉列宽，中心左移半个列宽，
+    // 否则胶囊右半截会钻到面板底下（A/B 的对应处理分别是收控制条、收顶栏与走带行）。
+    readonly property bool columnOpen: Dock.squeezePanel("C",
+                                                          typeof prefs !== "undefined" ? prefs.panelDock : "float",
+                                                          typeof uiState !== "undefined" ? uiState.overlayName : "",
+                                                          typeof uiState !== "undefined" && uiState.overlayName === "queue") !== ""
+    readonly property int columnReserve: Dock.chromeReserve(tokens, layoutC.width, layoutC.compact)
+    readonly property real capsuleW: Math.min(width - (compact ? 24 : 48)
+                                             - (columnOpen ? columnReserve : 0),
+                                             compact ? 720 : 980)
 
     Tokens { id: tokens }
     readonly property string iconBase: "qrc:/resources/icons/"
@@ -82,7 +92,9 @@ Item {
     // 右上圆形窗口按钮
     WindowButtons {
         visible: uiState.chromeVisible
-        anchors { top: parent.top; right: parent.right; margins: tokens.spaceXL }
+        anchors { top: parent.top; right: parent.right
+                  topMargin: tokens.spaceXL
+                  rightMargin: tokens.spaceXL + (layoutC.columnOpen ? layoutC.columnReserve : 0) }
         compact: layoutC.compact
     }
 
@@ -91,6 +103,8 @@ Item {
         id: capsule
         visible: uiState.chromeVisible && layoutC.hasFile
         anchors.horizontalCenter: parent.horizontalCenter
+        // 挤压档：视觉中心落在画面中央，而不是整窗中央。
+        anchors.horizontalCenterOffset: layoutC.columnOpen ? -Math.round(layoutC.columnReserve / 2) : 0
         anchors.bottom: parent.bottom
         anchors.bottomMargin: layoutC.compact ? tokens.spaceL : tokens.space3XL
         height: layoutC.compact ? 44 : tokens.capsuleHeight

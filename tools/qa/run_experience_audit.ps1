@@ -165,7 +165,14 @@ $scenarios = @(
     # 宽屏长列表 + 按文件夹分组：队列面板读的是真实 PlayQueue，空态拍不出「分组 + 滚动」，
     # 所以用一个夹具目录（两级子目录、共 10 个片）现场铺队列，见 AppController 的
     # PALUNE_SHOT_SEED_QUEUE。夹具由 tools/qa/make_queue_fixture.ps1 生成。
-    @{ Id = 'D2-队列长列表分组'; Chain = 'D 队列';     Title = '宽屏打开播放队列（10 条、两级文件夹分组、列表可滚动）'; Theme = 'A'; Panel = ''; Actions = 'openQueue'; Open = ''; SeedQueue = 'qa\runtime\wide-queue'; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'D2-队列长列表分组'; Chain = 'D 队列'; Title = '宽屏打开播放队列（10 条、两级文件夹分组、列表可滚动）'; Theme = 'A'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; SeedQueue = 'qa\runtime\wide-queue'; Env = @{}; Mode = 'qml'; Wait = 0 }
+    # 让位方式两档 × 三主题（2026-12-20）：`[ui] panelDock` 以前只有 A 的队列会真挤压，
+    # B/C 上画面让了 360 而面板还浮着（右缘一条空带）。现在挤压列在三主题都成立，
+    # 所以按「B/C 各拍挤压与悬浮一对」取证；A 的两档图在 docs/evidence/dock-modes-2026-12-20/。
+    @{ Id = 'D3-队列B挤压'; Chain = 'D 队列'; Title = '主题 B：打开播放队列（挤压档 = 贴右缘通高列，顶栏与控制条让出列宽）'; Theme = 'B'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; SeedQueue = 'qa\runtime\wide-queue'; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'D4-队列B悬浮'; Chain = 'D 队列'; Title = '主题 B：打开播放队列（悬浮档 = 卡片浮在画面上，视频保持整幅）'; Theme = 'B'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; SeedQueue = 'qa\runtime\wide-queue'; SeedSettings = @{ 'ui.panelDock' = 'float' }; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'D5-队列C挤压'; Chain = 'D 队列'; Title = '主题 C：打开播放队列（挤压档 = 贴右缘通高列，胶囊与控制条一起左收）'; Theme = 'C'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; SeedQueue = 'qa\runtime\wide-queue'; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'D6-队列C悬浮'; Chain = 'D 队列'; Title = '主题 C：打开播放队列（悬浮档 = 卡片浮在画面上，胶囊居中不动）'; Theme = 'C'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; SeedQueue = 'qa\runtime\wide-queue'; SeedSettings = @{ 'ui.panelDock' = 'float' }; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E1-主题A同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 A）';           Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E2-主题B同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 B）';           Theme = 'B'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E3-主题C同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 C）';           Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
@@ -441,6 +448,19 @@ if ($appCpp -notmatch 'PALUNE_SHOT_CHROME' -or $appCpp -notmatch 'forceChrome') 
     throw "AppController 抓图前的 setChromeVisible(true) 丢了 PALUNE_SHOT_CHROME=auto 开关：控制条显隐从此拍不出来（T 链两张图会退化成同一张常显图）。"
 }
 # 覆盖断言全部针对场景表本身（与 -Only 无关），所以过滤放在这些断言之后。
+# 让位方式断言（D 链）：B/C 各要有一对「挤压 / 悬浮」。
+# 起因 2026-12-20：`[ui] panelDock` 只有 A 的队列会真挤压，B/C 上画面让了列宽、面板却还浮着，
+# 右缘留一条空带；而两档各自都「看起来正常」，谁都没拍过 B/C 的挤压。现在队列三主题都能成列，
+# 所以每主题必须同时有挤压与悬浮两张，缺一半就说明又有人把判定抄漏了。
+foreach ($theme in @('B', 'C')) {
+    $dockScenes = @($scenarios | Where-Object { $_.Theme -eq $theme -and $_.Actions -match 'openQueue' })
+    if (-not ($dockScenes | Where-Object { $_.SeedSettings -and $_.SeedSettings['ui.panelDock'] -eq 'squeeze' })) {
+        throw ("主题 {0} 缺少「队列挤压」场景：宽度让位这一半没有覆盖。" -f $theme)
+    }
+    if (-not ($dockScenes | Where-Object { $_.SeedSettings -and $_.SeedSettings['ui.panelDock'] -eq 'float' })) {
+        throw ("主题 {0} 缺少「队列悬浮」场景：没有对照，挤压那张无法说明画面真的让了宽。" -f $theme)
+    }
+}
 if ($Only) { $scenarios = $scenarios | Where-Object { $_.Id -match $Only -or $_.Chain -match $Only } }
 # OutDir 必须是绝对路径：Start-Process 的 WorkingDirectory 是 exe 目录，
 # 相对路径会被应用按自己的 CWD 解析，截图就写进了 build\Release\docs\... 而脚本永远等不到文件。
@@ -450,6 +470,13 @@ if (-not (Test-Path -LiteralPath $OutDir)) { New-Item -ItemType Directory -Path 
 $results = @()
 foreach ($s in $scenarios) {
     Get-Process -Name Palune -ErrorAction SilentlyContinue | Stop-Process -Force
+    # 杀完要等它真的消失再起下一个：Stop-Process 返回时进程可能还在退出，
+    # 新实例抢到同名互斥/配置锁后不再开窗，抓图点永远等不到 → 场景被判「未拿到截图」
+    # （2026-12-20 实测表现为耗时正好撞 20s 上限、stderr 全空、进程仍活着）。
+    $killDeadline = (Get-Date).AddSeconds(8)
+    while ((Get-Process -Name Palune -ErrorAction SilentlyContinue) -and (Get-Date) -lt $killDeadline) {
+        Start-Sleep -Milliseconds 150
+    }
     Start-Sleep -Milliseconds 400
 
     $png = Join-Path $OutDir ($s.Id + '.png')

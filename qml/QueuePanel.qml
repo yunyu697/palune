@@ -5,12 +5,14 @@ import QtQuick.Window
 import "tokens"
 import "components"
 import "components/NameText.js" as NameText
+import "components/Dock.js" as Dock
 
 // 播放队列（shell 层，不属于任何布局）。
 // A/B/C 共用同一个入口：右键菜单「播放队列…」、Ctrl+Shift+Q、A/C 工具栏「队列」按钮。
 // 数据源：PlayQueue（configDir/queue.json 自动持久化）。
 //
-// 形态：右侧**浮窗**（Float），盖在画面之上、不再挤压视频。
+// 形态：右侧**浮窗**（默认）或**贴右缘通高列**（设置 `[ui] panelDock` = squeeze）。
+    // 悬浮时盖在画面之上、不挤压视频；挤压时列宽由壳层统一下发，视频与控制条一起左收。
 // 演进记录：1.0.0 是"整窗 scrim + 居中 760×620 卡"（用户：弹窗挡在视频前面，坏设计）；
 // 1.0.1 改成"停靠侧栏 + 挤压画面"，但面板本身不是全高，让位之后画面右缘多出一条
 // 与画面内容无关的空带，读起来别扭（用户 2026-12-17 反馈）。最终形态是浮窗：
@@ -41,11 +43,13 @@ Item {
     // 只让出顶栏与控制条那一带：浮窗再怎么浮也不该盖住播放控制。
     readonly property string themeId: typeof themeRegistry !== "undefined" ? themeRegistry.currentTheme : "A"
     // 打开方式（设置项 ui.panelDock）：悬浮 = 卡片浮在画面上；挤压 = 贴右缘整列推画面。
-    // 挤压只在 A 主题成立：B 的媒体库是居中面板、C 是抽屉，都不占据右侧整列，
-    // 队列单独挤压会让同一皮肤里两个侧栏行为不一致，所以 B/C 恒悬浮。
-    readonly property bool squeeze: typeof prefs !== "undefined" && prefs.panelDock === "squeeze"
-                                    && queuePanel.themeId === "A"
-    readonly property int columnWidth: tokens.queueDockWidthAt(width, queuePanel.compact)
+    // 判定在 components/Dock.js 里只写一次：队列三个主题是同一份浮窗，所以三个主题都能成列。
+    // 以前这里多一道 `themeId === "A"`，而 Main.qml 的画面内缩没这道门 —— B/C 上就变成
+    // 「画面让出 360，面板还是浮的」，右缘空出一条带。
+    readonly property bool squeeze: Dock.squeezePanel(queuePanel.themeId,
+                                                      typeof prefs !== "undefined" ? prefs.panelDock : "float",
+                                                      "", true) === "queue"
+    readonly property int columnWidth: Dock.columnWidth(tokens, width, queuePanel.compact)
     // 上下边界由令牌统一给（顶栏下沿 / 控制条上沿），媒体库滑出栏读同一对函数。
     readonly property int topReserve: tokens.dockTopAt(queuePanel.themeId)
     readonly property int bottomReserve: tokens.dockBottomAt(queuePanel.themeId)

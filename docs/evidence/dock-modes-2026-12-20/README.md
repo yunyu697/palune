@@ -24,6 +24,12 @@ PALUNE_CONFIG_DIR=<隔离目录>  PALUNE_SHOT_LIBRARY_STATE=on
 
 ## 对象 → 选择器 → 出处
 
+> 时效说明（2026-12-20 晚）：本表是当轮读数，行号指向当轮提交。当天后续把让位判定收进
+> `qml/components/Dock.js`（`squeezePanel` / `columnWidth` / `chromeReserve`），并删掉
+> `dockSqueezeReserveAt` 与 `libraryDockReserve` 两个第二写者；挤压档也由「仅 A」放开到
+> 「队列三主题」。B / C 的读数见 `docs/evidence/dock-modes-bc-2026-12-20/`，现行口径见
+> `docs/DESIGN-SYSTEM.md` §11.1f。本表保留作改前基线与行号追溯，不再逐条维护。
+
 | 对象 | 绑定 | 出处 |
 | --- | --- | --- |
 | 配置项 | `ui.panelDock`（float / squeeze，写坏回落 float） | `src/settings/Preferences.cpp:90`、`:286`、`:834`；`Preferences.h:145`、`:272`、`:409` |

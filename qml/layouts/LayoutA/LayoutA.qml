@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../../tokens"
 import "../../components"
+import "../../components/Dock.js" as Dock
 
 // 布局 A：经典播放器（设计稿 3.A）。
 // 顶部悬浮标题条 84px（品牌 / 居中标题 / 窗口按钮），底部双行控制栏 86px。
@@ -15,10 +16,12 @@ Item {
     readonly property bool libraryOpen: typeof uiState !== "undefined" && uiState.overlayName === "library"
     readonly property bool queueOpen: typeof uiState !== "undefined" && uiState.overlayName === "queue"
     // 悬浮方式不推画面、也不缩控制条；挤压方式才让出侧栏列宽（列宽 + 一道缝）。
-    readonly property bool squeezeReserve: (layoutA.libraryOpen || layoutA.queueOpen)
-                                           && typeof prefs !== "undefined"
-                                           && prefs.panelDock === "squeeze"
-    readonly property int dockReserve: tokens.dockSqueezeReserveAt(width, layoutA.compact)
+    // 判定统一走 components/Dock.js（队列三主题可挤压、媒体库只有 A 可挤压）。
+    readonly property bool squeezeReserve: Dock.squeezePanel("A",
+                                                              typeof prefs !== "undefined" ? prefs.panelDock : "float",
+                                                              typeof uiState !== "undefined" ? uiState.overlayName : "",
+                                                              layoutA.queueOpen) !== ""
+    readonly property int dockReserve: Dock.chromeReserve(tokens, width, layoutA.compact)
     readonly property bool overlayAny: typeof uiState !== "undefined" && uiState.overlayOpen
     readonly property real barWidth: width - tokens.spaceM * 2
                                        - (layoutA.squeezeReserve ? layoutA.dockReserve : 0)

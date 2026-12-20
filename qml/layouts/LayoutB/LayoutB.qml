@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../../tokens"
 import "../../components"
+import "../../components/Dock.js" as Dock
 
 // 布局 B：专业工作台（设计稿 3.B）。
 // U-01（1.2）结构合并后的骨架：顶栏 36（品牌 / 媒体库 / 队列 / 窗控）、右侧检查器 344
@@ -36,7 +37,15 @@ Item {
     readonly property int controlBarHeight: layoutB.compact ? tokens.controlBarBCompact : tokens.controlBarB
     // 视频区右侧让给常驻检查器的宽度（含 12 的安全间距）。空态卡居中与视频内缩
     // 都从这里取，避免两处各算一遍、改一处忘另一处。
-    readonly property int videoInsetRight: dock.visible ? dock.width + 12 : 0
+    // 检查器让位时（面板打开）若走挤压档，右缘让给队列列宽；悬浮档画面回到整幅。
+    // 判定与 A/C 同一份（components/Dock.js）：B 的队列也是同一张浮窗，能成列。
+    readonly property bool columnOpen: Dock.squeezePanel("B",
+                                                          typeof prefs !== "undefined" ? prefs.panelDock : "float",
+                                                          typeof uiState !== "undefined" ? uiState.overlayName : "",
+                                                          typeof uiState !== "undefined" && uiState.overlayName === "queue") !== ""
+    readonly property int columnReserve: Dock.chromeReserve(tokens, layoutB.width, layoutB.compact)
+    readonly property int videoInsetRight: dock.visible ? dock.width + 12
+                                                         : (layoutB.columnOpen ? Dock.columnWidth(tokens, layoutB.width, layoutB.compact) : 0)
 
     // 技术条按宽度分档：字段全摆出来时窗口一窄就互相挤，最后两个字直接被截掉
     // （实机表现为「时长 00:0…」「工作台」贴边）。宁可少显示两栏，也不要显示半截。
@@ -62,7 +71,8 @@ Item {
     TransportCapacity {
         id: capacity
         compact: layoutB.compact
-        freeWidth: Math.max(0, layoutB.width - (layoutB.compact ? tokens.spaceM : tokens.spaceXL) * 2
+        freeWidth: Math.max(0, layoutB.width - (layoutB.columnOpen ? layoutB.columnReserve : 0)
+                               - (layoutB.compact ? tokens.spaceM : tokens.spaceXL) * 2
                                - (tokens.seekLabelW * 2 + tokens.spaceM * 2 + tokens.seekTrackMin)
                                - ((tokens.ctrlH + 8) + tokens.ctrlH * 5 + tokens.spaceM * 6))
     }
@@ -102,7 +112,9 @@ Item {
         id: topBar
         visible: uiState.chromeVisible
         height: layoutB.topBarHeight
-        anchors { top: parent.top; left: parent.left; right: parent.right }
+        // 挤压档：右端让出队列列宽，窗控停在画面右缘（否则系统控件会画在面板底色上）。
+        anchors { top: parent.top; left: parent.left; right: parent.right
+                  rightMargin: layoutB.columnOpen ? layoutB.columnReserve : 0 }
         color: tokens.glass
 
         RowLayout {
@@ -467,7 +479,9 @@ Item {
         id: controlBar
         visible: uiState.chromeVisible
         height: layoutB.controlBarHeight
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        // 挤压档：控制条与画面一起左收，右端停在列左缘（缝留在这里）。
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom
+                  rightMargin: layoutB.columnOpen ? layoutB.columnReserve : 0 }
         color: tokens.glass
 
         RowLayout {

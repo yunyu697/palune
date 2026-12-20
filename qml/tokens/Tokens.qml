@@ -184,7 +184,6 @@ QtObject {
     // 侧栏最多占窗口 30%：1000 宽下 360 会吃掉 36%，画面只剩 628，读起来像"半屏"。
     readonly property real queueDockMaxRatio: 0.3
     readonly property int libraryRailW: 352
-    readonly property int libraryDockReserve: 368
     readonly property int libraryPanelW: 1120
     readonly property int libraryPanelH: 640
     readonly property int settingsCardW: 1020
@@ -264,11 +263,5 @@ QtObject {
         if (themeId === "C")
             return capsuleHeight + space3XL
         return transportHeight + spaceM
-    }
-
-    // 挤压方式下控制条要让出的宽度：列宽 + 列与画面之间的 spaceM 缝。
-    // 与 libraryDockReserve 同值（360 + 8 = 368），保留旧令牌名给既有的 A 布局读。
-    function dockSqueezeReserveAt(winWidth, compact) {
-        return queueDockWidthAt(winWidth, compact) + spaceM
     }
 }

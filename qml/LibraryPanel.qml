@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import "tokens"
 import "components"
 import "library"
+import "components/Dock.js" as Dock
 
 // 媒体库覆盖层（shell 层，不属于任何布局）。
 // 形态跟随布局（设计稿 §1.3）：A = 右侧 352px 滑出侧栏；B = 居中宽面板；C = 右侧 76% 抽屉。
@@ -462,11 +463,14 @@ Item {
     // 滑出栏的两种打开方式（设置项 ui.panelDock）：
     //   悬浮 = 卡片浮在画面上，纵向让开顶栏与控制条（与播放队列同一槽位）；
     //   挤压 = 贴右缘整列通高，视频与控制条让出列宽（画面不出现空带）。
-    readonly property bool squeezeRail: libraryPanel.railMode
-                                        && typeof prefs !== "undefined"
-                                        && prefs.panelDock === "squeeze"
-    readonly property int railColumnWidth: tokens.queueDockWidthAt(parent.width, false)
+    // 判定走 components/Dock.js：媒体库只有 A 是「右侧整列」，B 居中模态 / C 抽屉不成列，
+    // 那两个主题下即使选了挤压也按悬浮渲染（设置页文案已写明）。
     readonly property string themeId: typeof themeRegistry !== "undefined" ? themeRegistry.currentTheme : "A"
+    readonly property bool squeezeRail: libraryPanel.railMode
+                                        && Dock.squeezePanel(libraryPanel.themeId,
+                                                             typeof prefs !== "undefined" ? prefs.panelDock : "float",
+                                                             "library", false) === "library"
+    readonly property int railColumnWidth: Dock.columnWidth(tokens, parent.width, false)
 
     Rectangle {
         id: card

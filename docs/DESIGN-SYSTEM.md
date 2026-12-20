@@ -34,7 +34,7 @@ Item { anchors.margins: tokens.space3XL }
 ```
 
 禁止：`spacing: 10`、`anchors.leftMargin: 18`、`spacing: narrow ? 12 : 24`（三元分支同样是裸值）。
-额外的一次性距离（如 110/112/368）一律提升为语义令牌（`toastInset`、`windowButtonsReserve`、`libraryDockReserve`）。
+额外的一次性距离（如 110/112）一律提升为语义令牌（`toastInset`、`windowButtonsReserve`）；会随主题/档位变化的让位距离只准来自令牌函数或 `qml/components/Dock.js`，不要在页面里再存一份常量（`libraryDockReserve`、`dockSqueezeReserveAt` 已按此原则删除）。
 
 ---
 
@@ -226,7 +226,7 @@ Item { anchors.margins: tokens.space3XL }
 | 面板窄/矮 | `bpCompact` / `bpShort` | 720 / 520 | 设置面板：页签从左侧竖排改为顶部横排，内容区改 Flickable 可滚动，卡片圆角降为 `radiusS`，内边距降为 `spaceL` |
 | 面板极矮 | `bpTiny` | 320 | 隐藏版本号副标题 |
 | 面板极窄 | `bpNarrow` | 360 | 媒体库/检查器切单列，缩略图列数按 `Math.max(2, width / cell)` 计算 |
-| 宽屏 | `bpWide` | 900 | 布局 A 的媒体库由抽屉改为右侧常驻栏（`libraryDockReserve` 让出空间） |
+| 宽屏 | `bpWide` | 900 | 布局 A 的媒体库由抽屉改为右侧常驻栏（让位距离由 `Dock.js` 现算） |
 
 所有断点比较必须写 `tokens.bp*`，禁止 `width < 720` 这类裸写（CI 的 D6）。
 
@@ -379,16 +379,17 @@ check_design_tokens: OK
 - 纵向落在「顶栏下沿 + `spaceM`」与「控制条上沿 + `spaceM`」之间，即 `dockTopAt(themeId)` / `dockBottomAt(themeId)`。
 - 视频画面尺寸不变，控制条宽度不变；队列与库共用同一槽位预算，两者不得各算一套顶/底预留。
 
-**挤压（`squeeze`，仅 A 主题）**
+**挤压（`squeeze`）**
+- 判定口径按**面板形态**而非主题拍板：只要该主题下的这个面板是「贴右缘的通高列」，挤压档就让它成列；不是右侧整列的形态不参与。播放队列三主题都是同一份浮窗，故 A/B/C 都能挤压；媒体库只有 A 是右侧常驻列（B 居中模态、C 抽屉），故媒体库的挤压仅 A 生效，设置页 hint 里写明这一句，不让开关静默失效。
 - 面板贴右缘成一整列：通高、`radius 0`、无描边，左缘一条 `spaceHair` 分隔线。
-- 视频画面经 `win.setVideoInsets(0,0,列宽,0)` 左收；控制条 `rightMargin` 让出「列宽 + `spaceM`」；**顶栏同样收窄**，窗口按钮停在画面右缘——否则窗控会压在面板底色上，对比度随面板变色，等于把系统控件画进面板。
+- 视频画面经 `win.setVideoInsets(0,0,列宽,0)` 左收；**该主题的常驻 chrome 全部让出「列宽 + `spaceM`」**——A 的控制条右缘、B 的顶栏与控制条（含 `TransportCapacity.freeWidth`）、C 的文件名胶囊与控制条胶囊（胶囊整体左移半个列宽，保持在画面中央而非窗口中央）、三主题的右上窗控。
 - 列宽只取 `queueDockWidthAt()`（360，紧凑 240），与悬浮档同宽：换档不该改变面板里能放多少东西。
-- B 的媒体库是居中模态面板、C 是抽屉，两者都不是右侧整列，故挤压档对 B/C 不生效（队列恒悬浮），避免同一皮肤里两个侧栏行为不一致。
+- **让位判定只有一份**：`qml/components/Dock.js` 的 `squeezePanel()` / `columnWidth()` / `chromeReserve()`。这套判定曾被抄成三份（`Main.qml`、`QueuePanel.qml`、`LayoutA.qml`）并当场漏出缺陷：`Main` 按「队列打开 + squeeze」下发画面内缩，`QueuePanel` 多一道 `themeId === "A"`，于是 B/C 上选了挤压、开队列时画面缩了 360、面板还是浮窗，右缘留一条空带（1.0.1 就记过同类空带）。新增面板或主题只准调这套函数，不准在面板里另写条件。
 
 **通用**
 - 面板永远不改变控制条**高度**预算（§13.2）：挤压改的是宽度，悬浮什么都不改。
-- 面板与 chrome 的边界只认令牌函数 `dockTopAt/dockBottomAt/dockSqueezeReserveAt`，不要在面板里各写 `70`/`104` 这类字面量——1.6.0 的队列因此压进 A 顶栏 14px。
-- 取证要拍「面板 + 顶栏 + 控制条」同框：只拍面板会漏掉窗控压在面板上、控制条被截断这类关系缺陷。
+- 面板与 chrome 的边界只认令牌函数 `dockTopAt/dockBottomAt` 与 `Dock.js` 的列宽函数，不要在面板里各写 `70`/`104`/`368` 这类字面量——1.6.0 的队列因此压进 A 顶栏 14px，本轮又因此把 `libraryDockReserve`、`dockSqueezeReserveAt` 两个「第二写者」删掉。
+- 取证要拍「面板 + 顶栏/胶囊 + 控制条」同框：只拍面板会漏掉窗控压在面板上、控制条被截断这类关系缺陷。三主题两档共 6 张，缺一张就算没验完。
 
 ### 11.1g 动效归一的四条语义（2026-12-20 UI 打磨方向 3）
 

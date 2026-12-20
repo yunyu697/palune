@@ -245,8 +245,15 @@ $scenarios = @(
     # 所以 T 链必须显式带 PALUNE_SHOT_CHROME=auto 让真实计时器说话，且「钉住 / 不钉」成对出现：
     # 只有一张时，拍到的常显既可能是「悬停生效」也可能是「强制常显」，两种结论无法区分。
     # 抓图点推到进程启动后 10s（播放约 8.5s，越过 2.5s 阈值 3 倍以上），否则计时器还没走完。
+    # 三主题各一对：显隐规则是同一份（controlZone + chromeHideTimer），但三套壳层的
+    # chrome 组成不同（A 有顶栏 + 两行控制条，B 带技术信息条，C 是单行抽屉式），
+    # 「隐藏时整层一起走」在三套壳层里是三次不同的实现，规则一致不等于视觉一致。
     @{ Id = 'T1-控制条-钉住热区'; Chain = 'T 控制条显隐'; Title = '播放中把鼠标钉在控制条热区：控制条与时间码始终在，不排期隐藏'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'T2-控制条-静置隐藏'; Chain = 'T 控制条显隐'; Title = '播放中鼠标不在热区：静置 2.5s 后控制条自己消失，整窗无控件（对照 T1）'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'T3-控制条B-钉住热区'; Chain = 'T 控制条显隐'; Title = '主题 B：钉住热区时控制条、技术信息条与顶栏都在'; Theme = 'B'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'T4-控制条B-静置隐藏'; Chain = 'T 控制条显隐'; Title = '主题 B：静置后技术信息条与两层控制条一起消失（A 主题外最容易漏掉的一处）'; Theme = 'B'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'T5-控制条C-钉住热区'; Chain = 'T 控制条显隐'; Title = '主题 C：钉住热区时抽屉式控制条与顶栏都在'; Theme = 'C'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'T6-控制条C-静置隐藏'; Chain = 'T 控制条显隐'; Title = '主题 C：静置后整层消失，画面区不留抽屉底板'; Theme = 'C'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 }
 )
 
 # 覆盖断言（先查「这屏有没有场景」，再谈判据）：对场景表本身做静态检查，与 -Only 无关。
@@ -412,11 +419,16 @@ $chromeAuto = @($chromeScenes | Where-Object { $_.Env.PALUNE_SHOT_CHROME -eq 'au
 if ($chromeAuto.Count -lt 2) {
     throw "控制条显隐场景不足两张（需成对：一张钉住热区、一张不钉）：只有一张时，拍到的常显既可能是悬停生效也可能是强制常显，两种结论无法区分。"
 }
-if (-not ($chromeAuto | Where-Object { $_.Env.PALUNE_SHOT_PIN -match 'chrome-hover' })) {
-    throw "缺少「钉住控制条热区」场景：悬停不隐藏这一半没有覆盖。"
-}
-if (-not ($chromeAuto | Where-Object { -not $_.Env.PALUNE_SHOT_PIN })) {
-    throw "缺少「不钉」的对照场景：没有它，钉住那张永远无法说明规则真的跑过。"
+# 逐主题成对：A / B / C 三套壳层的 chrome 组成不同（B 多一条技术信息条、C 是抽屉式单行），
+# 「隐藏时整层一起走」是三次独立实现，只测 A 等于默认另外两个皮肤没事。
+foreach ($theme in @('A', 'B', 'C')) {
+    $pair = @($chromeAuto | Where-Object { $_.Theme -eq $theme })
+    if (-not ($pair | Where-Object { $_.Env.PALUNE_SHOT_PIN -match 'chrome-hover' })) {
+        throw ("主题 {0} 缺少「钉住控制条热区」场景：悬停不隐藏这一半没有覆盖。" -f $theme)
+    }
+    if (-not ($pair | Where-Object { -not $_.Env.PALUNE_SHOT_PIN })) {
+        throw ("主题 {0} 缺少「不钉」的对照场景：没有它，钉住那张永远无法说明规则真的跑过。" -f $theme)
+    }
 }
 if (-not ($chromeAuto | Where-Object { [int]$_.Env.PALUNE_SHOT_DELAY -ge 2500 })) {
     throw "控制条显隐场景的抓图点早于隐藏阈值 2500ms：计时器还没走完就拍了，两张必然一样。"
@@ -539,7 +551,12 @@ foreach ($s in $scenarios) {
         $captured = Save-WindowShot -Proc $proc -Png $png
         $sw.Stop()
     } else {
-        while ($sw.Elapsed.TotalSeconds -lt 20) {
+        # 等图上限要跟着抓图点走：PALUNE_SHOT_DELAY 大的场景（如 T 链推到 10s）本来就要等
+        # 10s 才出图，再叠启动遮罩淡出（最多 6s）与落盘，固定 20s 会把慢机上的正常场景
+        # 判成「未拿到截图」（2026-12-20 T1 实测 20051ms 撞线）。15 + delay(秒) 留足余量。
+        $waitCapSec = 20
+        if ($s.Env.PALUNE_SHOT_DELAY) { $waitCapSec = 15 + [int]([int]$s.Env.PALUNE_SHOT_DELAY / 1000) }
+        while ($sw.Elapsed.TotalSeconds -lt $waitCapSec) {
             if (Test-Path -LiteralPath $png) { $captured = $true; break }
             if ($proc.HasExited) { break }
             Start-Sleep -Milliseconds 150
@@ -659,38 +676,73 @@ if ($styleScenes.Count -ge 2 -and (Test-Path -LiteralPath $shotDir)) {
         Write-Host ("字幕样式核对通过：默认 vs 放大 画面差异 {0:P2}（{1} vs {2}）" -f $ratio, $styleShots[0].Name, $styleShots[1].Name)
     }
 }
-# 控制条显隐判定（T 链）：钉住与不钉这两张必须画面上不一样（控件在 / 控件消失）。
+# 控制条显隐判定（T 链）：逐主题比「钉住 vs 静置」两张。
 # 这条判据防的不是产品代码，是取证链路：抓图前那段强制常显一旦复活，
 # 两张图会重新变成同一张常显图，而运行记录照样是 OK、字节数也照样有值。
-$chromeShots = @($results | Where-Object { $_.chain -match 'T 控制条显隐' })
-if ($chromeShots.Count -ge 2) {
-    $pinShot = @($chromeShots | Where-Object { $_.id -match 'T1' })[0]
-    $idleShot = @($chromeShots | Where-Object { $_.id -match 'T2' })[0]
-    if ($pinShot -and $idleShot -and $pinShot.png -and $idleShot.png) {
-        $pinPath = Join-Path $OutDir $pinShot.png
-        $idlePath = Join-Path $OutDir $idleShot.png
-        # 尺寸先对齐：两张图尺寸不同时像素比对无从谈起，而尺寸不同本身就说明
-        # 「钉住的窗口尺寸」没终局——2026-12-20 实测同一条命令一次 1440x900、一次 1440x809，
-        # 差在「贴合视频比例」的异步重试抢在钉尺寸之后改了高度。
-        $pinBmp = [System.Drawing.Bitmap]::FromFile($pinPath)
-        $idleBmp = [System.Drawing.Bitmap]::FromFile($idlePath)
-        try {
-            if ($pinBmp.Width -ne $idleBmp.Width -or $pinBmp.Height -ne $idleBmp.Height) {
-                throw ("控制条显隐两张对照尺寸不一致（{0}x{1} vs {2}x{3}）：钉住的窗口尺寸被别的逻辑改过，同一条命令两次的证据不可比" -f
-                    $pinBmp.Width, $pinBmp.Height, $idleBmp.Width, $idleBmp.Height)
+# 另外判「静置那张整窗全暗」——只比差异不够：B 主题的技术信息条若没跟着一起走，
+# 两张图差异依然很大（9% 以上），但用户看到的是"控件藏了一半"，差异判据放它过去。
+function Measure-BrightPixels {
+    param([string]$Png)
+    $bmp = [System.Drawing.Bitmap]::FromFile($Png)
+    try {
+        $w = $bmp.Width; $h = $bmp.Height
+        $sx = [Math]::Max(1, [int]($w / 480)); $sy = [Math]::Max(1, [int]($h / 300))
+        $total = 0; $bright = 0
+        for ($y = 0; $y -lt $h; $y += $sy) {
+            for ($x = 0; $x -lt $w; $x += $sx) {
+                $c = $bmp.GetPixel($x, $y)
+                $total++
+                if ((0.299 * $c.R + 0.587 * $c.G + 0.114 * $c.B) -gt 60) { $bright++ }
             }
-        } finally {
-            $pinBmp.Dispose(); $idleBmp.Dispose()
         }
-        $ratio = Compare-ShotPixels -A $pinPath -B $idlePath
-        if ($ratio -lt 0) {
-            throw "控制条显隐对照比对失败：截图读不出。"
-        } elseif ($ratio -lt 0.005) {
-            throw ("控制条显隐两张对照几乎一样（差异 {0:P2}）：钉住热区与静置隐藏拍成了同一张，抓图前的强制常显又回来了" -f $ratio)
-        } else {
-            Write-Host ("控制条显隐核对通过：钉住 vs 静置 画面差异 {0:P2}" -f $ratio)
-        }
+        if ($total -eq 0) { return -1 }
+        return [double]$bright / [double]$total
+    } finally {
+        $bmp.Dispose()
     }
+}
+$chromeShots = @($results | Where-Object { $_.chain -match 'T 控制条显隐' })
+$chromeThemes = @($chromeShots | Group-Object theme | Sort-Object Name)
+foreach ($g in $chromeThemes) {
+    $theme = $g.Name
+    $pinShot = @($g.Group | Where-Object { $_.id -match '钉住热区' })[0]
+    $idleShot = @($g.Group | Where-Object { $_.id -match '静置隐藏' })[0]
+    if (-not ($pinShot -and $idleShot -and $pinShot.png -and $idleShot.png)) {
+        throw ("主题 {0} 的控制条显隐对照不全（钉住 / 静置各需一张有效截图）" -f $theme)
+    }
+    $pinPath = Join-Path $OutDir $pinShot.png
+    $idlePath = Join-Path $OutDir $idleShot.png
+    # 尺寸先对齐：两张图尺寸不同时像素比对无从谈起，而尺寸不同本身就说明
+    # 「钉住的窗口尺寸」没终局——2026-12-20 实测同一条命令一次 1440x900、一次 1440x809，
+    # 差在「贴合视频比例」的异步重试抢在钉尺寸之后改了高度。
+    $pinBmp = [System.Drawing.Bitmap]::FromFile($pinPath)
+    $idleBmp = [System.Drawing.Bitmap]::FromFile($idlePath)
+    try {
+        if ($pinBmp.Width -ne $idleBmp.Width -or $pinBmp.Height -ne $idleBmp.Height) {
+            throw ("主题 {0} 的控制条显隐对照尺寸不一致（{1}x{2} vs {3}x{4}）：钉住的窗口尺寸被别的逻辑改过，同一条命令两次的证据不可比" -f
+                $theme, $pinBmp.Width, $pinBmp.Height, $idleBmp.Width, $idleBmp.Height)
+        }
+    } finally {
+        $pinBmp.Dispose(); $idleBmp.Dispose()
+    }
+    $ratio = Compare-ShotPixels -A $pinPath -B $idlePath
+    if ($ratio -lt 0) {
+        throw ("主题 {0} 的控制条显隐对照比对失败：截图读不出。" -f $theme)
+    } elseif ($ratio -lt 0.005) {
+        throw ("主题 {0} 的控制条显隐两张对照几乎一样（差异 {1:P2}）：钉住热区与静置隐藏拍成了同一张，抓图前的强制常显又回来了" -f $theme, $ratio)
+    }
+    # 静置那张必须整窗全暗（实测三主题 0.000%，钉住那张 0.16%–0.65%）：
+    # 阈值取 0.02% 留出抗锯齿与滚动字幕的余量，同时远小于任何一层控件留下的亮像素。
+    $idleBright = Measure-BrightPixels -Png $idlePath
+    $pinBright = Measure-BrightPixels -Png $pinPath
+    if ($idleBright -lt 0) { throw ("主题 {0} 的静置截图读不出，无法判「整窗全暗」" -f $theme) }
+    if ($idleBright -gt 0.0002) {
+        throw ("主题 {0} 隐藏态还有亮像素 {1:P3}（阀 0.02%）：控制条只藏走了一部分，面板/信息条之类的控件留在了画面上" -f $theme, $idleBright)
+    }
+    if ($pinBright -lt 0.0005) {
+        throw ("主题 {0} 钉住热区那张没有控件亮像素（{1:P3}，阀 0.05%）：控制条压根没显示，钉住与否无从比较" -f $theme, $pinBright)
+    }
+    Write-Host ("控制条显隐核对通过（主题 {0}）：钉住 vs 静置 画面差异 {1:P2}，亮像素 {2:P3} vs {3:P3}" -f $theme, $ratio, $pinBright, $idleBright)
 }
 # 冷启动判据（A1）：日志里的 interactive 打点＝覆盖层开始淡出、界面可点的时刻。
 # 阈值 1500ms 写在 MAINPATH §3，只对「无文件冷启动」成立——有文件时遮罩要等首帧，

@@ -49,7 +49,8 @@ Item {
     // 第三栏是「字幕预览 + BT.2390」，只跟播放/字幕两页有关。
     // 之前它对所有页面常驻，在「媒体库」这类页上既是无关内容又白占 1/3 宽（体验走查 EX-14）。
     readonly property bool previewColumn: panelRoot.threeColumn
-                                          && (panelRoot.page === 1 || panelRoot.page === 2)
+                                          && (panelRoot.page === panelRoot.pageIndex("playback")
+                                              || panelRoot.page === panelRoot.pageIndex("subtitle"))
     readonly property int cardWidth: panelRoot.windowMode
                                      ? panelRoot.width
                                      : (panelRoot.capsulePopup
@@ -96,17 +97,23 @@ Item {
 
     // 截图/自检用：翻到「关于」页并打开下载通道下拉，取证看得到展开态。
     function openUpdateChannels() {
-        panelRoot.page = 7
+        panelRoot.page = panelRoot.pageIndex("about")
         updateSection.openChannelMenu()
     }
 
     // 页签 = 稳定 key + 内部页号。页签索引不等于内部页号：媒体库关掉时整项从
-    // 页签里摘掉，但内容页仍按原页号（visible: page === 5）判断，所以每项自带 page。
+    // 页签里摘掉，但内容页仍按自己的 key 判断，所以每项自带 page。
     // 按 index 直接切页的老写法在「动态少一页」时必然错位（点存储会开媒体库）。
-    readonly property var pageKeys: ["general", "playback", "subtitle", "audio",
+    readonly property var pageKeys: ["general", "associations", "playback", "subtitle", "audio",
                                      "shortcuts", "library", "storage", "about"]
-    readonly property var pageTitles: [qsTr("通用"), qsTr("播放"), qsTr("字幕"), qsTr("音频"),
-                                       qsTr("快捷键"), qsTr("媒体库"), qsTr("存储"), qsTr("关于")]
+    readonly property var pageTitles: [qsTr("通用"), qsTr("文件关联"), qsTr("播放"), qsTr("字幕"),
+                                       qsTr("音频"), qsTr("快捷键"), qsTr("媒体库"), qsTr("存储"),
+                                       qsTr("关于")]
+    // 页身份只认 key，不认序号：`page === 3` 这种写法在中间插一页就会整排错位
+    // （1.6.0 的「选存储打开媒体库」就是这么来的）。要判某页，用 pageIndex("storage")。
+    function pageIndex(key) {
+        return panelRoot.pageKeys.indexOf(key)
+    }
     // 媒体库总开关：关掉时页签与内容页一起消失，不留「点进去是空页」的页签。
     readonly property bool libraryEnabled: typeof win !== "undefined" ? win.libraryEnabled : true
     readonly property var tabModel: {
@@ -120,8 +127,8 @@ Item {
     }
     // 停在媒体库页时被关掉：退回首页，否则内容区整片空白。
     onLibraryEnabledChanged: {
-        if (!panelRoot.libraryEnabled && panelRoot.page === 5)
-            panelRoot.page = 0
+        if (!panelRoot.libraryEnabled && panelRoot.page === panelRoot.pageIndex("library"))
+            panelRoot.page = panelRoot.pageIndex("general")
     }
 
     // 服务器类型展示名（配置里存的是稳定 id）。
@@ -349,7 +356,7 @@ Item {
                     // 0 通用
                     ColumnLayout {
                         Layout.fillWidth: true
-                        visible: panelRoot.page === 0
+                        visible: panelRoot.page === panelRoot.pageIndex("general")
                         spacing: tokens.spaceL
 
                         Text {
@@ -541,132 +548,6 @@ Item {
                             font.pixelSize: tokens.fontSubtitle
                             font.weight: Font.DemiBold
                         }
-                        Text {
-                            text: qsTr("只写入 Palune 自己的 ProgID 与 RegisteredApplications，不伪造 Windows UserChoice；默认程序由你在系统设置里确认。")
-                            color: panelRoot.mutedColor
-                            font.pixelSize: tokens.fontSmall
-                            wrapMode: Text.WordWrap
-                            Layout.fillWidth: true
-                        }
-                        PillButton {
-                            label: qsTr("设为默认播放器…")
-                            onClicked: win.useAsDefaultPlayer()
-                        }
-
-                        Text {
-                            text: qsTr("关联格式（视频）")
-                            color: panelRoot.textColor
-                            font.pixelSize: tokens.fontSubtitle
-                            font.weight: Font.DemiBold
-                        }
-                        Repeater {
-                            model: win.associationFormatRows("video")
-                            delegate: Rectangle {
-                                required property var modelData
-                                Layout.fillWidth: true
-                                implicitHeight: 26
-                                color: "transparent"
-                                RowLayout {
-                                    anchors.fill: parent
-                                    spacing: tokens.spaceS
-                                    Text {
-                                        text: "." + modelData.suffix
-                                        color: panelRoot.textColor
-                                        font.pixelSize: tokens.fontSmall
-                                        Layout.preferredWidth: 56
-                                    }
-                                    Text {
-                                        text: modelData.handler !== ""
-                                              ? qsTr("当前默认：") + (modelData.handlerLabel !== ""
-                                                                      ? modelData.handlerLabel
-                                                                      : modelData.handler)
-                                              : qsTr("当前默认：未设置")
-                                        color: panelRoot.mutedColor
-                                        font.pixelSize: tokens.fontCaption
-                                        elide: Text.ElideRight
-                                        Layout.fillWidth: true
-                                        // 原始 ProgID 只放进 tooltip：长串 AppX 标识直接铺在行里
-                                        // 会把按钮挤走，看起来也像坏数据。
-                                        ToolTip.visible: handlerHover.containsMouse && modelData.handler !== ""
-                                        ToolTip.delay: 600
-                                        ToolTip.text: modelData.handler
-                                        MouseArea {
-                                            id: handlerHover
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            acceptedButtons: Qt.NoButton
-                                        }
-                                    }
-                                    PillButton {
-                                        label: prefs.associationFormats.indexOf(modelData.suffix) >= 0
-                                               ? qsTr("已关联") : qsTr("关联")
-                                        onClicked: panelRoot.toggleAssociation(modelData.suffix)
-                                    }
-                                }
-                            }
-                        }
-
-                        Text {
-                            text: qsTr("关联格式（音频）")
-                            color: panelRoot.textColor
-                            font.pixelSize: tokens.fontSubtitle
-                            font.weight: Font.DemiBold
-                        }
-                        Repeater {
-                            model: win.associationFormatRows("audio")
-                            delegate: Rectangle {
-                                required property var modelData
-                                Layout.fillWidth: true
-                                implicitHeight: 26
-                                color: "transparent"
-                                RowLayout {
-                                    anchors.fill: parent
-                                    spacing: tokens.spaceS
-                                    Text {
-                                        text: "." + modelData.suffix
-                                        color: panelRoot.textColor
-                                        font.pixelSize: tokens.fontSmall
-                                        Layout.preferredWidth: 56
-                                    }
-                                    Text {
-                                        text: modelData.handler !== ""
-                                              ? qsTr("当前默认：") + (modelData.handlerLabel !== ""
-                                                                      ? modelData.handlerLabel
-                                                                      : modelData.handler)
-                                              : qsTr("当前默认：未设置")
-                                        color: panelRoot.mutedColor
-                                        font.pixelSize: tokens.fontCaption
-                                        elide: Text.ElideRight
-                                        Layout.fillWidth: true
-                                        // 原始 ProgID 只放进 tooltip：长串 AppX 标识直接铺在行里
-                                        // 会把按钮挤走，看起来也像坏数据。
-                                        ToolTip.visible: handlerHoverAudio.containsMouse && modelData.handler !== ""
-                                        ToolTip.delay: 600
-                                        ToolTip.text: modelData.handler
-                                        MouseArea {
-                                            id: handlerHoverAudio
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            acceptedButtons: Qt.NoButton
-                                        }
-                                    }
-                                    PillButton {
-                                        label: prefs.associationFormats.indexOf(modelData.suffix) >= 0
-                                               ? qsTr("已关联") : qsTr("关联")
-                                        onClicked: panelRoot.toggleAssociation(modelData.suffix)
-                                    }
-                                }
-                            }
-                        }
-                        Text {
-                            text: qsTr("只写「打开方式」候选；不修改 .ext 默认值与 UserChoice。取消勾选会撤销已写的键。")
-                            color: panelRoot.mutedColor
-                            font.pixelSize: tokens.fontSmall
-                            wrapMode: Text.WordWrap
-                            Layout.fillWidth: true
-                        }
-
-                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
 
                         SettingRow {
                             visible: win.systemMediaControlsSupported
@@ -848,10 +729,165 @@ Item {
                         Item { Layout.fillHeight: true }
                     }
 
-                    // 1 播放
+                    // 1 文件关联（从「通用 → 系统集成」拆出：格式清单是一次性设定，
+                    // 不该和每次启动都要看的开关挤在同一页）
                     ColumnLayout {
                         Layout.fillWidth: true
-                        visible: panelRoot.page === 1
+                        visible: panelRoot.page === panelRoot.pageIndex("associations")
+                        spacing: tokens.spaceL
+
+                        Text {
+                            text: qsTr("设为默认播放器")
+                            color: panelRoot.textColor
+                            font.pixelSize: tokens.fontSubtitle
+                            font.weight: Font.DemiBold
+                        }
+                        Text {
+                            text: qsTr("只写入 Palune 自己的 ProgID 与 RegisteredApplications，不伪造 Windows UserChoice；默认程序由你在系统设置里确认。")
+                            color: panelRoot.mutedColor
+                            font.pixelSize: tokens.fontSmall
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+                        PillButton {
+                            label: qsTr("设为默认播放器…")
+                            onClicked: win.useAsDefaultPlayer()
+                        }
+
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
+
+ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: tokens.spaceS
+                            Text {
+                                text: qsTr("关联格式（视频）")
+                                color: panelRoot.textColor
+                                font.pixelSize: tokens.fontSubtitle
+                                font.weight: Font.DemiBold
+                            }
+                            Repeater {
+                                model: win.associationFormatRows("video")
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: tokens.ctrlH
+                                    color: "transparent"
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        spacing: tokens.spaceS
+                                        Text {
+                                            text: "." + modelData.suffix
+                                            color: panelRoot.textColor
+                                            font.pixelSize: tokens.fontSmall
+                                            Layout.preferredWidth: 56
+                                        }
+                                        Text {
+                                            text: modelData.handler !== ""
+                                                  ? qsTr("当前默认：") + (modelData.handlerLabel !== ""
+                                                                          ? modelData.handlerLabel
+                                                                          : modelData.handler)
+                                                  : qsTr("当前默认：未设置")
+                                            color: panelRoot.mutedColor
+                                            font.pixelSize: tokens.fontCaption
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
+                                            // 原始 ProgID 只放进 tooltip：长串 AppX 标识直接铺在行里
+                                            // 会把按钮挤走，看起来也像坏数据。
+                                            ToolTip.visible: handlerHover.containsMouse && modelData.handler !== ""
+                                            ToolTip.delay: 600
+                                            ToolTip.text: modelData.handler
+                                            MouseArea {
+                                                id: handlerHover
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                acceptedButtons: Qt.NoButton
+                                            }
+                                        }
+                                        PillButton {
+                                            // 固定宽度：二十来个格式在「关联/已关联」两种字数之间切换，
+                                            // 不定宽会让右缘参差成一排锯齿。
+                                            width: 84
+                                            label: prefs.associationFormats.indexOf(modelData.suffix) >= 0
+                                                   ? qsTr("已关联") : qsTr("关联")
+                                            onClicked: panelRoot.toggleAssociation(modelData.suffix)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: tokens.spaceS
+                            Text {
+                                text: qsTr("关联格式（音频）")
+                                color: panelRoot.textColor
+                                font.pixelSize: tokens.fontSubtitle
+                                font.weight: Font.DemiBold
+                            }
+                            Repeater {
+                                model: win.associationFormatRows("audio")
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: tokens.ctrlH
+                                    color: "transparent"
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        spacing: tokens.spaceS
+                                        Text {
+                                            text: "." + modelData.suffix
+                                            color: panelRoot.textColor
+                                            font.pixelSize: tokens.fontSmall
+                                            Layout.preferredWidth: 56
+                                        }
+                                        Text {
+                                            text: modelData.handler !== ""
+                                                  ? qsTr("当前默认：") + (modelData.handlerLabel !== ""
+                                                                          ? modelData.handlerLabel
+                                                                          : modelData.handler)
+                                                  : qsTr("当前默认：未设置")
+                                            color: panelRoot.mutedColor
+                                            font.pixelSize: tokens.fontCaption
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
+                                            // 原始 ProgID 只放进 tooltip：长串 AppX 标识直接铺在行里
+                                            // 会把按钮挤走，看起来也像坏数据。
+                                            ToolTip.visible: handlerHoverAudio.containsMouse && modelData.handler !== ""
+                                            ToolTip.delay: 600
+                                            ToolTip.text: modelData.handler
+                                            MouseArea {
+                                                id: handlerHoverAudio
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                acceptedButtons: Qt.NoButton
+                                            }
+                                        }
+                                        PillButton {
+                                            width: 84
+                                            label: prefs.associationFormats.indexOf(modelData.suffix) >= 0
+                                                   ? qsTr("已关联") : qsTr("关联")
+                                            onClicked: panelRoot.toggleAssociation(modelData.suffix)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Text {
+                            text: qsTr("只写「打开方式」候选；不修改 .ext 默认值与 UserChoice。取消勾选会撤销已写的键。")
+                            color: panelRoot.mutedColor
+                            font.pixelSize: tokens.fontSmall
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
+                        }
+
+                        Item { Layout.fillHeight: true }
+                    }
+
+                    // 2 播放
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: panelRoot.page === panelRoot.pageIndex("playback")
                         spacing: tokens.spaceM
 
                         Text { text: qsTr("当前播放"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
@@ -1097,11 +1133,11 @@ Item {
                         Item { Layout.fillHeight: true }
                     }
 
-                    // 2 字幕
+                    // 3 字幕
                     ColumnLayout {
                         id: subtitlePage
                         Layout.fillWidth: true
-                        visible: panelRoot.page === 2
+                        visible: panelRoot.page === panelRoot.pageIndex("subtitle")
                         spacing: tokens.spaceM
 
                         // 表单草稿单独放一份：直接绑 prefs 的话，用户一边打字一边被写回，
@@ -1438,10 +1474,10 @@ Item {
                         Item { Layout.fillHeight: true }
                     }
 
-                    // 3 音频
+                    // 4 音频
                     ColumnLayout {
                         Layout.fillWidth: true
-                        visible: panelRoot.page === 3
+                        visible: panelRoot.page === panelRoot.pageIndex("audio")
                         spacing: tokens.spaceL
 
                         Text { text: qsTr("音量"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
@@ -1628,10 +1664,10 @@ Item {
                         Item { Layout.fillHeight: true }
                     }
 
-                    // 4 快捷键
+                    // 5 快捷键
                     ColumnLayout {
                         Layout.fillWidth: true
-                        visible: panelRoot.page === 4
+                        visible: panelRoot.page === panelRoot.pageIndex("shortcuts")
                         spacing: tokens.spaceM
 
                         Text {
@@ -1732,11 +1768,11 @@ Item {
                         Item { Layout.fillHeight: true }
                     }
 
-                    // 5 媒体库（账户状态 + 根目录管理；P0 补齐设置页入口）
+                    // 6 媒体库（账户状态 + 根目录管理；P0 补齐设置页入口）
                     ColumnLayout {
                         id: serverForm
                         Layout.fillWidth: true
-                        visible: panelRoot.page === 5
+                        visible: panelRoot.page === panelRoot.pageIndex("library")
                         spacing: tokens.spaceL
 
                         // 表单状态挂在 serverForm 上，子项必须用 serverForm.xxx 访问：
@@ -2577,11 +2613,11 @@ Item {
                         Item { Layout.fillHeight: true }
                     }
 
-                    // 6 存储（整组：占用展示、可重建缓存清理、索引重建、配置导出/迁移）
+                    // 7 存储（整组：占用展示、可重建缓存清理、索引重建、配置导出/迁移）
                     ColumnLayout {
                         id: storagePage
                         Layout.fillWidth: true
-                        visible: panelRoot.page === 6
+                        visible: panelRoot.page === panelRoot.pageIndex("storage")
                         spacing: tokens.spaceM
 
                         property var usage: ({})
@@ -2724,11 +2760,11 @@ Item {
                         Item { Layout.fillHeight: true }
                     }
 
-                    // 7 关于
+                    // 8 关于
                     ColumnLayout {
                         id: aboutPage
                         Layout.fillWidth: true
-                        visible: panelRoot.page === 7
+                        visible: panelRoot.page === panelRoot.pageIndex("about")
                         spacing: tokens.spaceL
 
                         // 代理表单：手动模式保存为 manual:host:port，随 preferences 立即应用。

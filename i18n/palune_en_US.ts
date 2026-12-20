@@ -3093,6 +3093,16 @@
         <translation>Transparent</translation>
     </message>
     <message>
+        <location filename="../qml/SettingsPanel.qml" line="109"/>
+        <source>文件关联</source>
+        <translation>File associations</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="739"/>
+        <source>设为默认播放器</source>
+        <translation>Set as default player</translation>
+    </message>
+    <message>
         <location filename="../qml/SettingsPanel.qml" line="108"/>
         <source>通用</source>
         <translation>General</translation>

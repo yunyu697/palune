@@ -840,18 +840,28 @@ void AppController::startNormal()
                         QCoreApplication::processEvents(QEventLoop::AllEvents, 30);
                     if (m_options.uiPanel == QLatin1String("settings")
                         && m_windows->settingsWindow()) {
-                        // 截图分页：PALUNE_SETTINGS_PAGE=0..7（通用/播放/字幕/音频/快捷键/媒体库/存储/关于）
+                        // 截图分页：PALUNE_SETTINGS_PAGE=0..8
+                        // （通用/文件关联/播放/字幕/音频/快捷键/媒体库/存储/关于）
                         // 先按 PALUNE_SHOT_SETTINGS_SCROLL 把内容滚到底，再切页：
                         // 这样抓到的图能直接证明「换页是否回顶」，而不是只证明静态排版。
-                        if (qEnvironmentVariableIsSet("PALUNE_SHOT_SETTINGS_SCROLL")) {
+                        // 注意：目标页若与窗口打开时落在的页相同（多数场景 target 就是入口页），
+                        // 后面那次 setPage 只是同名赋值、不触发换页，图会被拍成「滚到底的空白尾巴」。
+                        // 所以先落到一个与目标不同的页，把「换页」这件事真做出来。
+                        const int shotPage = qEnvironmentVariableIntValue("PALUNE_SETTINGS_PAGE");
+                        const bool scrollShot = qEnvironmentVariableIsSet("PALUNE_SHOT_SETTINGS_SCROLL");
+                        if (scrollShot) {
+                            m_windows->settingsWindow()->setPage(shotPage == 0 ? 1 : 0);
+                            QElapsedTimer parkSettle;
+                            parkSettle.start();
+                            while (parkSettle.elapsed() < 120)
+                                QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
                             m_windows->settingsWindow()->scrollContentTo(1e6);
                             QElapsedTimer scrollSettle;
                             scrollSettle.start();
                             while (scrollSettle.elapsed() < 120)
                                 QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
                         }
-                        m_windows->settingsWindow()->setPage(
-                            qEnvironmentVariableIntValue("PALUNE_SETTINGS_PAGE"));
+                        m_windows->settingsWindow()->setPage(shotPage);
                         // 长页面的下半段取证：上面的 SCROLL 是"滚到底再切页"，用来证明换页回顶；
                         // 这个 AFTER 是"切完页再滚到指定位置"（传 0 等于不滚），用来拍页面末尾那一屏
                         // （例：播放页的播放队列段）。

@@ -214,7 +214,7 @@ void SettingsWindow::closeSelf()
 void SettingsWindow::setPage(int page)
 {
     if (QQuickItem *item = rootObject())
-        item->setProperty("page", qBound(0, page, 7));
+        item->setProperty("page", qBound(0, page, 8));
 }
 
 void SettingsWindow::scrollContentTo(double y)

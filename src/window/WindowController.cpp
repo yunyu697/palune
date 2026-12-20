@@ -2375,7 +2375,7 @@ void WindowController::openSettingsWindow()
         return;
     ensureSettingsWindow();
     m_settingsWindow->open(m_overlay->geometry());
-    // 自动化与手工排查：直接落到指定设置页（例如 PALUNE_SETTINGS_PAGE=5 打开媒体库页）。
+    // 自动化与手工排查：直接落到指定设置页（例如 PALUNE_SETTINGS_PAGE=6 打开媒体库页）。
     const QString pageText = qEnvironmentVariable("PALUNE_SETTINGS_PAGE");
     if (!pageText.isEmpty()) {
         bool ok = false;

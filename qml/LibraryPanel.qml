@@ -1136,7 +1136,7 @@ Item {
                                     elide: Text.ElideRight
                                     text: String(modelData.serverName || "") !== ""
                                           ? String(modelData.serverName) : qsTr("服务器")
-                                    color: tokens.accent
+                                    color: tokens.floatAccent
                                     font.pixelSize: tokens.fontCaption
                                 }
                             }
@@ -1152,7 +1152,7 @@ Item {
                                 Rectangle {
                                     height: parent.height
                                     width: parent.width * Math.max(0, Math.min(1, Number(modelData.progress || 0)))
-                                    color: tokens.accent
+                                    color: tokens.floatAccent
                                 }
                             }
 
@@ -1168,7 +1168,7 @@ Item {
                                     id: suffixLabel
                                     anchors.centerIn: parent
                                     text: (modelData.suffix || "").toUpperCase()
-                                    color: tokens.textMuted
+                                    color: tokens.floatOnMuted
                                     font.pixelSize: tokens.fontCaption
                                 }
                             }
@@ -1188,7 +1188,7 @@ Item {
                                 Text {
                                     anchors.centerIn: parent
                                     text: "×"
-                                    color: tokens.text
+                                    color: tokens.floatOn
                                     font.pixelSize: tokens.fontS
                                 }
                                 MouseArea {
@@ -1467,7 +1467,7 @@ Item {
                                 Text {
                                     anchors.centerIn: parent
                                     text: "×"
-                                    color: tokens.text
+                                    color: tokens.floatOn
                                     font.pixelSize: tokens.fontS
                                 }
                                 MouseArea {

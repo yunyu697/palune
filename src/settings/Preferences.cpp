@@ -17,8 +17,10 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QNetworkProxy>
 #include <QStandardPaths>
+#include <QStyleHints>
 #include <QUrl>
 
 namespace palune {
@@ -88,6 +90,8 @@ const QString kThumbCacheLimit = QStringLiteral("storage.thumbCacheLimitMb");
 const QString kLogRetention = QStringLiteral("storage.logRetentionDays");
 const QString kLanguage = QStringLiteral("ui.language");
 const QString kPanelDock = QStringLiteral("ui.panelDock");
+// 界面明暗：auto / light / dark。auto 读系统深浅色（QStyleHints::colorScheme）。
+const QString kAppearance = QStringLiteral("ui.appearance");
 const QString kQueuePinned = QStringLiteral("queue.pinned");
 const QString kQueueWatchEnabled = QStringLiteral("queue.watchEnabled");
 const QString kQueueWatchFolders = QStringLiteral("queue.watchFolders");
@@ -152,6 +156,16 @@ QString defaultScreenshotDir()
         base = QDir::homePath();
     return QDir(base).filePath(QStringLiteral("Palune"));
 }
+
+// 系统深浅色：只问 QStyleHints（Windows 上对应 AppsUseLightTheme，macOS 对应外观设置）。
+// 没有 QGuiApplication 时（单测、纯控制台探针）按深色返回，与 1.6.x 的既有观感一致，
+// 免得探针在没有窗口的环境里拿到一个和实机不同的判定。
+bool systemPrefersDark()
+{
+    if (auto *gui = qobject_cast<QGuiApplication *>(QCoreApplication::instance()))
+        return gui->styleHints()->colorScheme() == Qt::ColorScheme::Dark;
+    return true;
+}
 } // namespace
 
 Preferences::Preferences(Settings *settings, MpvClient *player, UpdateService *updater,
@@ -164,6 +178,15 @@ Preferences::Preferences(Settings *settings, MpvClient *player, UpdateService *u
     , m_actions(actions)
 {
     reload();
+
+    // auto 档下系统换了深浅色，令牌要立刻跟着换：不连这个信号就只能等下次启动，
+    // 用户看到的是「系统已经切白了，播放器还是黑的」。
+    if (auto *gui = qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
+        connect(gui->styleHints(), &QStyleHints::colorSchemeChanged, this, [this] {
+            if (m_appearance == QLatin1String("auto"))
+                emit appearanceChanged();
+        });
+    }
 
     // 键位覆盖：settings.toml 的 [keys] 表按 actionId 存键位字符串，空串表示解绑。
     rebuildKeyOverrides();
@@ -287,6 +310,11 @@ void Preferences::reload()
     // 只认这两档；写坏的值一律按悬浮，与 1.6.x 之前的行为一致（面板不推视频）。
     if (m_panelDock != QLatin1String("float") && m_panelDock != QLatin1String("squeeze"))
         m_panelDock = QStringLiteral("float");
+
+    m_appearance = stringValue(kAppearance, QStringLiteral("auto"));
+    // 写坏的值按 auto：宁可跟系统，也不要停在一套谁也不认识的配色上。
+    if (m_appearance != QLatin1String("light") && m_appearance != QLatin1String("dark"))
+        m_appearance = QStringLiteral("auto");
 
     m_queuePinned = boolValue(kQueuePinned, false);
     // 监控默认关：这是"替用户动队列"的自动化，必须由用户显式打开。
@@ -833,6 +861,27 @@ void Preferences::setPanelDock(const QString &value)
     m_panelDock = mode;
     store(kPanelDock, mode);
     emit preferencesChanged();
+}
+
+void Preferences::setAppearance(const QString &value)
+{
+    QString normalized = value.trimmed().toLower();
+    if (normalized != QLatin1String("light") && normalized != QLatin1String("dark"))
+        normalized = QStringLiteral("auto");
+    if (normalized == m_appearance)
+        return;
+    m_appearance = normalized;
+    store(kAppearance, normalized);
+    emit appearanceChanged();
+}
+
+bool Preferences::darkAppearance() const
+{
+    if (m_appearance == QLatin1String("dark"))
+        return true;
+    if (m_appearance == QLatin1String("light"))
+        return false;
+    return systemPrefersDark();
 }
 
 void Preferences::setQueuePinned(bool value)

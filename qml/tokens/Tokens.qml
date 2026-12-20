@@ -4,60 +4,82 @@ import QtQuick
 // 组件与布局里不写裸数值。规范见 docs/DESIGN-SYSTEM.md。
 // 三套主题（A/B/C）的结构规则完全一致，差异只能体现在本文件的取值上。
 QtObject {
+    // ---------- 明暗（1.7 外观） ----------
+    // 唯一判据：prefs.darkAppearance（auto 档在 C++ 里按系统深浅色解析成 bool）。
+    // 组件不要各自去问系统主题——同一次切换里菜单、面板、控制条会前后错位。
+    // 没有 prefs 的场合（--qml-check、纯 JS 求值、单测）按深色，与 1.6.x 的观感一致。
+    readonly property bool dark: typeof prefs === "undefined" || prefs === null
+                                 ? true : prefs.darkAppearance
+    readonly property bool light: !dark
+
     // ---------- 颜色：品牌与层次 ----------
-    readonly property color bg: "#0b0c10"
-    readonly property color bgElevated: "#12141a"
-    readonly property color glass: "#cc101216"
-    readonly property color glassSoft: "#9910141a"
-    readonly property color accent: "#e7b27c"
-    readonly property color accentSoft: "#33e7b27c"
-    readonly property color accentFaint: "#22e7b27c"
-    readonly property color accentOn: "#15110c"
-    readonly property color text: "#e8eaee"
-    readonly property color textMuted: "#9aa0a6"
-    readonly property color textFaint: "#6b7076"
-    readonly property color border: "#26ffffff"
-    readonly property color borderStrong: "#40ffffff"
-    readonly property color danger: "#ef8f7a"
-    readonly property color dangerStrong: "#ff8a80"
+    // 双值写法：`dark ? 深色值 : 浅色值`，两套值必须同时给（D14 逐条校验）。
+    // 取值口径见 docs/DESIGN-SYSTEM.md「明暗两套配色」：文字与底线要过 WCAG 4.5:1、
+    // 图标与描边过 3:1；浅色不是把深色反相，是重新选一轮值（反相出来的灰阶永远差半档）。
+    readonly property color bg: dark ? "#0b0c10" : "#f4f4f6"
+    readonly property color bgElevated: dark ? "#12141a" : "#ffffff"
+    readonly property color glass: dark ? "#cc101216" : "#f7f8fafc"
+    readonly property color glassSoft: dark ? "#9910141a" : "#eef7f8fa"
+    readonly property color accent: dark ? "#e7b27c" : "#a45f1c"
+    readonly property color accentSoft: dark ? "#33e7b27c" : "#26a45f1c"
+    readonly property color accentFaint: dark ? "#22e7b27c" : "#14a45f1c"
+    readonly property color accentOn: dark ? "#15110c" : "#ffffff"
+    readonly property color text: dark ? "#e8eaee" : "#16181d"
+    readonly property color textMuted: dark ? "#9aa0a6" : "#565c66"
+    readonly property color textFaint: dark ? "#6b7076" : "#6f7681"
+    readonly property color border: dark ? "#26ffffff" : "#26000000"
+    readonly property color borderStrong: dark ? "#40ffffff" : "#40000000"
+    readonly property color danger: dark ? "#ef8f7a" : "#b93b2a"
+    readonly property color dangerStrong: dark ? "#ff8a80" : "#a32a17"
+    // 关闭键的悬停态长在浮层深底板上（见下方 floatPlate 一节），不跟随界面明暗：
+    // 浅色主题里它若跟着变浅，红底上的浅字就没了。
     readonly property color dangerHover: "#cc8a3b3b"
     readonly property color dangerHoverText: "#ffd9d9"
-    readonly property color switchOffKnob: "#aaeeeff2"
-    readonly property color track: "#33ffffff"
+    readonly property color switchOffKnob: dark ? "#f2f3f5" : "#7c828b"
+    readonly property color track: dark ? "#33ffffff" : "#24000000"
 
     // ---------- 颜色：层次/遮罩（阴影用透明层模拟，不引 DropShadow） ----------
-    readonly property color scrim: "#99000000"
-    readonly property color layerCard: "#f20d0e11"
-    readonly property color layerSolid: "#ff0d0e11"
-    readonly property color layerPopover: "#f210141a"
-    readonly property color layerSunken: "#0b0c10"
-    readonly property color layerOverlay: "#cc0d0f14"
+    readonly property color scrim: dark ? "#99000000" : "#59000000"
+    readonly property color layerCard: dark ? "#f20d0e11" : "#f2ffffff"
+    readonly property color layerSolid: dark ? "#ff0d0e11" : "#ffffffff"
+    readonly property color layerPopover: dark ? "#f210141a" : "#ffffffff"
+    readonly property color layerSunken: dark ? "#0b0c10" : "#ebedf0"
+    readonly property color layerOverlay: dark ? "#cc0d0f14" : "#f2f4f5f8"
 
     // ---------- 颜色：交互状态 ----------
-    readonly property color stateRest: "#14ffffff"
-    readonly property color stateHover: "#26ffffff"
-    readonly property color statePressed: "#33ffffff"
-    readonly property color stateRow: "#22ffffff"
-    readonly property color stateZebra: "#08ffffff"
-    readonly property color stateHeader: "#0affffff"
+    readonly property color stateRest: dark ? "#14ffffff" : "#0f000000"
+    readonly property color stateHover: dark ? "#26ffffff" : "#1a000000"
+    readonly property color statePressed: dark ? "#33ffffff" : "#26000000"
+    readonly property color stateRow: dark ? "#22ffffff" : "#14000000"
+    readonly property color stateZebra: dark ? "#08ffffff" : "#05000000"
+    readonly property color stateHeader: dark ? "#0affffff" : "#0a000000"
 
-    // ---------- 颜色：浮在画面上的控件底板 ----------
-    // stateRest 这类“白色低透明度”在深色画面上够用，一旦画面是白底（文档、幻灯、
+    // ---------- 颜色：压在「任意内容」上的浮层底板（不跟随明暗） ----------
+    // stateRest 这类「白色低透明度」在深色画面上够用，一旦画面是白底（文档、幻灯、
     // 高调素材）就会和背景融成一片：白底上图标对比度只有 1.2:1，连按钮边界都看不见。
-    // 浮层控件（窗控三键、悬浮播放按钮）改用深色底板，白底上仍有 3.9:1。
+    // 浮层控件（窗控三键、封面徽标）改用深色底板，白底上仍有 3.9:1。
+    // 明暗切换只管界面底色，不管这一组：它们对付的是白底**素材**，不是白底**界面**。
+    // 底板深 → 底板上的字色也必须固定为浅色，否则浅色主题下会变成深字压深底。
     readonly property color floatPlate: "#8c000000"
     readonly property color floatPlateHover: "#a6000000"
+    readonly property color floatBorder: "#26ffffff"
+    readonly property color floatOn: "#e8eaee"
+    readonly property color floatOnMuted: "#9aa0a6"
+    // 徽标上的强调色：深底上用浅琥珀。界面里的 accent 在浅色主题会变深，
+    // 直接套到徽标上就只剩 2.3:1。
+    readonly property color floatAccent: "#e7b27c"
 
     // ---------- 描边/分隔线颜色与网格 ----------
-    readonly property color accentBorder: "#66e7b27c"
-    readonly property color accentHover: "#f0c394"
-    readonly property color gridLine: "#3affffff"
-    readonly property color layerDanger: "#f2160f12"
-    readonly property color layerSolidAlt: "#ff0c0e12"
+    readonly property color accentBorder: dark ? "#66e7b27c" : "#66a45f1c"
+    readonly property color accentHover: dark ? "#f0c394" : "#8a4d17"
+    readonly property color gridLine: dark ? "#3affffff" : "#3a000000"
+    readonly property color layerDanger: dark ? "#f2160f12" : "#f2fdf3f2"
+    readonly property color layerSolidAlt: dark ? "#ff0c0e12" : "#fff7f8fa"
+    // 封面徽标压在缩略图上，与 floatPlate 同理：两套主题都保持深底。
     readonly property color badgeBg: "#cc0b0c10"
-    readonly property color posterBg: "#14161c"
-    readonly property color posterGradTop: "#20242c"
-    readonly property color dangerDim: "#e08a8a"
+    readonly property color posterBg: dark ? "#14161c" : "#e9ebef"
+    readonly property color posterGradTop: dark ? "#20242c" : "#dfe3e8"
+    readonly property color dangerDim: dark ? "#e08a8a" : "#a8584a"
 
     // ---------- 间距标尺（4 基） ----------
     readonly property int spaceHair: 2

@@ -212,6 +212,32 @@ Item { anchors.margins: tokens.space3XL }
 若要给某主题换主色，改 `Tokens.qml` 的对应取值（或在主题层注入 palette），
 **不要在组件里写 `themeId === "C" ? colorX : colorY`**。
 
+### 7.2 明暗两套配色（1.7 起）
+
+「主题」= 布局（A/B/C，`ThemeRegistry` 只切布局 qrc 路径）；「明暗」= 配色（`[ui] appearance`，
+`auto` / `light` / `dark`，`auto` 读系统 `QStyleHints::colorScheme`）。两者正交：三套布局都能跑两套配色。
+
+规则：
+
+1. **颜色只有一个来源**：`Tokens.qml` 里每个语义色写成 `dark ? "#深" : "#浅"`，组件不许自己判明暗。
+2. **压在画面上的文字/图标一律走 `float*` 固定色**：`floatOn` / `floatOnMuted` / `floatAccent` /
+   `floatBorder` / `floatPlate*`（以及封面徽标 `badgeBg` + `floatOn*` 组合）。这些值两套配色下**相同**——
+   视频画面永远是深底，画面上的东西不该跟着界面变。已经踩过的坑：主题 A 顶栏是透明的，
+   第 1 版浅色把它的标题写成 `tokens.text`（浅色为 `#16181d`），实测与画面 **1.3:1**，肉眼只剩影子；
+   启动遮罩（`正在准备…`）、缓存胶囊同理。
+3. **自带底板的容器跟随明暗**：控制条 / 顶栏 B / C 胶囊 / 面板 / 弹层都用 `glass` 或 `layer*`，
+   里面的文字用 `text*`、图标用 `text` 即可——底板已经变浅，字自然要变深。
+4. **图标着色走 `TintedIcon`**：`resources/icons/*.svg` 统一是 `#e8eaee` 描边，浅色下等于隐形。
+   `TintedIcon` 把 Image 当遮罩、用 `MultiEffect` 按 `color`（默认 `tokens.text`）着色；
+   深色主题取到的正是 `#e8eaee`，观感与改动前一致。**新增图标一律通过 `IconButton` / `TintedIcon`，
+   不要再写裸 `Image { source: .../icons/x.svg }`**（CI 的 D16 会拦）。
+
+对比度判据（`tools/qa/audit_contrast.py`，25 对 × 两套配色，进 CI）：文字 4.5:1，识别控件所必需的
+非文本 3:1（开关滑块压轨道、指针型图标），**装饰层 1.25:1**（卡片描边、分隔线、进度空轨）。
+装饰层不按 3:1：深色主题现状就是 1.49 / 1.79，按 3:1 会把既有设计整片判红，判据就失去「抓新增回归」的作用。
+脚本按 Qt 的 `#AARRGGBB`（alpha 在前）解析，半透明前景/底色都先合成再算；
+`switchOffKnob / stateRest` 这一对还需先把轨道合成到 `layerSolid` 上——不垫底会算成「白滑块压白轨道」。
+
 ---
 
 ## 8. 响应式断点

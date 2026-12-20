@@ -228,6 +228,7 @@ qt_add_resources(Palune "app_resources"
     qml/components/ListColumns.js
     qml/components/TimeText.js
         qml/components/IconButton.qml
+            qml/components/TintedIcon.qml
         qml/components/SpeedMenu.qml
         qml/components/AspectPopup.qml
         qml/components/SeekBar.qml

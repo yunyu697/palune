@@ -19,6 +19,10 @@
 - D12 动效曲线不得裸写：`Easing.OutQuad` 之类只能出现在 Tokens.qml，调用点取 tokens.easing*
 - D13 字体族不得裸写字符串：`font.family: "Consolas"` 一律改 tokens.fontMono（族名的
      平台差异只允许出现在 Tokens.qml 一处）
+- D14 颜色令牌必须给深/浅两套值（`dark ? 深 : 浅`）；压在画面上、不跟界面明暗的固定色
+     只能有一个值且必须在 FIXED_COLORS 白名单里
+- D15 令牌之外不得裸写颜色（`color: "#0b0c10"`）：唯一例外是内容数据值
+     （`{ label: … , value: "#ffffff" }`）与字幕描边色 OutlinedText.qml
 
 豁免写法：行尾或上一行写 `// token-exempt: 原因`。
 违规即退出码 1，供 CI 直接判红。
@@ -59,6 +63,19 @@ FONT_TOKENS = {f"font{n}" for n in
 RADIUS_TOKENS = {"radiusXS", "radiusS", "radiusM", "radiusL"}
 BP_LITERALS = {"900", "720", "520", "360", "320"}
 HEIGHT_EXEMPT = {"trackHitH", "switchH", "seekH", "badgeH", "chipH"}
+
+# 固定色（D14）：压在任意画面/封面上的一方，深浅两套主题共用同一组值。
+# 它们是「对付白底素材」的深底板与其浅字色，不是界面底色——跟着明暗变就会变成深字压深底。
+FIXED_COLORS = {
+    "floatPlate", "floatPlateHover", "floatBorder",
+    "floatOn", "floatOnMuted", "floatAccent", "badgeBg",
+    "dangerHover", "dangerHoverText",
+}
+HEX_COLOR_RE = re.compile(r'"#[0-9a-fA-F]{3,8}"')
+COLOR_DECL_RE = re.compile(r"^\s*readonly\s+property\s+color\s+(\w+)\s*:\s*(.*)$")
+# 颜色候选表（字幕颜色/背景）是内容数据，不是界面底色：同一行里有 value: 就放行。
+RAW_COLOR_ALLOW_RE = re.compile(r"\bvalue\s*:")
+RAW_COLOR_ALLOW_FILES = {"OutlinedText.qml"}
 
 
 def load_tokens() -> dict[str, str]:
@@ -130,6 +147,89 @@ SELF_TEST = [
 ]
 
 
+def color_hits(filename: str, line: str) -> list[tuple[str, str]]:
+    """配色判据（D14/D15）。filename 用文件基名，Tokens.qml 走双值口径。
+
+    与 line_hits 同一套用法：扫描与自测共用一个实现，判据不会两处漂移。
+    """
+    code = line.split("//")[0]
+    hexes = HEX_COLOR_RE.findall(code)
+
+    if filename == "Tokens.qml":
+        m = COLOR_DECL_RE.match(code)
+        if not m:
+            return []
+        name, value = m.group(1), m.group(2).strip()
+        count = len(HEX_COLOR_RE.findall(value))
+        if name in FIXED_COLORS:
+            if count != 1 or "?" in value:
+                return [("D14", f"固定色 {name} 应只有一个值（不随明暗），实得 {count} 个")]
+            return []
+        if count != 2 or "dark ?" not in value:
+            return [("D14", f"{name} 缺少深/浅两套值（`dark ? 深 : 浅`），实得 {count} 个")]
+        return []
+
+    if not hexes:
+        return []
+    if filename in RAW_COLOR_ALLOW_FILES or RAW_COLOR_ALLOW_RE.search(code):
+        return []
+    return [("D15", f"界面颜色裸写 {hexes[0]}（应为 tokens.*；内容数据值写 value: 才放行）")]
+
+
+# D14/D15 自测：(文件基名, 行, 期望规则)
+COLOR_SELF_TEST = [
+    ("Tokens.qml", 'readonly property color bg: dark ? "#0b0c10" : "#f4f4f6"', []),
+    ("Tokens.qml", 'readonly property color bg: "#0b0c10"', ["D14"]),
+    ("Tokens.qml", 'readonly property color bg: dark ? "#0b0c10" : "#f4f4f6" : "#ffffff"', ["D14"]),
+    ("Tokens.qml", 'readonly property color floatOn: "#e8eaee"', []),
+    ("Tokens.qml", 'readonly property color floatOn: dark ? "#e8eaee" : "#16181d"', ["D14"]),
+    ("Main.qml", 'color: "#0b0c10"', ["D15"]),
+    ("Main.qml", "color: tokens.bg", []),
+    ("Main.qml", 'color: "transparent"', []),
+    ("SettingsPanel.qml", '{ label: qsTr("白色"), value: "#ffffff" }', []),
+    ("OutlinedText.qml", 'property color textColor: "#ffffff"', []),
+]
+
+
+def icon_image_blocks(text: str) -> list[str]:
+    """D16：返回所有 `Image { ... }` 块（按花括号配对切，能容忍块内嵌套子项）。
+
+    单色图标必须走 IconButton / TintedIcon：那两处用 MultiEffect 按 tokens.text 着色。
+    裸 Image 直接显示 `#e8eaee` 描边的 SVG，在浅色主题的近白底板上等于隐形。
+    """
+    blocks: list[str] = []
+    for m in re.finditer(r"\bImage\s*\{", text):
+        depth = 0
+        start = m.end() - 1
+        for i in range(start, len(text)):
+            if text[i] == "{":
+                depth += 1
+            elif text[i] == "}":
+                depth -= 1
+                if depth == 0:
+                    blocks.append(text[start:i + 1])
+                    break
+    return blocks
+
+
+ICON_IMAGE_SELF_TEST = [
+    # (源码, 期望违规块数)
+    ('Image { source: base + "folder.svg" }', 0),
+    ('Image { source: base + "icons/x.svg" }', 1),
+    ('Image { anchors.fill: parent\n  source: "qrc:/resources/icons/play.svg"\n  Rectangle { } }', 1),
+]
+
+
+def block_self_test() -> int:
+    failed = 0
+    for src, want in ICON_IMAGE_SELF_TEST:
+        got = sum(1 for b in icon_image_blocks(src) if "icons/" in b)
+        if got != want:
+            failed += 1
+            print(f"FAIL D16 self-test: {src!r} 期望 {want} 实得 {got}")
+    return failed
+
+
 def self_test() -> int:
     failed = 0
     for line, want in SELF_TEST:
@@ -137,11 +237,17 @@ def self_test() -> int:
         if got != want:
             failed += 1
             print(f"FAIL self-test: {line!r} 期望 {want} 实得 {got}")
-    total = len(SELF_TEST)
+    for filename, line, want in COLOR_SELF_TEST:
+        got = [rule for rule, _ in color_hits(filename, line)]
+        if got != want:
+            failed += 1
+            print(f"FAIL color self-test: ({filename}) {line!r} 期望 {want} 实得 {got}")
+    failed += block_self_test()
+    total = len(SELF_TEST) + len(COLOR_SELF_TEST) + len(ICON_IMAGE_SELF_TEST)
     if failed:
         print(f"check_design_tokens: self-test {total - failed}/{total} 通过，{failed} 条不符")
         return 1
-    print(f"check_design_tokens: self-test {total}/{total} 通过（D11/D12/D13 命中与豁免口径）")
+    print(f"check_design_tokens: self-test {total}/{total} 通过（D11–D16 命中与豁免口径）")
     return 0
 
 
@@ -158,6 +264,16 @@ def main() -> int:
     failures: list[str] = []
     checked = 0
 
+    # 令牌文件本身先查：颜色必须深/浅双值（D14）。这一条要是漏了，
+    # 界面上永远只有一套配色，而所有调用点看起来都是「用了令牌」的。
+    if TOKENS_FILE.is_file():
+        token_lines = TOKENS_FILE.read_text(encoding="utf-8").splitlines()
+        for i, line in enumerate(token_lines):
+            if exempted(token_lines, i):
+                continue
+            for rule, msg in color_hits(TOKENS_FILE.name, line):
+                failures.append(f"qml/tokens/Tokens.qml:{i + 1} {rule} {msg}")
+
     for path in sorted(QML.rglob("*.qml")):
         if path == TOKENS_FILE:
             continue
@@ -167,6 +283,16 @@ def main() -> int:
         lines = text.splitlines()
         is_component = path.parent.name == "components"
         has_hitpad = "tokens.hitPad" in text
+
+        # D16：单色图标必须走 IconButton / TintedIcon（MultiEffect 着色）。
+        # 裸 Image 显示 #e8eaee 描边 SVG，在浅色主题的近白底板上等于隐形。
+        if path.name != "TintedIcon.qml":
+            for block in icon_image_blocks(text):
+                if "icons/" in block:
+                    line_no = text[:text.index(block)].count("\n") + 1
+                    failures.append(
+                        f"{rel}:{line_no} D16 裸 Image 显示单色图标（改用 IconButton / TintedIcon）"
+                    )
 
         for i, line in enumerate(lines):
             if exempted(lines, i) or line.strip().startswith("//"):
@@ -211,6 +337,10 @@ def main() -> int:
 
             # D11/D12 动效时长与曲线只认令牌（判据与自测共用 line_hits，避免两套实现漂移）。
             for rule, msg in line_hits(line.split("//")[0]):
+                failures.append(f"{rel}:{i + 1} {rule} {msg}")
+
+            # D15：令牌之外的颜色字面量一律判红，只放行内容数据值。
+            for rule, msg in color_hits(path.name, line):
                 failures.append(f"{rel}:{i + 1} {rule} {msg}")
 
             # 形如 `property int panelRadius: 18` 的裸圆角默认值同样算裸值（0 为直角，允许）。

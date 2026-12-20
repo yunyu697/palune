@@ -261,7 +261,7 @@ Item {
                     implicitWidth: 64
                     implicitHeight: 30
                     radius: tokens.radiusS
-                    color: closeHover.containsMouse ? tokens.stateRow : "#10ffffff"
+                    color: closeHover.containsMouse ? tokens.stateRow : tokens.stateRest
                     Text {
                         anchors.centerIn: parent
                         text: qsTr("关闭")
@@ -460,8 +460,22 @@ Item {
                             font.pixelSize: tokens.fontSubtitle
                             font.weight: Font.DemiBold
                         }
+                        SettingRow {
+                            label: qsTr("明暗")
+                            hint: qsTr("跟随系统＝随系统的深色/浅色自动切换。浅色只换界面配色：压在画面上的控制条、窗口三键与封面徽标保持深色底板，白底素材上也看得清")
+                            tech: "[ui] appearance = auto / light / dark"
+                            SettingCycle {
+                                options: [
+                                    { label: qsTr("跟随系统"), value: "auto" },
+                                    { label: qsTr("浅色"), value: "light" },
+                                    { label: qsTr("深色"), value: "dark" }
+                                ]
+                                current: prefs.appearance
+                                onPicked: function (value) { prefs.appearance = value }
+                            }
+                        }
                         Text {
-                            text: qsTr("主题")
+                            text: qsTr("布局")
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontBody
                         }
@@ -596,7 +610,7 @@ Item {
                             Layout.fillWidth: true
                         }
                         Text {
-                            text: qsTr("只提供 A / B / C 三套布局，不设皮肤或主题包入口。")
+                            text: qsTr("配色只有深色 / 浅色两套，与布局无关；布局只有 A / B / C 三套，不设皮肤或主题包入口。")
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                         }

@@ -302,15 +302,14 @@ Item {
                         spacing: tokens.spaceXS
                         visible: rowItem.modelData.kind === "header"
 
-                        Image {
+                        TintedIcon {
                             // 组头在 RowLayout 里：尺寸必须走 Layout.preferred*，直接写 width/height
                             // 会和定位器打架（qmllint Quick.layout-positioning）。
                             Layout.preferredWidth: tokens.iconM
                             Layout.preferredHeight: tokens.iconM
+                            size: tokens.iconM
                             source: queuePanel.iconBase + "folder.svg"
-                            sourceSize.width: Math.round(tokens.iconM * Screen.devicePixelRatio)
-                            sourceSize.height: Math.round(tokens.iconM * Screen.devicePixelRatio)
-                            opacity: 0.6
+                            iconOpacity: 0.6
                         }
                         Text {
                             Layout.fillWidth: true
@@ -358,12 +357,11 @@ Item {
                             width: tokens.iconM
                             height: tokens.iconM
 
-                            Image {
+                            TintedIcon {
                                 anchors.centerIn: parent
                                 visible: rowItem.modelData.current
+                                size: tokens.iconS
                                 source: queuePanel.iconBase + "play.svg"
-                                sourceSize.width: Math.round(tokens.iconS * Screen.devicePixelRatio)
-                                sourceSize.height: Math.round(tokens.iconS * Screen.devicePixelRatio)
                             }
                         }
 

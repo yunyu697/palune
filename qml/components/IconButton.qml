@@ -51,20 +51,15 @@ Item {
         border.color: tokens.accent
     }
 
-    Image {
-        id: glyph
+    // 图标源是统一的 #e8eaee 单色 SVG（resources/icons）。着色交给 TintedIcon：
+// 深色主题取到同一个 #e8eaee，观感与直接显示一致；浅色主题按 tokens.text 变深。
+    TintedIcon {
         anchors.centerIn: parent
-        width: btn.iconSize
-        height: btn.iconSize
+        size: btn.iconSize
         source: btn.icon
-        // SVG 的渲染尺寸 = 逻辑尺寸 × 设备像素比；只给 width/height 会在 2x 屏上
-        // 先按逻辑像素栅格化再放大，边缘发灰（实测 18px 图标的 1px 描边糊成 2px 灰带）。
-        sourceSize.width: Math.round(btn.iconSize * Screen.devicePixelRatio)
-        sourceSize.height: Math.round(btn.iconSize * Screen.devicePixelRatio)
-        fillMode: Image.PreserveAspectFit
-        smooth: true
-        opacity: btn.active ? 1.0 : (hoverArea.containsMouse ? 1.0 : 0.78)
-        Behavior on opacity {
+        color: tokens.text
+        iconOpacity: btn.active ? 1.0 : (hoverArea.containsMouse ? 1.0 : 0.78)
+        Behavior on iconOpacity {
             NumberAnimation { duration: tokens.durationFast; easing.type: tokens.easingStandard }
         }
     }

@@ -209,7 +209,7 @@ Item {
         id: contextMenu
         palette.text: tokens.text
         palette.windowText: tokens.text
-        palette.window: "#0d0e11"
+        palette.window: tokens.bg
         background: Rectangle {
             color: tokens.layerCard
             radius: tokens.radiusM
@@ -251,7 +251,7 @@ Item {
             enabled: win.recentFiles.length > 0
             palette.text: tokens.text
             palette.windowText: tokens.text
-            palette.window: "#0d0e11"
+            palette.window: tokens.bg
             background: Rectangle {
                 color: tokens.layerCard
                 radius: tokens.radiusM
@@ -294,7 +294,7 @@ Item {
             title: qsTr("循环播放")
             palette.text: tokens.text
             palette.windowText: tokens.text
-            palette.window: "#0d0e11"
+            palette.window: tokens.bg
             background: Rectangle {
                 color: tokens.layerCard
                 radius: tokens.radiusM
@@ -1149,7 +1149,9 @@ Item {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "PALUNE"
-                color: tokens.accent
+                // 启动遮罩整层压在画面上（画面区永远是深底），所以这一屏的字一律走浮层字色，
+                // 不跟随界面明暗：浅色主题下这里若换成 tokens.text，就变成深灰字压黑底。
+                color: tokens.floatAccent
                 font.pixelSize: tokens.fontBodyL
                 font.letterSpacing: tokens.trackingL
                 font.weight: Font.DemiBold
@@ -1157,7 +1159,7 @@ Item {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: root.hasFile ? qsTr("正在打开视频…") : qsTr("正在准备…")
-                color: tokens.textMuted
+                color: tokens.floatOnMuted
                 font.pixelSize: tokens.fontSmall
             }
             Text {
@@ -1165,7 +1167,7 @@ Item {
                 width: parent.width
                 visible: startupCover.slowOpen && root.currentFileName !== ""
                 text: root.currentFileName
-                color: tokens.text
+                color: tokens.floatOn
                 font.pixelSize: tokens.fontSmall
                 elide: Text.ElideMiddle
                 horizontalAlignment: Text.AlignHCenter
@@ -1179,14 +1181,14 @@ Item {
                 clip: true
                 Rectangle {
                     anchors.fill: parent
-                    color: tokens.textMuted
+                    color: tokens.floatOnMuted
                     opacity: 0.22
                 }
                 Rectangle {
                     id: slowBar
                     height: parent.height
                     width: parent.width * 0.18
-                    color: tokens.accent
+                    color: tokens.floatAccent
                     NumberAnimation on x {
                         from: -slowBar.width
                         to: slowBar.parent.width

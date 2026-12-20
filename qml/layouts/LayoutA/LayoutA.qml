@@ -92,7 +92,9 @@ Item {
             anchors.leftMargin: tokens.space3XL
             anchors.verticalCenter: parent.verticalCenter
             text: "PALUNE"
-            color: tokens.accent
+            // 顶栏在 A 里是透明的，字直接压在画面上：这边用浮层字色，
+            // 浅色主题下不会变成「深灰字压近黑画面」（2026-12-21 实测对比度掉到 1.3:1）。
+            color: tokens.floatAccent
             font.pixelSize: tokens.fontS
             font.letterSpacing: tokens.trackingM
             font.weight: Font.DemiBold
@@ -104,7 +106,8 @@ Item {
             width: Math.min(parent.width - 320, 520)
             horizontalAlignment: Text.AlignHCenter
             text: player.title === "" ? qsTr("未打开文件") : player.title
-            color: tokens.text
+            // 同上：顶栏无底板，标题必须走浮层字色。
+            color: tokens.floatOn
             font.pixelSize: tokens.fontSubtitle
             elide: Text.ElideRight
         }

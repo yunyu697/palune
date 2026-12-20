@@ -144,6 +144,14 @@ class Preferences : public QObject
     // 两种方式都保留（1.6.x 界面打磨），默认悬浮——挤压会让画面随开合跳尺寸。
     Q_PROPERTY(QString panelDock READ panelDock WRITE setPanelDock NOTIFY preferencesChanged)
 
+    // 界面明暗（1.7 外观）：auto=跟随系统深浅色 / light / dark，即时生效。
+    // 只换界面配色；压在画面上的控制条、窗控与悬浮播放键保持深底板（tokens.floatPlate），
+    // 否则白底素材上这些控件会糊成一片——那是「画面」的问题，不是「界面」的问题。
+    Q_PROPERTY(QString appearance READ appearance WRITE setAppearance NOTIFY appearanceChanged)
+    // 解析结果：auto 档按系统深浅色解析。令牌层只认这一个 bool，
+    // 免得每个面板各自判断系统主题、同一次切换里前后错位。
+    Q_PROPERTY(bool darkAppearance READ darkAppearance NOTIFY appearanceChanged)
+
     // 播放队列「固定」：固定后点面板以外的地方不再自动收起（跨会话记住）。
     Q_PROPERTY(bool queuePinned READ queuePinned WRITE setQueuePinned NOTIFY preferencesChanged)
     // 监控播放文件夹：开启后按 queueWatchFolders 扫描，新文件自动入队、失效条目自动移除。
@@ -272,6 +280,10 @@ public:
     QString panelDock() const { return m_panelDock; }
     void setPanelDock(const QString &value);
 
+    QString appearance() const { return m_appearance; }
+    void setAppearance(const QString &value);
+    bool darkAppearance() const;
+
     bool queuePinned() const { return m_queuePinned; }
     void setQueuePinned(bool value);
     bool queueWatchEnabled() const { return m_queueWatchEnabled; }
@@ -323,6 +335,8 @@ public:
 
 signals:
     void preferencesChanged();
+    // 只用 appearanceChanged：明暗切换不碰播放器/窗口，没必要让整页绑定重算。
+    void appearanceChanged();
 
 private:
     void store(const QString &key, const QVariant &value);
@@ -407,6 +421,7 @@ private:
     QString m_storageNotice;
     QString m_language = QStringLiteral("system");
     QString m_panelDock = QStringLiteral("float");
+    QString m_appearance = QStringLiteral("auto");
     bool m_queuePinned = false;
     bool m_queueWatchEnabled = false;
     QStringList m_queueWatchFolders;

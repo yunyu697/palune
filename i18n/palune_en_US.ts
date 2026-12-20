@@ -2075,9 +2075,34 @@
         <translation>Only writes Palune&apos;s own ProgID and RegisteredApplications; it never fakes Windows UserChoice. Confirm the default app in system settings.</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPanel.qml" line="497"/>
-        <source>只提供 A / B / C 三套布局，不设皮肤或主题包入口。</source>
-        <translation>Only layouts A / B / C are provided; no skin or theme package entry points.</translation>
+        <location filename="../qml/SettingsPanel.qml" line="470"/>
+        <source>明暗</source>
+        <translation>Light / dark</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="471"/>
+        <source>跟随系统＝随系统的深色/浅色自动切换。浅色只换界面配色：压在画面上的控制条、窗口三键与封面徽标保持深色底板，白底素材上也看得清</source>
+        <translation>System follows the OS light/dark setting automatically. Light only changes the UI palette: bars, window buttons and cover badges that sit over the video keep dark plates so they stay readable on bright footage</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="475"/>
+        <source>浅色</source>
+        <translation>Light</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="476"/>
+        <source>深色</source>
+        <translation>Dark</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="484"/>
+        <source>布局</source>
+        <translation>Layout</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="619"/>
+        <source>配色只有深色 / 浅色两套，与布局无关；布局只有 A / B / C 三套，不设皮肤或主题包入口。</source>
+        <translation>Two palettes, dark and light, independent of layout; layouts are only A / B / C, with no skin or theme package entry points.</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="2017"/>

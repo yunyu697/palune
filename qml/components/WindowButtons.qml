@@ -24,12 +24,12 @@ Row {
         radius: width / 2
         color: minHover.containsMouse ? tokens.floatPlateHover : tokens.floatPlate
         border.width: tokens.stroke
-        border.color: tokens.border
+        border.color: tokens.floatBorder
         Rectangle {
             anchors.centerIn: parent
             width: row.iconSize
             height: tokens.stroke
-            color: tokens.text
+            color: tokens.floatOn
         }
         MouseArea {
             id: minHover
@@ -47,7 +47,7 @@ Row {
         radius: width / 2
         color: maxHover.containsMouse ? tokens.floatPlateHover : tokens.floatPlate
         border.width: tokens.stroke
-        border.color: tokens.border
+        border.color: tokens.floatBorder
         Item {
             anchors.centerIn: parent
             width: row.iconSize
@@ -57,7 +57,7 @@ Row {
                 anchors.fill: parent
                 color: "transparent"
                 border.width: tokens.stroke
-                border.color: tokens.text
+                border.color: tokens.floatOn
             }
         }
         Item {
@@ -72,7 +72,7 @@ Row {
                 height: row.iconSize - 2
                 color: "transparent"
                 border.width: tokens.stroke
-                border.color: tokens.text
+                border.color: tokens.floatOn
             }
             Rectangle {
                 x: 2
@@ -81,7 +81,7 @@ Row {
                 height: row.iconSize - 2
                 color: "transparent"
                 border.width: tokens.stroke
-                border.color: tokens.text
+                border.color: tokens.floatOn
             }
         }
         MouseArea {
@@ -100,7 +100,7 @@ Row {
         radius: width / 2
         color: closeHover.containsMouse ? tokens.dangerHover : tokens.floatPlate
         border.width: tokens.stroke
-        border.color: closeHover.containsMouse ? tokens.dangerHover : tokens.border
+        border.color: closeHover.containsMouse ? tokens.dangerHover : tokens.floatBorder
         Item {
             anchors.centerIn: parent
             width: row.iconSize
@@ -110,14 +110,14 @@ Row {
                 width: row.iconSize
                 height: tokens.stroke
                 rotation: 45
-                color: closeHover.containsMouse ? tokens.dangerHoverText : tokens.text
+                color: closeHover.containsMouse ? tokens.dangerHoverText : tokens.floatOn
             }
             Rectangle {
                 anchors.centerIn: parent
                 width: row.iconSize
                 height: tokens.stroke
                 rotation: -45
-                color: closeHover.containsMouse ? tokens.dangerHoverText : tokens.text
+                color: closeHover.containsMouse ? tokens.dangerHoverText : tokens.floatOn
             }
         }
         MouseArea {

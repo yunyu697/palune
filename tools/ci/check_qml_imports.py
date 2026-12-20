@@ -43,18 +43,39 @@ def check_file(path: Path) -> list[str]:
     return [f"{path}: 用到 {', '.join(sorted(used))} 但没有 import QtQuick.Controls"]
 
 
+def registered_in_resources(root: Path, files: list[Path]) -> list[str]:
+    """每个 qml/*.qml 必须登记进 CMakeLists 的 qt_add_resources FILES 清单。
+
+    2026-12-21 实测的坑：新加 qml/components/TintedIcon.qml 后重配 + 重编全部成功，
+    但 qrc 里没有这个文件，运行期报 `TintedIcon is not a type`——整个 IconButton
+    不可用，走查六张图全部 0B，而 stderr 是空的，脚本只说「未拿到截图」。
+    构建成功 ≠ 资源进包，这条只能静态查清单。
+    """
+    cmake = root.parent / "CMakeLists.txt"
+    if not cmake.is_file():
+        return []
+    text = cmake.read_text(encoding="utf-8")
+    problems = []
+    for path in files:
+        rel = path.relative_to(root.parent).as_posix()
+        if rel not in text:
+            problems.append(f"{rel}: 未登记进 CMakeLists 的 qt_add_resources FILES（qrc 里不存在）")
+    return problems
+
+
 def main(argv: list[str]) -> int:
     root = Path(argv[1]) if len(argv) > 1 else Path("qml")
     files = sorted(root.rglob("*.qml"))
     problems: list[str] = []
     for path in files:
         problems.extend(check_file(path))
+    problems.extend(registered_in_resources(root, files))
     if problems:
         print("QML 控件导入检查失败：")
         for line in problems:
             print("  " + line)
         return 1
-    print(f"QML 控件导入检查通过：{len(files)} 个文件")
+    print(f"QML 控件导入检查通过：{len(files)} 个文件（含资源清单登记）")
     return 0
 
 

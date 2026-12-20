@@ -145,6 +145,34 @@ Item {
         }
         return out
     }
+    // 窄窗横向页签的宽度。不按「项数均分」：560 宽下 9 项均分只剩 55px，
+    // 英文「Associations」被截成「Associ…」，而 88px 上限又放不下 9 项 → 8+1 孤行。
+    // 规则：单行放得下（中文）就统一用最宽标签宽；放不下（英文）就按两行均分，
+    // 让 Flow 排出 5+4，而不是 8+1。
+    readonly property real compactTabWidth: {
+        const tabs = panelRoot.tabModel
+        const n = tabs.length
+        if (n === 0)
+            return 52
+        const avail = Math.max(1, compactTabs.width)
+        const sp = compactTabs.spacing
+        let widest = 52
+        for (let i = 0; i < n; ++i) {
+            compactLabelMetric.text = tabs[i].title
+            const w = Math.max(52, Math.min(88, Math.ceil(compactLabelMetric.advanceWidth) + tokens.spaceM * 2))
+            widest = Math.max(widest, w)
+        }
+        // 一行是否真放得下，按「统一用最宽那一项的宽度」算：各自宽度能塞下、
+        // 但统一后反而溢出，就会出现 8+1 那种孤行（560 中文 9 项踩过）。
+        if (n * widest + (n - 1) * sp <= avail)
+            return widest
+        const perRow = Math.ceil(n / 2)
+        return Math.max(52, Math.min(88, Math.floor((avail - (perRow - 1) * sp) / perRow)))
+    }
+    TextMetrics {
+        id: compactLabelMetric
+        font.pixelSize: tokens.fontSmall
+    }
     // 停在媒体库页时被关掉：退回首页，否则内容区整片空白。
     onLibraryEnabledChanged: {
         if (!panelRoot.libraryEnabled && panelRoot.page === panelRoot.pageIndex("library"))
@@ -270,11 +298,9 @@ Item {
                     delegate: Rectangle {
                         required property int index
                         required property var modelData
-                        // 均分可用宽度：优先一行排满，窄到排不下时自然换行（高度已按内容算）
-                        readonly property real evenWidth:
-                            (compactTabs.width - (panelRoot.tabModel.length - 1) * compactTabs.spacing)
-                            / panelRoot.tabModel.length
-                        width: Math.max(52, Math.min(64, evenWidth))
+                        // 宽度由 compactTabWidth 统一给（单行统一最宽 / 两行均分），
+                        // 一行放不下时 Flow 自动换行（高度已按内容算）。
+                        width: panelRoot.compactTabWidth
                         height: 26
                         radius: tokens.radiusS
                         color: panelRoot.page === modelData.page ? tokens.accentSoft
@@ -284,6 +310,11 @@ Item {
 
                         Text {
                             anchors.centerIn: parent
+                            // 窄窗页签只有 52–64 宽，英文「File associations」这类长标签必须省略，
+                            // 否则文字不裁剪、直接压到旁边那一项上。
+                            width: parent.width - tokens.spaceXS * 2
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
                             text: modelData.title
                             color: panelRoot.page === modelData.page ? panelRoot.accent : panelRoot.textColor
                             font.pixelSize: tokens.fontSmall
@@ -305,14 +336,34 @@ Item {
                 spacing: tokens.spaceXL
 
                 // 左侧分组导航（窄窗口下隐藏，改用上方横向页签；C 的 560×452 弹出卡保留两栏）
-                // 分组只加一条组标题行，页签本身仍是 118×34 的同一形态，点哪项都是切 page。
+                // 分组只加一条组标题行，页签本身是同一形态，点哪项都是切 page。
+                // 宽度跟着最长标签走：中文最长「文件关联」4 字仍在 118 内，但英文
+                // 「File associations」按 118 会溢出 79px——Text 不裁剪，会直接压到分隔线上。
                 Column {
+                    id: navColumn
                     visible: !panelRoot.narrow || panelRoot.capsulePopup
                     // 分组后导航总高不再等于内容高（原来 9 项凑巧撑满，看着像顶对齐），
                     // 交给 RowLayout 垂直居中会让首项离标题栏很远。改成顶对齐：
                     // 导航首项与右侧各页第一个段标题同一基线。
                     Layout.alignment: Qt.AlignTop
                     spacing: tokens.spaceXS
+
+                    readonly property real tabWidth: {
+                        let w = 118
+                        for (let g = 0; g < panelRoot.pageGroups.length; ++g) {
+                            const tabs = panelRoot.groupTabs(panelRoot.pageGroups[g])
+                            for (let i = 0; i < tabs.length; ++i) {
+                                labelMetric.text = tabs[i].title
+                                w = Math.max(w, Math.ceil(labelMetric.advanceWidth) + tokens.spaceL * 2)
+                            }
+                        }
+                        return w
+                    }
+                    TextMetrics {
+                        id: labelMetric
+                        font.pixelSize: tokens.fontBodyL
+                    }
+
                     Repeater {
                         model: panelRoot.pageGroups
                         delegate: Column {
@@ -322,7 +373,7 @@ Item {
                             spacing: tokens.spaceXS
 
                             Text {
-                                width: 118
+                                width: navColumn.tabWidth
                                 leftPadding: tokens.spaceL
                                 topPadding: tabGroup.index === 0 ? 0 : tokens.spaceM
                                 text: modelData.title
@@ -334,7 +385,7 @@ Item {
                                 delegate: Rectangle {
                                     required property int index
                                     required property var modelData
-                                    width: 118
+                                    width: navColumn.tabWidth
                                     height: 34
                                     radius: tokens.radiusS
                                     color: panelRoot.page === modelData.page ? tokens.accentSoft

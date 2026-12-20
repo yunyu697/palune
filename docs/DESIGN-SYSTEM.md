@@ -689,4 +689,29 @@ SP7 要求「各皮肤的层归属必须一致（P0/P1/P2 判定相同）」，�
 
 迷你窗里**不显示续播胶囊**：它的锚点在画面正中，236 高的窗里会和「迷你模式：Esc 或再按一次退出」叠成一坨；「从头播放」这种决策回主窗做。
 
-取证：`PALUNE_SHOT_MINI_INFO=1` 把信息带钉成常亮（绕过规则，只拍版式）；`PALUNE_SHOT_MINI_HOVER=1` 把「鼠标在窗内」这个**输入**钉成 true（`hideTimer` 仍走真实规则，用来证明悬停不淡出）。CLI 没有鼠标注入，`SetCursorPos`/`EnumWindows` 在工具进程里拿不到 Palune 的窗口，所以真指针这条走不通。走查场景 `S1-迷你信息条A`（`-Only '^S1'`），实拍见 `docs/evidence/mini-info-2026-12-20/`。
+取证：`PALUNE_SHOT_MINI_INFO=1` 把信息带钉成常亮（绕过规则，只拍版式）；`PALUNE_SHOT_MINI_HOVER=1` 或统一写法 `PALUNE_SHOT_PIN=mini-hover` 把「鼠标在窗内」这个**输入**钉成 true（`hideTimer` 仍走真实规则，用来证明悬停不淡出）。CLI 没有鼠标注入，`SetCursorPos`/`EnumWindows` 在工具进程里拿不到 Palune 的窗口，所以真指针这条走不通。走查场景 `S1-迷你信息条A`（`-Only '^S1'`），实拍见 `docs/evidence/mini-info-2026-12-20/`。
+
+### 13.6 控制条常显 / 自动隐藏（`controlZone` + `chromeHideTimer`）
+
+控制条只有两种状态：常显、隐藏。谁说了算必须只有一处：
+
+```
+hidden  ← chromeHideTimer(2500ms) ← 有文件 且 正在播放 且 常显 且 鼠标不在热区 且 无面板
+shown   ← controlZone.hovered（鼠标进热区）／手动 toggleChrome／打开面板
+```
+
+四条硬口径：
+
+1. **「鼠标在热区」只算一次。** 热区 `Item` 自己持有 `hoveredRaw`（`HoverHandler` 写）与只读的 `hovered`，`chromeHideTimer` 与亮相逻辑都读 `controlZone.hovered`。不要在计时器条件里直接读 `HoverHandler.hovered`：钉输入钩子只替换得了 Item 上的属性，替换不了别人手里的另一个绑定，结果就是「一处钉得住、另一处照旧」。
+2. **隐藏是计时器副作用，不是渲染开关。** 计时器是声明式 `running` 绑定，任一条件变化自动重置；不要改回 `onHoveredChanged` 里手动 `restart()`——启动后从未进入热区时计时器根本不跑，表现为「控制栏永不隐藏」。
+3. **暂停态不自动隐藏。** 条件里有 `!player.paused`：暂停时控制条是被需要的，藏掉等于把「怎么继续」藏起来。
+4. **隐藏时整层一起走。** 控制条、顶部标题条、窗口按钮同属 chrome，一起隐藏；隐藏态热区仍然在（`Item` 不随 `visible` 掉），所以鼠标扫到底部就能唤回。
+
+取证（这一节的关键）：抓图流程里有一条**强制常显**——抓图前 `setChromeVisible(true)` 并等 60ms 稳定。它的理由是历史教训（播放中 2.5s 自动隐藏，第一版三主题证据全被拍空），代价是它把显隐规则本身盖掉了：不处理的话，无论鼠标在不在热区，抓出来一律是常显版，两张"对照"会一模一样。所以拍规则必须显式关掉这条强制：
+
+- `PALUNE_SHOT_CHROME=auto`：跳过强制常显，让真实计时器决定。
+- `PALUNE_SHOT_PIN=chrome-hover`：把「鼠标在热区」钉成 true（只替换输入，计时器照走）。
+
+两条合起来才拍得出对照：同一命令、同一抓图点（播放 10s 后，越过 2.5s 阈值），钉住的那张控制条在、不钉的那张整层消失。实拍见 `docs/evidence/chrome-hover-2026-12-20/`。
+
+已知取证边界：`--ui-capture` 抓的是 Qt 壳层窗口，mpv 的画面画在独立的子窗上，**不在这张图里**——所以任何"播放中"的证据图，画面区都是黑的。判据只能看控件与时间码，不能看画面内容；要证明"画面还在动"，看时间码在走，不看像素。

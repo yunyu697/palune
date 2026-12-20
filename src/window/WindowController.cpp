@@ -1427,6 +1427,24 @@ void WindowController::setVideoInsets(double left, double top, double right, dou
                   .arg(m_insetLeft).arg(m_insetTop).arg(m_insetRight).arg(m_insetBottom));
 }
 
+bool WindowController::shotPin(const QString &token) const
+{
+    // 一次读环境：PALUNE_SHOT_PIN 用逗号分隔多个 token，空 token 按未命中处理。
+    // 大小写不敏感 + 逐项 trim，免掉 `a, b` 这种带空格的写法悄悄失效（这种钩子失效不会报错，
+    // 只会让你拍到一张"规则没生效"的图，然后去查错地方）。
+    if (token.isEmpty())
+        return false;
+    const QString raw = qEnvironmentVariable("PALUNE_SHOT_PIN");
+    if (raw.isEmpty())
+        return false;
+    const QStringList tokens = raw.split(QLatin1Char(','), Qt::SkipEmptyParts);
+    for (const QString &item : tokens) {
+        if (item.trimmed().compare(token.trimmed(), Qt::CaseInsensitive) == 0)
+            return true;
+    }
+    return false;
+}
+
 void WindowController::setWindowSize(int width, int height)
 {
     if (!m_overlay || width <= 0 || height <= 0)

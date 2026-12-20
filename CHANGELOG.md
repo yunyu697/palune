@@ -48,7 +48,9 @@
 - **控制条按三段归位（B / C）**。改前同一套控件在三个皮肤里顺序不同：B 把进度条摆在整行最左、播放键在它右边（时间码顶到屏幕左边缘）；C 把音量条夹在进度条与倍速之间，两条滑杆一前一后读起来像时间轴断了一截又续上。现在只认三段：左＝传输族（播放 → 后退 → 前进 → 音量 → 静音）、中＝进度与时间（吃剩余宽度）、右＝视图与窗口（倍速 → 画面比例 → 音轨 → 字幕 → 章节 →［媒体库 → 队列］→ 设置 → 全屏）。A 本来就是基准形态（进度独占首行，第二行传输族 + 弹簧 + 视图组），未动；B/C 按此归位。容量规则不变，窄窗仍是同一套后进先出收起。
 - **时间码等宽改成跨平台令牌**。改前 `tokens.fontMono` 只写了 `"Consolas"`——Windows 有、mac/Linux 没有，Qt 找不到就静默回落比例字体，同一个时间码在别人机器上会左右抖（本机看不出）；B 的技术信息条另有 3 处硬编码 `font.family: "Consolas"`，同一条里六栏两种字体族。现在族名只在 Tokens.qml 写一次并按平台取（Consolas / Menlo / DejaVu Sans Mono），信息条整条走 `tokens.fontMono`。
 
-> 本轮为界面打磨第一批 + 侧栏占位统一 + 动效归一 + 控制条解剖 + 设置页拆页 + 迷你窗信息密度，未发版；规则见 `docs/DESIGN-SYSTEM.md` §6 / §13.4 / §13.5 / §11.1e / §11.1f / §11.1g / §11.1h / §9（D13），证据见 `docs/evidence/ui-polish-2026-12-20/`、`docs/evidence/dock-modes-2026-12-20/`、`docs/evidence/controlbar-anatomy-2026-12-20/`、`docs/evidence/settings-pages-2026-12-20/` 与 `docs/evidence/mini-info-2026-12-20/`。
+- **控制条热区单源化 + 走查钉输入收成统一入口**。改前 `chromeHideTimer` 直接读 `HoverHandler.hovered`，热区 Item 上没有可被钉住的属性——那种写法下「钉住悬停」只能钉住一处、另一处照旧，表现为规则时灵时不灵。现在热区自己持有 `hoveredRaw`（Handler 写）与只读 `hovered`（`hoverLocked || hoveredRaw`），计时器与亮相逻辑都读它，与迷你壳同一形状。同时把两个一次性钩子收进统一入口 `PALUNE_SHOT_PIN=<token>[,<token>]`（QML 侧 `win.shotPin(token)`，大小写不敏感、逐项 trim），`mini-info` / `mini-hover` 两个 token 与旧的 `PALUNE_SHOT_MINI_INFO` / `PALUNE_SHOT_MINI_HOVER` 等价，旧变量保留为别名。另新增 `PALUNE_SHOT_CHROME=auto`：抓图流程为了不让证据被拍空，会在抓图前强制 `setChromeVisible(true)`，这条强制会连「显隐规则本身」一起盖掉——不开这个开关，无论鼠标在不在热区、计时器怎么走，抓出来一律是常显版（此前所有「播放中」证据图都是常显版，原因就在这里）。
+
+> 本轮为界面打磨第一批 + 侧栏占位统一 + 动效归一 + 控制条解剖 + 设置页拆页 + 迷你窗信息密度 + 控制条显隐取证，未发版；规则见 `docs/DESIGN-SYSTEM.md` §6 / §13.4 / §13.5 / §13.6 / §11.1e / §11.1f / §11.1g / §11.1h / §9（D13），证据见 `docs/evidence/ui-polish-2026-12-20/`、`docs/evidence/dock-modes-2026-12-20/`、`docs/evidence/controlbar-anatomy-2026-12-20/`、`docs/evidence/settings-pages-2026-12-20/`、`docs/evidence/mini-info-2026-12-20/` 与 `docs/evidence/chrome-hover-2026-12-20/`。
 
 ## [1.6.0] - 2026-12-20
 

@@ -824,7 +824,12 @@ void AppController::startNormal()
                         return;
                     // 取证时强制显示控件：播放中控制条 2.5s 自动隐藏，否则抓到的图里
                     // 三主题都没有控制条，根本比不了动作项（第一版证据就是这样被"拍空"的）。
-                    if (m_windows->uiState()) {
+                    // 代价是这条强制会盖掉「显隐规则本身」——不设 PALUNE_SHOT_CHROME=auto 时，
+                    // 无论鼠标在不在热区、计时器怎么走，抓出来一律是常显版。
+                    // 要拍规则（悬停不隐藏 / 静置 2.5s 隐藏）必须显式关掉这条强制。
+                    const bool forceChrome = qEnvironmentVariable("PALUNE_SHOT_CHROME")
+                                                 .compare(QLatin1String("auto"), Qt::CaseInsensitive) != 0;
+                    if (m_windows->uiState() && forceChrome) {
                         m_windows->uiState()->setChromeVisible(true);
                         QElapsedTimer chromeSettle;
                         chromeSettle.start();

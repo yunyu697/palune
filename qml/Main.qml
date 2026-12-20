@@ -339,11 +339,18 @@ Item {
     // 离开后按 2500ms 延迟隐藏；暂停态不自动隐藏。
     // 用 HoverHandler 而不是 MouseArea：它只收悬停，不消费点击，隐藏态不会拦住视频点击。
     Item {
+        id: controlZone
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: root.controlZoneHeight + root.controlZoneMargin
+        // 「鼠标在这条热区里」只在这里算一次。下面 Timer 与亮相逻辑都读 controlZone.hovered，
+        // 与 miniShell 同一形状——两处各读一次 HoverHandler.hovered，就会出现「一处钉得住、
+        // 另一处照旧」的裂缝，而裂缝在截图上表现为"规则时灵时不灵"。
+        readonly property bool hoverLocked: typeof win !== "undefined" && win.shotPin("chrome-hover")
+        property bool hoveredRaw: false
+        readonly property bool hovered: hoverLocked || hoveredRaw
         HoverHandler {
-            id: controlHover
             onHoveredChanged: {
+                controlZone.hoveredRaw = hovered
                 if (hovered)
                     uiState.chromeVisible = true
             }
@@ -359,7 +366,7 @@ Item {
         interval: 2500
         repeat: false
         running: root.hasFile && !player.paused && uiState.chromeVisible
-                 && !controlHover.hovered && root.overlayPanel === ""
+                 && !controlZone.hovered && root.overlayPanel === ""
         onTriggered: uiState.chromeVisible = false
     }
 
@@ -401,8 +408,8 @@ Item {
         z: 1
         visible: win.miniMode
         // 鼠标是否停在这个小窗里。hoveredRaw 由底部 HoverHandler 写；走查时用
-        // PALUNE_SHOT_MINI_HOVER 把 hovered 钉成 true——只替换「鼠标在不在」这个输入，
-        // hideTimer 仍走真实规则，所以能拍到「悬停时不淡出」那一版。
+        // PALUNE_SHOT_PIN=mini-hover（旧名 PALUNE_SHOT_MINI_HOVER）把 hovered 钉成 true——
+        // 只替换「鼠标在不在」这个输入，hideTimer 仍走真实规则，所以能拍到「悬停时不淡出」那一版。
         readonly property bool hoverLocked: typeof win !== "undefined" && win.shotMiniHoverPeek
         property bool hoveredRaw: false
         readonly property bool hovered: hoverLocked || hoveredRaw

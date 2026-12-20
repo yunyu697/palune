@@ -1679,6 +1679,21 @@
 <context>
     <name>SettingsPanel</name>
     <message>
+        <location filename="../qml/SettingsPanel.qml" line="119"/>
+        <source>常用</source>
+        <translation>Common</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="120"/>
+        <source>内容与文件</source>
+        <translation>Content &amp; files</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="121"/>
+        <source>系统</source>
+        <translation>System</translation>
+    </message>
+    <message>
         <location filename="../qml/SettingsPanel.qml" line="1267"/>
         <source>第二字幕位置</source>
         <translation>Secondary subtitle position</translation>
@@ -2185,8 +2200,8 @@
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="706"/>
-        <source>启动与关闭</source>
-        <translation>Startup &amp; shutdown</translation>
+        <source>启动与系统</source>
+        <translation>Startup &amp; system</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="751"/>
@@ -2840,11 +2855,6 @@
         <location filename="../qml/SettingsPanel.qml" line="1179"/>
         <source>粗体</source>
         <translation>Bold</translation>
-    </message>
-    <message>
-        <location filename="../qml/SettingsPanel.qml" line="539"/>
-        <source>系统集成</source>
-        <translation>System integration</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="671"/>

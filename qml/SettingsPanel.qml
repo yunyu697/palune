@@ -116,12 +116,32 @@ Item {
     }
     // 媒体库总开关：关掉时页签与内容页一起消失，不留「点进去是空页」的页签。
     readonly property bool libraryEnabled: typeof win !== "undefined" ? win.libraryEnabled : true
+    // 左栏分组导航：九页平铺已是列表极限，按「常用 / 内容与文件 / 系统」分区。
+    // 分组只决定显示顺序，页身份仍是 pageKeys 的索引（PALUNE_SETTINGS_PAGE 口径不变）。
+    readonly property var pageGroups: [
+        { "title": qsTr("常用"), "keys": ["general", "playback", "subtitle", "audio"] },
+        { "title": qsTr("内容与文件"), "keys": ["library", "associations"] },
+        { "title": qsTr("系统"), "keys": ["shortcuts", "storage", "about"] }
+    ]
+    // 一组里的可见页签：媒体库关掉时整项摘掉（组内少一项，组不消失）。
+    function groupTabs(group) {
+        const out = []
+        for (let i = 0; i < group.keys.length; ++i) {
+            const key = group.keys[i]
+            if (key === "library" && !panelRoot.libraryEnabled)
+                continue
+            out.push({ "key": key, "title": panelRoot.pageTitles[panelRoot.pageIndex(key)],
+                       "page": panelRoot.pageIndex(key) })
+        }
+        return out
+    }
+    // 窄窗口的横向页签按分组顺序摊平，保证宽窄两种形态顺序一致（左栏有组标题，横向没有）。
     readonly property var tabModel: {
         const out = []
-        for (let i = 0; i < pageKeys.length; ++i) {
-            if (pageKeys[i] === "library" && !panelRoot.libraryEnabled)
-                continue
-            out.push({ "key": pageKeys[i], "title": pageTitles[i], "page": i })
+        for (let g = 0; g < panelRoot.pageGroups.length; ++g) {
+            const tabs = panelRoot.groupTabs(panelRoot.pageGroups[g])
+            for (let i = 0; i < tabs.length; ++i)
+                out.push(tabs[i])
         }
         return out
     }
@@ -284,37 +304,60 @@ Item {
                 Layout.fillHeight: true
                 spacing: tokens.spaceXL
 
-                // 左侧页签（窄窗口下隐藏，改用上方横向页签；C 的 560×452 弹出卡保留两栏）
+                // 左侧分组导航（窄窗口下隐藏，改用上方横向页签；C 的 560×452 弹出卡保留两栏）
+                // 分组只加一条组标题行，页签本身仍是 118×34 的同一形态，点哪项都是切 page。
                 Column {
                     visible: !panelRoot.narrow || panelRoot.capsulePopup
-                    spacing: tokens.spaceS
+                    // 分组后导航总高不再等于内容高（原来 9 项凑巧撑满，看着像顶对齐），
+                    // 交给 RowLayout 垂直居中会让首项离标题栏很远。改成顶对齐：
+                    // 导航首项与右侧各页第一个段标题同一基线。
+                    Layout.alignment: Qt.AlignTop
+                    spacing: tokens.spaceXS
                     Repeater {
-                        model: panelRoot.tabModel
-                        delegate: Rectangle {
+                        model: panelRoot.pageGroups
+                        delegate: Column {
+                            id: tabGroup
                             required property int index
                             required property var modelData
-                            width: 118
-                            height: 34
-                            radius: tokens.radiusS
-                            color: panelRoot.page === modelData.page ? tokens.accentSoft
-                                                            : (tabHover.containsMouse ? tokens.stateHover : "transparent")
-                            border.width: tokens.stroke
-                            border.color: panelRoot.page === modelData.page ? panelRoot.accent : "transparent"
+                            spacing: tokens.spaceXS
 
                             Text {
-                                anchors.fill: parent
-                                anchors.leftMargin: tokens.spaceL
-                                verticalAlignment: Text.AlignVCenter
+                                width: 118
+                                leftPadding: tokens.spaceL
+                                topPadding: tabGroup.index === 0 ? 0 : tokens.spaceM
                                 text: modelData.title
-                                color: panelRoot.page === modelData.page ? panelRoot.accent : panelRoot.textColor
-                                font.pixelSize: tokens.fontBodyL
+                                color: panelRoot.mutedColor
+                                font.pixelSize: tokens.fontCaption
                             }
-                            MouseArea {
-                                id: tabHover
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: panelRoot.page = modelData.page
+                            Repeater {
+                                model: panelRoot.groupTabs(tabGroup.modelData)
+                                delegate: Rectangle {
+                                    required property int index
+                                    required property var modelData
+                                    width: 118
+                                    height: 34
+                                    radius: tokens.radiusS
+                                    color: panelRoot.page === modelData.page ? tokens.accentSoft
+                                                                    : (tabHover.containsMouse ? tokens.stateHover : "transparent")
+                                    border.width: tokens.stroke
+                                    border.color: panelRoot.page === modelData.page ? panelRoot.accent : "transparent"
+
+                                    Text {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: tokens.spaceL
+                                        verticalAlignment: Text.AlignVCenter
+                                        text: modelData.title
+                                        color: panelRoot.page === modelData.page ? panelRoot.accent : panelRoot.textColor
+                                        font.pixelSize: tokens.fontBodyL
+                                    }
+                                    MouseArea {
+                                        id: tabHover
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: panelRoot.page = modelData.page
+                                    }
+                                }
                             }
                         }
                     }
@@ -543,26 +586,6 @@ Item {
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
 
                         Text {
-                            text: qsTr("系统集成")
-                            color: panelRoot.textColor
-                            font.pixelSize: tokens.fontSubtitle
-                            font.weight: Font.DemiBold
-                        }
-
-                        SettingRow {
-                            visible: win.systemMediaControlsSupported
-                            label: qsTr("系统媒体控制")
-                            hint: qsTr("播放/暂停、上一集、下一集键，以及系统媒体面板与锁屏卡片都接管本进程；关掉即交还其它播放器")
-                            tech: "[integration] mediaControls"
-                            SettingSwitch {
-                                checked: prefs.systemMediaControls
-                                onToggled: function (v) { prefs.systemMediaControls = v }
-                            }
-                        }
-
-                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
-
-                        Text {
                             text: qsTr("紧凑模式")
                             color: panelRoot.textColor
                             font.pixelSize: tokens.fontSubtitle
@@ -597,10 +620,23 @@ Item {
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
 
                         Text {
-                            text: qsTr("启动与关闭")
+                            text: qsTr("启动与系统")
                             color: panelRoot.textColor
                             font.pixelSize: tokens.fontSubtitle
                             font.weight: Font.DemiBold
+                        }
+                        // 「系统集成」原本是独立一段，段里只剩「系统媒体控制」一行（mac/Linux 上
+                        // 不可用时连这一行都没有，只留个空标题）。媒体键、托盘、退出确认同属
+                        // 「与系统外壳打交道」，合到一段，通用页少一个孤立标题。
+                        SettingRow {
+                            visible: win.systemMediaControlsSupported
+                            label: qsTr("系统媒体控制")
+                            hint: qsTr("播放/暂停、上一集、下一集键，以及系统媒体面板与锁屏卡片都接管本进程；关掉即交还其它播放器")
+                            tech: "[integration] mediaControls"
+                            SettingSwitch {
+                                checked: prefs.systemMediaControls
+                                onToggled: function (v) { prefs.systemMediaControls = v }
+                            }
                         }
                         SettingRow {
                             label: qsTr("恢复上次会话")

@@ -144,10 +144,11 @@ $scenarios = @(
     # P 链：响度处理两行（归一化 / 夜间模式）——设置页要能看见两个开关与各自口径。
     @{ Id = 'P1-设置响度段-宽窗'; Chain = 'P 响度'; Title = '设置 → 音频页（1020 宽窗，滚到 520）：响度段两个开关与说明完整'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Size = '1020x900'; Env = @{ PALUNE_SETTINGS_PAGE = '4'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '900'; PALUNE_SHOT_SETTINGS_SCROLL_AFTER = '520' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'P2-设置响度段-窄窗'; Chain = 'P 响度'; Title = '设置 → 音频页（560 窄窗，滚到 660）：响度段两行与多行说明不挤出屏幕、开关不被裁'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Size = '560x470'; Env = @{ PALUNE_SETTINGS_PAGE = '4'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470'; PALUNE_SHOT_SETTINGS_SCROLL_AFTER = '660' }; Mode = 'qml'; Wait = 0 }
-    # Q 链：系统媒体控制（Windows SMTC）。开关在「通用 → 系统集成」段，位置靠后，
+    # Q 链：系统媒体控制（Windows SMTC）。开关并进「通用 → 启动与系统」段的段首
+    # （原独立「系统集成」段只剩这一行，已合并），位置仍在页中后段，
     # 必须两档都滚到可见处；窄窗重点看 hint 折行后开关有没有被裁。
-    @{ Id = 'Q1-设置系统媒体控制-宽窗'; Chain = 'Q 系统媒体'; Title = '设置 → 通用页（1020 宽窗）：系统集成段的「系统媒体控制」一行与说明'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Size = '1020x900'; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '900'; PALUNE_SHOT_SETTINGS_SCROLL_AFTER = '300' }; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'Q2-设置系统媒体控制-窄窗'; Chain = 'Q 系统媒体'; Title = '设置 → 通用页（560 窄窗，滚到 1230）：段标题、行、开关与说明全在屏内，开关不被右侧裁'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Size = '560x470'; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470'; PALUNE_SHOT_SETTINGS_SCROLL_AFTER = '420' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'Q1-设置系统媒体控制-宽窗'; Chain = 'Q 系统媒体'; Title = '设置 → 通用页（1020 宽窗）：启动与系统段的「系统媒体控制」一行与说明'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Size = '1020x900'; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '900'; PALUNE_SHOT_SETTINGS_SCROLL_AFTER = '300' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'Q2-设置系统媒体控制-窄窗'; Chain = 'Q 系统媒体'; Title = '设置 → 通用页（560 窄窗，滚到 490）：段标题从顶边开始，行、开关与说明全在屏内，开关不被右侧裁'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Size = '560x470'; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470'; PALUNE_SHOT_SETTINGS_SCROLL_AFTER = '490' }; Mode = 'qml'; Wait = 0 }
     # R 链：均衡器（音色预设）。段在音频页最末，宽窄两档都要滚到「均衡器」标题与
     # 「音色预设」行同时可见；R3 用 SeedSettings 把 audio.eq 预置成 vocal，
     # 拍的是「持久化值读回来会显示成人声清晰」——这是选中态的唯一可复现拍法。

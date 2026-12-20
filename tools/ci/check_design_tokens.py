@@ -14,6 +14,9 @@
      Tokens 圆角阶梯内；SettingsWindow 不得再维护第二张圆角表
 - D9 同一组件文件内不得并存两档以上圆角（同一控件在不同状态下圆角跳档）
 - D10 窗口圆角不得做偏移（windowRadius ± n）：窗口外框已交给系统
+- D11 动效时长不得裸写数值：`duration: 150` 一律改 tokens.duration*（表达式如
+     player.duration 不受限）
+- D12 动效曲线不得裸写：`Easing.OutQuad` 之类只能出现在 Tokens.qml，调用点取 tokens.easing*
 
 豁免写法：行尾或上一行写 `// token-exempt: 原因`。
 违规即退出码 1，供 CI 直接判红。
@@ -87,7 +90,60 @@ def prop_value(line: str, prop: str):
     return (lit.group(1) if lit else None), raw
 
 
+def line_hits(line: str) -> list[tuple[str, str]]:
+    """单行动效判据（D11/D12）。返回 [(规则, 说明)]，空列表表示干净。
+
+    code 传入已去掉行尾注释的一行。D11 只认数字字面量：`duration: player.duration`
+    与 `property real duration: 0` 分别是媒体时长与数据字段，不是动效。
+    """
+    hits: list[tuple[str, str]] = []
+    if not re.search(r"\bproperty\b", line):
+        m = re.search(r"\bduration\s*:\s*(\d+(?:\.\d+)?)(?=\s*[;}]|\s*$)", line)
+        if m:
+            hits.append(("D11", f"动效时长裸写 {m.group(1)}（应为 tokens.duration*）"))
+    m = re.search(r"\bEasing\.(\w+)", line)
+    if m:
+        hits.append(("D12", f"动效曲线裸写 {m.group(0)}（应为 tokens.easing*）"))
+    return hits
+
+
+# D11/D12 自测：判据必须既能抓到单行写法，又不会误伤媒体时长与数据字段。
+SELF_TEST = [
+    ("NumberAnimation { duration: 150; easing.type: Easing.OutQuad }", ["D11", "D12"]),
+    ("NumberAnimation { duration: 900 }", ["D11"]),
+    ("from: 1; to: 0; duration: 130", ["D11"]),
+    ("duration: player.duration", []),
+    ("property real duration: 0", []),
+    ("duration: tokens.durationPulse", []),
+    ("easing.type: tokens.easingPulse", []),
+    ("interval: 120", []),
+]
+
+
+def self_test() -> int:
+    failed = 0
+    for line, want in SELF_TEST:
+        got = [rule for rule, _ in line_hits(line)]
+        if got != want:
+            failed += 1
+            print(f"FAIL self-test: {line!r} 期望 {want} 实得 {got}")
+    total = len(SELF_TEST)
+    if failed:
+        print(f"check_design_tokens: self-test {total - failed}/{total} 通过，{failed} 条不符")
+        return 1
+    print(f"check_design_tokens: self-test {total}/{total} 通过（D11/D12 命中与豁免口径）")
+    return 0
+
+
 def main() -> int:
+    if "--self-test" in sys.argv:
+        return self_test()
+
+    # 判据先自证：D11/D12 的命中与豁免口径一旦被改坏，后面扫 30 个文件也判不出错。
+    self_test_result = self_test()
+    if self_test_result:
+        return self_test_result
+
     tokens = load_tokens()
     failures: list[str] = []
     checked = 0
@@ -142,6 +198,10 @@ def main() -> int:
                     f"{rel}:{i + 1} D10 窗口圆角不得做偏移（窗口外框已交给系统，"
                     f"QML 不再自绘窗口级描边）"
                 )
+
+            # D11/D12 动效时长与曲线只认令牌（判据与自测共用 line_hits，避免两套实现漂移）。
+            for rule, msg in line_hits(line.split("//")[0]):
+                failures.append(f"{rel}:{i + 1} {rule} {msg}")
 
             # 形如 `property int panelRadius: 18` 的裸圆角默认值同样算裸值（0 为直角，允许）。
             radius_lit = re.search(

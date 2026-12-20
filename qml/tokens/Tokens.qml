@@ -200,12 +200,19 @@ QtObject {
     readonly property int emptyCardH: 168
 
     // ---------- 动效 ----------
-    readonly property int durationFast: 120
-    readonly property int durationNormal: 220
-    readonly property int durationSlow: 320
+    // 时长与曲线只从这里取（D11 / D12）：散落的 120/130/150/200/900/1100 已归一。
+    // 三档状态时长 + 两档循环时长是两种不同语义：状态时长是「一次到位就停」，
+    // 循环时长是「来回跑到用户看不见为止」，混用会让骨架脉冲看起来在抽帧。
+    readonly property int durationFast: 120      // 状态切换：开关、图标、淡入淡出
+    readonly property int durationNormal: 220    // 内容与尺寸过渡：条状进度、轨道展开
+    readonly property int durationSlow: 320      // 大面展开：面板几何
+    readonly property int durationPulse: 900     // 循环脉冲：骨架 / 未知进度来回一趟
+    readonly property int durationSweep: 1100    // 匀速横扫：不确定进度条跑一趟
     readonly property int chromeHideDelay: 2500
     readonly property int toastDuration: 2600
-    readonly property int easingStandard: Easing.OutCubic
+    readonly property int easingStandard: Easing.OutCubic   // 状态与内容过渡：减速收尾
+    readonly property int easingPulse: Easing.InOutQuad     // 循环脉冲：两端都慢，首尾接得上
+    readonly property int easingSweep: Easing.Linear        // 匀速横扫：速度恒定才像在跑
 
     // ---------- 响应式断点 ----------
     readonly property int bpNarrow: 360

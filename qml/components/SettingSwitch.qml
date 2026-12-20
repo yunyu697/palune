@@ -31,7 +31,10 @@ Item {
                               : (parent.height - height) / 2
             color: toggle.checked ? tokens.accent : tokens.switchOffKnob
             Behavior on x {
-                NumberAnimation { duration: tokens.durationFast; easing: tokens.easingStandard }
+                NumberAnimation {
+                    duration: tokens.durationFast
+                    easing.type: tokens.easingStandard
+                }
             }
         }
 

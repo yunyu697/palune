@@ -61,7 +61,9 @@ Item {
         fillMode: Image.PreserveAspectFit
         smooth: true
         opacity: btn.active ? 1.0 : (hoverArea.containsMouse ? 1.0 : 0.78)
-        Behavior on opacity { NumberAnimation { duration: tokens.durationFast } }
+        Behavior on opacity {
+            NumberAnimation { duration: tokens.durationFast; easing.type: tokens.easingStandard }
+        }
     }
 
     // 热区：默认铺满控件；buttonSize 小于 32 时向外扩到 32（视觉不变，热区达标）。

@@ -25,6 +25,7 @@
 
 ### 修改
 
+- **动效时长与曲线归一**。改前 QML 里散着 120 / 130 / 150 / 200 / 900 / 1100 六个时长与裸 `Easing.OutQuad` / `InOutQuad`，同一类动作在不同页面快慢不一（海报淡入 150、遮罩淡出 130、开关滑块 120，三种手感）。现在按语义收成两组令牌：状态组 `durationFast 120` / `durationNormal 220` / `durationSlow 320` + `easingStandard`（OutCubic），循环组 `durationPulse 900`（骨架、未知进度）+ `easingPulse`（InOutQuad）、`durationSweep 1100`（启动遮罩横扫）+ `easingSweep`（Linear）。数值沿用各处的原有取值，没有靠调快慢来「优化手感」；改动点 9 处：媒体库海报淡入与骨架脉冲、启动遮罩状态行 / 横扫条 / 淡出、设置页扫描进度条与未知进度脉冲、图标按钮与开关的补强曲线。
 - **挤压档顶栏随画面收窄**。改前挤压时顶栏仍占满窗口宽，窗口按钮浮在侧栏列上：A 主题媒体库档因为层级在上还能看清，队列档被面板背景压成几乎不可见——同一控件两种可读性。现在挤压档顶栏 `rightMargin` 让出列宽，窗口按钮停在画面右缘。
 - **面板顶/底预留收进令牌函数**。队列原来的 70 / 94 是面板内字面量，A 主题实际因此压进顶栏 14px；改为 `tokens.dockTopAt(themeId)` / `dockBottomAt(themeId)`（A 92 / 94，B 70 / 58，C 86 / 86），队列与库共用一份。
 
@@ -33,7 +34,7 @@
 - **列表文件名单一显示口径**。队列、最近打开、空态「继续上次」都走 `qml/components/NameText.js::displayName()`，按白名单剥视频后缀（`S01E01.1080p` 里的点保留）。改前同一屏会出现「继续上次 base.mkv」与队列里「第 01 集-开场」两种写法。
 - **媒体库空态**：「或把文件夹拖到这里」不再挂在按钮行末尾（读起来像「粘贴路径」的尾巴），单独成一行居中。
 
-> 本轮为界面打磨第一批 + 侧栏占位统一，未发版；规则见 `docs/DESIGN-SYSTEM.md` §11.1e / §11.1f，证据见 `docs/evidence/ui-polish-2026-12-20/` 与 `docs/evidence/dock-modes-2026-12-20/`。
+> 本轮为界面打磨第一批 + 侧栏占位统一 + 动效归一，未发版；规则见 `docs/DESIGN-SYSTEM.md` §6 / §11.1e / §11.1f / §11.1g，证据见 `docs/evidence/ui-polish-2026-12-20/` 与 `docs/evidence/dock-modes-2026-12-20/`。
 
 ## [1.6.0] - 2026-12-20
 

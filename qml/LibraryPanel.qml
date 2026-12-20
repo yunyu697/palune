@@ -1009,7 +1009,10 @@ Item {
                                 cache: false
                                 // 图出来的时候淡入，避免「空块 → 硬切一张图」。
                                 Behavior on opacity {
-                                    NumberAnimation { duration: 150; easing.type: Easing.OutQuad }
+                                    NumberAnimation {
+                                        duration: tokens.durationFast
+                                        easing.type: tokens.easingStandard
+                                    }
                                 }
                             }
 
@@ -1032,8 +1035,16 @@ Item {
                                     SequentialAnimation on opacity {
                                         running: parent.visible
                                         loops: Animation.Infinite
-                                        NumberAnimation { from: 0.45; to: 1.0; duration: 900; easing.type: Easing.InOutQuad }
-                                        NumberAnimation { from: 1.0; to: 0.45; duration: 900; easing.type: Easing.InOutQuad }
+                                        NumberAnimation {
+                                            from: 0.45; to: 1.0
+                                            duration: tokens.durationPulse
+                                            easing.type: tokens.easingPulse
+                                        }
+                                        NumberAnimation {
+                                            from: 1.0; to: 0.45
+                                            duration: tokens.durationPulse
+                                            easing.type: tokens.easingPulse
+                                        }
                                     }
                                 }
                             }

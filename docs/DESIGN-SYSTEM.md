@@ -148,24 +148,36 @@ Item { anchors.margins: tokens.space3XL }
 - 透明覆盖窗与视频窗的分工：视频窗负责画面，覆盖窗负责内容；窗口形状两窗共用同一个来源
   （Win11 = DWM 圆角，Win10 = 原生 Region），覆盖窗不另画窗口底、不画窗口描边。
   两边都画就会出现「两圈边」；两套掩码叠加就会出现四角白边。
-- 静态检查 D8/D9/D10（`tools/ci/check_design_tokens.py`）拦住：窗口圆角越档、设置窗另起一张表、
-  同一组件并存两档圆角、窗口圆角做偏移。
+- 静态检查 D8–D12（`tools/ci/check_design_tokens.py`）拦住：窗口圆角越档、设置窗另起一张表、
+  同一组件并存两档圆角、窗口圆角做偏移、动效时长与曲线裸写。
 
 ---
 
 ## 6. 动效
 
+时长按语义分两组：**状态组**（一次到位就停）和**循环组**（来回跑到用户看不见为止）。
+两组不可互换——把 900ms 当「慢」用会让面板开合像卡住，把 220ms 用在骨架上会让脉冲变成闪烁。
+
 | 令牌 | 值 | 用途 |
 | --- | --- | --- |
-| `durationFast` | 120ms | 悬停/按下反馈、开关滑块 |
-| `durationNormal` | 220ms | 面板开合、控制栏淡入淡出 |
-| `durationSlow` | 320ms | 布局切换、媒体库抽屉 |
-| `easingStandard` | `Easing.OutCubic` | 统一缓动；进入用 OutCubic，退出用 InCubic |
-| `chromeHideDelay` | 2500ms | 控制栏自动隐藏延迟 |
-| `toastDuration` | 2600ms | 提示条停留 |
+| `durationFast` | 120ms | 状态组·微反馈：悬停/按下、开关滑块、图标与海报淡入、遮罩淡出 |
+| `durationNormal` | 220ms | 状态组·内容过渡：条状进度填充、轨道展开 |
+| `durationSlow` | 320ms | 状态组·大面展开：布局切换、媒体库抽屉 |
+| `durationPulse` | 900ms | 循环组·脉冲：骨架条、未知进度条来回一趟 |
+| `durationSweep` | 1100ms | 循环组·横扫：启动遮罩不确定进度条跑一趟 |
+| `easingStandard` | `Easing.OutCubic` | 状态组默认曲线：减速收尾 |
+| `easingPulse` | `Easing.InOutQuad` | 循环组脉冲：两端都慢，首尾接得上不跳变 |
+| `easingSweep` | `Easing.Linear` | 循环组横扫：速度恒定才像在跑 |
+| `chromeHideDelay` | 2500ms | 控制栏自动隐藏延迟（时长令牌，不是动画时长） |
+| `toastDuration` | 2600ms | 提示条停留（同上） |
 
-规则：所有 `NumberAnimation` 的 `duration` 取上面三项之一；缓动显式写 `easing: tokens.easingStandard`，
-不依赖默认值。控制栏显隐用「声明式 `running` 绑定 + 延迟令牌」，不用鼠标事件临时 restart。
+规则：
+
+1. `duration` 只取上表令牌，缓动只取 `easing*`，且一律显式写 `easing.type: tokens.easingXxx`
+   （不写 `easing:` 对象赋值，不依赖控件默认值）。门禁 D11/D12 判红。
+2. `duration: player.duration`、`property real duration: 0` 这类是**媒体时长**不是动效，D11 只抓数字字面量。
+3. 循环动画必须 `loops: Animation.Infinite` 且 `running` 绑定可见性，不让隐藏元素在后台空转。
+4. 控制栏显隐用「声明式 `running` 绑定 + 延迟令牌」，不用鼠标事件临时 restart。
 
 ---
 
@@ -236,13 +248,20 @@ Item { anchors.margins: tokens.space3XL }
 | D8 | 窗口圆角只有一个来源：`ThemeRegistry::windowRadius` 的返回值必须在圆角阶梯内；`SettingsWindow` 不得另起一张表 |
 | D9 | 同一组件文件内不得并存两档以上圆角（同一控件在不同状态跳档） |
 | D10 | 窗口圆角不得做偏移（`win.windowRadius ± n`），窗口外框不自绘 |
+| D11 | 动效时长不得裸写：`duration: 150` 判红，只能取 `duration*` 令牌（`duration: player.duration`、`property real duration: 0` 属于媒体时长/数据字段，不判） |
+| D12 | 动效曲线只能来自 `Tokens.qml`：调用点出现 `Easing.Xxx` 判红，取 `easing.type: tokens.easingXxx` |
 
-实际输出（2026-11-15，本机 Release 构建）：
+实际输出（2026-12-20，方向 3 动效归一后，本机 Release 构建）：
 
 ```
-check_design_tokens: scanned 20 QML files, 143 tokens
+check_design_tokens: self-test 8/8 通过（D11/D12 命中与豁免口径）
+check_design_tokens: scanned 30 QML files, 169 tokens
 check_design_tokens: OK
 ```
+
+`--self-test` 单独跑只验证 D11/D12 的命中与豁免口径（8 条：单行写法、`}` 收尾、
+`duration: player.duration`、`property real duration: 0`、`interval:` 不误伤）；常规运行会先自证再扫盘，
+判据被改坏时不会出现「扫完还是 OK」的假绿。
 
 接入位置：`.github/workflows/ci.yml` 的 `layers` job（与 `check_layers.py`、`check_i18n.py` 同组），
 `.github/workflows/release.yml` 出包前同一组检查。违规即退出码 1。
@@ -369,6 +388,23 @@ check_design_tokens: OK
 - 面板永远不改变控制条**高度**预算（§13.2）：挤压改的是宽度，悬浮什么都不改。
 - 面板与 chrome 的边界只认令牌函数 `dockTopAt/dockBottomAt/dockSqueezeReserveAt`，不要在面板里各写 `70`/`104` 这类字面量——1.6.0 的队列因此压进 A 顶栏 14px。
 - 取证要拍「面板 + 顶栏 + 控制条」同框：只拍面板会漏掉窗控压在面板上、控制条被截断这类关系缺陷。
+
+### 11.1g 动效归一的四条语义（2026-12-20 UI 打磨方向 3）
+
+1.6.0 之前 QML 里散着 `120 / 130 / 150 / 200 / 900 / 1100` 六个时长与两种裸 `Easing`，
+同一动作在不同页面快慢不一：海报淡入 150、遮罩淡出 130、开关滑块 120，肉眼看是三种手感。
+归一不去发明新数值，而是把它们按语义收进两组：
+
+| 语义 | 原来散着的值 | 现在 | 为什么 |
+| --- | --- | --- | --- |
+| 状态微反馈 | 120 / 130 / 150 | `durationFast` 120 + `easingStandard`（OutCubic） | 都是「一次到位就停」的短过渡，误差 30ms 内不可辨，统一取最快档 |
+| 内容尺寸过渡 | 200 | `durationNormal` 220 + `easingStandard` | 条状填充要能看出在长，但不得慢到像卡顿 |
+| 循环脉冲 | 900（骨架、未知进度） | `durationPulse` 900 + `easingPulse`（InOutQuad） | 来回动画两端必须减速，否则折返处像瞬移 |
+| 匀速横扫 | 1100（启动遮罩） | `durationSweep` 1100 + `easingSweep`（Linear） | 匀速才读作「在跑」，加缓动会像走走停停 |
+
+判据：D11 抓裸 `duration: <数字>`，D12 抓调用点的 `Easing.Xxx`；`duration: player.duration`
+与 `property real duration: 0`（`SeekBar` 的媒体时长字段）不是动效，规则只认数字字面量，因此不会误伤。
+新判据上线时先对旧代码跑一遍拿到 15 条红（9 处裸值 + 6 处裸曲线），改完再跑转绿——先见红再修绿。
 
 ### 11.2 按文件| 文件 | 替换处数 |
 | --- | --- |

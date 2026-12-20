@@ -2434,7 +2434,10 @@ Item {
                                                                                   / Math.max(1, library.scanTotal)))
                                            : 0
                                     Behavior on width {
-                                        NumberAnimation { duration: 200; easing.type: Easing.OutQuad }
+                                        NumberAnimation {
+                                            duration: tokens.durationNormal
+                                            easing.type: tokens.easingStandard
+                                        }
                                     }
                                 }
 
@@ -2452,14 +2455,14 @@ Item {
                                         NumberAnimation {
                                             from: 0
                                             to: Math.max(0, scanTrack.width - scanPulse.width)
-                                            duration: 900
-                                            easing.type: Easing.InOutQuad
+                                            duration: tokens.durationPulse
+                                            easing.type: tokens.easingPulse
                                         }
                                         NumberAnimation {
                                             from: Math.max(0, scanTrack.width - scanPulse.width)
                                             to: 0
-                                            duration: 900
-                                            easing.type: Easing.InOutQuad
+                                            duration: tokens.durationPulse
+                                            easing.type: tokens.easingPulse
                                         }
                                     }
                                 }

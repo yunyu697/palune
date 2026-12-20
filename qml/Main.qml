@@ -961,7 +961,9 @@ Item {
             spacing: tokens.spaceM
             opacity: startupCover.showStatus ? 1 : 0
             visible: opacity > 0
-            Behavior on opacity { NumberAnimation { duration: 120 } }
+            Behavior on opacity {
+                NumberAnimation { duration: tokens.durationFast; easing.type: tokens.easingStandard }
+            }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "PALUNE"
@@ -1006,9 +1008,10 @@ Item {
                     NumberAnimation on x {
                         from: -slowBar.width
                         to: slowBar.parent.width
-                        duration: 1100
+                        duration: tokens.durationSweep
                         loops: Animation.Infinite
                         running: startupCover.slowOpen
+                        easing.type: tokens.easingSweep
                     }
                 }
             }
@@ -1038,7 +1041,9 @@ Item {
             id: fadeAnim
             target: startupCover
             property: "opacity"
-            from: 1; to: 0; duration: 130
+            from: 1; to: 0
+            duration: tokens.durationFast
+            easing.type: tokens.easingStandard
             onFinished: {
                 startupCover.visible = false
                 // 走查抓图要等这一下：半透明黑幕在的时候拍，整张图会蒙灰。

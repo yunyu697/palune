@@ -400,6 +400,9 @@ Item {
         anchors.fill: parent
         z: 1
         visible: win.miniMode
+        // 鼠标是否停在这个小窗里。由底部 HoverHandler 写，miniHead 读——
+        // 抬到祖先上做单源，避免子项反向引用后面才创建的 id。
+        property bool hovered: false
 
         // 顶部拖拽区：迷你窗只有 236 高，沿用主题的 84/94 拖拽带会把画面中段也吃掉，
         // 所以固定压到 space3XL（24），剩余区域照常单击播放/暂停。
@@ -446,31 +449,49 @@ Item {
             // 队列为空时 currentIndex 是 -1，别报成「0 / 0」。
             readonly property bool multi: queueCount > 1
             readonly property int holdMs: 2500
+            // 用户 2026-12-20 确认：进场与换片的亮相时长按 1.6s 走。
+            readonly property int flashMs: 1600
 
             function reveal(ms) {
                 hideTimer.stop()
                 opacity = 1
-                if (ms > 0) {
+                // 鼠标停在窗里就永不排淡出：切集键 enabled 绑 opacity，淡出即等于
+                // 「看得见却点不到」，而鼠标不动时不会有下一帧来救它。
+                if (ms > 0 && !miniShell.hovered) {
                     hideTimer.interval = ms
                     hideTimer.start()
                 }
             }
-            // 悬停续亮：鼠标每动一下重置计时，停在按钮上不会突然淡掉。
+            // 只在「鼠标进 / 出窗」这一刻改状态，不拿「鼠标有没有动」当续期信号。
             function stay() {
                 if (peek) {
+                    hideTimer.stop()
                     opacity = 1
                     return
                 }
-                reveal(headTitle !== "" ? holdMs : 0)
+                if (miniShell.hovered) {
+                    hideTimer.stop()
+                    if (headTitle !== "")
+                        opacity = 1
+                } else {
+                    reveal(headTitle !== "" ? holdMs : 0)
+                }
             }
             // 进场/换片给一次短亮相：不用先摸鼠标也知道在放哪一集。
             function flash() {
                 if (peek) {
+                    hideTimer.stop()
                     opacity = 1
                     return
                 }
-                if (headTitle !== "")
-                    reveal(1600)
+                if (headTitle === "")
+                    return
+                if (miniShell.hovered) {
+                    hideTimer.stop()
+                    opacity = 1
+                    return
+                }
+                reveal(flashMs)
             }
 
             Timer {
@@ -543,8 +564,10 @@ Item {
         // 所以不会把下面的「单击播放/暂停」和拖拽吃掉。
         HoverHandler {
             id: miniHover
-            onHoveredChanged: miniHead.stay()
-            onPointChanged: miniHead.stay()
+            onHoveredChanged: {
+                miniShell.hovered = hovered
+                miniHead.stay()
+            }
         }
 
         Rectangle {

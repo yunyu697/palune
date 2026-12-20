@@ -264,4 +264,12 @@ QtObject {
             return capsuleHeight + space3XL
         return transportHeight + spaceM
     }
+
+    // C 的底部胶囊画在抽屉上层（抽屉是全高的），抽屉里的内容列必须按「胶囊带」收底，
+    // 否则列表最后几行永远压在胶囊下面：用户滚到底也读不到，且看不见的东西点不到。
+    // 处理方式是内容让位而不是把胶囊藏掉——控制条显隐只认静置计时（§13.6 四道锁）。
+    function capsuleBandAt(compact) {
+        return (compact ? compactCapsuleH : capsuleHeight)
+               + (compact ? spaceL : space3XL)
+    }
 }

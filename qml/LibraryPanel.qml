@@ -471,6 +471,13 @@ Item {
                                                              typeof prefs !== "undefined" ? prefs.panelDock : "float",
                                                              "library", false) === "library"
     readonly property int railColumnWidth: Dock.columnWidth(tokens, parent.width, false)
+    readonly property bool compactUi: typeof compactMode !== "undefined" && compactMode.compact
+    // C 的抽屉是全高的，底部控制条胶囊画在它上层：内容列按胶囊带收底，末几行才不被压住。
+    // 胶囊显隐只认静置计时，所以这里的让位是常量——不做「胶囊藏了就回收内距」，
+    // 否则鼠标静置 2.5s 列表会整体往下跳一截（§13.6）。
+    readonly property int capsuleReserve: tokens.capsuleBandAt(libraryPanel.compactUi)
+    // 没有文件在播时 C 根本不画胶囊（LayoutC 的 capsule 绑 hasFile），这时不该留那条空带。
+    readonly property bool hasFile: typeof player !== "undefined" && player.filePath !== ""
 
     Rectangle {
         id: card
@@ -505,7 +512,10 @@ Item {
             anchors.leftMargin: libraryPanel.squeezeRail ? tokens.spaceL
                                                          : (libraryPanel.railMode ? tokens.spaceXL : tokens.space3XL)
             anchors.rightMargin: anchors.leftMargin
-            anchors.bottomMargin: anchors.leftMargin
+            // 抽屉形态把胶囊带算进来（胶囊带 + 一个间隔），其余形态按普通内边距收底。
+            anchors.bottomMargin: libraryPanel.drawerMode && libraryPanel.hasFile
+                                  ? libraryPanel.capsuleReserve + tokens.spaceL
+                                  : anchors.leftMargin
             anchors.topMargin: libraryPanel.squeezeRail
                                ? tokens.dockTopAt(libraryPanel.themeId) + tokens.spaceM
                                : anchors.leftMargin

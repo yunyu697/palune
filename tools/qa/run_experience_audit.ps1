@@ -180,7 +180,11 @@ $scenarios = @(
     @{ Id = 'D7-库A挤压'; Chain = 'D 队列'; Title = '主题 A：打开媒体库（挤压档 = 贴右缘通高列，控制条与窗控让出列宽）'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'D8-库A悬浮'; Chain = 'D 队列'; Title = '主题 A：打开媒体库（悬浮档 = 滑出栏浮在画面上，控制条满宽）'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedSettings = @{ 'ui.panelDock' = 'float' }; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'D9-库B挤压'; Chain = 'D 队列'; Title = '主题 B：选了挤压打开媒体库（库是居中模态，按设计不让位，控制条仍满宽）'; Theme = 'B'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{}; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'D10-库C挤压'; Chain = 'D 队列'; Title = '主题 C：选了挤压打开媒体库（库是抽屉，按设计不让位，胶囊居中不动）'; Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'D10-库C挤压'; Chain = 'D 队列'; Title = '主题 C：选了挤压打开媒体库（库是抽屉，按设计不让位，胶囊居中不动）'; Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
+    # D11：C 的库也要成对。C 的抽屉是全高、胶囊画在它上层，两档的区别不在面板宽度
+    # 而在「抽屉里的内容有没有让开胶囊」——只有一张图时，那条底内距是多是少都看不出来。
+    # 两张都带 lib-40（40 条），否则空库拍出来是一屏居中空态，列表压根没铺到底。
+    @{ Id = 'D11-库C悬浮'; Chain = 'D 队列'; Title = '主题 C：悬浮档打开媒体库（抽屉内容底部让开控制条胶囊，末行不被压住）'; Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'float' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E1-主题A同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 A）';           Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E2-主题B同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 B）';           Theme = 'B'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E3-主题C同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 C）';           Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
@@ -483,6 +487,18 @@ foreach ($theme in @('B', 'C')) {
         throw ("主题 {0} 缺少「选了挤压仍打开媒体库」的场景：无法证明库在该主题按设计不让位。" -f $theme)
     }
 }
+# C 的抽屉还要成对（挤压 + 悬浮）：两档在 C 上都不改抽屉宽度，差的是「抽屉内容有没有
+# 让开底部胶囊」——只留一张，那条底内距改成 0 也照样过。
+if (-not ($libScenes | Where-Object { $_.Theme -eq 'C' -and $_.SeedSettings -and $_.SeedSettings['ui.panelDock'] -eq 'float' })) {
+    throw "主题 C 缺少「媒体库悬浮档」场景：抽屉内容让开控制条胶囊的效果没有任何覆盖。"
+}
+# 静态锁：C 抽屉的底内距必须从 Tokens.capsuleBandAt 派生。写回常量（或干脆删掉）时，
+# D10/D11 两张图肉眼差别只有底部一行，最容易「看着没坏」就过去了。
+$libQmlPath = Join-Path $RepoRoot 'qml\LibraryPanel.qml'
+$libQml = [IO.File]::ReadAllText($libQmlPath)
+if ($libQml -notmatch 'capsuleBandAt') {
+    throw "LibraryPanel 的抽屉底内距没有走 Tokens.capsuleBandAt：C 的抽屉是全高的，胶囊会重新压住列表末行。"
+}
 if ($Only) { $scenarios = $scenarios | Where-Object { $_.Id -match $Only -or $_.Chain -match $Only } }
 # OutDir 必须是绝对路径：Start-Process 的 WorkingDirectory 是 exe 目录，
 # 相对路径会被应用按自己的 CWD 解析，截图就写进了 build\Release\docs\... 而脚本永远等不到文件。
@@ -580,6 +596,11 @@ foreach ($s in $scenarios) {
     # 队列长列表：把夹具目录整个交给客户端递归铺队列（相对路径按仓库根解析）。
     if ($s.SeedQueue) {
         $runEnv['PALUNE_SHOT_SEED_QUEUE'] = [IO.Path]::GetFullPath($s.SeedQueue, $RepoRoot)
+    }
+    # 媒体库长列表：把夹具目录加进媒体库（相对路径按仓库根解析），扫描由应用异步跑完。
+    # 抽屉/侧栏「列表末尾被底部胶囊压住」只在列表真的铺到底时拍得到，空库永远是居中空态。
+    if ($s.SeedLibrary) {
+        $runEnv['PALUNE_SHOT_SEED_LIBRARY'] = [IO.Path]::GetFullPath($s.SeedLibrary, $RepoRoot)
     }
     # 截图落盘必须进隔离目录：默认目录是家目录，取证不该往用户家目录扔 PNG。
     if ($s.Actions -match 'screenshot') {

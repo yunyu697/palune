@@ -54,7 +54,13 @@
 
 - **钉住的窗口尺寸改成终局（并固化控制条显隐走查）**。改前 `--ui-size` / `setWindowSize` 与「贴合视频比例」是一场竞速：后者按 150ms 重试等 mpv 的 `video-params`，谁后跑完谁是最终高度。实测同一条命令两次证据一次 1440×900、一次 1440×809（16:9 视频把高度贴合掉了），两张对照根本不可比。现在钉过尺寸就置 `WindowController::m_sizePinned`，后续贴合直接放弃——显式钉住的几何不被异步逻辑改写。另把控制条显隐固化进走查 `T 控制条显隐` 链：三个主题各一对（`T1/T3/T5-钉住热区` 与 `T2/T4/T6-静置隐藏`），都带 `PALUNE_SHOT_CHROME=auto`，配四道锁（逐主题场景表断言、源码里 `forceChrome` 静态锁、像素差异判据、静置那张必须整窗全暗 ≤0.02% 亮像素），此前「这条规则没人拍过、拍了也拍不出差异」的漏洞就此堵上；B 的三层 chrome（信息卡 + 技术信息条 + 控制条）与 C 的胶囊式控制条实测都能收干净，三张静置图 SHA256 相同。
 
-> 本轮为界面打磨第一批 + 侧栏占位统一 + 动效归一 + 控制条解剖 + 设置页拆页 + 迷你窗信息密度 + 控制条显隐取证（已固化进走查 T 链），未发版；规则见 `docs/DESIGN-SYSTEM.md` §6 / §13.4 / §13.5 / §13.6 / §11.1e / §11.1f / §11.1g / §11.1h / §9（D13），证据见 `docs/evidence/ui-polish-2026-12-20/`、`docs/evidence/dock-modes-2026-12-20/`、`docs/evidence/controlbar-anatomy-2026-12-20/`、`docs/evidence/settings-pages-2026-12-20/`、`docs/evidence/mini-info-2026-12-20/` 与 `docs/evidence/chrome-hover-2026-12-20/`。
+### 修复
+
+- **C 的媒体库抽屉末行不再被控制条胶囊压住**。改前 C 的库是全高抽屉，控制条胶囊画在它上层，抽屉内容一直铺到窗口底边（实测内容底边 876，胶囊上沿 814），滚到底的最后两三行永远在胶囊底下——读不到，也点不到。现在抽屉内容按 `tokens.capsuleBandAt(compact)`（非紧凑 = `capsuleHeight + space3XL` = 86）加 `spaceL` 收底：内容底边 802、胶囊上沿 814、间隙 12，末行完整可读。让位是常量，不做「胶囊静置隐藏了就回收内距」——控制条显隐只认静置计时，回收会让列表在 2.5s 后整块下跳；没有文件在播时 C 本来就不画胶囊，这时不留那条空带。证据 `docs/evidence/drawer-capsule-2026-12-20/`。
+
+- **媒体库的让位取证补到 C 的两档 + 造数夹具**。C 的抽屉两档不改面板宽度，差的是「抽屉内容有没有让开胶囊」，只有一张图时那条底内距是多是少都看不出来，所以走查器新增 `D11-库C悬浮`（D 链 10 → 11 场景），断言从「B/C 各一张挤压」改为「B 一张挤压反证 + C 挤压/悬浮成对」，并加一条静态锁：`LibraryPanel` 的抽屉底内距必须走 `Tokens.capsuleBandAt`。为此新增取证钩子 `PALUNE_SHOT_SEED_LIBRARY=<目录>`（把目录加进媒体库并起扫描）与夹具脚本 `tools/qa/make_library_fixture.ps1`（40 条同构条目）：空库拍出来永远是一屏居中空态，列表压根没铺到底，这类「末尾被压住」的问题在空库上不存在。
+
+> 本轮为界面打磨第一批 + 侧栏占位统一 + 动效归一 + 控制条解剖 + 设置页拆页 + 迷你窗信息密度 + 控制条显隐取证（已固化进走查 T 链），未发版；规则见 `docs/DESIGN-SYSTEM.md` §6 / §13.4 / §13.5 / §13.6 / §11.1e / §11.1f / §11.1g / §11.1h / §9（D13），证据见 `docs/evidence/ui-polish-2026-12-20/`、`docs/evidence/dock-modes-2026-12-20/`、`docs/evidence/controlbar-anatomy-2026-12-20/`、`docs/evidence/settings-pages-2026-12-20/`、`docs/evidence/mini-info-2026-12-20/`、`docs/evidence/chrome-hover-2026-12-20/` 与 `docs/evidence/drawer-capsule-2026-12-20/`。
 
 ## [1.6.0] - 2026-12-20
 

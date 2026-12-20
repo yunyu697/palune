@@ -781,6 +781,14 @@ void AppController::startNormal()
                 if (!seedUrls.isEmpty())
                     m_windows->playQueue()->setUrls(seedUrls, 0);
             }
+            // 截图造数：PALUNE_SHOT_SEED_LIBRARY=<目录> 时把该目录加进媒体库（内部会起扫描）。
+            // 抽屉/侧栏「列表末尾被底部胶囊压住」只有在库里有足够条目、列表真的铺到底时才拍得到；
+            // 空库拍出来永远是一屏居中空态，让位有没有做都长一个样。只给取证用，正常启动不触发。
+            if (qEnvironmentVariableIsSet("PALUNE_SHOT_SEED_LIBRARY") && m_library) {
+                const QString libRoot = qEnvironmentVariable("PALUNE_SHOT_SEED_LIBRARY");
+                const int added = m_library->addRootPath(libRoot);
+                Log::info(QStringLiteral("截图造数：媒体库加根 %1（返回 %2）").arg(libRoot).arg(added));
+            }
             // 抓图前把窗口钉到固定尺寸：否则截图会跟着上次记忆的窗口大小（或 DPI）
             // 忽大忽小，同一批证据里三张图尺寸都不一样，比对失效。
             if (m_options.uiSize.isValid() && m_windows)

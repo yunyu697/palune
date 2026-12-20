@@ -205,6 +205,12 @@ $scenarios = @(
     @{ Id = 'D20-队列B窄窗挤压'; Chain = 'D 队列'; Title = '主题 B：660 窄窗 + 挤压档打开播放队列（列宽被夹到 240），行内标题与动作键互不压'; Theme = 'B'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; Size = '660x500'; SeedQueue = 'qa\runtime\wide-queue'; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'D21-库B海报窄窗'; Chain = 'D 队列'; Title = '主题 B：660 窄窗 + 海报墙（居中模态宽 564），工具行不折、卡片不出窗'; Theme = 'B'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; Size = '660x500'; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
 @{ Id = 'D22-队列时长列'; Chain = 'D 队列'; Title = '主题 A：宽屏队列 + 观看历史（播过的条目右侧标出时长，未知留空），标题/时长/动作键三段不互压'; Theme = 'A'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; SeedQueue = 'qa\runtime\wide-queue'; SeedHistory = @{ 'qa\runtime\wide-queue\第一季\第02集-夜航.mp4' = @(95, 1445); 'qa\runtime\wide-queue\第一季\第03集-回声.mp4' = @(3723, 3723) }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
+    # 顶栏导航组（2026-12-21 补）：B 的两枚面板入口长在顶栏、不参与控制条容量账本，
+    # 但以前只有「媒体库」带 !compact，「播放队列」没有——紧凑模式下同一个导航组
+    # 一半有一半没有。D23 拍紧凑档（560，CompactController 默认断点即 560 以下），
+    # D24 拍宽窗，两格都要求两枚同时在、且不压右侧窗控。
+    @{ Id = 'D23-顶栏入口紧凑'; Chain = 'D 队列'; Title = '主题 B：560 紧凑档，顶栏「媒体库 / 播放队列」两枚都在，不压右侧窗控'; Theme = 'B'; Panel = ''; Actions = ''; Open = $sampleLong; Size = '560x470'; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'D24-顶栏入口宽窗'; Chain = 'D 队列'; Title = '主题 B：1440 宽窗，顶栏两枚面板入口与右侧检查器同屏，不与窗控重叠'; Theme = 'B'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E1-主题A同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 A）';           Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E2-主题B同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 B）';           Theme = 'B'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'E3-主题C同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 C）';           Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
@@ -233,6 +239,9 @@ $scenarios = @(
     @{ Id = 'F18-设置文件关联页-标准'; Chain = 'F 设置排版'; Title = '设置 → 文件关联页（1020 宽窗）：默认播放器段 + 视频/音频两串格式行'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '1'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '900' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'F19-设置文件关联页-小窗'; Chain = 'F 设置排版'; Title = '设置 → 文件关联页（560 窄窗）：格式行不折行、关联按钮不被右侧裁'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '1'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'F20-设置文件关联页-滚后切页'; Chain = 'F 设置排版'; Title = '设置 → 文件关联页（先滚到底再切页，验证回顶）'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '1'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470'; PALUNE_SHOT_SETTINGS_SCROLL = '1' }; Mode = 'qml'; Wait = 0 }
+    # 侧栏打开方式那行的 hint 里有门槛数字（780 / 352 / 420），数字全部由 Dock.js 算出来，
+    # 但「算出来之后在 1020 宽窗里排几行、开关还在不在屏内」只有拍图能验（F14 是 560 窄窗版）。
+    @{ Id = 'F21-侧栏打开方式行-标准'; Chain = 'F 设置排版'; Title = '设置 → 媒体库页（1020 宽窗，滚到 300）：「侧栏打开方式」hint 含 780/352/420 三个数，开关不被裁'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Size = '1020x900'; Env = @{ PALUNE_SETTINGS_PAGE = '6'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '900'; PALUNE_SHOT_SETTINGS_SCROLL_AFTER = '300' }; Mode = 'qml'; Wait = 0 }
     # G 链：媒体库关闭形态（产品默认值）。关掉后必须是「一台干净播放器」，
     # 而不是「少了几块东西的播放器」——入口消失、页签消失、页号不漂移。
     @{ Id = 'G1-关库-通用页';    Chain = 'G 媒体库可关闭'; Title = '媒体库关闭 → 设置通用页（开关在「媒体库（可选）」组，默认关）'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '820'; PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 }

@@ -139,8 +139,11 @@ Item {
             // 面板入口留在这里而不是控制条：B 的检查器本身是面板容器，库与队列都是
             // 「换一块内容看」，属于导航；控制条留给播放与全站动作（设置/全屏）。
             // 也因此不必走 capacity.showPanels 收放——顶栏 36 高、宽度富余，一直可见。
+            // 两枚同进同退：以前「媒体库」多带一个 !compact，紧凑模式下库消失、队列还在，
+            // 同一个导航组一半有一半没有（560×470 实机）。A/C 在紧凑下两枚都收，是因为
+            // 它们的入口长在控制条上、要过容量账本；B 的入口在顶栏，不参与那本账。
             IconButton {
-                visible: !layoutB.compact && win.libraryEnabled
+                visible: win.libraryEnabled
                 label: qsTr("媒体库")
                 icon: layoutB.iconBase + "library.svg"
                 actionId: "openLibrary"

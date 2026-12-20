@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import "components"
+import "components/Dock.js" as Dock
 import "tokens"
 
 // 设置面板（6 页）：通用 / 播放 / 字幕 / 音频 / 快捷键 / 关于。
@@ -2705,7 +2706,10 @@ ColumnLayout {
 
                         SettingRow {
                             label: qsTr("侧栏打开方式")
-                            hint: qsTr("悬浮＝面板浮在画面上，视频不动；挤压＝面板贴右缘成一列，视频与控制条一起收窄（媒体库的挤压仅 A 主题生效，B 是居中面板、C 是抽屉；窗口窄到这条列装不下媒体库——列要 352、画面还得剩 420——时也回到悬浮）")
+                            hint: qsTr("悬浮＝面板浮在画面上，视频不动；挤压＝面板贴右缘成一列，视频与控制条一起收窄。媒体库的挤压仅 A 主题生效（B 是居中面板、C 是抽屉）；窗口宽度不足 %1 时自动回到悬浮（列要 %2、画面还得剩 %3）")
+                                      .arg(Dock.libraryMinColumn + Dock.libraryGap + Dock.libraryMinVideo)
+                                      .arg(Dock.libraryMinColumn)
+                                      .arg(Dock.libraryMinVideo)
                             tech: "[ui] panelDock"
                             SettingCycle {
                                 current: prefs.panelDock

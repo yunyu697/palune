@@ -35,7 +35,7 @@
 ### 修改
 
 - **迷你窗不再显示续播提示**。该胶囊的锚点在画面正中，而迷你窗只有 236 高，它和「迷你模式：Esc 或再按一次退出」那枚提示会叠在一起、把画面中心整块吃掉。迷你窗也不是做「从头还是接着放」决策的地方，那个选择回主窗做；进度本身仍照常从上次位置继续。
-- **迷你信息带的悬停判据改成「鼠标在窗内」**。改前续期信号是 `HoverHandler.onPointChanged`，等于按「鼠标有没有动」计时：指针停在切集键上不动 2.5s，信息带照样淡出，而按钮 `enabled` 绑的是 `opacity > 0.5`，于是按钮明明在眼前却点不动，得晃一下鼠标才活过来。现在悬停状态由 `onHoveredChanged` 单源写进 `miniShell.hovered`，在窗内就 `hideTimer.stop()` 且不再排期，离开才按 `holdMs` 起表；`onPointChanged` 已删，亮相时长同时提成 `miniHead.flashMs`（1.6s）。
+- **迷你信息带的悬停判据改成「鼠标在窗内」**。改前续期信号是 `HoverHandler.onPointChanged`，等于按「鼠标有没有动」计时：指针停在切集键上不动 2.5s，信息带照样淡出，而按钮 `enabled` 绑的是 `opacity > 0.5`，于是按钮明明在眼前却点不动，得晃一下鼠标才活过来。现在悬停状态由 `onHoveredChanged` 单源写进 `miniShell.hovered`，在窗内就 `hideTimer.stop()` 且不再排期，离开才按 `holdMs` 起表；`onPointChanged` 已删，亮相时长同时提成 `miniHead.flashMs`（1.6s）。配套新增走查钩子 `PALUNE_SHOT_MINI_HOVER=1`：只把「鼠标在窗内」这一项输入钉成 true，`hideTimer` 仍走真实规则，用来拍「悬停不淡出」的证据（CLI 没有鼠标注入，本机 `SetCursorPos`/`EnumWindows` 也够不到 Palune 的窗口）。
 - **动效时长与曲线归一**。改前 QML 里散着 120 / 130 / 150 / 200 / 900 / 1100 六个时长与裸 `Easing.OutQuad` / `InOutQuad`，同一类动作在不同页面快慢不一（海报淡入 150、遮罩淡出 130、开关滑块 120，三种手感）。现在按语义收成两组令牌：状态组 `durationFast 120` / `durationNormal 220` / `durationSlow 320` + `easingStandard`（OutCubic），循环组 `durationPulse 900`（骨架、未知进度）+ `easingPulse`（InOutQuad）、`durationSweep 1100`（启动遮罩横扫）+ `easingSweep`（Linear）。数值沿用各处的原有取值，没有靠调快慢来「优化手感」；改动点 9 处：媒体库海报淡入与骨架脉冲、启动遮罩状态行 / 横扫条 / 淡出、设置页扫描进度条与未知进度脉冲、图标按钮与开关的补强曲线。
 - **挤压档顶栏随画面收窄**。改前挤压时顶栏仍占满窗口宽，窗口按钮浮在侧栏列上：A 主题媒体库档因为层级在上还能看清，队列档被面板背景压成几乎不可见——同一控件两种可读性。现在挤压档顶栏 `rightMargin` 让出列宽，窗口按钮停在画面右缘。
 - **面板顶/底预留收进令牌函数**。队列原来的 70 / 94 是面板内字面量，A 主题实际因此压进顶栏 14px；改为 `tokens.dockTopAt(themeId)` / `dockBottomAt(themeId)`（A 92 / 94，B 70 / 58，C 86 / 86），队列与库共用一份。

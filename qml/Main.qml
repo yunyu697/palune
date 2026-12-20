@@ -400,9 +400,12 @@ Item {
         anchors.fill: parent
         z: 1
         visible: win.miniMode
-        // 鼠标是否停在这个小窗里。由底部 HoverHandler 写，miniHead 读——
-        // 抬到祖先上做单源，避免子项反向引用后面才创建的 id。
-        property bool hovered: false
+        // 鼠标是否停在这个小窗里。hoveredRaw 由底部 HoverHandler 写；走查时用
+        // PALUNE_SHOT_MINI_HOVER 把 hovered 钉成 true——只替换「鼠标在不在」这个输入，
+        // hideTimer 仍走真实规则，所以能拍到「悬停时不淡出」那一版。
+        readonly property bool hoverLocked: typeof win !== "undefined" && win.shotMiniHoverPeek
+        property bool hoveredRaw: false
+        readonly property bool hovered: hoverLocked || hoveredRaw
 
         // 顶部拖拽区：迷你窗只有 236 高，沿用主题的 84/94 拖拽带会把画面中段也吃掉，
         // 所以固定压到 space3XL（24），剩余区域照常单击播放/暂停。
@@ -565,7 +568,7 @@ Item {
         HoverHandler {
             id: miniHover
             onHoveredChanged: {
-                miniShell.hovered = hovered
+                miniShell.hoveredRaw = hovered
                 miniHead.stay()
             }
         }

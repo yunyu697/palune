@@ -689,4 +689,4 @@ SP7 要求「各皮肤的层归属必须一致（P0/P1/P2 判定相同）」，�
 
 迷你窗里**不显示续播胶囊**：它的锚点在画面正中，236 高的窗里会和「迷你模式：Esc 或再按一次退出」叠成一坨；「从头播放」这种决策回主窗做。
 
-取证：`PALUNE_SHOT_MINI_INFO=1` 把信息带钉成常亮——抓图时鼠标不在窗内，不钉住就永远拍到「没有信息」那一版。走查场景 `S1-迷你信息条A`（`-Only '^S1'`），实拍见 `docs/evidence/mini-info-2026-12-20/`。
+取证：`PALUNE_SHOT_MINI_INFO=1` 把信息带钉成常亮（绕过规则，只拍版式）；`PALUNE_SHOT_MINI_HOVER=1` 把「鼠标在窗内」这个**输入**钉成 true（`hideTimer` 仍走真实规则，用来证明悬停不淡出）。CLI 没有鼠标注入，`SetCursorPos`/`EnumWindows` 在工具进程里拿不到 Palune 的窗口，所以真指针这条走不通。走查场景 `S1-迷你信息条A`（`-Only '^S1'`），实拍见 `docs/evidence/mini-info-2026-12-20/`。

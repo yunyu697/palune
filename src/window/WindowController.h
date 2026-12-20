@@ -57,6 +57,10 @@ class WindowController : public QObject
     // 走查钩子：迷你信息条平时只在「刚进迷你 / 鼠标进窗」亮，抓图时鼠标不在窗内，
     // 不钉住就永远拍到没有信息的那一版（PALUNE_SHOT_MINI_INFO=1 常亮）。
     Q_PROPERTY(bool shotMiniInfoPeek READ shotMiniInfoPeek CONSTANT)
+    // 走查钩子：把「鼠标在迷你窗内」钉成 true（PALUNE_SHOT_MINI_HOVER=1）。
+    // 与上面那条不同——它不绕过悬停规则，只替换「鼠标在不在」这个输入，hideTimer 仍走真实路径，
+    // 所以能拍到「悬停时信息带不淡出」那一版（CLI 没有鼠标注入，真指针进不了窗）。
+    Q_PROPERTY(bool shotMiniHoverPeek READ shotMiniHoverPeek CONSTANT)
     // 续播提示：打开文件时若真的从上次位置继续，给一条带「从头播放」出口的提示。
     // position <= 0 表示当前没有提示；文案在 C++ 里按 mm:ss 拼好，QML 只负责显示。
     Q_PROPERTY(double resumeNoticePosition READ resumeNoticePosition NOTIFY resumeNoticeChanged)
@@ -102,6 +106,7 @@ public:
     bool libraryEnabled() const;
     bool holdStartupCover() const { return qEnvironmentVariableIsSet("PALUNE_SHOT_HOLD_COVER"); }
     bool shotMiniInfoPeek() const { return qEnvironmentVariableIsSet("PALUNE_SHOT_MINI_INFO"); }
+    bool shotMiniHoverPeek() const { return qEnvironmentVariableIsSet("PALUNE_SHOT_MINI_HOVER"); }
     double resumeNoticePosition() const { return m_resumeNoticePos; }
     QString resumeNoticeText() const { return m_resumeNoticeText; }
     // 设置页开关直接写这里；落盘与后台停止都在 MediaLibraryService 内部完成。

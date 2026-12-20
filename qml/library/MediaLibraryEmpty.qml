@@ -79,13 +79,18 @@ Item {
                         pasteField.forceActiveFocus()
                 }
             }
-            // 没有目录时「重新扫描」没有可扫的东西，改成告诉用户还能拖（体验走查 EX-02/EX-03）。
-            Text {
-                text: qsTr("或把文件夹拖到这里")
-                color: tokens.textFaint
-                font.pixelSize: tokens.fontSmall
-                Layout.alignment: Qt.AlignVCenter
-            }
+        }
+        // 没有目录时「重新扫描」没有可扫的东西，改成告诉用户还能拖（体验走查 EX-02/EX-03）。
+        // 1.6.x 打磨：这句原本挂在按钮行里，读起来像「粘贴路径」的尾巴；
+        // 拖拽是第三种打开方式，不是某个按钮的注解，所以单独占一行。
+        Text {
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignHCenter
+            text: qsTr("或把文件夹拖到这里")
+            color: tokens.textFaint
+            font.pixelSize: tokens.fontSmall
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
         }
 
         // 粘路径行：回车即提交，错误就地说明，不弹对话框。

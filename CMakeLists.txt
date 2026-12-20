@@ -222,6 +222,8 @@ qt_add_resources(Palune "app_resources"
         qml/SubtitleSearch.qml
         qml/tokens/Tokens.qml
         qml/components/PillButton.qml
+        qml/components/LinkButton.qml
+        qml/components/NameText.js
         qml/components/IconButton.qml
         qml/components/SpeedMenu.qml
         qml/components/AspectPopup.qml

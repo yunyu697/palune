@@ -23,6 +23,8 @@
 
 **这轮的坑（已写进台账）**：`Main.qml` 用了 `RowLayout` 却没导入 `QtQuick.Layouts`，编译期不报、`--qml-check` 才红；「已过目标点」的 1 秒容差在 position=0 时把 1 秒片头也判掉，只有单测覆盖到边界才现形；`tst_actions` 写死动作总数 63，本机增量构建没重链这个测试 exe（旧 exe 带旧注册表）所以全绿，CI 清构建才红——**收尾必须 `cmake --build build-693 --config Release` 全量重链 + 全量 `ctest`，只编目标产物不算验过**。
 
+**1.6.x 界面打磨（进行中，未发版）**：六条方向，按「1、2 → 3 → 4 → 5、6」推进。已落的方向 1、2：主窗空态改两级入口（`components/LinkButton.qml` 新增，媒体库 / 设置降为文字链），队列行改成「2px 当前标记条 + 常驻播放槽 + 去扩展名」，行高统一回令牌，媒体库空态的拖拽提示独立成行。规则写进 `docs/DESIGN-SYSTEM.md` §11.1e，改前改后证据在 `docs/evidence/ui-polish-2026-12-20/`（同脚本同参数各 10 张）。待办：方向 3 动效归一 + `check_design_tokens.py` 补 duration/easing、方向 4 控制条解剖与 B 主题时间码等宽、方向 5 设置页阅读节奏、方向 6 迷你模式信息密度。
+
 **上一版 1.5.1 的实体（仍在用，别改坏）**：
 
 - `qml/components/IconButton.qml` 与 `PillButton` 同口径 `activeFocusOnTab: restorable`——两组带动作 ID 的控件都要能进 Tab 链，改其中一个时另一个必须同步看。

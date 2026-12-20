@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import QtQuick.Window
 import "tokens"
 import "components"
+import "components/NameText.js" as NameText
 
 // 播放队列（shell 层，不属于任何布局）。
 // A/B/C 共用同一个入口：右键菜单「播放队列…」、Ctrl+Shift+Q、A/C 工具栏「队列」按钮。
@@ -74,6 +75,16 @@ Item {
         return name === "" ? key : name
     }
 
+    // 列表里显示的名字：去掉视频容器后缀。
+    // 队列条目的 name 是原始文件名（队列数据源只存路径），带 .mp4 / .mkv 上屏等于把
+    // 「这是文件」而不是「这是哪一集」先说了一遍；同一部剧在媒体库有缩略图与标题、
+    // 到队列只剩一串带后缀的文件名，两处读起来不像同一个产品。
+    // 规则收在 components/NameText.js：空态的「继续上次」也要用同一口径，
+    // 两处各写一份迟早会走岔（同屏一个带 .mkv、一个不带）。
+    function displayName(value) {
+        return NameText.displayName(value)
+    }
+
     readonly property var rows: {
         // 依赖：queue.items / queue.count（PlayQueue 变更只发 changed）。
         const items = (typeof queue !== "undefined") ? queue.items : []
@@ -96,6 +107,7 @@ Item {
                 const index = buckets[key][k]
                 list.push({ kind: "item", index: index,
                             name: items[index].name, path: items[index].path,
+                            display: queuePanel.displayName(items[index].name),
                             current: queue.currentIndex === index })
             }
         }
@@ -245,7 +257,7 @@ Item {
                     // 有滚动条时把行宽让出那条 8px，否则组头的条目数会被滑块压住（实测）。
                     width: queueList.width - (queueList.contentHeight > queueList.height
                                               ? tokens.spaceM : 0)
-                    height: modelData.kind === "header" ? tokens.rowH : 44
+                    height: modelData.kind === "header" ? tokens.rowH : tokens.rowHL
 
                     // 文件夹组头：目录名 + 条目数，右侧一条细线把组与组分开。
                     RowLayout {
@@ -289,24 +301,49 @@ Item {
                         color: rowItem.modelData.current ? tokens.accentSoft
                                                          : (queueHover.containsMouse ? tokens.stateRow : "transparent")
 
-                        Column {
+                        // 当前项左侧标记条：靠一条 2px 的边标，而不是在标题里塞「▶ 」。
+                        // 塞进文字会让当前行整行右移十几像素，扫列表时行首参差。
+                        Rectangle {
+                            id: currentBar
+                            visible: rowItem.modelData.current
+                            anchors.left: parent.left
+                            anchors.leftMargin: tokens.spaceXS
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: tokens.spaceHair
+                            height: parent.height - tokens.spaceM
+                            color: tokens.accent
+                        }
+
+                        // 播放态图标槽位：常驻占位（不论当前与否），文字起点因此对齐。
+                        Item {
+                            id: playSlot
                             anchors.left: parent.left
                             anchors.leftMargin: tokens.spaceM
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: tokens.iconM
+                            height: tokens.iconM
+
+                            Image {
+                                anchors.centerIn: parent
+                                visible: rowItem.modelData.current
+                                source: queuePanel.iconBase + "play.svg"
+                                sourceSize.width: Math.round(tokens.iconS * Screen.devicePixelRatio)
+                                sourceSize.height: Math.round(tokens.iconS * Screen.devicePixelRatio)
+                            }
+                        }
+
+                        Text {
+                            id: rowTitle
+                            anchors.left: playSlot.right
+                            anchors.leftMargin: tokens.spaceS
                             anchors.right: actions.left
                             anchors.rightMargin: tokens.spaceM
                             anchors.verticalCenter: parent.verticalCenter
-                            spacing: tokens.spaceHair
-                            Text {
-                                width: parent.width
-                                // 组头行没有 name：直接拼 undefined 会打印 "undefined" 并报
-                                // "Unable to assign [undefined] to QString"，必须按 kind 取。
-                                text: rowItem.modelData.kind === "item"
-                                      ? ((rowItem.modelData.current ? "▶ " : "") + rowItem.modelData.name)
-                                      : ""
-                                color: rowItem.modelData.current ? tokens.accent : tokens.text
-                                font.pixelSize: tokens.fontS
-                                elide: Text.ElideMiddle
-                            }
+                            // 组头行没有 name：按 kind 取，避免 undefined 赋给 QString。
+                            text: rowItem.modelData.kind === "item" ? rowItem.modelData.display : ""
+                            color: rowItem.modelData.current ? tokens.accent : tokens.text
+                            font.pixelSize: tokens.fontS
+                            elide: Text.ElideMiddle
                         }
 
                         MouseArea {
@@ -435,9 +472,10 @@ Item {
                 id: recentList
                 Layout.fillWidth: true
                 visible: queuePanel.showRecent
-                // 自适应：按条目数收缩，最多 4 行。
+                // 自适应：按条目数收缩，最多 4 行。行高跟队列行同一个令牌，改一处不会漏这里。
                 Layout.preferredHeight: recentList.count === 0 ? 0
-                                                                : Math.min(128, recentList.count * 34)
+                                                                : Math.min(tokens.rowH * 4,
+                                                                           recentList.count * tokens.rowH)
                 clip: true
                 model: win.recentFiles
                 spacing: tokens.spaceHair
@@ -447,7 +485,7 @@ Item {
                     required property var modelData
                     required property int index
                     width: recentList.width
-                    height: 32
+                    height: tokens.rowH
                     radius: tokens.radiusS
                     color: recentHover.containsMouse ? tokens.stateRow : "transparent"
 
@@ -456,7 +494,7 @@ Item {
                         anchors.leftMargin: tokens.spaceM
                         anchors.rightMargin: tokens.spaceM
                         verticalAlignment: Text.AlignVCenter
-                        text: recentRow.modelData.name
+                        text: queuePanel.displayName(recentRow.modelData.name)
                         color: tokens.text
                         font.pixelSize: tokens.fontS
                         elide: Text.ElideMiddle

@@ -195,9 +195,9 @@ $scenarios = @(
     @{ Id = 'G4-关库-入口被拒'; Chain = 'G 媒体库可关闭'; Title = '媒体库关闭 → 触发 openLibrary 只给提示，不弹面板'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = ''; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'G5-开库-对照';     Chain = 'G 媒体库可关闭'; Title = '媒体库开启（对照）→ 设置通用页，开关为开、页签 8 项'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '820'; PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
     # H 链：本地播放器的第一屏（主链路 A2/A10）。空态要说清「能怎么打开」，有历史时给「继续上次」。
-    @{ Id = 'H1-空态-三入口';   Chain = 'H 主链路·首屏'; Title = '空态第一屏（库开）：打开文件 / 打开文件夹 / 拖入提示 + 设置、媒体库'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'H1-空态-三入口';   Chain = 'H 主链路·首屏'; Title = '空态第一屏（库开）：打开文件 / 打开文件夹两个按钮 + 拖入提示 + 媒体库、设置两个文字入口'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'H2-空态-续播行';   Chain = 'H 主链路·首屏'; Title = '空态第一屏（库关 + 有最近记录）：出现「继续上次 · 文件名 · 看到 mm:ss」'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; SeedRecent = 'build\qa\p0-media\base.mkv'; SeedResume = '754'; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'H3-空态-小窗';     Chain = 'H 主链路·首屏'; Title = '空态第一屏（560 窄窗，库关）：四个按钮不换行、卡片不越界'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Size = '560x470'; SeedRecent = 'build\qa\p0-media\base.mkv'; SeedResume = '754'; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'H3-空态-小窗';     Chain = 'H 主链路·首屏'; Title = '空态第一屏（560 窄窗，库开）：两个按钮 + 两个文字入口不换行、卡片不越界'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Size = '560x470'; SeedRecent = 'build\qa\p0-media\base.mkv'; SeedResume = '754'; Env = @{}; Mode = 'qml'; Wait = 0 }
 @{ Id = 'H4-空态-小窗-无记录'; Chain = 'H 主链路·首屏'; Title = '空态第一屏（560 窄窗，库关，无最近记录）：解释句折行后不越界'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Size = '560x470'; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'off' }; Mode = 'qml'; Wait = 0 }
     # I 链：专业播放器的两个手感动作（主链路 A8 逐帧/A-B、A9 截图）。
     # A-B 必须在「有文件在播」时才成立，因此全部带 --open 样本播放。
@@ -297,7 +297,7 @@ if (-not ($idleScenes | Where-Object { $_.SeedRecent })) {
     throw "缺少「空态 + 有最近记录」场景：「继续上次」这一行永远不会出现在证据里。"
 }
 if (-not ($idleScenes | Where-Object { $_.Size -match '^560' })) {
-    throw "缺少「空态 + 560 窄窗」场景：四个按钮挤在一行会不会越界查不出来。"
+    throw "缺少「空态 + 560 窄窗」场景：两个按钮与两个文字入口挤在一行会不会越界查不出来。"
 }
 # UI-11：空态那句「为什么这里空着」的解释句只在「没有最近记录」时出现，窄窗下会折行，
 # 两种形态都要有图；同时锁住它的可见条件，防止以后被改成无条件常显（那时它会和续播行抢位置）。

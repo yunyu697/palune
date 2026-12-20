@@ -410,6 +410,9 @@ Item {
                 text: qsTr("解码 ") + layoutB.codecShort(player.videoCodec)
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS
+                // 整条信息栏都用等宽：栏内既有代号（H.264/d3d11va）也有数字（25.000 fps），
+                // 混着两族字体时同一行的基线宽窄不一，看起来像两套字号。
+                font.family: tokens.fontMono
                 elide: Text.ElideRight
                 Layout.maximumWidth: 260
             }
@@ -418,21 +421,21 @@ Item {
                 text: qsTr("硬解 ") + player.hwdec
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS
-                font.family: "Consolas"
+                font.family: tokens.fontMono
             }
             Text {
                 visible: layoutB.techMid && player.videoFps > 0
                 text: player.videoFps.toFixed(3) + " fps"
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS
-                font.family: "Consolas"
+                font.family: tokens.fontMono
             }
             Text {
                 visible: layoutB.techMid && player.videoBitrate > 0
                 text: layoutB.bitrateText(player.videoBitrate)
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS
-                font.family: "Consolas"
+                font.family: tokens.fontMono
             }
             // 宽屏才摆 HDR / 音轨数 / 字幕数：这三栏是补充信息，挤掉时长与状态更不划算。
             Text {
@@ -440,18 +443,21 @@ Item {
                 text: qsTr("HDR ") + player.hdrMode
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS
+                font.family: tokens.fontMono
             }
             Text {
                 visible: layoutB.techFull && player.audioTracks.length > 0
                 text: qsTr("音轨 ") + player.audioTracks.length
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS
+                font.family: tokens.fontMono
             }
             Text {
                 visible: layoutB.techFull && player.subtitleTracks.length > 0
                 text: qsTr("字幕 ") + player.subtitleTracks.length
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontS
+                font.family: tokens.fontMono
             }
         }
     }
@@ -474,16 +480,10 @@ Item {
             anchors.bottomMargin: layoutB.compact ? tokens.spaceXS : tokens.spaceS
             spacing: tokens.spaceM
 
-            SeekBar {
-                Layout.fillWidth: true
-                position: player.position
-                duration: player.duration
-                live: player.live
-                chapters: player.chapters
-                abA: player.abLoopA
-                abB: player.abLoopB
-                onSeekRequested: function (value) { win.action("seekTo", value) }
-            }
+            // 三段解剖（DESIGN-SYSTEM §13.4）：左=传输族（播放→-10s→+10s→音量→静音），
+            // 中=进度与时间（吃掉剩余宽度），右=视图与窗口。
+            // 以前进度条摆在这一行的最左、播放键在它右边：同一套控件 A/C 都是播放键打头，
+            // 只有 B 把时间码顶到屏幕左边缘，切皮肤要重新找一遍播放键在哪。
             IconButton {
                 buttonSize: tokens.ctrlH + 8
                 iconSize: tokens.iconXL
@@ -516,6 +516,16 @@ Item {
                 active: player.muted
                 actionId: "toggleMute"
                 onClicked: win.action("toggleMute")
+            }
+            SeekBar {
+                Layout.fillWidth: true
+                position: player.position
+                duration: player.duration
+                live: player.live
+                chapters: player.chapters
+                abA: player.abLoopA
+                abB: player.abLoopB
+                onSeekRequested: function (value) { win.action("seekTo", value) }
             }
             SpeedMenu { visible: layoutB.showSpeed }
             // 画面比例：非自动档点亮，提示画面已被改过。

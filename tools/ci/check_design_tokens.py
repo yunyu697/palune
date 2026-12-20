@@ -17,6 +17,8 @@
 - D11 动效时长不得裸写数值：`duration: 150` 一律改 tokens.duration*（表达式如
      player.duration 不受限）
 - D12 动效曲线不得裸写：`Easing.OutQuad` 之类只能出现在 Tokens.qml，调用点取 tokens.easing*
+- D13 字体族不得裸写字符串：`font.family: "Consolas"` 一律改 tokens.fontMono（族名的
+     平台差异只允许出现在 Tokens.qml 一处）
 
 豁免写法：行尾或上一行写 `// token-exempt: 原因`。
 违规即退出码 1，供 CI 直接判红。
@@ -104,10 +106,15 @@ def line_hits(line: str) -> list[tuple[str, str]]:
     m = re.search(r"\bEasing\.(\w+)", line)
     if m:
         hits.append(("D12", f"动效曲线裸写 {m.group(0)}（应为 tokens.easing*）"))
+    # D13 字体族：只有 Tokens.qml 能写具体族名。裸写在调用点会各平台各写一份，
+    # 且多半只写了 Windows 有的那个（Consolas），mac/Linux 静默回落比例字体。
+    m = re.search(r"\bfont\.family\s*:\s*[\"']", line)
+    if m:
+        hits.append(("D13", "字体族裸写字符串（应为 tokens.fontMono 等令牌）"))
     return hits
 
 
-# D11/D12 自测：判据必须既能抓到单行写法，又不会误伤媒体时长与数据字段。
+# D11/D12/D13 自测：判据必须既能抓到单行写法，又不会误伤媒体时长、数据字段与属性引用。
 SELF_TEST = [
     ("NumberAnimation { duration: 150; easing.type: Easing.OutQuad }", ["D11", "D12"]),
     ("NumberAnimation { duration: 900 }", ["D11"]),
@@ -117,6 +124,9 @@ SELF_TEST = [
     ("duration: tokens.durationPulse", []),
     ("easing.type: tokens.easingPulse", []),
     ("interval: 120", []),
+    ('font.family: "Consolas"', ["D13"]),
+    ("font.family: root.fontFamily", []),
+    ("font.family: tokens.fontMono", []),
 ]
 
 
@@ -131,7 +141,7 @@ def self_test() -> int:
     if failed:
         print(f"check_design_tokens: self-test {total - failed}/{total} 通过，{failed} 条不符")
         return 1
-    print(f"check_design_tokens: self-test {total}/{total} 通过（D11/D12 命中与豁免口径）")
+    print(f"check_design_tokens: self-test {total}/{total} 通过（D11/D12/D13 命中与豁免口径）")
     return 0
 
 

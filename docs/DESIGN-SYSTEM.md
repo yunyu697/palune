@@ -148,8 +148,8 @@ Item { anchors.margins: tokens.space3XL }
 - 透明覆盖窗与视频窗的分工：视频窗负责画面，覆盖窗负责内容；窗口形状两窗共用同一个来源
   （Win11 = DWM 圆角，Win10 = 原生 Region），覆盖窗不另画窗口底、不画窗口描边。
   两边都画就会出现「两圈边」；两套掩码叠加就会出现四角白边。
-- 静态检查 D8–D12（`tools/ci/check_design_tokens.py`）拦住：窗口圆角越档、设置窗另起一张表、
-  同一组件并存两档圆角、窗口圆角做偏移、动效时长与曲线裸写。
+- 静态检查 D8–D13（`tools/ci/check_design_tokens.py`）拦住：窗口圆角越档、设置窗另起一张表、
+  同一组件并存两档圆角、窗口圆角做偏移、动效时长与曲线裸写、字体族裸写。
 
 ---
 
@@ -250,18 +250,19 @@ Item { anchors.margins: tokens.space3XL }
 | D10 | 窗口圆角不得做偏移（`win.windowRadius ± n`），窗口外框不自绘 |
 | D11 | 动效时长不得裸写：`duration: 150` 判红，只能取 `duration*` 令牌（`duration: player.duration`、`property real duration: 0` 属于媒体时长/数据字段，不判） |
 | D12 | 动效曲线只能来自 `Tokens.qml`：调用点出现 `Easing.Xxx` 判红，取 `easing.type: tokens.easingXxx` |
+| D13 | 字体族不得裸写字符串：`font.family: "Consolas"` 判红，族名的平台差异只写在 `Tokens.qml`（`tokens.fontMono` 按 os 取 Consolas / Menlo / DejaVu Sans Mono）。`font.family: <表达式>` 不判 |
 
-实际输出（2026-12-20，方向 3 动效归一后，本机 Release 构建）：
+实际输出（2026-12-20，方向 4 字体族归一后，本机 Release 构建）：
 
 ```
-check_design_tokens: self-test 8/8 通过（D11/D12 命中与豁免口径）
+check_design_tokens: self-test 11/11 通过（D11/D12/D13 命中与豁免口径）
 check_design_tokens: scanned 30 QML files, 169 tokens
 check_design_tokens: OK
 ```
 
-`--self-test` 单独跑只验证 D11/D12 的命中与豁免口径（8 条：单行写法、`}` 收尾、
-`duration: player.duration`、`property real duration: 0`、`interval:` 不误伤）；常规运行会先自证再扫盘，
-判据被改坏时不会出现「扫完还是 OK」的假绿。
+`--self-test` 单独跑只验证行级判据的命中与豁免口径（11 条：单行写法、`}` 收尾、
+`duration: player.duration`、`property real duration: 0`、`interval:`、字体族字符串 vs 属性引用）；
+常规运行会先自证再扫盘，判据被改坏时不会出现「扫完还是 OK」的假绿。
 
 接入位置：`.github/workflows/ci.yml` 的 `layers` job（与 `check_layers.py`、`check_i18n.py` 同组），
 `.github/workflows/release.yml` 出包前同一组检查。违规即退出码 1。
@@ -594,3 +595,26 @@ SP7 要求「各皮肤的层归属必须一致（P0/P1/P2 判定相同）」，�
 | `U-03` | 队列 | ~~A/C 为 P1 浮层；B 为常驻检查器页签（P0）~~ **已关闭（1.1.1）** | B 改用壳层同一枚 P1 右侧浮窗（`Main.qml` 的 `queueLoader` 不再按皮肤排除），检查器页签位改放「最近打开」；浮窗打开时 `overlayName = "queue"`，B 的检查器随 `overlayAny` 让位，不叠层 |
 
 `U-02`/`U-03` 已在 1.1.1 关闭（代码 + 证据见 `HANDOFF.md §3.4g`）；`U-01` 关闭前，SP7 在 B 的逐皮肤验收里记为**带偏离通过**，理由与复查触发见 §11。
+
+### 13.4 控制条三段解剖（三皮肤同构）
+
+容量账本（§13.1）管**谁先收**，本节管**谁在哪**。元素顺序只认三段，从左到右：
+
+| 段 | 内容（固定序） | 宽度行为 |
+| --- | --- | --- |
+| 左·传输族 | 播放/暂停 → 后退 10s → 前进 10s → 音量条 → 静音 | 固定；音量条在不在由容量档位决定 |
+| 中·进度 | `SeekBar`（当前时间 / 轨 / 总时长） | `Layout.fillWidth` 吃剩余宽度 |
+| 右·视图与窗口 | 倍速 → 画面比例 → 音轨 → 字幕 → 章节 →（媒体库 → 队列）→ 设置 → 全屏 | 固定 |
+
+两行变体（皮肤 A）：进度独占首行，仍是中段；第二行 = 左传输族 + 弹簧 + 右视图组，
+弹簧就是「中段让位」的两行写法。单行变体（B/C）：三段连续。
+
+三条硬口径：
+
+1. **传输族不许被切开。** 音量条与静音跟播放键同族，必须连续、必须一起收——`TransportCapacity` 只按整族算成本，拆成两处就会出现「播放键留下了、音量被收了」的错位。
+2. **中段之外不许有第二个滑杆。** 两条滑杆一前一后读起来像时间轴断了一截又续上（1.6.0 的 C 就是音量条紧贴时间码右侧）；音量属于左段，与进度条之间至少隔一枚按钮。
+3. **时间码只走 `SeekBar`。** 控制条别处不再写一行 `Text` 显示时间；随时间变化的数字一律 `tokens.fontMono`，且族名的平台差异只写在 `Tokens.qml`（门禁 D13）。
+
+顺序差异的处置（1.6.0 → 方向 4）：B 原来把 `SeekBar` 摆在这一行最左、播放键在它右边；C 把音量条夹在进度条与倍速之间。两条都是「同一套控件在别的皮肤里换个位置」，已按本节归位，A 本来就是基准形态、未动。
+
+实拍对照见 `docs/evidence/controlbar-anatomy-2026-12-20/`。

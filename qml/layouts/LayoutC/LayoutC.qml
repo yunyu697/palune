@@ -127,17 +127,6 @@ Item {
                 onClicked: win.action("seekForward10")
             }
 
-            SeekBar {
-                Layout.fillWidth: true
-                position: player.position
-                duration: player.duration
-                live: player.live
-                chapters: player.chapters
-                abA: player.abLoopA
-                abB: player.abLoopB
-                onSeekRequested: function (value) { win.action("seekTo", value) }
-            }
-
             VolumeBar {
                 visible: layoutC.showVolume
                 Layout.preferredWidth: tokens.transportVolumeW
@@ -151,6 +140,21 @@ Item {
                 actionId: "toggleMute"
                 onClicked: win.action("toggleMute")
             }
+
+            // 三段解剖（DESIGN-SYSTEM §13.4）：左=传输族（播放→-10s→+10s→音量→静音），
+            // 中=进度与时间，右=视图与窗口。以前进度条夹在传输键与音量之间，
+            // 把同一族拆成两截，与 A/B 对不上。
+            SeekBar {
+                Layout.fillWidth: true
+                position: player.position
+                duration: player.duration
+                live: player.live
+                chapters: player.chapters
+                abA: player.abLoopA
+                abB: player.abLoopB
+                onSeekRequested: function (value) { win.action("seekTo", value) }
+            }
+
             SpeedMenu {
                 visible: layoutC.showSpeed
             }

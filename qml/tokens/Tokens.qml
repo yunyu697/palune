@@ -104,7 +104,11 @@ QtObject {
     readonly property int trackingS: 2
     readonly property int trackingM: 3
     readonly property int trackingL: 4
-    readonly property string fontMono: "Consolas"
+    // 等宽族只在这里写一次。以前是裸 "Consolas"：Windows 有、mac/Linux 没有，
+    // Qt 找不到就静默回落到比例字体，同一个时间码在别人机器上会左右抖（本机看不出）。
+    readonly property string fontMono: Qt.platform.os === "osx" ? "Menlo"
+                                      : Qt.platform.os === "linux" ? "DejaVu Sans Mono"
+                                      : "Consolas"
 
     // ---------- 控件高度与命中区 ----------
     // 桌面命中区下限 32（DPP §7.4 SP5）。ctrlH/ctrlHL 直接取 32，视觉与热区同尺寸；

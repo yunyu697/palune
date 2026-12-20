@@ -1,0 +1,4 @@
+qml/layouts/LayoutB/LayoutB.qml:421 D13 字体族裸写字符串（应为 tokens.fontMono 等令牌）
+qml/layouts/LayoutB/LayoutB.qml:428 D13 字体族裸写字符串（应为 tokens.fontMono 等令牌）
+qml/layouts/LayoutB/LayoutB.qml:435 D13 字体族裸写字符串（应为 tokens.fontMono 等令牌）
+HEAD 版本命中 3 条

@@ -267,23 +267,26 @@ void TestSubtitleAutoSelect::realFileAutoSelectsAndStaysOff()
                             .arg(clock.elapsed())
                             .arg(describeTracks(player))));
 
+    // 等待预算按「负载下的最坏耗时」给：原本 5s，机器同时在跑门禁扫描（`check_version.py`
+    // 会 rglob 整个构建树）时，mpv 枚举内嵌字幕轨实测会跨过 5s，全量 `ctest` 里稳定红、
+    // 单独跑稳定绿——那是判据太紧，不是自动选中坏了。15s 仍是有界的：真失灵时照样红。
     const bool tracksReady =
-        waitUntil([&]() { return !player.subtitleTracks().isEmpty(); }, 5000);
+        waitUntil([&]() { return !player.subtitleTracks().isEmpty(); }, 15000);
     QVERIFY2(tracksReady,
-             qPrintable(QStringLiteral("fileLoaded 后 5s 内未读到字幕轨；累计 %1ms，"
+             qPrintable(QStringLiteral("fileLoaded 后 15s 内未读到字幕轨；累计 %1ms，"
                                        "fileLoaded 次数=%2，字幕轨：%3")
                             .arg(clock.elapsed())
                             .arg(loaded.count())
                             .arg(describeTracks(player))));
 
-    const bool selected = waitUntil([&]() { return anySubtitleSelected(player); }, 5000);
+    const bool selected = waitUntil([&]() { return anySubtitleSelected(player); }, 15000);
     QVERIFY2(selected,
-             qPrintable(QStringLiteral("字幕轨存在但 5s 内未被自动选中；累计 %1ms，轨：%2")
+             qPrintable(QStringLiteral("字幕轨存在但 15s 内未被自动选中；累计 %1ms，轨：%2")
                             .arg(clock.elapsed())
                             .arg(describeTracks(player))));
 
     player.setSubtitleTrack(-1);
-    QVERIFY2(waitUntil([&]() { return !anySubtitleSelected(player); }, 3000),
+    QVERIFY2(waitUntil([&]() { return !anySubtitleSelected(player); }, 10000),
              qPrintable(QStringLiteral("关闭字幕后 selected 标记没有刷新；轨：%1")
                             .arg(describeTracks(player))));
 

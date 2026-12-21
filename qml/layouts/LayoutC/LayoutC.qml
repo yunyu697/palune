@@ -11,6 +11,10 @@ Item {
     id: layoutC
 
     readonly property bool compact: typeof compactMode !== "undefined" && compactMode.compact
+    // 矮窗（1.8.0）：窗口高低于 tokens.bpShort(520) 时与宽度紧凑同一档：
+    // 胶囊 62→44、底边距 24→12，矮窗里把 30px 还给画面。
+    readonly property bool shortLayout: layoutC.height < tokens.bpShort
+    readonly property bool denseChrome: layoutC.compact || layoutC.shortLayout
     readonly property bool hasFile: player.filePath !== ""
     readonly property bool overlayAny: typeof uiState !== "undefined" && uiState.overlayOpen
     // C 的控制条只有一行：进度条有最小宽度，窗口一窄就必须按优先级收按钮，
@@ -119,8 +123,10 @@ Item {
         // 挤压档：视觉中心落在画面中央，而不是整窗中央。
         anchors.horizontalCenterOffset: layoutC.columnOpen ? -Math.round(layoutC.columnReserve / 2) : 0
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: layoutC.compact ? tokens.spaceL : tokens.space3XL
-        height: layoutC.compact ? 44 : tokens.capsuleHeight
+        anchors.bottomMargin: layoutC.denseChrome ? tokens.spaceL : tokens.space3XL
+        // 胶囊高度只取令牌：紧凑档 44 以前在这里写死，令牌里的 compactCapsuleH 没人用，
+        // 改令牌不会生效（D6 的同类问题）。矮窗（<520）按同一档压。
+        height: layoutC.denseChrome ? tokens.compactCapsuleH : tokens.capsuleHeight
         width: layoutC.capsuleW
         radius: height / 2
         color: tokens.glass

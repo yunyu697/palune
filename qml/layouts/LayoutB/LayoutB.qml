@@ -12,6 +12,13 @@ Item {
     id: layoutB
 
     readonly property bool compact: typeof compactMode !== "undefined" && compactMode.compact
+    // 矮窗（1.8.0）：窗口高低于 tokens.bpShort(520) 时三套皮肤都切紧凑 chrome。
+    // 以前 B 声明了一个 shortHeight 却没人读（写的是 height < bpNarrow 360，名字和语义都不对），
+    // 660×500 实测顶栏 36 + 技术条 34 + 控制条 52 = 122，占掉窗口高的 24%，
+    // 舞台只剩 378。矮窗里技术条让位、控制条压到紧凑档，舞台回到 420。
+    readonly property bool shortLayout: layoutB.height < tokens.bpShort
+    // 两种「压一档」共用一套判定：宽度紧凑（<560）或高度矮（<520）。
+    readonly property bool denseChrome: layoutB.compact || layoutB.shortLayout
     // 拖动中的临时宽度；松手后写入 UiStateStore（按主题独立持久化）。
     property real dragWidth: 0
     readonly property int storedWidth: typeof uiState !== "undefined" ? uiState.panelWidth("B") : 344
@@ -33,8 +40,9 @@ Item {
     // 高度一律取令牌：以前这里写死 52/82，和 Tokens.qml 的 topBarB/controlBarB 各存一份，
     // 改一处忘另一处就会出现「文档说 52、实机是 84」这种对不上的账（U-01 就这么来的）。
     readonly property int topBarHeight: tokens.topBarB
-    readonly property int techBarHeight: layoutB.compact ? 0 : tokens.techBarB
-    readonly property int controlBarHeight: layoutB.compact ? tokens.controlBarBCompact : tokens.controlBarB
+    // 技术条是纯信息条（解码/硬解/帧率），矮窗里第一个让位：它不承担任何操作。
+    readonly property int techBarHeight: layoutB.denseChrome ? 0 : tokens.techBarB
+    readonly property int controlBarHeight: layoutB.denseChrome ? tokens.controlBarBCompact : tokens.controlBarB
     // 视频区右侧让给常驻检查器的宽度（含 12 的安全间距）。空态卡居中与视频内缩
     // 都从这里取，避免两处各算一遍、改一处忘另一处。
     // 检查器让位时（面板打开）若走挤压档，右缘让给队列列宽；悬浮档画面回到整幅。
@@ -192,6 +200,8 @@ Item {
         color: tokens.layerSolidAlt
         border.width: tokens.stroke
         border.color: tokens.border
+        // 内容再多也不许画到卡片外：矮窗口里宁可列表短一截，也不要半行字压在卡片边缘外。
+        clip: true
         // 显式压在控制条之上、且留 16px 安全间距，避免任何状态（主题切换/紧凑切换）
         // 下与控制条重叠（alpha10 问题 4）。
         z: 2
@@ -244,7 +254,10 @@ Item {
                     color: tokens.text
                     font.pixelSize: tokens.fontTitle
                     font.weight: Font.DemiBold
-                    wrapMode: Text.WrapAnywhere
+                    // 矮窗里标题只占一行：WrapAnywhere 在 224～237 宽的检查器里
+                    // 会把「…long60s.mp4」折成第二行，白吃 26px 高度（660×420 实测）。
+                    wrapMode: layoutB.shortLayout ? Text.NoWrap : Text.WrapAnywhere
+                    elide: layoutB.shortLayout ? Text.ElideMiddle : Text.ElideNone
                 }
                 Text {
                     Layout.fillWidth: true
@@ -254,33 +267,45 @@ Item {
                     elide: Text.ElideMiddle
                 }
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: tokens.border }
-                Text {
-                    text: layoutB.hasFile ? qsTr("时长 ") + fmt(player.duration) : qsTr("时长 —")
-                    color: tokens.textMuted
-                    font.pixelSize: tokens.fontS
-                }
-                Text {
-                    text: layoutB.hasFile
-                          ? qsTr("音轨 ") + player.audioTracks.length + qsTr(" · 字幕 ") + player.subtitleTracks.length
-                          : qsTr("音轨 — · 字幕 —")
-                    color: tokens.textMuted
-                    font.pixelSize: tokens.fontS
-                }
-                Text {
-                    text: layoutB.hasFile
-                          ? qsTr("解码 ") + layoutB.codecShort(player.videoCodec)
-                          : qsTr("解码 —")
-                    color: tokens.textMuted
-                    font.pixelSize: tokens.fontS
-                    elide: Text.ElideRight
+                // 四行技术信息：常规一列一行；矮窗里两列两行（Grid 只换 columns，文案只有一份，
+                // 不复制一份「矮窗专用」的文本——同一条信息两个表达式就是改一处忘一处的源头）。
+                // 660×420 实测：四行 96 + 行距把检查器撑到 337，可画区只有 198，末行「速度 1x」被裁半行。
+                Grid {
+                    id: techGrid
                     Layout.fillWidth: true
-                }
-                Text {
-                    text: layoutB.hasFile
-                          ? qsTr("速度 ") + (Math.round(player.speed * 100) / 100) + "x"
-                          : qsTr("速度 —")
-                    color: tokens.textMuted
-                    font.pixelSize: tokens.fontS
+                    columns: layoutB.shortLayout ? 2 : 1
+                    columnSpacing: tokens.spaceL
+                    rowSpacing: layoutB.shortLayout ? tokens.spaceXS : tokens.spaceS
+
+                    Text {
+                        text: layoutB.hasFile ? qsTr("时长 ") + fmt(player.duration) : qsTr("时长 —")
+                        color: tokens.textMuted
+                        font.pixelSize: tokens.fontS
+                    }
+                    Text {
+                        text: layoutB.hasFile
+                              ? qsTr("音轨 ") + player.audioTracks.length + qsTr(" · 字幕 ") + player.subtitleTracks.length
+                              : qsTr("音轨 — · 字幕 —")
+                        color: tokens.textMuted
+                        font.pixelSize: tokens.fontS
+                    }
+                    Text {
+                        text: layoutB.hasFile
+                              ? qsTr("解码 ") + layoutB.codecShort(player.videoCodec)
+                              : qsTr("解码 —")
+                        color: tokens.textMuted
+                        font.pixelSize: tokens.fontS
+                        elide: Text.ElideRight
+                        width: techGrid.columns === 1 ? techGrid.width
+                                                       : Math.round((techGrid.width - techGrid.columnSpacing) / 2)
+                    }
+                    Text {
+                        text: layoutB.hasFile
+                              ? qsTr("速度 ") + (Math.round(player.speed * 100) / 100) + "x"
+                              : qsTr("速度 —")
+                        color: tokens.textMuted
+                        font.pixelSize: tokens.fontS
+                    }
                 }
             }
 
@@ -307,7 +332,8 @@ Item {
                     Layout.fillWidth: true
                     // 自适应高度下面没有可撑的父高度，列表得自己报高度：
                     // 按内容长，最多 320（约 10 条），空态也留 90 免得塌成一条缝。
-                    Layout.preferredHeight: Math.max(90, Math.min(320, recentList.count * 30
+                    // 矮窗里封到 150（5 条）：320 会把页签行与列表一起顶出可画区，底部被裁。
+                    Layout.preferredHeight: Math.max(90, Math.min(layoutB.shortLayout ? 150 : 320, recentList.count * 30
                                                                             + Math.max(0, recentList.count - 1) * tokens.spaceHair))
                     clip: true
                     model: win.recentFiles
@@ -407,7 +433,7 @@ Item {
         id: techBar
         // 面板打开时收起：这层是纯信息条（解码/帧率/时长），留在面板上会糊住面板底部，
         // 而底部控制条属于可操作控件，必须留着。
-        visible: uiState.chromeVisible && !layoutB.compact && layoutB.hasFile
+        visible: uiState.chromeVisible && !layoutB.denseChrome && layoutB.hasFile
                  && layoutB.techHasAny && !layoutB.overlayAny
         height: layoutB.techBarHeight
         anchors {
@@ -495,12 +521,12 @@ Item {
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: layoutB.compact ? tokens.spaceM : tokens.spaceXL
-            anchors.rightMargin: layoutB.compact ? tokens.spaceM : tokens.spaceXL
+            anchors.leftMargin: layoutB.denseChrome ? tokens.spaceM : tokens.spaceXL
+            anchors.rightMargin: layoutB.denseChrome ? tokens.spaceM : tokens.spaceXL
             // 条高 52 是照着「播放键 40 + 上下各 6」定的：这里的内距必须跟着条高走，
             // 继续用 spaceM(8) 会把 40 高的播放键挤出条外（被裁掉上下各 2px）。
-            anchors.topMargin: layoutB.compact ? tokens.spaceXS : tokens.spaceS
-            anchors.bottomMargin: layoutB.compact ? tokens.spaceXS : tokens.spaceS
+            anchors.topMargin: layoutB.denseChrome ? tokens.spaceXS : tokens.spaceS
+            anchors.bottomMargin: layoutB.denseChrome ? tokens.spaceXS : tokens.spaceS
             spacing: tokens.spaceM
 
             // 三段解剖（DESIGN-SYSTEM §13.4）：左=传输族（播放→-10s→+10s→音量→静音），

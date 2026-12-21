@@ -344,6 +344,19 @@ $scenarios = @(
     # C 抽屉窄窗：660 宽时抽屉占 76%（内容仅 453），海报墙列数、关闭键与右上窗控的间距
     # 都是宽窗看不出来的（改前这里 2 列 226×339 的巨块，窗控还是深底板压在白抽屉上）。
     @{ Id = 'Y25-浅色-库C窄窗'; Chain = 'Y 明暗主题'; Title = '浅色 → C 抽屉（660×500）：海报墙列数、关闭键让位、窗控取色'; Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; Size = '660x500'; SeedSettings = @{ 'ui.appearance' = 'light'; 'ui.panelDock' = 'float' }; SeedLibrary = 'qa\runtime\lib-40'; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'on'; PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
+    # U 链（矮窗，1.8.0）：窗口高 < bpShort(520) 时三套皮肤都压一档——B 技术条让位、
+    # 控制条 52→44；A 双行控制条 86→64 且主动作降到 ctrlH；C 胶囊 62→44、底距 24→12。
+    # 每主题拍「560 对照 + 519 矮窗」一对：只有成对才能证明这条规则在 520 上真的切换过，
+    # 而不是两张图恰好好看。U7 补 420 高（检查器四项并两行、内容不被裁），
+    # U8 补「悬浮卡片不给控制条压住」（卡片高度按 顶栏下沿→控制条上沿 算）。
+    @{ Id = 'U1-A-对照560'; Chain = 'U 矮窗'; Title = '主题 A：660×560（高于 520）对照——双行控制条仍是 86 高、进度条独占一行'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; Size = '660x560'; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '5000' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'U2-A-矮窗519'; Chain = 'U 矮窗'; Title = '主题 A：660×519（矮窗）——控制条压到 64、主动作降 ctrlH，进度条与走带行都不被裁'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; Size = '660x519'; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '5000' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'U3-B-对照560'; Chain = 'U 矮窗'; Title = '主题 B：660×560 对照——顶栏 36 + 技术条 34 + 控制条 52 三层都在'; Theme = 'B'; Panel = ''; Actions = ''; Open = $sampleLong; Size = '660x560'; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '5000' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'U4-B-矮窗519'; Chain = 'U 矮窗'; Title = '主题 B：660×519 矮窗——技术条整条让位、控制条 44，顶栏两枚面板入口仍在'; Theme = 'B'; Panel = ''; Actions = ''; Open = $sampleLong; Size = '660x519'; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '5000' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'U5-C-对照560'; Chain = 'U 矮窗'; Title = '主题 C：660×560 对照——胶囊 62 高、底距 24'; Theme = 'C'; Panel = ''; Actions = ''; Open = $sampleLong; Size = '660x560'; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '5000' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'U6-C-矮窗519'; Chain = 'U 矮窗'; Title = '主题 C：660×519 矮窗——胶囊 44 高、底距 12，四枚动作不互相压'; Theme = 'C'; Panel = ''; Actions = ''; Open = $sampleLong; Size = '660x519'; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '5000' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'U7-B-矮窗420'; Chain = 'U 矮窗'; Title = '主题 B：660×420——检查器四项并两行（时长｜音轨字幕 / 解码｜速度）全在，不出卡片'; Theme = 'B'; Panel = ''; Actions = ''; Open = $sampleLong; Size = '660x420'; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '5000' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'U8-A-库矮窗519'; Chain = 'U 矮窗'; Title = '主题 A：660×519 + 悬浮媒体库——卡片底在控制条上沿之上，末排海报不被控制条盖住'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; Size = '660x519'; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'float' }; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
 )
 
 # 覆盖断言（先查「这屏有没有场景」，再谈判据）：对场景表本身做静态检查，与 -Only 无关。
@@ -530,6 +543,41 @@ $appCpp = [IO.File]::ReadAllText($appCppPath)
 if ($appCpp -notmatch 'PALUNE_SHOT_CHROME' -or $appCpp -notmatch 'forceChrome') {
     throw "AppController 抓图前的 setChromeVisible(true) 丢了 PALUNE_SHOT_CHROME=auto 开关：控制条显隐从此拍不出来（T 链两张图会退化成同一张常显图）。"
 }
+
+# U 链断言（矮窗，1.8.0）：三套皮肤各要有一对「≥520 的对照」与「<520 的矮窗」。
+# 只有半张图时「压一档」被改回去也查不出来——两张尺寸相同、都好看，正是要拦的形态。
+$shortScenes = @($scenarios | Where-Object { $_.Chain -match 'U 矮窗' })
+if (-not $shortScenes) {
+    throw "缺少「矮窗形态」场景（U 链）：窗口高 < 520 时的 chrome 压档没有任何覆盖。"
+}
+foreach ($theme in @('A', 'B', 'C')) {
+    $pair = @($shortScenes | Where-Object { $_.Theme -eq $theme })
+    $hasTall = @($pair | Where-Object { $_.Size -and [int](($_.Size -split 'x')[1]) -ge 520 })
+    $hasShort = @($pair | Where-Object { $_.Size -and [int](($_.Size -split 'x')[1]) -lt 520 })
+    if (-not $hasTall) {
+        throw ("主题 {0} 缺少「非矮窗对照」场景（U 链）：没有它，矮窗那张无法说明规则真的切换过。" -f $theme)
+    }
+    if (-not $hasShort) {
+        throw ("主题 {0} 缺少「矮窗」场景（U 链）：窗口压到 520 以下没有覆盖。" -f $theme)
+    }
+}
+# 静态锁：矮窗判定必须走 tokens.bpShort，不能退回裸数字（D6）。三套布局各查一次。
+foreach ($layout in @('LayoutA', 'LayoutB', 'LayoutC')) {
+    $layoutPath = Join-Path $qmlRoot ("layouts\{0}\{0}.qml" -f $layout)
+    if (-not (Test-Path -LiteralPath $layoutPath)) {
+        throw ("找不到布局文件：" + $layoutPath)
+    }
+    $layoutText = [IO.File]::ReadAllText($layoutPath)
+    if ($layoutText -notmatch 'tokens\.bpShort') {
+        throw ("{0} 的矮窗判定没有走 tokens.bpShort：裸数字阈值与令牌各存一份，改一处忘一处。" -f $layout)
+    }
+}
+# 静态锁：B 的技术条必须在矮窗让位（矮窗里它只吃 34px 高度、不承担任何操作）。
+$layoutBText = [IO.File]::ReadAllText((Join-Path $qmlRoot 'layouts\LayoutB\LayoutB.qml'))
+if ($layoutBText -notmatch 'techBarHeight:\s*layoutB\.denseChrome\s*\?\s*0') {
+    throw "LayoutB 的技术条没有在矮窗（denseChrome）让位：660×500 下 chrome 会回到 122px。"
+}
+
 # 覆盖断言全部针对场景表本身（与 -Only 无关），所以过滤放在这些断言之后。
 # 让位方式断言（D 链）：B/C 各要有一对「挤压 / 悬浮」。
 # 起因 2026-12-20：`[ui] panelDock` 只有 A 的队列会真挤压，B/C 上画面让了列宽、面板却还浮着，

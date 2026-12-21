@@ -485,6 +485,9 @@ Item {
     // 那两个主题下即使选了挤压也按悬浮渲染（设置页文案已写明）。
     readonly property string themeId: typeof themeRegistry !== "undefined" ? themeRegistry.currentTheme : "A"
     readonly property bool compactUi: typeof compactMode !== "undefined" && compactMode.compact
+    // 矮窗（1.8.0）：面板铺满窗口，所以「窗口矮」就是面板矮。控制条带与上下边界
+    // 都要按紧凑档算，否则矮窗里抽屉底部会多留 8～18px、挤压列顶部多扣一条技术条。
+    readonly property bool shortUi: libraryPanel.height < tokens.bpShort
     // 列宽走 Dock.js 的同一把尺子：媒体库是列表，宽度按「装得下」算（352），
     // 不跟随队列的紧凑档缩到 240——那样工具行会伸出面板右缘。
     readonly property int railColumnWidth: Dock.panelColumn(tokens, "library", parent.width, libraryPanel.compactUi)
@@ -497,7 +500,7 @@ Item {
     // C 的抽屉是全高的，底部控制条胶囊画在它上层：内容列按胶囊带收底，末几行才不被压住。
     // 胶囊显隐只认静置计时，所以这里的让位是常量——不做「胶囊藏了就回收内距」，
     // 否则鼠标静置 2.5s 列表会整体往下跳一截（§13.6）。
-    readonly property int capsuleReserve: tokens.capsuleBandAt(libraryPanel.compactUi)
+    readonly property int capsuleReserve: tokens.capsuleBandAt(libraryPanel.compactUi || libraryPanel.shortUi)
     // 没有文件在播时 C 根本不画胶囊（LayoutC 的 capsule 绑 hasFile），这时不该留那条空带。
     readonly property bool hasFile: typeof player !== "undefined" && player.filePath !== ""
 
@@ -506,17 +509,24 @@ Item {
         width: libraryPanel.railMode ? libraryPanel.railColumnWidth
               : libraryPanel.drawerMode ? libraryPanel.drawerWidth
               : Math.min(1120, parent.width - 96)
+        // 悬浮卡片的高度按「顶栏下沿 → 控制条上沿」这一段算，不再用 parent.height - 96：
+        // 96 是个与 chrome 无关的常数，660×420 实测卡片底压进控制条 24px（660×500 压 46px），
+        // 末排海报被控制条盖住一半。同一条口径写在 DESIGN-SYSTEM §11.1d（设置浮层）。
         height: libraryPanel.railMode
                 ? (libraryPanel.squeezeRail ? parent.height
-                                            : parent.height - tokens.dockTopAt(libraryPanel.themeId) - tokens.dockBottomAt(libraryPanel.themeId))
+                                            : parent.height - tokens.dockTopAt(libraryPanel.themeId) - tokens.dockBottomAt(libraryPanel.themeId, { short: libraryPanel.shortUi }))
               : libraryPanel.drawerMode ? parent.height
-              : Math.min(640, parent.height - 96)
+              : Math.min(640, Math.max(0, parent.height - tokens.dockTopAt(libraryPanel.themeId)
+                                          - tokens.dockBottomAt(libraryPanel.themeId, { short: libraryPanel.shortUi })
+                                          - tokens.spaceL))
         x: libraryPanel.railMode || libraryPanel.drawerMode
            ? parent.width - width - (libraryPanel.railMode && !libraryPanel.squeezeRail ? tokens.spaceL : 0)
            : (parent.width - width) / 2
         y: libraryPanel.railMode
            ? (libraryPanel.squeezeRail ? 0 : tokens.dockTopAt(libraryPanel.themeId))
-           : (libraryPanel.drawerMode ? 0 : (parent.height - height) / 2)
+           : (libraryPanel.drawerMode ? 0
+              : Math.max(tokens.dockTopAt(libraryPanel.themeId),
+                         Math.round((parent.height - height) / 2)))
         radius: libraryPanel.drawerMode || libraryPanel.squeezeRail ? 0 : tokens.radiusL
         // 与队列浮窗同一口径：卡片底必须不透明。layerCard 带 95% 透明度，
         // 亮画面（以及启动遮罩的「正在打开视频…」）会从卡片下面透上来，字叠字。

@@ -52,13 +52,15 @@ Item {
                                                       "", true, queuePanel.columnWidth, width) === "queue"
     readonly property int columnWidth: Dock.columnWidth(tokens, width, queuePanel.compact)
     // 上下边界由令牌统一给（顶栏下沿 / 控制条上沿），媒体库滑出栏读同一对函数。
+    // 矮窗（窗口高 < bpShort）里三套控制条压到紧凑档，下边界跟着压，这里把标记传进去。
     readonly property int topReserve: tokens.dockTopAt(queuePanel.themeId)
-    readonly property int bottomReserve: tokens.dockBottomAt(queuePanel.themeId)
+    readonly property int bottomReserve: tokens.dockBottomAt(queuePanel.themeId,
+                                                             { short: queuePanel.height < tokens.bpShort })
     readonly property int usableHeight: Math.max(0, height - topReserve - bottomReserve)
     // 矮窗口里「最近打开」会把队列本体挤没：低于 520（≈4 行队列 + 组头 + 最近区标题）
     // 就先让位给队列条目。320 / 420 两档都实测过：640 高的窗口里队列只剩三行多，
     // 末行被裁成半截、还多出一条几乎不动的滑块，比看不到"最近打开"更难看。
-    readonly property bool showRecent: usableHeight >= 520
+    readonly property bool showRecent: usableHeight >= tokens.bpShort
 
     // ---- 按文件夹分组 ----
     // 条目在 queue.json 里的顺序是"加入顺序"，用户真正想按片源找片（一部剧一个目录），

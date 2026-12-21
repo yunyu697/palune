@@ -11,6 +11,12 @@ Item {
     id: layoutA
 
     readonly property bool compact: typeof compactMode !== "undefined" && compactMode.compact
+    // 矮窗（1.8.0）：窗口高低于 tokens.bpShort(520) 时三套皮肤都切紧凑 chrome。
+    // 660×500 实测 A 的双行控制条 86 + 底边距 8 = 94，占窗口高的 19%；矮窗里压到
+    // compactBarH 64，舞台多出 22px。
+    readonly property bool shortLayout: layoutA.height < tokens.bpShort
+    // 宽度紧凑（<560）与高度矮（<520）共用一套「压一档」判定。
+    readonly property bool denseChrome: layoutA.compact || layoutA.shortLayout
     // 控制条容量按「控制条自身可用宽度」判断，不按窗口宽度：
     // 挤压方式下侧栏把控制条缩短，用窗口宽度判断会把按钮挤到被裁掉（体验走查 EX-01）。
     readonly property bool libraryOpen: typeof uiState !== "undefined" && uiState.overlayName === "library"
@@ -135,7 +141,7 @@ Item {
             leftMargin: tokens.spaceM
             rightMargin: layoutA.squeezeReserve ? layoutA.dockReserve : tokens.spaceM
         }
-        height: layoutA.compact ? tokens.compactBarH : tokens.transportHeight
+        height: (layoutA.compact || layoutA.shortLayout) ? tokens.compactBarH : tokens.transportHeight
         radius: tokens.radiusL
         color: tokens.glass
         border.width: tokens.stroke
@@ -145,9 +151,11 @@ Item {
             anchors.fill: parent
             anchors.leftMargin: tokens.spaceXXL
             anchors.rightMargin: tokens.spaceXXL
-            anchors.topMargin: tokens.spaceM
-            anchors.bottomMargin: tokens.spaceM
-            spacing: tokens.spaceHair
+            anchors.topMargin: layoutA.denseChrome ? tokens.spaceXS : tokens.spaceM
+            anchors.bottomMargin: layoutA.denseChrome ? tokens.spaceXS : tokens.spaceM
+            // 紧凑档把进度条与走带行之间的 2px 去掉：64 的条高正好等于
+            // 24（进度条）+ 32（主动作）+ 上下各 4，多这 2px 就要从进度条里挤。
+            spacing: layoutA.denseChrome ? 0 : tokens.spaceHair
 
             SeekBar {
                 Layout.fillWidth: true
@@ -166,8 +174,11 @@ Item {
 
                 IconButton {
                     // 播放/暂停是控制条的主动作：比其它图标大一号，靠尺寸而不是加底色区分主次。
-                    buttonSize: tokens.ctrlH + 8
-                    iconSize: tokens.iconXL
+                    // 紧凑档（宽度 < 560 或窗口矮于 520）降回 ctrlH：DESIGN-SYSTEM §8 的
+                    //「紧凑下按钮由 ctrlHL 降为 ctrlH」在这里落地——64 的条高（本条 + 上 8 + 下 8）
+                    // 只付得起 24 的进度条 + 32 的主动作，40 会把 RowLayout 顶出条外。
+                    buttonSize: layoutA.denseChrome ? tokens.ctrlH : tokens.ctrlH + 8
+                    iconSize: layoutA.denseChrome ? tokens.iconL : tokens.iconXL
                     label: player.paused ? qsTr("播放") : qsTr("暂停")
                     icon: layoutA.iconBase + (player.paused ? "play.svg" : "pause.svg")
                     actionId: "playPause"

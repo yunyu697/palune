@@ -290,21 +290,28 @@ QtObject {
     // ---------- 右侧侧栏槽位（媒体库滑出栏 / 播放队列共用） ----------
     // 两个面板是同一族的"右侧停靠列"，上下边界必须由壳层统一给，不能各自算：
     // 之前队列按 capsuleHeight、媒体库按固定 104，同屏差 34px，切换时面板会跳。
-    // 上边界 = 该主题顶栏下沿；下边界 = 该主题控制条上沿（含外边距）。
+    // 上边界 = 顶栏下沿 + 间距，三套同一个公式。B 以前多加了一条 techBarB：
+    // 技术条与面板从不共存（techBar.visible 带 !overlayAny），那条 34 只在面板顶上
+    // 留出一截空白，矮窗里更是直接从面板高度里扣掉。
     function dockTopAt(themeId) {
         if (themeId === "B")
-            return topBarB + techBarB
+            return topBarB + spaceM
         if (themeId === "C")
             return spaceXL + capsuleHeight + spaceM
         return topBarHeight + spaceM
     }
 
-    function dockBottomAt(themeId) {
+    // 下边界 = 该主题控制条上沿（含外边距）。矮窗（窗口高 < bpShort）里三套控制条
+    // 都压到紧凑档（见各布局的 shortLayout），这里必须跟着压——面板底边多留的那
+    // 8~18px 用户看不到，只会觉得「列表最后一行到不了底」。
+    function dockBottomAt(themeId, opts) {
+        const isShort = opts !== undefined && opts !== null && opts.short === true
         if (themeId === "B")
-            return controlBarB + spaceS
+            return (isShort ? controlBarBCompact : controlBarB) + spaceS
         if (themeId === "C")
-            return capsuleHeight + space3XL
-        return transportHeight + spaceM
+            // 紧凑/矮窗的胶囊底边距也从 space3XL 收到 spaceL，和 capsuleBandAt 同一口径。
+            return isShort ? compactCapsuleH + spaceL : capsuleHeight + space3XL
+        return (isShort ? compactBarH : transportHeight) + spaceM
     }
 
     // C 的底部胶囊画在抽屉上层（抽屉是全高的），抽屉里的内容列必须按「胶囊带」收底，

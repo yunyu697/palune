@@ -357,6 +357,10 @@ $scenarios = @(
     @{ Id = 'U6-C-矮窗519'; Chain = 'U 矮窗'; Title = '主题 C：660×519 矮窗——胶囊 44 高、底距 12，四枚动作不互相压'; Theme = 'C'; Panel = ''; Actions = ''; Open = $sampleLong; Size = '660x519'; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '5000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'U7-B-矮窗420'; Chain = 'U 矮窗'; Title = '主题 B：660×420——检查器四项并两行（时长｜音轨字幕 / 解码｜速度）全在，不出卡片'; Theme = 'B'; Panel = ''; Actions = ''; Open = $sampleLong; Size = '660x420'; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '5000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'U8-A-库矮窗519'; Chain = 'U 矮窗'; Title = '主题 A：660×519 + 悬浮媒体库——卡片底在控制条上沿之上，末排海报不被控制条盖住'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; Size = '660x519'; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'float' }; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
+    # U9：矮窗最矮一档的 C 抽屉。抽屉是全高的，420 高时「工具行 + 日期分组 + 海报墙」
+    # 三段要挤进 420 - 胶囊带，最容易被挤掉的是海报墙本身——它一旦被压到 0 高，
+    # 用户看到的是「有分组标题、没有海报」，而面板本身还在，看起来不像坏了。
+    @{ Id = 'U9-C-库矮窗420'; Chain = 'U 矮窗'; Title = '主题 C：660×420 + 抽屉媒体库——工具行与日期分组在，海报墙仍有整行可见、不压胶囊'; Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; Size = '660x420'; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'float' }; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
 )
 
 # 覆盖断言（先查「这屏有没有场景」，再谈判据）：对场景表本身做静态检查，与 -Only 无关。
@@ -560,6 +564,15 @@ foreach ($theme in @('A', 'B', 'C')) {
     if (-not $hasShort) {
         throw ("主题 {0} 缺少「矮窗」场景（U 链）：窗口压到 520 以下没有覆盖。" -f $theme)
     }
+}
+# 静态锁：矮窗里必须有一格「C 抽屉 + 最矮一档（≤440）」。C 的抽屉是全高的，
+# 它的内容底只靠 capsuleBandAt 收——那一行改回 space3XL 时，420 高下海报墙会被
+# 压到只剩标题、且胶囊盖住最后一行；两件事都不会让面板消失，所以看起来「没坏」。
+$drawerShortest = @($shortScenes | Where-Object {
+    $_.Theme -eq 'C' -and $_.Actions -match 'openLibrary' -and $_.Size -and [int](($_.Size -split 'x')[1]) -le 440
+})
+if (-not $drawerShortest) {
+    throw "缺少「主题 C + 抽屉媒体库 + 窗口高 ≤440」场景（U9）：抽屉内容有没有让开胶囊拍不出来。"
 }
 # 静态锁：矮窗判定必须走 tokens.bpShort，不能退回裸数字（D6）。三套布局各查一次。
 foreach ($layout in @('LayoutA', 'LayoutB', 'LayoutC')) {
@@ -769,16 +782,30 @@ foreach ($s in $scenarios) {
         $captured = Save-WindowShot -Proc $proc -Png $png
         $sw.Stop()
     } else {
-        # 等图上限要跟着抓图点走：PALUNE_SHOT_DELAY 大的场景（如 T 链推到 10s）本来就要等
-        # 10s 才出图，再叠启动遮罩淡出（最多 6s）与落盘，固定 20s 会把慢机上的正常场景
-        # 判成「未拿到截图」（2026-12-20 T1 实测 20051ms 撞线）。15 + delay(秒) 留足余量。
-        # 没写 delay 的场景给 30s：一轮里的**第一条**是冷启动（Defender 首扫 + 字体/着色器缓存
-        # 未热），实测要到 20.1–21.3s，20s 恰好把它判成失败；后面的场景 6–15s 就出图。
-        $waitCapSec = 30
-        if ($s.Env.PALUNE_SHOT_DELAY) { $waitCapSec = 15 + [int]([int]$s.Env.PALUNE_SHOT_DELAY / 1000) }
-        while ($sw.Elapsed.TotalSeconds -lt $waitCapSec) {
+        # 等图要分两段，别用一个总秒数：启动（Qt 起来 → QML 载入 → 窗口显示 → 首帧）随机器负载大幅漂移，
+        # 抓图点（PALUNE_SHOT_DELAY）却是固定的。用「启动 + delay」的固定总和，慢机上必然撞线：
+        # 2026-12-22 单跑 U9 拿到 qtReady=25579ms / qmlLoaded=35495ms / windowsShown=35641ms，
+        # delay 9s 的场景全程 ~45s，而 30+9=39s 的预算怎么也等不到。改法：
+        #   第一段 = 等日志出现 firstFrame（上限 150s，慢机 35s 的四倍还多）
+        #   第二段 = 该时刻之后 delay + 25s（抓图 + 落盘 + 遮罩淡出）
+        # 门槛取 firstFrame 而不是 windowsShown：窗口显示之后还要等首帧与布局落定，
+        # 2026-12-22 U7 实测 windowsShown 1038ms 后卡在 mpv 上，按 windowsShown+30s 会算成 31s 直接判死。
+        # 这样慢机不会误判，真跑飞了也不会无限等。
+        $sceneLog = Join-Path $sceneCfg 'logs\palune.log'
+        $delaySec = 0
+        if ($s.Env.PALUNE_SHOT_DELAY) { $delaySec = [int]([int]$s.Env.PALUNE_SHOT_DELAY / 1000) }
+        $startCapSec = 150
+        $shownAt = $null
+        while ($true) {
             if (Test-Path -LiteralPath $png) { $captured = $true; break }
             if ($proc.HasExited) { break }
+            if (-not $shownAt -and (Test-Path -LiteralPath $sceneLog)) {
+                if (Select-String -LiteralPath $sceneLog -Pattern 'firstFrame' -Quiet -ErrorAction SilentlyContinue) {
+                    $shownAt = $sw.Elapsed.TotalSeconds
+                }
+            }
+            $limit = if ($null -ne $shownAt) { $shownAt + $delaySec + 25 } else { $startCapSec }
+            if ($sw.Elapsed.TotalSeconds -ge $limit) { break }
             Start-Sleep -Milliseconds 150
         }
         $sw.Stop()

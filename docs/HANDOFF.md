@@ -42,7 +42,7 @@
 
 **版本收口（1.7.0）**：`VERSION` 1.6.0 → 1.7.0；`CHANGELOG` 的「未发布」段落成 `## [1.7.0] - 2026-12-21`；新增 `docs/release-notes/1.7.0.md`；本机 CPack NSIS 出包 `Palune-1.7.0-win-x64.exe`（59,011,838 B）并压 zip 附双 SHA-256，仅供本机验装与交付，**对外口径只用 Release 资产**（win exe 65,791,713 B / msi 87,969,162 B、dmg 70,175,665 B、AppImage 125,463,032 B · deb 109,351,206 B · rpm 133,470,037 B）。**tag `1.7.0` 已发**（指向 `89476af`），Release run `50786157803` 七作业全绿、17 个资产，`releases/latest` = 1.7.0，`latest.json` 的 `payload.version` 已核；main CI `50785278378` 六作业全绿（Linux / macOS / Windows 三平台单测都在 offscreen 修法后转绿）。收口时第一次全量 `ctest` 红了一条 `docklayout`（`tst_docklayout`），单独跑与随后全量跑都过；顺查 CI 发现它从「列预算补单测」那批起在 Linux 上**一直红**，根因不是偶发：`QTEST_MAIN` 建的是 `QGuiApplication`，无头 runner 连不上 X，`could not connect to display` 直接把用例判失败。已改为自定义 `main`：Linux 且无 `DISPLAY` / `WAYLAND_DISPLAY` / 未显式设 `QT_QPA_PLATFORM` 时用 `offscreen`，有真实显示时行为不变。**教训**：本机绿 ≠ CI 绿，`ctest` 的「环境不满足」和「判据算错」在退出码上长得一模一样，红了先看 `LastTest.log` 里是 ASSERT 还是插件初始化。
 
-**1.7.0 之后的界面收口（五项一次改完，未发版）**：用户「继续优化界面」并批准五项一起改。五项：**P1** C 布局窗控三键的压画面判定从 `hasFile` 收紧到 `hasFile && !drawerCovering`（挤压列已由 `rightMargin` 让进画面，不算被盖住；此前深灰圆钮压在白抽屉上）；**P2** 设置·字幕页两处预览底板 `tokens.bg` → `stageVideo`（浅色下原来是白字压浅灰底）；**P3** 同一页「说明文字描边 2.0px」与「设置行 1.0px」两个数打架，说明文字改用同一份 `prefs.subtitleOutline`，把 ×2 的解释移到设置行 hint；**P4** 海报墙列预算提炼成 `qml/components/PosterGrid.js`（目标宽 168 / 挤压列 156 + 卡宽 4/3 上限），660 窄窗抽屉从 2 列 226 宽变 3 列 151、1440 读数不动，`tst_docklayout` 新增 2 例；**P5** 设置·媒体库页「类型 / 登录方式」之间原有一根 `Layout.fillWidth` 撑杆把两组顶到行两端（1440 下相隔 900），删撑杆、`spaceXL` 成组。顺带核实两件「以为是缺陷」的事：抽屉头部让位本来就有（`LibraryPanel.qml:564` 的 `rightMargin`），存储页「导入配置（重启生效）…」按像素量左内距 25 / 右内距 28 是平衡的。走查器 Y 链 9 → 25（补设置五个页、迷你窗、C 抽屉窄窗，全部浅色），25 张一轮 0 缺失；全量门禁 8 项 + 版本 + 对比度 31 对 + `ctest` 25 全绿，i18n 新串同时补进 `gen_i18n.py` 与 `.ts` 并重编 `.qm`。证据 `docs/evidence/ui-fix-2026-12-21/`，规则补进 §11.1f。**留一个洞**：`tools/qa/gen_i18n.py` 的翻译表已落后 QML 171 条（`AspectPopup` / `EmptyState` / 三布局 / `LibraryPanel` 等），直接跑 `gen_i18n.py` 会失败并拒绝写 `.ts`；也就是说 `.ts` 早就是手维护的，生成器单源不成立。本轮新串直接补进 `.ts` 再用 `lrelease` 重编 `.qm`（`check_i18n.py` 只认 `.ts`，全绿）。要么把 171 条补回表里恢复单源，要么正式废掉生成器——挂待办，别再当它能跑。
+**1.7.0 之后的界面收口（五项一次改完，未发版）**：用户「继续优化界面」并批准五项一起改。五项：**P1** C 布局窗控三键的压画面判定从 `hasFile` 收紧到 `hasFile && !drawerCovering`（挤压列已由 `rightMargin` 让进画面，不算被盖住；此前深灰圆钮压在白抽屉上）；**P2** 设置·字幕页两处预览底板 `tokens.bg` → `stageVideo`（浅色下原来是白字压浅灰底）；**P3** 同一页「说明文字描边 2.0px」与「设置行 1.0px」两个数打架，说明文字改用同一份 `prefs.subtitleOutline`，把 ×2 的解释移到设置行 hint；**P4** 海报墙列预算提炼成 `qml/components/PosterGrid.js`（目标宽 168 / 挤压列 156 + 卡宽 4/3 上限），660 窄窗抽屉从 2 列 226 宽变 3 列 151、1440 读数不动，`tst_docklayout` 新增 2 例；**P5** 设置·媒体库页「类型 / 登录方式」之间原有一根 `Layout.fillWidth` 撑杆把两组顶到行两端（1440 下相隔 900），删撑杆、`spaceXL` 成组。顺带核实两件「以为是缺陷」的事：抽屉头部让位本来就有（`LibraryPanel.qml:564` 的 `rightMargin`），存储页「导入配置（重启生效）…」按像素量左内距 25 / 右内距 28 是平衡的。走查器 Y 链 9 → 25（补设置五个页、迷你窗、C 抽屉窄窗，全部浅色），25 张一轮 0 缺失；全量门禁 8 项 + 版本 + 对比度 31 对 + `ctest` 25 全绿，i18n 新串同时补进 `gen_i18n.py` 与 `.ts` 并重编 `.qm`。证据 `docs/evidence/ui-fix-2026-12-21/`，规则补进 §11.1f。**i18n 那个洞已收口（2026-12-21 同日）**：`tools/qa/gen_i18n.py` 的翻译表落后 QML 171 条、直接跑就报错拒绝写 `.ts`，说明「生成器单源」一直是假象、`.ts` 早就只能手改。已按决定**废掉生成器**（文件删除，历史可从 git 取回），`.ts` 为唯一事实源；新增 `tools/i18n/build_qm.py` 一条命令编 `.qm` 并写同步戳 `i18n/palune_en_US.qm.stamp`，`check_i18n.py` 增加「戳里的 `.ts`/`.qm` 哈希必须与当前文件相符」这条判据，改完 `.ts` 忘了重编直接红（两个负例已验）。详见 §5.12。
 
 **浅色二次调色（同日，用户「这配色看着有点怪」后的返工）**：第一版浅色让同一块控件吃三个强调色——深棕 `#a45f1c` 描边 + 米色 `#f1e7dd` 底（accentSoft 取自棕的 alpha）+ 棕字，白底上整片米黄掺焦糖，第一眼就是「旧」不是「浅」。按「强调色分工」重做：**墨** `accent` 浅色改 `#8a4a12`（白底 6.8:1，只写字/图标/进度）；**砂** `accentSoft`/`accentFaint`/`accentBorder` 改成从琥珀 `#e6a253` 取 alpha（`#33e6a253` / `#1fe6a253` / `#3de6a253`），底色不再发灰发土；**实心** 新令牌 `chipActiveFill`/`chipActiveInk`/`chipActiveBorder` 给选中项，`PillButton`（筛选 chip、主按钮）、`ViewModeToggle`（海报/列表）、设置左栏与窄窗横向页签全部改走它——浅色是实心墨棕 + 白字，深色取值与原来完全一致（`#33e7b27c` / `#e7b27c`）所以深色观感不动。开关另立 `switchOnTrack`/`switchOnKnob`/`switchOffTrack`：浅色开态实心墨棕轨 + 白钮（原来是棕边 + 米底 + 棕钮，像一块焦糖），关态浅灰轨 + 白钮。层次补一档：`bg` `#f4f4f6`→`#eceef2`、`layerSunken`→`#e6e9ee`、`text` `#1b1f26`、`textMuted` `#5b6270`、`textFaint` `#767d89`。对比度审计 25 → 28 对（新增开/关滑块、选中底/选中字），`switchOffKnob / switchOffTrack` 按装饰档 1.25 判并在脚本注释与 §7.2 写明理由（macOS / Win11 通用形态，靠形状与轨道边界辨识，开态那一对仍必须过 3.0）。规则进 §7.2 第 5 条。重拍 Y 链六张，深色 Y1 与改动前逐像素观感一致。
 
@@ -903,6 +903,20 @@ L1 组件（`qml/components/`）不得 import L2 布局；L2 布局（`qml/layou
    被转义成 `d:%5Cx%20y%5C片.mkv`（打不开）。资源管理器拖入、目录监控、右键加入队列都会撞。
    现在先认盘符/UNC 再走 `QDir::cleanPath`，载入时还顺手还原旧版本存下的 `d:%5C...` 死条目。
 
+### 5.12 翻译改法：`.ts` 是唯一事实源，`.qm` 靠同步戳守（2026-12-21）
+
+**一句话**：改文案 = 手改 `i18n/palune_en_US.ts` → `python tools/i18n/build_qm.py` → 把 `.ts`、`.qm`、`.qm.stamp` 三个文件一起提交。
+
+废掉的 `tools/qa/gen_i18n.py` 曾经号称「表是单源、脚本生成 `.ts`」，实际那张表落后 QML 171 条、跑一次就 exit 1 并拒绝写文件——`.ts` 早就是手维护的。这种「名义单源」比没有单源更坏：它让后来人以为改文案要动脚本，脚本又跑不动，最后谁也不确定真源在哪。同类判断以后照这条办：**声称的单源跑不动，就当它不存在，删掉并写清真源**。
+
+`.qm` 是入库产物（`CMakeLists.txt` 直接把它打进 qrc），构建期不重新生成，所以「改完 `.ts` 忘了 `lrelease`」是一条静默失败的路径——旧版 `check_i18n.py` 只查 `.qm` 存在，门禁全绿，运行时新串没有英文。现在补了第二条判据：
+
+- `build_qm.py` 编完写 `i18n/palune_en_US.qm.stamp`（JSON：`.ts` 的 sha256 与消息条数、`.qm` 的 sha256 与体积、用的是哪个 `lrelease` 及其版本）；
+- `check_i18n.py` 末尾加载 `build_qm.py` 的 `check_sync()` 比对：戳里的 `.ts` 哈希 ≠ 当前 `.ts` → 红（「.ts 改过但 .qm 没重编」）；戳里的 `.qm` 哈希 ≠ 当前 `.qm` → 红（「.qm 被手改或不是本仓脚本产出」）；条数也不符同样红。
+- 两个负例已实测：只改 `.ts` 不重编 → exit 1；改 `.qm` 里一个字节 → exit 1；恢复后 exit 0。正常重编时 `.qm` 与仓里那份字节一致，说明 `lrelease` 对同一份 `.ts` 是确定性的。
+
+`lrelease` 找法写在 `build_qm.py` 里：`PALUNE_LRELEASE` 环境变量 → PATH → 各平台常见位置（Windows 扫 `C:/Qt/*/msvc*/bin/lrelease.exe`）。本机 Qt 6.9.3 的最小 SDK **没有** `lrelease`，用 `C:\Qt\6.8.3\msvc2022_64\bin\lrelease.exe` 编出来的 `.qm` 与 6.9.3 运行时兼容（`check_i18n` 与 `--qml-check` 都验过）。
+
 ### 6. 仓库资产速查
 
 ### 6.1 必须熟悉的目录
@@ -932,6 +946,7 @@ palune/
 │   ├── ci/check_brand_terms.py
 │   ├── ci/check_exe_deps.py     ← exe 运行时依赖完整性
 │   ├── version/check_version.py
+│   ├── i18n/build_qm.py         ← 编 .qm + 写同步戳（改完 .ts 必须跑）
 │   ├── release/
 │   │   ├── package_windows.ps1  ← NSIS 打包
 │   │   ├── gen_manifest.py      ← 签名 latest.json
@@ -939,7 +954,8 @@ palune/
 │   └── update/gen_test_key.py   ← Ed25519 签名工具
 ├── packaging/windows/           ← NSIS 安装脚本
 ├── resources/trust/             ← update.pub / test-update.pub
-├── i18n/palune_{zh_CN,en_US}.{ts,qm}  ← 中英翻译
+├── i18n/palune_{zh_CN,en_US}.{ts,qm}  ← 中英翻译（.ts 是唯一事实源，.qm 由 build_qm.py 编出）
+├── i18n/palune_en_US.qm.stamp    ← 同步戳：.ts/.qm 的 sha256，check_i18n.py 比对
 ├── tests/unit/                  ← 15 个 ctest target
 ├── docs/
 │   ├── HANDOFF.md               ← 本文件
@@ -978,9 +994,9 @@ powershell -File tools/release/package_windows.ps1
 python tools/release/gen_manifest.py
 python tools/release/verify_manifest.py
 
-# 翻译编译
-pyside6-lrelease i18n/palune_zh_CN.ts i18n/palune_zh_CN.qm
-pyside6-lrelease i18n/palune_en_US.ts i18n/palune_en_US.qm
+# 翻译编译（改完 .ts 必须跑；.qm 与 .qm.stamp 一起提交）
+python tools/i18n/build_qm.py
+python tools/i18n/build_qm.py --check   # 只比对，不编译
 
 # 查远程
 gh run list --repo yunyu697/palune --limit 3

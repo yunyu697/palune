@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-"""i18n 完整性检查：QML 的 qsTr 源串都能在英文翻译里找到且已完成。"""
+"""i18n 完整性检查。
+
+两条独立判据：
+1. QML 的 qsTr 源串都能在英文翻译（`.ts`）里找到且已完成翻译；
+2. `.ts` 与入库的 `.qm` 是同一批（比对 `tools/i18n/build_qm.py` 写的同步戳）。
+
+第 2 条是为了堵一个真实踩过的洞：`.qm` 是入库产物、构建期不重新生成，旧版检查只
+查「.qm 存在」，于是改完 `.ts` 忘了重编也能全绿，运行时新串没有英文。
+"""
 
 from __future__ import annotations
 
@@ -12,6 +20,20 @@ ROOT = Path(__file__).resolve().parents[2]
 TS_FILE = ROOT / "i18n" / "palune_en_US.ts"
 QM_FILE = ROOT / "i18n" / "palune_en_US.qm"
 LITERAL = re.compile(r'qsTr\(("(?:[^"\\]|\\.)*")\)')
+BUILD_QM = ROOT / "tools" / "i18n" / "build_qm.py"
+
+
+def check_qm_sync() -> int:
+    """复用 build_qm.py 的 --check，避免两处各写一份哈希口径。"""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("palune_build_qm", BUILD_QM)
+    if spec is None or spec.loader is None:
+        print(f"找不到翻译编译脚本：{BUILD_QM.relative_to(ROOT)}")
+        return 1
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.check_sync()
 
 
 def unescape(raw: str) -> str:
@@ -69,7 +91,9 @@ def main() -> int:
         for item in missing[:20]:
             print("  " + item)
         return 1
-    print("i18n 完整性检查通过：0 缺失，0 未完成")
+    if check_qm_sync() != 0:
+        return 1
+    print("i18n 完整性检查通过：0 缺失，0 未完成，.qm 与 .ts 同批")
     return 0
 
 

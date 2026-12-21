@@ -669,3 +669,36 @@ stable 之前的轮转步骤（未开始）：
 - **循环档位只有该开的时候才写 `loop-file`**：三档都开 `loop-file` 会让「整个队列」卡在同一集上永远走不动；只有单文件档、或队列只剩一项时才写，其余由 `end-file` 回绕。这条判定进了纯函数与单测。
 - **自检抓到两处只有跑起来才现形的缺陷**：`Main.qml` 缺 `QtQuick.Layouts`（`RowLayout is not a type`，`--qml-check` 直接红），以及 1 秒片头被「已过目标点」的容差在 position=0 时判掉。
 - **本机全绿、CI 三作业红**：`tst_actions` 写死动作总数 63，增量构建没重链这个测试 exe（旧 exe 里带旧注册表），断言 63 对 63 自然过；CI 清构建后 67 ≠ 63 立刻红。断言改为与注册表自比对，重跑 CI 六作业全绿（run `50551851773`）。
+
+## 11.22 1.7.0（2026-12-21，已发布，补记）
+
+**功能版**：明暗两套配色（配色与布局正交），浅色经三次返工后按「舞台是内容面」定稿。新增 `ui.appearance`（auto / light / dark），缺省 auto 等于旧观感。本节为回填——发布当轮只更新了 HANDOFF，未在此留小节。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `1.7.0`；tag `1.7.0`（annotated）→ `89476af` |
+| 上一版 | `1.6.0`（功能版，指向 `6814bec`） |
+| 发版 | Release run `50786157803` 七作业全绿；17 个资产；`latest.json` 的 `payload.version` = `1.7.0`；tag 曾先打 `3e45b8d` 后重指（发布前重指、无资产流过） |
+| 资产 | win exe 65,791,713 B / msi 87,969,162 B、macOS dmg 70,175,665 B、linux AppImage 125,463,032 B · deb 109,351,206 B · rpm 133,470,037 B |
+| 门禁 | 八项 `tools/ci/` + `check_version` + `audit_contrast`（31 对 × 深浅）+ `--qml-check` + `ctest` 全 0 |
+
+## 11.23 1.7.1（2026-12-21，已发布）
+
+**补丁版**：1.7.0 之后的界面收口，五项缺陷一次修完，配置不变。明细见 `docs/release-notes/1.7.1.md`，取证见 `docs/evidence/ui-fix-2026-12-21/`。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `1.7.1`；tag `1.7.1`（annotated）→ `345e9e2` |
+| 上一版 | `1.7.0`（功能版，指向 `89476af`） |
+| 发版 | Release run `50811158998` 七作业全绿；17 个资产；`latest.json` 的 `payload.version` = `1.7.1` 已核；main `CI` run `50811121969` 六作业全绿 |
+| 资产 | win exe 65,792,722 B（sha256 `84b48f9b…6ec31e`）/ msi 87,973,258 B、macOS dmg 70,177,035 B、linux AppImage 125,463,032 B · deb 109,354,670 B · rpm 133,469,229 B |
+| 本机包 | `dist\Palune-1.7.1-win-x64.exe` 59,013,150 B（sha256 `5501c0e7…6b3149`）、zip 58,577,833 B（`220aef4e…be9393c`）；与 CI exe 体积差异属打包目标不同（CI 带 MSI 安装树），功能同源 |
+| 交付包 | Release exe 压 zip：65,359,410 B，sha256 `2ae90196…7b43688`；内层 exe sha256 `84b48f9b…6ec31e`（与 Release `SHA256SUMS` 一致） |
+| 门禁 | 八项 `tools/ci/` + `check_version`（1.7.1 合规）+ `audit_contrast`（31 对）+ `--qml-check`（32 文件）+ `ctest` 25/25 全 0 |
+| 走查 | 浅色链 Y1–Y25 一轮 25 张、0 缺失 |
+
+流程记录：
+
+- **`CPackConfig.cmake` 的版本不会自己跟着 `VERSION` 走**：改完 `VERSION` 必须重新配置（`cmake -S . -B build-693`）再打包，否则包里仍是上一版号。本轮先重配、再确认 `CPACK_PACKAGE_VERSION` 为 `1.7.1`、再用 `Palune.exe --version` 复核为 `Palune 1.7.1`，三步都过才出包。
+- **本机 `lrelease` 不在 Qt 6.9.3 的 bin 里**：i18n 重编改用 6.8.3 的同名工具（`.qm` 格式稳定），产物由 `check_i18n.py` 复核 0 缺失。
+- **交付物取自 Release 而非本机包**：交付的 zip 是把 Release 资产 `Palune-1.7.1-win-x64.exe` 压成的，内外双 sha256 与 Release `SHA256SUMS` 对得上，避免「本机包与 CI 包不是同一份」的口径混用。

@@ -21,11 +21,11 @@ Rectangle {
     radius: tokens.radiusS
     opacity: enabled ? 1.0 : 0.55
     color: highlighted && enabled
-           ? tokens.accentSoft
+           ? tokens.chipActiveFill
            : (hoverArea.containsMouse && enabled ? tokens.stateHover : tokens.stateRest)
     border.width: activeFocus ? tokens.strokeFocus : tokens.stroke
     border.color: activeFocus ? tokens.accent
-                              : (highlighted && enabled ? tokens.accent : tokens.border)
+                              : (highlighted && enabled ? tokens.chipActiveBorder : tokens.border)
     activeFocusOnTab: restorable && enabled
 
     Tokens { id: tokens }
@@ -34,7 +34,7 @@ Rectangle {
         id: labelText
         anchors.centerIn: parent
         text: btn.label
-        color: btn.highlighted && btn.enabled ? tokens.accent : tokens.text
+        color: btn.highlighted && btn.enabled ? tokens.chipActiveInk : tokens.text
         font.pixelSize: tokens.fontM
     }
 

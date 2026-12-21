@@ -17,9 +17,10 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: toggle.checked ? tokens.accentSoft : tokens.stateRest
+        color: toggle.checked ? tokens.switchOnTrack : tokens.switchOffTrack
         border.width: toggle.activeFocus ? tokens.strokeFocus : tokens.stroke
-        border.color: toggle.checked ? tokens.accent : tokens.border
+        border.color: toggle.activeFocus ? tokens.accent
+                                         : (toggle.checked ? tokens.switchOnTrack : tokens.border)
 
         Rectangle {
             id: knob
@@ -29,7 +30,7 @@ Item {
             y: (parent.height - height) / 2
             x: toggle.checked ? parent.width - width - (parent.height - height) / 2
                               : (parent.height - height) / 2
-            color: toggle.checked ? tokens.accent : tokens.switchOffKnob
+            color: toggle.checked ? tokens.switchOnKnob : tokens.switchOffKnob
             Behavior on x {
                 NumberAnimation {
                     duration: tokens.durationFast

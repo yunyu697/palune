@@ -231,12 +231,24 @@ Item { anchors.margins: tokens.space3XL }
    `TintedIcon` 把 Image 当遮罩、用 `MultiEffect` 按 `color`（默认 `tokens.text`）着色；
    深色主题取到的正是 `#e8eaee`，观感与改动前一致。**新增图标一律通过 `IconButton` / `TintedIcon`，
    不要再写裸 `Image { source: .../icons/x.svg }`**（CI 的 D16 会拦）。
+5. **强调色分工，不许三件套叠加**（2026-12-21 二次调色）：同一块控件上不要同时出现「强调色描边 +
+   强调色淡底 + 强调色文字」。第 1 版浅色就是这么做的（`#a45f1c` 描边 + `#f1e7dd` 底 + 棕字），
+   白底上整片变成米黄 + 焦糖，用户第一眼就说「配色看着有点怪」。现在分三层：
+   - **墨**：`accent`（浅色 `#8a4a12`，白底 6.8:1）——写字、画图标、填进度，只出现在小面积。
+   - **砂**：`accentSoft` / `accentFaint` / `accentBorder`（浅色从**琥珀** `#e6a253` 取 alpha，不是从墨色取）——
+     底色一律暖砂，不许发灰发土。
+   - **实心**：`chipActiveFill` / `chipActiveInk` / `chipActiveBorder`——选中项（筛选 chip、视图切换、
+     设置左栏当前页）浅色下是「实心墨棕 + 白字」，深色下保持原来的「淡金底 + 金字」，观感不变。
+   开关同理：`switchOnTrack` / `switchOnKnob` / `switchOffTrack`——浅色开态是实心墨棕轨 + 白钮，
+   关态是浅灰轨 + 白钮（靠形状与轨道边界辨识，所以 `switchOffKnob / switchOffTrack` 那一对按装饰档 1.25 判，
+   不按 3.0 判；开态那一对必须过 3.0）。
 
-对比度判据（`tools/qa/audit_contrast.py`，25 对 × 两套配色，进 CI）：文字 4.5:1，识别控件所必需的
+对比度判据（`tools/qa/audit_contrast.py`，28 对 × 两套配色，进 CI）：文字 4.5:1，识别控件所必需的
 非文本 3:1（开关滑块压轨道、指针型图标），**装饰层 1.25:1**（卡片描边、分隔线、进度空轨）。
 装饰层不按 3:1：深色主题现状就是 1.49 / 1.79，按 3:1 会把既有设计整片判红，判据就失去「抓新增回归」的作用。
 脚本按 Qt 的 `#AARRGGBB`（alpha 在前）解析，半透明前景/底色都先合成再算；
-`switchOffKnob / stateRest` 这一对还需先把轨道合成到 `layerSolid` 上——不垫底会算成「白滑块压白轨道」。
+`switchOffKnob / switchOffTrack` 这类对的底色本身也半透明，`VIA` 表里先垫 `layerSolid` 再算——
+不垫底会算成「白滑块压白轨道」得出 1.11。
 
 ---
 

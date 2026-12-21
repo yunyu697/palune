@@ -48,7 +48,13 @@ PAIRS = [
     ("border", "bg", 1.25, "装饰描边压页面底"),
     ("borderStrong", "layerCard", 1.25, "装饰强描边压卡片（浮层边界）"),
     ("track", "bg", 1.25, "进度/音量空轨压页面底（装饰层）"),
-    ("switchOffKnob", "stateRest", 3.0, "关态滑块压开关轨道"),
+    # 关态滑块压关态轨道只按 1.25 装饰档判：这是 macOS / Win11 的通用形态
+    # （浅灰轨 + 白钮），辨识靠形状与轨道边界，不靠滑块自身 3:1。开态反过来是
+    # 实心轨 + 白钮，那一对必须过 3.0，写在下一行。
+    ("switchOffKnob", "switchOffTrack", 1.25, "关态滑块压关态轨道（靠形状辨识）"),
+    ("switchOnKnob", "switchOnTrack", 3.0, "开态滑块压开态轨道"),
+    ("chipActiveInk", "chipActiveFill", 4.5, "选中项文字压选中底"),
+    ("chipActiveBorder", "layerCard", 1.25, "选中项描边压卡片（装饰层）"),
     # 浮层底板与其字色：两套主题同值，但只在深底上成立，仍要算一遍。
     ("floatOn", "floatPlate", 4.5, "窗控图标压浮层深底板"),
     ("floatOn", "badgeBg", 4.5, "封面徽标文字压徽标底"),
@@ -59,7 +65,10 @@ PAIRS = [
 
 # 底色本身半透明、需要先垫一层才能算的：{ (前景, 底色): 垫底 }
 VIA = {
-    ("switchOffKnob", "stateRest"): "layerSolid",
+    ("switchOffKnob", "switchOffTrack"): "layerSolid",
+    ("switchOnKnob", "switchOnTrack"): "layerSolid",
+    ("chipActiveInk", "chipActiveFill"): "layerSolid",
+    ("chipActiveBorder", "layerCard"): "layerSolid",
 }
 
 

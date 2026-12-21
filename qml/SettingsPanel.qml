@@ -304,10 +304,10 @@ Item {
                         width: panelRoot.compactTabWidth
                         height: 26
                         radius: tokens.radiusS
-                        color: panelRoot.page === modelData.page ? tokens.accentSoft
+                        color: panelRoot.page === modelData.page ? tokens.chipActiveFill
                                                         : (compactTabHover.containsMouse ? tokens.stateHover : "transparent")
                         border.width: tokens.stroke
-                        border.color: panelRoot.page === modelData.page ? panelRoot.accent : "transparent"
+                        border.color: panelRoot.page === modelData.page ? tokens.chipActiveBorder : "transparent"
 
                         Text {
                             anchors.centerIn: parent
@@ -317,7 +317,7 @@ Item {
                             horizontalAlignment: Text.AlignHCenter
                             elide: Text.ElideRight
                             text: modelData.title
-                            color: panelRoot.page === modelData.page ? panelRoot.accent : panelRoot.textColor
+                            color: panelRoot.page === modelData.page ? tokens.chipActiveInk : panelRoot.textColor
                             font.pixelSize: tokens.fontSmall
                         }
                         MouseArea {
@@ -389,17 +389,17 @@ Item {
                                     width: navColumn.tabWidth
                                     height: 34
                                     radius: tokens.radiusS
-                                    color: panelRoot.page === modelData.page ? tokens.accentSoft
+                                    color: panelRoot.page === modelData.page ? tokens.chipActiveFill
                                                                     : (tabHover.containsMouse ? tokens.stateHover : "transparent")
                                     border.width: tokens.stroke
-                                    border.color: panelRoot.page === modelData.page ? panelRoot.accent : "transparent"
+                                    border.color: panelRoot.page === modelData.page ? tokens.chipActiveBorder : "transparent"
 
                                     Text {
                                         anchors.fill: parent
                                         anchors.leftMargin: tokens.spaceL
                                         verticalAlignment: Text.AlignVCenter
                                         text: modelData.title
-                                        color: panelRoot.page === modelData.page ? panelRoot.accent : panelRoot.textColor
+                                        color: panelRoot.page === modelData.page ? tokens.chipActiveInk : panelRoot.textColor
                                         font.pixelSize: tokens.fontBodyL
                                     }
                                     MouseArea {

@@ -35,16 +35,16 @@ Row {
             width: cellLabel.implicitWidth + 18
             height: tokens.chipH
             radius: tokens.radiusS
-            color: active ? tokens.accentSoft : tokens.stateRest
+            color: active ? tokens.chipActiveFill : tokens.stateRest
             border.width: tokens.stroke
-            border.color: active ? tokens.accent : tokens.border
+            border.color: active ? tokens.chipActiveBorder : tokens.border
             opacity: blocked ? 0.45 : 1
 
             Text {
                 id: cellLabel
                 anchors.centerIn: parent
                 text: cell.modelData.label
-                color: cell.active ? tokens.accent : tokens.text
+                color: cell.active ? tokens.chipActiveInk : tokens.text
                 font.pixelSize: tokens.fontM
             }
 

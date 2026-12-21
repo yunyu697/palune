@@ -16,17 +16,19 @@ QtObject {
     // 双值写法：`dark ? 深色值 : 浅色值`，两套值必须同时给（D14 逐条校验）。
     // 取值口径见 docs/DESIGN-SYSTEM.md「明暗两套配色」：文字与底线要过 WCAG 4.5:1、
     // 图标与描边过 3:1；浅色不是把深色反相，是重新选一轮值（反相出来的灰阶永远差半档）。
-    readonly property color bg: dark ? "#0b0c10" : "#f4f4f6"
+    readonly property color bg: dark ? "#0b0c10" : "#eceef2"
     readonly property color bgElevated: dark ? "#12141a" : "#ffffff"
     readonly property color glass: dark ? "#cc101216" : "#f7f8fafc"
     readonly property color glassSoft: dark ? "#9910141a" : "#eef7f8fa"
-    readonly property color accent: dark ? "#e7b27c" : "#a45f1c"
-    readonly property color accentSoft: dark ? "#33e7b27c" : "#26a45f1c"
-    readonly property color accentFaint: dark ? "#22e7b27c" : "#14a45f1c"
+    // 浅色的 accent 是「墨」不是「砂」：它只用来写字、画图标、填进度，
+    // 上一版把强调色压到 #a45f1c 再拿去当描边和淡底，白底上就成了米黄+焦糖三重叠加。
+    readonly property color accent: dark ? "#e7b27c" : "#8a4a12"
+    readonly property color accentSoft: dark ? "#33e7b27c" : "#33e6a253"
+    readonly property color accentFaint: dark ? "#22e7b27c" : "#1fe6a253"
     readonly property color accentOn: dark ? "#15110c" : "#ffffff"
-    readonly property color text: dark ? "#e8eaee" : "#16181d"
-    readonly property color textMuted: dark ? "#9aa0a6" : "#565c66"
-    readonly property color textFaint: dark ? "#6b7076" : "#6f7681"
+    readonly property color text: dark ? "#e8eaee" : "#1b1f26"
+    readonly property color textMuted: dark ? "#9aa0a6" : "#5b6270"
+    readonly property color textFaint: dark ? "#6b7076" : "#767d89"
     readonly property color border: dark ? "#26ffffff" : "#26000000"
     readonly property color borderStrong: dark ? "#40ffffff" : "#40000000"
     readonly property color danger: dark ? "#ef8f7a" : "#b93b2a"
@@ -35,15 +37,24 @@ QtObject {
     // 浅色主题里它若跟着变浅，红底上的浅字就没了。
     readonly property color dangerHover: "#cc8a3b3b"
     readonly property color dangerHoverText: "#ffd9d9"
-    readonly property color switchOffKnob: dark ? "#f2f3f5" : "#7c828b"
+    readonly property color switchOffKnob: dark ? "#f2f3f5" : "#ffffff"
     readonly property color track: dark ? "#33ffffff" : "#24000000"
+    // 开关的「开」态：深色沿用「淡金底 + 金钮」，浅色改成「实心墨棕轨 + 白钮」——
+    // 上一版浅色是棕边 + 米底 + 棕钮，看着像一块焦糖。off 态给一条能看出边界的灰轨。
+    readonly property color switchOnTrack: dark ? "#33e7b27c" : "#8a4a12"
+    readonly property color switchOnKnob: dark ? "#e7b27c" : "#ffffff"
+    readonly property color switchOffTrack: dark ? "#14ffffff" : "#2e000000"
+    // 选中项（筛选 chip、设置左栏当前页）：浅色用实心墨棕 + 白字，不再「描边 + 淡底 + 棕字」三件套。
+    readonly property color chipActiveFill: dark ? "#33e7b27c" : "#8a4a12"
+    readonly property color chipActiveInk: dark ? "#e7b27c" : "#ffffff"
+    readonly property color chipActiveBorder: dark ? "#e7b27c" : "#8a4a12"
 
     // ---------- 颜色：层次/遮罩（阴影用透明层模拟，不引 DropShadow） ----------
     readonly property color scrim: dark ? "#99000000" : "#59000000"
     readonly property color layerCard: dark ? "#f20d0e11" : "#f2ffffff"
     readonly property color layerSolid: dark ? "#ff0d0e11" : "#ffffffff"
     readonly property color layerPopover: dark ? "#f210141a" : "#ffffffff"
-    readonly property color layerSunken: dark ? "#0b0c10" : "#ebedf0"
+    readonly property color layerSunken: dark ? "#0b0c10" : "#e6e9ee"
     readonly property color layerOverlay: dark ? "#cc0d0f14" : "#f2f4f5f8"
 
     // ---------- 颜色：交互状态 ----------
@@ -70,8 +81,8 @@ QtObject {
     readonly property color floatAccent: "#e7b27c"
 
     // ---------- 描边/分隔线颜色与网格 ----------
-    readonly property color accentBorder: dark ? "#66e7b27c" : "#66a45f1c"
-    readonly property color accentHover: dark ? "#f0c394" : "#8a4d17"
+    readonly property color accentBorder: dark ? "#66e7b27c" : "#3de6a253"
+    readonly property color accentHover: dark ? "#f0c394" : "#6f3a0c"
     readonly property color gridLine: dark ? "#3affffff" : "#3a000000"
     readonly property color layerDanger: dark ? "#f2160f12" : "#f2fdf3f2"
     readonly property color layerSolidAlt: dark ? "#ff0c0e12" : "#fff7f8fa"

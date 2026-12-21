@@ -12,6 +12,7 @@
 //   - TimeText 的时长格式（队列时长列与播放内菜单同一份）。
 #include <QtTest>
 #include <QFile>
+#include <QGuiApplication>
 #include <QJSEngine>
 #include <QJSValue>
 
@@ -243,5 +244,22 @@ private:
     QJSEngine m_engine;
 };
 
-QTEST_MAIN(TestDockLayout)
+// 不用 QTEST_MAIN：它建的是 QGuiApplication，无头 Linux（CI runner / 纯文本机）下
+// 会去连 X，报「could not connect to display」直接判用例失败——把「机器没有屏幕」
+// 算成「判据算错」，红了五个作业，看起来像产品缺陷。这个用例只跑纯计算，把平台
+// 插件换成 offscreen 就够；有真实显示时保持原样，不改变本机行为。
+int main(int argc, char *argv[])
+{
+#if defined(Q_OS_LINUX)
+    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")
+        && qEnvironmentVariableIsEmpty("DISPLAY")
+        && qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")) {
+        qputenv("QT_QPA_PLATFORM", QByteArrayLiteral("offscreen"));
+    }
+#endif
+    QGuiApplication app(argc, argv);
+    TestDockLayout tc;
+    QTEST_SET_MAIN_SOURCE_PATH
+    return QTest::qExec(&tc, argc, argv);
+}
 #include "tst_docklayout.moc"

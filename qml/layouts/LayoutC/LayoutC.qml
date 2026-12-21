@@ -100,6 +100,8 @@ Item {
     // 右上圆形窗口按钮
     WindowButtons {
         visible: uiState.chromeVisible
+        // 有画面才压在画面上；空态时舞台是界面底色，三个键要跟着变浅。
+        overVideo: layoutC.hasFile
         anchors { top: parent.top; right: parent.right
                   topMargin: tokens.spaceXL
                   rightMargin: tokens.spaceXL + (layoutC.columnOpen ? layoutC.columnReserve : 0) }

@@ -7,13 +7,30 @@ import "../tokens"
 // 图标统一用几何图元绘制（不混用等宽字体里的 \u2014 / \u25a1 / \u2750 / \u2715，
 // 那四个字符在不同字体下粗细、大小、基线都不一致）。三个按钮共用同一个
 // 10×10 视觉画布、1px 描边，缩放时不会出现“最小化像短线、关闭像斜杠”的错位。
+//
+// 取色只看「底下压的是什么」，不看明暗（2026-12-21 补）：
+// - overVideo（压在画面/封面素材上）：深底板 + 浅字。白素材上仍有 4.4:1，
+//   换浅底板会在白底画面上整个消失。
+// - 否则（空态、B 的顶栏、C 无文件）：界面色。浅色主题下这三个键以前是
+//   「三个黑点飘在白页上」，是浅色看着怪的直接来源之一。
 Row {
     id: row
     spacing: tokens.spaceM
 
     property bool compact: typeof compactMode !== "undefined" && compactMode.compact
+    // 默认压画面：三处调用里两处都在画面上，空态与 B 顶栏显式传 false。
+    property bool overVideo: true
     readonly property int size: row.compact ? tokens.ctrlH : tokens.ctrlHL
     readonly property int iconSize: tokens.iconS
+
+    readonly property color plateColor: row.overVideo ? tokens.floatPlate : tokens.stateRest
+    readonly property color plateHoverColor: row.overVideo ? tokens.floatPlateHover : tokens.stateHover
+    readonly property color plateBorderColor: row.overVideo ? tokens.floatBorder : tokens.border
+    readonly property color glyphColor: row.overVideo ? tokens.floatOn : tokens.text
+    // 关闭键悬停：浮层档用固定的暗红板（原本就长在深底上，两套主题通用）；
+    // 界面档必须换成主题 danger，否则浅色下是「近白字压半透明红」≈2.4:1。
+    readonly property color closeHoverPlate: row.overVideo ? tokens.dangerHover : tokens.danger
+    readonly property color closeHoverGlyph: row.overVideo ? tokens.dangerHoverText : tokens.bg
 
     Tokens { id: tokens }
 
@@ -22,14 +39,14 @@ Row {
         width: row.size
         height: row.size
         radius: width / 2
-        color: minHover.containsMouse ? tokens.floatPlateHover : tokens.floatPlate
+        color: minHover.containsMouse ? row.plateHoverColor : row.plateColor
         border.width: tokens.stroke
-        border.color: tokens.floatBorder
+        border.color: row.plateBorderColor
         Rectangle {
             anchors.centerIn: parent
             width: row.iconSize
             height: tokens.stroke
-            color: tokens.floatOn
+            color: row.glyphColor
         }
         MouseArea {
             id: minHover
@@ -45,9 +62,9 @@ Row {
         width: row.size
         height: row.size
         radius: width / 2
-        color: maxHover.containsMouse ? tokens.floatPlateHover : tokens.floatPlate
+        color: maxHover.containsMouse ? row.plateHoverColor : row.plateColor
         border.width: tokens.stroke
-        border.color: tokens.floatBorder
+        border.color: row.plateBorderColor
         Item {
             anchors.centerIn: parent
             width: row.iconSize
@@ -57,7 +74,7 @@ Row {
                 anchors.fill: parent
                 color: "transparent"
                 border.width: tokens.stroke
-                border.color: tokens.floatOn
+                border.color: row.glyphColor
             }
         }
         Item {
@@ -72,7 +89,7 @@ Row {
                 height: row.iconSize - 2
                 color: "transparent"
                 border.width: tokens.stroke
-                border.color: tokens.floatOn
+                border.color: row.glyphColor
             }
             Rectangle {
                 x: 2
@@ -81,7 +98,7 @@ Row {
                 height: row.iconSize - 2
                 color: "transparent"
                 border.width: tokens.stroke
-                border.color: tokens.floatOn
+                border.color: row.glyphColor
             }
         }
         MouseArea {
@@ -98,9 +115,9 @@ Row {
         width: row.size
         height: row.size
         radius: width / 2
-        color: closeHover.containsMouse ? tokens.dangerHover : tokens.floatPlate
+        color: closeHover.containsMouse ? row.closeHoverPlate : row.plateColor
         border.width: tokens.stroke
-        border.color: closeHover.containsMouse ? tokens.dangerHover : tokens.floatBorder
+        border.color: closeHover.containsMouse ? row.closeHoverPlate : row.plateBorderColor
         Item {
             anchors.centerIn: parent
             width: row.iconSize
@@ -110,14 +127,14 @@ Row {
                 width: row.iconSize
                 height: tokens.stroke
                 rotation: 45
-                color: closeHover.containsMouse ? tokens.dangerHoverText : tokens.floatOn
+                color: closeHover.containsMouse ? row.closeHoverGlyph : row.glyphColor
             }
             Rectangle {
                 anchors.centerIn: parent
                 width: row.iconSize
                 height: tokens.stroke
                 rotation: -45
-                color: closeHover.containsMouse ? tokens.dangerHoverText : tokens.floatOn
+                color: closeHover.containsMouse ? row.closeHoverGlyph : row.glyphColor
             }
         }
         MouseArea {

@@ -70,6 +70,9 @@ FIXED_COLORS = {
     "floatPlate", "floatPlateHover", "floatBorder",
     "floatOn", "floatOnMuted", "floatAccent", "badgeBg",
     "dangerHover", "dangerHoverText",
+    # 有画面时舞台永远是黑场：视频黑边、字幕、封面白素材都按深底设计，
+    # 跟着界面明暗变会把画面框成一块发灰的相框。
+    "stageVideo",
 }
 HEX_COLOR_RE = re.compile(r'"#[0-9a-fA-F]{3,8}"')
 COLOR_DECL_RE = re.compile(r"^\s*readonly\s+property\s+color\s+(\w+)\s*:\s*(.*)$")

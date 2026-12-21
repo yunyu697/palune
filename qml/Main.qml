@@ -1109,10 +1109,13 @@ Item {
     // 首帧前的不透明底色覆盖层：视频首帧就绪前，透明叠加层不会透出下层窗口（瞬态闪烁）。
     // 有文件时等 C++ 的 firstFrameReady（fileLoaded 后短延迟，或 1.5s 超时）再淡出；
     // 无文件时 150ms 后直接淡出露出界面（短到不会先闪一下空窗，又不会把冷启动拖长）。截图基线（backdrop 非空）不启用，避免影响取图。
+    // 底色必须跟「遮罩底下是什么」一致（1.7 补）：遮罩压的是舞台，舞台无画面时跟界面明暗、
+    // 有画面时黑场（见 Tokens.stageIdle / stageVideo 与 C++ 的 WindowController::updateStageColor）。
+    // 以前这里固定 layerSolid，浅色主题冷启动是先闪一屏白再落到黑窗口。
     Rectangle {
         id: startupCover
         anchors.fill: parent
-        color: tokens.layerSolid
+        color: root.hasFile ? tokens.stageVideo : tokens.stageIdle
         z: 1000000
         visible: root.backdrop.toString() === ""
         // 启动确定态：纯色遮罩本身让人不知道在等什么，120ms 后补一行状态文案。
@@ -1149,9 +1152,9 @@ Item {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "PALUNE"
-                // 启动遮罩整层压在画面上（画面区永远是深底），所以这一屏的字一律走浮层字色，
-                // 不跟随界面明暗：浅色主题下这里若换成 tokens.text，就变成深灰字压黑底。
-                color: tokens.floatAccent
+                // 字色随遮罩底色走：遮罩压在黑场上（有文件）用浮层色，压在界面底色上
+                // 用主题 accent——浅色主题下后者才是深字压浅底。
+                color: root.hasFile ? tokens.floatAccent : tokens.accent
                 font.pixelSize: tokens.fontBodyL
                 font.letterSpacing: tokens.trackingL
                 font.weight: Font.DemiBold
@@ -1159,7 +1162,7 @@ Item {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: root.hasFile ? qsTr("正在打开视频…") : qsTr("正在准备…")
-                color: tokens.floatOnMuted
+                color: root.hasFile ? tokens.floatOnMuted : tokens.textMuted
                 font.pixelSize: tokens.fontSmall
             }
             Text {
@@ -1167,7 +1170,7 @@ Item {
                 width: parent.width
                 visible: startupCover.slowOpen && root.currentFileName !== ""
                 text: root.currentFileName
-                color: tokens.floatOn
+                color: root.hasFile ? tokens.floatOn : tokens.text
                 font.pixelSize: tokens.fontSmall
                 elide: Text.ElideMiddle
                 horizontalAlignment: Text.AlignHCenter
@@ -1181,14 +1184,14 @@ Item {
                 clip: true
                 Rectangle {
                     anchors.fill: parent
-                    color: tokens.floatOnMuted
+                    color: root.hasFile ? tokens.floatOnMuted : tokens.track
                     opacity: 0.22
                 }
                 Rectangle {
                     id: slowBar
                     height: parent.height
                     width: parent.width * 0.18
-                    color: tokens.floatAccent
+                    color: root.hasFile ? tokens.floatAccent : tokens.accent
                     NumberAnimation on x {
                         from: -slowBar.width
                         to: slowBar.parent.width

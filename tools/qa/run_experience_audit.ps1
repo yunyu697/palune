@@ -307,11 +307,16 @@ $scenarios = @(
     # 而「浅色只是把令牌换成深值」这种看起来像通过的错误，只有两张并排才看得出来。
     # 浅色靠场景种子 settings.toml 的 [ui] appearance = "light" 生效（走查器每场景自带配置目录）。
     @{ Id = 'Y1-深色-空态';   Chain = 'Y 明暗主题'; Title = '深色（基线）→ 空态首屏：卡片、强调色、按钮边界'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; SeedSettings = @{ 'ui.appearance' = 'dark' }; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'Y2-浅色-空态';   Chain = 'Y 明暗主题'; Title = '浅色 → 空态首屏：白卡片落在深色画面区上，正文/次要文字都压得住'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; SeedSettings = @{ 'ui.appearance' = 'light' }; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'Y2-浅色-空态';   Chain = 'Y 明暗主题'; Title = '浅色 → 空态首屏：整窗（含舞台）浅色，窗控三键走界面色，白卡片不再浮在黑窗口上'; Theme = 'A'; Panel = ''; Actions = ''; Open = ''; SeedSettings = @{ 'ui.appearance' = 'light' }; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'Y3-浅色-设置通用页'; Chain = 'Y 明暗主题'; Title = '浅色 → 设置通用页（1020）：外观段「明暗」三档行 + 布局卡片分组'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Size = '1020x900'; SeedSettings = @{ 'ui.appearance' = 'light' }; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '900' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'Y4-浅色-播放控制条'; Chain = 'Y 明暗主题'; Title = '浅色 → 播放中钉住控制条：图标（MultiEffect 着色）、时间码、进度空轨在浅底上都能看清'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; SeedSettings = @{ 'ui.appearance' = 'light' }; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'Y5-浅色-媒体库';  Chain = 'Y 明暗主题'; Title = '浅色 → 媒体库侧栏铺开：行/徽标/进度条在浅底上不糊，封面徽标仍走深底板'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedSettings = @{ 'ui.appearance' = 'light' }; SeedLibrary = 'qa\runtime\samples'; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'Y6-浅色-播放队列'; Chain = 'Y 明暗主题'; Title = '浅色 → 播放队列：行悬停/时长列/文字层级在浅底上成立'; Theme = 'A'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; SeedSettings = @{ 'ui.appearance' = 'light' }; SeedQueue = 'qa\runtime\wide-queue'; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
+    # 舞台底色这一组：三套布局的「无画面」首屏各一张。A 只有一张浮卡、B 有顶栏与检查器、
+    # C 有标题胶囊——三种壳层压在同一块舞台上，只有逐布局各拍一张才能证明「整个窗口都变浅了」。
+    @{ Id = 'Y7-深色-播放控制条'; Chain = 'Y 明暗主题'; Title = '深色（基线）→ 播放中钉住控制条：与 Y4 同场景对照，深色观感不得被浅色改动带偏'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; SeedSettings = @{ 'ui.appearance' = 'dark' }; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'Y8-浅色-空态B';  Chain = 'Y 明暗主题'; Title = '浅色 → B 布局空态：顶栏 glass 底板与窗控三键都落在浅舞台上'; Theme = 'B'; Panel = ''; Actions = ''; Open = ''; SeedSettings = @{ 'ui.appearance' = 'light' }; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'Y9-浅色-空态C';  Chain = 'Y 明暗主题'; Title = '浅色 → C 布局空态：标题胶囊 + 右上窗控在浅舞台上成立'; Theme = 'C'; Panel = ''; Actions = ''; Open = ''; SeedSettings = @{ 'ui.appearance' = 'light' }; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
 )
 
 # 覆盖断言（先查「这屏有没有场景」，再谈判据）：对场景表本身做静态检查，与 -Only 无关。

@@ -17,6 +17,15 @@ QtObject {
     // 取值口径见 docs/DESIGN-SYSTEM.md「明暗两套配色」：文字与底线要过 WCAG 4.5:1、
     // 图标与描边过 3:1；浅色不是把深色反相，是重新选一轮值（反相出来的灰阶永远差半档）。
     readonly property color bg: dark ? "#0b0c10" : "#eceef2"
+    // ---------- 舞台底色（视频承载面） ----------
+    // 舞台不是「一块界面」，是「一块内容面」：没有画面时它必须跟界面同一个明暗，
+    // 否则浅色主题会变成「白卡片浮在黑窗口上」——卡片是浅的、整屏是黑的。
+    // 有画面时它永远是黑场：视频黑边、字幕、封面白素材都按深底设计，浅色底会把
+    // 电影画面框成一块发灰的相框。
+    // 这两个值 C++ 侧也有一份（src/window/WindowController.cpp 的 stageColor），
+    // 改这里要同步改那边；门禁 check_design_tokens 只能管 QML，管不到原生窗口。
+    readonly property color stageIdle: dark ? "#0b0c10" : "#eceef2"
+    readonly property color stageVideo: "#0b0c10"
     readonly property color bgElevated: dark ? "#12141a" : "#ffffff"
     readonly property color glass: dark ? "#cc101216" : "#f7f8fafc"
     readonly property color glassSoft: dark ? "#9910141a" : "#eef7f8fa"

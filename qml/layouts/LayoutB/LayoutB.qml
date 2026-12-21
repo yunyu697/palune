@@ -160,6 +160,8 @@ Item {
 
             WindowButtons {
                 Layout.alignment: Qt.AlignVCenter
+                // 顶栏有 glass 底板，不是直接压画面：走界面色，浅色下才是深字浅底。
+                overVideo: false
                 compact: layoutB.compact
             }
         }

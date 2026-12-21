@@ -904,12 +904,14 @@ void AppController::startNormal()
                         }
                         image = m_windows->overlay()->grabWindow();
                     }
-                    // 主窗口是透明的（画面由 VideoHost 后面的原生窗口画黑），grabWindow 拿到的
+                    // 主窗口是透明的（画面由 VideoHost 后面的原生窗口画），grabWindow 拿到的
                     // 画面背景是 alpha=0，存成 PNG 后在任何看图器里都变成白底：玻璃卡片被白底
-                    // 冲成灰片，取证等于没证。这里按生产观感垫一层黑再存。
+                    // 冲成灰片，取证等于没证。这里按生产观感垫一层舞台底色再存——
+                    // 以前垫的是写死的黑，于是「浅色主题下整个窗口是浅的」这件事
+                    // 永远拍不出来，取证图一直是「白卡片浮在黑窗口上」。
                     if (!image.isNull() && image.hasAlphaChannel()) {
                         QImage flattened(image.size(), QImage::Format_RGB32);
-                        flattened.fill(Qt::black);
+                        flattened.fill(m_windows->stageColor());
                         QPainter painter(&flattened);
                         // grabWindow 给的图带 devicePixelRatio（本机 200% 时是 2.0）。QPainter 会按
                         // 这个比例缩放，直接 drawImage 会把整屏缩成左上角四分之一、字全糊掉。

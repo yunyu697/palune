@@ -56,8 +56,10 @@ Item {
     }
 
     // 空态下标题条隐藏，但仍需要能关闭/最小化窗口（窗口按钮单独浮在右上）。
+    // 这一枚底下是舞台（无画面 → 界面底色），所以走界面色，不套浮层深底板。
     WindowButtons {
         visible: !layoutA.hasFile && uiState.chromeVisible
+        overVideo: false
         anchors {
             top: parent.top
             right: parent.right

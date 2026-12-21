@@ -33,6 +33,7 @@
 
 #include <QCoreApplication>
 #include <QClipboard>
+#include <QColor>
 #include <QEventLoop>
 #include <QDir>
 #include <functional>
@@ -587,6 +588,23 @@ WindowController::~WindowController()
     m_video = nullptr;
 }
 
+QColor WindowController::stageColor() const
+{
+    // 与 qml/tokens/Tokens.qml 的 stageVideo / stageIdle 同值（门禁管不到原生窗口，
+    // 只能靠这条注释与 DESIGN-SYSTEM「舞台底色」一节对齐）。
+    const bool hasVideo = m_player && !m_player->filePath().isEmpty();
+    if (hasVideo)
+        return QColor(QStringLiteral("#0b0c10"));
+    const bool dark = !m_preferences || m_preferences->darkAppearance();
+    return QColor(dark ? QStringLiteral("#0b0c10") : QStringLiteral("#eceef2"));
+}
+
+void WindowController::updateStageColor()
+{
+    if (m_video)
+        m_video->setStageColor(stageColor());
+}
+
 bool WindowController::start(int width, int height)
 {
     QElapsedTimer step;
@@ -599,6 +617,7 @@ bool WindowController::start(int width, int height)
     }
     m_video = new VideoWindow();
     m_overlay = new OverlayWindow();
+    updateStageColor();
 
     if (!loadQml()) {
         Log::error(QStringLiteral("QML 加载失败，无法启动窗口"));
@@ -804,9 +823,16 @@ bool WindowController::start(int width, int height)
         connect(m_player, &MpvClient::filePathChanged, this, &WindowController::updateTitle);
         connect(m_player, &MpvClient::filePathChanged, this, [this]() {
             m_video->setVideoSurfaceVisible(!m_player->filePath().isEmpty());
+            // 打开文件 → 舞台切成黑场；关掉文件 → 切回界面底色。
+            updateStageColor();
         });
         m_video->setVideoSurfaceVisible(false);
     }
+
+    // 明暗一换，舞台底色跟着换（无画面时）；有画面时它是黑场，不参与明暗。
+    if (m_preferences)
+        connect(m_preferences, &Preferences::appearanceChanged, this,
+                &WindowController::updateStageColor);
 
     // 首帧覆盖层：视频加载后短延迟，或启动 1.5s 超时后，通知 QML 淡出。
     // 目的：首帧前透明叠加层不会透出下层窗口（瞬态闪烁）。只触发一次。

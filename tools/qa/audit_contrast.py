@@ -61,6 +61,11 @@ PAIRS = [
     ("floatOnMuted", "badgeBg", 3.0, "封面格式徽标压徽标底"),
     ("floatAccent", "badgeBg", 4.5, "封面服务器徽标压徽标底"),
     ("dangerHoverText", "dangerHover", 4.5, "关闭键悬停字压悬停底"),
+    # 舞台：无画面时它是界面底色（窗控三键、空态卡都压在上面），有画面时是黑场。
+    # 窗控三键在「压在界面上」这一档用 text / border / stateRest，所以这两对必须过。
+    ("text", "stageIdle", 4.5, "窗控图标压无画面舞台底（=页面底）"),
+    ("border", "stageIdle", 1.25, "窗控描边压无画面舞台底（装饰层）"),
+    ("bg", "danger", 4.5, "关闭键悬停图标压 danger 底板（界面档）"),
 ]
 
 # 底色本身半透明、需要先垫一层才能算的：{ (前景, 底色): 垫底 }

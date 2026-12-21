@@ -97,6 +97,12 @@ public:
     VideoWindow *videoWindow() const { return m_video; }
     OverlayWindow *overlay() const { return m_overlay; }
 
+    // 舞台底色：无画面时跟界面明暗，有画面时黑场。切外观、开关文件都要重算。
+    void updateStageColor();
+    // 当前舞台底色（取值规则只有这一处）：有画面 → 黑场；无画面 → 界面底色。
+    // 抓图垫底与真实窗口共用它，取证件才能拍出「浅色主题下整个窗口是浅的」。
+    QColor stageColor() const;
+
     bool isFullscreen() const { return m_fullscreen; }
     bool isMaximized() const { return m_maximized; }
     bool isAlwaysOnTop() const { return m_alwaysOnTop; }

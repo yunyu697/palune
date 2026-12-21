@@ -43,10 +43,28 @@ VideoWindow::VideoWindow(QWidget *parent)
     setAttribute(Qt::WA_DeleteOnClose, false);
     setAttribute(Qt::WA_ShowWithoutActivating, true);
     setAutoFillBackground(true);
-    QPalette p = palette();
-    p.setColor(QPalette::Window, Qt::black);
-    setPalette(p);
+    setStageColor(m_stageColor);
     setWindowTitle(QStringLiteral("Palune Video Surface"));
+}
+
+void VideoWindow::setStageColor(const QColor &color)
+{
+    if (!color.isValid())
+        return;
+    // 舞台本体（VideoWindow）与 Linux 的 surface 子控件都要刷：Windows 上子窗是 Win32
+    // 原生窗、背景刷子固定黑（mpv 出画时它铺满，空闲时被隐藏），不需要跟着改。
+    m_stageColor = color;
+    QPalette p = palette();
+    p.setColor(QPalette::Window, color);
+    setPalette(p);
+    if (m_surface) {
+        QPalette sp = m_surface->palette();
+        sp.setColor(QPalette::Window, color);
+        m_surface->setPalette(sp);
+    }
+    // autofill 靠调色板重绘，但无边框窗口在某些 DWM 组合下不会自动重刷，
+    // 主动 schedule 一次，切主题时不留上一套底色的残影。
+    update();
 }
 
 void VideoWindow::resizeEvent(QResizeEvent *event)
@@ -93,7 +111,7 @@ qintptr VideoWindow::videoSurfaceHandle()
         m_surface->setAttribute(Qt::WA_OpaquePaintEvent, true);
         m_surface->setAutoFillBackground(true);
         QPalette p = m_surface->palette();
-        p.setColor(QPalette::Window, Qt::black);
+        p.setColor(QPalette::Window, m_stageColor);
         m_surface->setPalette(p);
         m_surface->setGeometry(rect());
         m_surface->show();

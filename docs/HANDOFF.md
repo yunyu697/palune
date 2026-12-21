@@ -914,6 +914,7 @@ L1 组件（`qml/components/`）不得 import L2 布局；L2 布局（`qml/layou
 - `build_qm.py` 编完写 `i18n/palune_en_US.qm.stamp`（JSON：`.ts` 的 sha256 与消息条数、`.qm` 的 sha256 与体积、用的是哪个 `lrelease` 及其版本）；
 - `check_i18n.py` 末尾加载 `build_qm.py` 的 `check_sync()` 比对：戳里的 `.ts` 哈希 ≠ 当前 `.ts` → 红（「.ts 改过但 .qm 没重编」）；戳里的 `.qm` 哈希 ≠ 当前 `.qm` → 红（「.qm 被手改或不是本仓脚本产出」）；条数也不符同样红。
 - 两个负例已实测：只改 `.ts` 不重编 → exit 1；改 `.qm` 里一个字节 → exit 1；恢复后 exit 0。正常重编时 `.qm` 与仓里那份字节一致，说明 `lrelease` 对同一份 `.ts` 是确定性的。
+- **戳里的 `.ts` 哈希是「行尾归一成 LF 后」取的**（`sha256_text`）。原因：`.ts` 在仓库里存 LF，Windows 检出按 `core.autocrlf` 变 CRLF，直接对字节取哈希会让本机与 CI 算出两个值——第一版就这么红在 CI 上（`分层静态检查 / i18n 完整性检查`，同一份内容、两个哈希）。现在两边同值，改 `.ts` 后忘了重编仍是本机与 CI 都红。
 
 `lrelease` 找法写在 `build_qm.py` 里：`PALUNE_LRELEASE` 环境变量 → PATH → 各平台常见位置（Windows 扫 `C:/Qt/*/msvc*/bin/lrelease.exe`）。本机 Qt 6.9.3 的最小 SDK **没有** `lrelease`，用 `C:\Qt\6.8.3\msvc2022_64\bin\lrelease.exe` 编出来的 `.qm` 与 6.9.3 运行时兼容（`check_i18n` 与 `--qml-check` 都验过）。
 

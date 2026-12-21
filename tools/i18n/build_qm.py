@@ -37,6 +37,17 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def sha256_text(path: Path) -> str:
+    """按「行尾归一成 LF」后取哈希。
+
+    `.ts` 是文本且仓库里存 LF，Windows 检出会按 `core.autocrlf` 变 CRLF；
+    直接对字节取哈希会让同一份内容在两台机器算出不同的值——CI（Linux, LF）与
+    本机（Windows, CRLF）必然一个红。归一化后两边同值，戳才跨平台可用。
+    """
+    raw = path.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+    return hashlib.sha256(raw).hexdigest()
+
+
 def ts_message_count() -> int:
     import re
 
@@ -123,7 +134,8 @@ def compile_ts() -> int:
             stamp = {
                 "note": "由 tools/i18n/build_qm.py 生成；不要手改，改了就重跑脚本",
                 "ts": TS_FILE.relative_to(ROOT).as_posix(),
-                "ts_sha256": sha256(TS_FILE),
+                "ts_sha256": sha256_text(TS_FILE),
+                "ts_sha256_note": "行尾归一成 LF 后取哈希，跨平台可复现",
                 "ts_messages": ts_message_count(),
                 "qm": QM_FILE.relative_to(ROOT).as_posix(),
                 "qm_sha256": sha256(QM_FILE),
@@ -171,7 +183,7 @@ def check_sync() -> int:
         print(f"同步戳读不出来：{STAMP_FILE.relative_to(ROOT)}：{exc}")
         return 1
 
-    ts_now = sha256(TS_FILE)
+    ts_now = sha256_text(TS_FILE)
     qm_now = sha256(QM_FILE)
     if stamp.get("ts_sha256") != ts_now:
         print("i18n 不同步：.ts 改过，但 .qm 没有重编。")

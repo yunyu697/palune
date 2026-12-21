@@ -1,7 +1,8 @@
 {
   "note": "由 tools/i18n/build_qm.py 生成；不要手改，改了就重跑脚本",
   "ts": "i18n/palune_en_US.ts",
-  "ts_sha256": "210501f6faf68def31858c6bfccf40f38d64ae574349b047d0db1b8cd98e132f",
+  "ts_sha256": "650426ae7590c4edeb7cb5f4257d3bbf67402349c8b8b4e830541138944af044",
+  "ts_sha256_note": "行尾归一成 LF 后取哈希，跨平台可复现",
   "ts_messages": 800,
   "qm": "i18n/palune_en_US.qm",
   "qm_sha256": "85f5bbe0cf95eb469b0718745b5a31bb0c7d3d1bc99ec034c9f65f0f9c2d0c55",

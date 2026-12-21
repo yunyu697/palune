@@ -702,3 +702,26 @@ stable 之前的轮转步骤（未开始）：
 - **`CPackConfig.cmake` 的版本不会自己跟着 `VERSION` 走**：改完 `VERSION` 必须重新配置（`cmake -S . -B build-693`）再打包，否则包里仍是上一版号。本轮先重配、再确认 `CPACK_PACKAGE_VERSION` 为 `1.7.1`、再用 `Palune.exe --version` 复核为 `Palune 1.7.1`，三步都过才出包。
 - **本机 `lrelease` 不在 Qt 6.9.3 的 bin 里**：i18n 重编改用 6.8.3 的同名工具（`.qm` 格式稳定），产物由 `check_i18n.py` 复核 0 缺失。
 - **交付物取自 Release 而非本机包**：交付的 zip 是把 Release 资产 `Palune-1.7.1-win-x64.exe` 压成的，内外双 sha256 与 Release `SHA256SUMS` 对得上，避免「本机包与 CI 包不是同一份」的口径混用。
+
+## 11.24 1.8.0（2026-12-22，已发布）
+
+**界面版**：矮窗形态落地——窗口高 < 520 时三套皮肤一起压 chrome，B 的技术信息条整条让位、控制条 52→44，A 双行条 86→64，C 胶囊 62→44；B 控制条不补媒体库/队列第二处入口（账本算死，定论入 `DESIGN-SYSTEM` §13.3 `P-01`）。配置不变。明细见 `docs/release-notes/1.8.0.md`，取证见 `docs/evidence/layout-short-2026-12-21/`。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `1.8.0`；tag `1.8.0`（annotated）→ `7a1d70d` |
+| 上一版 | `1.7.1`（补丁版，指向 `345e9e2`） |
+| 发版 | Release run `50844877454` 七作业全绿；17 个资产；`latest.json` 的 `payload.version` = `1.8.0` 已核；main `CI` run `50844842987` 六作业全绿 |
+| 资产 | win exe 65,792,309 B（sha256 `58c61e2c…05779b4`）/ msi 87,973,258 B、macOS dmg 70,196,630 B、linux AppImage 125,467,128 B · deb 109,356,450 B · rpm 133,467,767 B |
+| 本机包 | `dist\Palune-1.8.0-win-x64.exe` 59,013,084 B（sha256 `6a3f2fa2…ecae8c46b`）；安装树自检 10 项运行时组件齐全，同目录 16 个二进制依赖完整 |
+| 交付包 | Release exe + `SHA256SUMS` + `latest.json` 压 zip：65,361,605 B，sha256 `03746f48…b84c712`；内层 exe sha256 `58c61e2c…05779b4`（与 Release `SHA256SUMS` 一致）；`https://aka.doubaocdn.com/s/3eZ0SK8cfS`（GET 200 / 字节一致 / `application/zip`） |
+| 门禁 | 八项 `tools/ci/` + `check_version`（1.8.0 合规）+ `audit_contrast`（31 对）+ `--qml-check`（32 文件）+ `ctest` 25/25 全 0 |
+| 走查 | 新增 U 链 8 格（三主题 560/519 成对 + 420 + 悬浮媒体库）一轮 8 张、0 缺失；控制条亮带实测 A 84→62、B 52→44、C 60→42 |
+
+流程记录：
+
+- **`CPackConfig.cmake` 的版本不会自己跟着 `VERSION` 走**（同 1.7.1）：改完 `VERSION` 必须 `cmake -S . -B build-693` 重配，确认 `CPACK_PACKAGE_VERSION` 为 `1.8.0`、`Palune.exe --version` 输出 `Palune 1.8.0`，才出包。
+- **QML 的 JS 子集不吃 `!!`**：`const isShort = !!(opts && opts.short)` 让整个 `Tokens.qml` 报 `Expected token identifier`，Tokens 类型不可用、应用起来不产图；改用显式 `opts !== undefined && opts !== null && opts.short === true`。凡是要在 QML 里写「强制布尔」，别用双否定。
+- **抓图超时被杀会残留 Palune 进程**，残留实例占住单实例锁后，后续启动 0.3 秒就退出且不出图，而 `&` 调用的退出码仍是 0——看「有没有图」而不是看退出码。A 主题 660×560 冷启动实测 17s（settings 预热 5.8s + mpv GLSL→SPIR-V 3.7s），walker 预算 `15 + delay/1000`，`delay` 从 3000 提到 5000 后 8/8 拿齐。
+- **`subtitle_autoselect` 的等待预算按「负载下最坏耗时」定**：机器同时跑门禁扫描（`check_version.py` 会 rglob 整个构建树）时 mpv 枚举内嵌字幕轨跨过 5s，于是「全量 `ctest` 稳定红、单跑稳定绿」。改成 15s/15s/10s 后 25/25 绿；仍是有界等待，自动选中真失灵照样红。
+- **上一提交 `7c31706` 的 CI 是 macOS 作业被取消（cancelled）而非断言失败**：1.8.0 的 main CI 六作业全绿，无需回滚或重跑历史提交。

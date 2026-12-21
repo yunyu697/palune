@@ -101,7 +101,10 @@ Item {
     WindowButtons {
         visible: uiState.chromeVisible
         // 有画面才压在画面上；空态时舞台是界面底色，三个键要跟着变浅。
-        overVideo: layoutC.hasFile
+        // 媒体库抽屉宽 = 窗口 × 0.76，盖住右上角，三键此时压在抽屉上，
+        // 必须跟抽屉一起走界面色（否则浅色下是三个深灰圆钮压在白抽屉上）。
+        // 挤压列不算：下面 rightMargin 已经把三键让进画面里。
+        overVideo: layoutC.hasFile && !layoutC.drawerCovering
         anchors { top: parent.top; right: parent.right
                   topMargin: tokens.spaceXL
                   rightMargin: tokens.spaceXL + (layoutC.columnOpen ? layoutC.columnReserve : 0) }

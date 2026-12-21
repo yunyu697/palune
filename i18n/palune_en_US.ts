@@ -2580,6 +2580,11 @@
         <translation>Outline</translation>
     </message>
     <message>
+        <location filename="../qml/SettingsPanel.qml" line="1418"/>
+        <source>默认 1.0，即时生效；画面上的实际描边按 ×2 绘制</source>
+        <translation>Default 1.0, applied immediately; the outline drawn on screen is twice this value</translation>
+    </message>
+    <message>
         <location filename="../qml/SettingsPanel.qml" line="108"/>
         <source>播放</source>
         <translation>Play</translation>

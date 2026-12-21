@@ -226,6 +226,7 @@ qt_add_resources(Palune "app_resources"
         qml/components/NameText.js
     qml/components/Dock.js
     qml/components/ListColumns.js
+    qml/components/PosterGrid.js
     qml/components/TimeText.js
         qml/components/IconButton.qml
             qml/components/TintedIcon.qml

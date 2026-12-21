@@ -1415,7 +1415,7 @@ ColumnLayout {
                         }
                         SettingRow {
                             label: qsTr("描边")
-                            hint: qsTr("默认 1.0，即时生效")
+                            hint: qsTr("默认 1.0，即时生效；画面上的实际描边按 ×2 绘制")
                             tech: "[sub] outline, rendered at outline × 2"
                             SettingStepper {
                                 value: prefs.subtitleOutline
@@ -1552,7 +1552,8 @@ ColumnLayout {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 84
                             radius: tokens.radiusS
-                            color: tokens.bg
+                            // 同右栏预览：底板固定舞台深色，字幕是压在画面上，不跟设置页底色。
+                            color: tokens.stageVideo
                             border.width: tokens.stroke
                             border.color: panelRoot.lineColor
                             clip: true
@@ -2242,10 +2243,12 @@ ColumnLayout {
                                         serverForm.serverAuthValue = "apikey"
                                 }
                             }
-                            Item { Layout.fillWidth: true }
                             Text {
                                 visible: serverForm.serverKindValue !== "plex"
                                 text: qsTr("登录方式")
+                                // 两组「标签 + 控件」自己成组：以前中间塞了 fillWidth 的 Item，
+                                // 两个下拉被撑到行两端（1440 下相隔 900px），和全页单列节奏断开。
+                                Layout.leftMargin: tokens.spaceXL
                                 color: panelRoot.mutedColor
                                 font.pixelSize: tokens.fontBody
                             }
@@ -2259,6 +2262,7 @@ ColumnLayout {
                                 ]
                                 onPicked: function(value) { serverForm.serverAuthValue = value }
                             }
+                            Item { Layout.fillWidth: true }
                         }
 
                         RowLayout {
@@ -3150,7 +3154,9 @@ ColumnLayout {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 150
                         radius: tokens.radiusM
-                        color: tokens.bg
+                        // 预览必须像实机：字幕是压在画面上，不是压在设置页底色上。
+                        // 跟随主题会在浅色下变成「白字压浅灰底」，既看不清也看不出描边效果。
+                        color: tokens.stageVideo
                         border.width: tokens.stroke
                         border.color: panelRoot.lineColor
                         clip: true
@@ -3170,7 +3176,8 @@ ColumnLayout {
                     Text {
                         text: qsTr("字号 %1 · 描边 %2px · 底部安全距 %3%")
                               .arg(prefs.subtitleFontSize)
-                              .arg((prefs.subtitleOutline * 2).toFixed(1))
+                              // 与上面的「描边」行同数：同一页不能出现 1.0 和 2.0 两个描边值。
+                              .arg(prefs.subtitleOutline.toFixed(1))
                               .arg(prefs.subtitlePosition)
                         color: panelRoot.mutedColor
                         font.pixelSize: tokens.fontSmall

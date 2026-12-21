@@ -6,6 +6,7 @@ import "components"
 import "library"
 import "components/Dock.js" as Dock
 import "components/ListColumns.js" as ListColumns
+import "components/PosterGrid.js" as PosterGrid
 import "components/TimeText.js" as TimeText
 
 // 媒体库覆盖层（shell 层，不属于任何布局）。
@@ -1023,7 +1024,9 @@ Item {
                     readonly property real tileWidth: cellWidth - tileMargin * 2
                     readonly property real tileHeight: Math.round(tileWidth * 3 / 2)
                     cellWidth: {
-                        const columns = Math.max(2, Math.floor(width / (libraryPanel.railMode ? 156 : 168)))
+                        // 列预算走 PosterGrid.columns：窄抽屉补列，宽窗读数不变。
+                        // 见 components/PosterGrid.js 的注释与 tst_docklayout 的钉子。
+                        const columns = PosterGrid.columns(width, libraryPanel.railMode)
                         return width / columns
                     }
                     cellHeight: tileHeight + tileMargin * 2 + tileTextBand

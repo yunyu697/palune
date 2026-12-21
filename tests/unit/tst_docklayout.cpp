@@ -63,8 +63,11 @@ private slots:
                  "Dock.js 必须可求值");
         QVERIFY2(evaluate(m_engine, QStringLiteral("components/TimeText.js")),
                  "TimeText.js 必须可求值");
+        QVERIFY2(evaluate(m_engine, QStringLiteral("components/PosterGrid.js")),
+                 "PosterGrid.js 必须可求值");
         QVERIFY(m_engine.globalObject().property(QStringLiteral("plan")).isCallable());
         QVERIFY(m_engine.globalObject().property(QStringLiteral("squeezePanel")).isCallable());
+        QVERIFY(m_engine.globalObject().property(QStringLiteral("columns")).isCallable());
     }
 
     // A 的挤压列：面板 352，行宽 328。改前这里只出「预览 + 名称 + 格式」却没给格式留间距，
@@ -238,6 +241,42 @@ private slots:
         QCOMPARE(call(m_engine, "clockOrEmpty", { QJSValue(0) }).toString(), QString());
         QCOMPARE(call(m_engine, "clockOrEmpty", { QJSValue(95) }).toString(),
                  QStringLiteral("1:35"));
+    }
+
+// 海报墙列预算：窄抽屉要补列，宽窗读数一格都不许动。
+    // 660 窄窗（C 抽屉内容宽 453）改前是 2 列、每格 226×339 的巨块，40 条滚十几屏。
+    void posterColumnsDensifyNarrowDrawer()
+    {
+        QCOMPARE(call(m_engine, "columns", { QJSValue(453), QJSValue(false) }).toInt(), 3);
+        QCOMPARE(call(m_engine, "columns", { QJSValue(500), QJSValue(false) }).toInt(), 3);
+        // 宽窗不动：1440 抽屉内容宽 1000 仍是 5 列 200 宽。
+        QCOMPARE(call(m_engine, "columns", { QJSValue(1000), QJSValue(false) }).toInt(), 5);
+        QCOMPARE(call(m_engine, "columns", { QJSValue(1200), QJSValue(false) }).toInt(), 7);
+        // A 的挤压列（内容宽 328）仍 2 列。
+        QCOMPARE(call(m_engine, "columns", { QJSValue(328), QJSValue(true) }).toInt(), 2);
+        // 首帧还没布局（宽 0）时不除零、不抖成 1 列。
+        QCOMPARE(call(m_engine, "columns", { QJSValue(0), QJSValue(false) }).toInt(), 2);
+    }
+
+    // 不变量：任何容器宽度下，卡片宽都不超过目标宽的 4/3，列数不少于 2。
+    // 这是「窄窗不许再出巨块」的总闸——只钉几个点的话，换个窗宽又会长回去。
+    void posterColumnsKeepCardWidthBounded()
+    {
+        for (int width = 160; width <= 1800; width += 11) {
+            for (int rail = 0; rail <= 1; ++rail) {
+                const int target = rail == 1 ? 156 : 168;
+                const int maxW = target * 4 / 3;
+                const int cols = call(m_engine, "columns",
+                                      { QJSValue(width), QJSValue(rail == 1) }).toInt();
+                QVERIFY2(cols >= 2,
+                         qPrintable(QStringLiteral("宽 %1（rail=%2）列数算成 %3")
+                                        .arg(width).arg(rail).arg(cols)));
+                const double cardW = double(width) / cols;
+                QVERIFY2(cardW <= maxW + 1e-9,
+                         qPrintable(QStringLiteral("宽 %1（rail=%2）卡片宽 %3 超过 %4")
+                                        .arg(width).arg(rail).arg(cardW).arg(maxW)));
+            }
+        }
     }
 
 private:

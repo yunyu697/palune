@@ -1,0 +1,176 @@
+name: macOS 产物补发
+
+# 用途：Release 那条 run 里 macOS job 抢不到 runner（GitHub 排队满 15 分钟即 cancel）时，
+# Windows / Linux 照常发布，macOS 的 dmg 由本工作流单独补——手动点一次，抢到机器就补上。
+# 补发内容：dmg 资产 + 重写后的 latest.json / SHA256SUMS（把 dmg 重新纳入清单并签名）+ 发布页说明。
+# 这样「发版」不再取决于 macOS 抽签，缺的那一块也有明确的补口。
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 目标 tag（必须是已存在的发布，例如 2.2.1）
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: macos-backfill-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  macos:
+    name: macOS 打包
+    runs-on: macos-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: 安装 Qt 6.9.3
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.9.3"
+          arch: clang_64
+          cache: true
+
+      - name: 准备运行时依赖（brew 的 libmpv / libsodium）
+        run: |
+          set -euo pipefail
+          brew install mpv libsodium dylibbundler
+          mkdir -p third_party/libmpv third_party/libsodium
+          MPV_LIB="$(brew --prefix mpv)/lib/libmpv.dylib"
+          [ -f "$MPV_LIB" ] || MPV_LIB="$(brew --prefix)/lib/libmpv.dylib"
+          cp "$MPV_LIB" third_party/libmpv/libmpv.dylib
+          cp "$(brew --prefix)/lib/libsodium.dylib" third_party/libsodium/libsodium.dylib
+          ls -l third_party/libmpv third_party/libsodium
+
+      - name: 配置
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: 构建
+        run: cmake --build build --config Release --parallel 4
+
+      - name: 全部单元测试
+        run: |
+          set -euo pipefail
+          cp third_party/libsodium/libsodium.dylib build/
+          ctest --test-dir build -C Release --output-on-failure
+
+      - name: 打包（dmg）
+        run: bash tools/release/package_macos.sh
+
+      - name: 双主题起窗自检（装出来的 .app，A + B 各一次）
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          set -euo pipefail
+          APP="build/stage/Palune.app/Contents/MacOS/Palune"
+          [ -x "$APP" ] || { echo "[FAIL] 找不到 $APP" >&2; exit 1; }
+          TIMEOUT=180 bash tools/release/verify_dual_theme.sh "$APP" qa/runtime
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-dual-theme
+          path: |
+            qa/runtime/dual-theme.json
+            qa/runtime/launch-theme-*.json
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-dist
+          path: dist/*
+          if-no-files-found: error
+
+  attach:
+    name: 追加到 Release 并重写清单
+    needs: macos
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      RELEASE_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-dist
+          path: dist-new
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装签名依赖
+        run: python -m pip install --quiet cryptography
+
+      - name: 取回已发布的资产
+        # 清单要对「本次发布的全量资产」重算，所以先把发布页上已有的 exe/msi/AppImage/deb/rpm 拉回来。
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --repo "$RELEASE_REPO" --json assets --jq '.assets[].name' | sed '/^$/d' > assets.txt
+          cat assets.txt
+          mkdir -p dist
+          while read -r name; do
+            case "$name" in
+              latest.json|SHA256SUMS) continue ;;   # 清单自己重算，不搬旧值
+            esac
+            gh release download "$TAG" --repo "$RELEASE_REPO" --pattern "$name" --dir dist --clobber
+          done < assets.txt
+          cp dist-new/*.dmg dist/
+          ls -l dist
+
+      - name: 重写 latest.json 与 SHA256SUMS
+        env:
+          PALUNE_UPDATE_PRIVATE_KEY: ${{ secrets.PALUNE_UPDATE_PRIVATE_KEY }}
+          PALUNE_UPDATE_KEY_ID: ${{ secrets.PALUNE_UPDATE_KEY_ID }}
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '\r\n' < VERSION)"
+          case "$VERSION" in
+            *-alpha*) CHANNEL=alpha ;;
+            *)        CHANNEL=stable ;;
+          esac
+          NOTES_FILE="docs/release-notes/${VERSION}.md"
+          NOTES=""
+          if [ -f "$NOTES_FILE" ]; then
+            NOTES="$(awk 'BEGIN{RS=""} !/^#/ && !/^发布日期/ && length($0)>0 {print; exit}' "$NOTES_FILE" | tr '\n' ' ')"
+          fi
+          [ -n "$NOTES" ] || NOTES="$(git log -1 --pretty=%s)"
+          NOTES="${NOTES:0:280}"
+          python tools/release/gen_manifest.py \
+            --dist dist \
+            --version "$VERSION" \
+            --channel "$CHANNEL" \
+            --base-url "https://github.com/${RELEASE_REPO}/releases/download/${TAG}" \
+            --notes "$NOTES"
+          cat dist/latest.json
+          cat dist/SHA256SUMS
+
+      - name: 追加 dmg 与清单
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" dist/*.dmg dist/latest.json dist/SHA256SUMS --repo "$RELEASE_REPO" --clobber
+          VERSION="$(tr -d '\r\n' < VERSION)"
+          # 补发完成后把发布页说明改回干净口径：不再写「本版暂缺 macOS」。
+          gh release edit "$TAG" --repo "$RELEASE_REPO" \
+            --notes "Palune $VERSION 发行产物。更新清单见 latest.json，校验值见 SHA256SUMS。"
+          gh release view "$TAG" --repo "$RELEASE_REPO" --json assets --jq '.assets[].name'
+
+      - name: 断言 dmg 匿名可下载
+        run: |
+          set -uo pipefail
+          VERSION="$(tr -d '\r\n' < VERSION)"
+          URL="https://github.com/${RELEASE_REPO}/releases/download/${TAG}/Palune-${VERSION}-macos-arm64.dmg"
+          CODE="$(curl -sSIL -o /dev/null -w '%{http_code}' --retry 6 --retry-delay 10 --retry-all-errors "$URL" || true)"
+          echo "匿名 HEAD $URL -> $CODE"
+          [ "$CODE" = "200" ] || { echo "::error::dmg 匿名不可下载：HTTP $CODE"; exit 1; }

@@ -813,6 +813,15 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 6. **i18n 改源串要连 `.ts` 一起改**：设置页那句 hint 换了措辞（写明两档），`.ts` 的 `<source>` 与 `<translation>` 必须同步替换，否则 `check_i18n` 会按旧串找不到译文。
 7. **验证口径**：`check_version` `[OK] 2.2.1`；`check_design_tokens` 自测 31/31、扫 33 个 QML / 238 令牌；八项门禁全绿；`ctest` 26/26；证据 `docs/evidence/ui-accent-2.2.1-2026-12-23/`（5 张：浅色蓝 / 浅色绿 / 浅色默认 / 深色蓝 / 560 窄窗）。
 
+### 3.4aq 发版流水线：macOS 不再一票否决（2026-12-23）
+
+1. **根因是排队不是构建**：GitHub 免费 macOS runner 排队满 15 分钟即 `cancel`。本版实测三连——`51167749459`（21:24 排队）、`51173674576`（21:36）、`51177442108`（21:43），三次都在 `started+15:0x` 被 cancel，runner 名恒为空，macOS job 一步都没跑。overnight 的 2.2.0（run `51080484342`）能六 job 全绿，纯属当时抢到了机器。
+2. **旧结构把整版押在抽签上**：`manifest.needs` 含 `macos`，macOS 一 cancelled，`生成 latest.json` / `发布到本仓 Release` / `匿名可访问断言` 全部 skipped，Release 页面根本不会产生——重推 tag 只是重抽（2.0.0 抽了 5 次）。
+3. **改法（不再问「要不要让 macOS 阻塞」这种二选一）**：`release.yml` 的 macos job 加 `continue-on-error: true`，`manifest.needs` 去掉 `macos`（只等 `windows`/`linux`）。`download-artifact` 是全量下载，抢到的 dmg 照样进清单；抢不到就 Windows+Linux 先发。
+4. **新增 `macos-backfill.yml`**（`workflow_dispatch`，入参 `tag`）：跑同一套 macOS 打包 + 双主题自检 → 把 dmg 追加到已存在的 Release → 取回该页全部资产重算并重签 `latest.json` / `SHA256SUMS` → 把发布页说明改回干净口径 → 断言 dmg 匿名 HEAD 200。缺的那一块有明确补口，不必整版重发。
+5. **缺件必须写在发布页上**：publish 步骤逐个平台检查主产物（exe/dmg/AppImage），缺谁就在 notes 里写「本版暂缺：macOS（dmg）」并注明是 runner 排队 cancel、补发后清单会重写。不让用户对着资产列表猜为什么少一个。
+6. **口径**：`gh` 不可用时的核验仍走匿名 REST（`curl.exe --noproxy ""` + 代理），job 结论按 `/actions/runs/<id>/jobs` 逐个读，不看 run 总体绿色。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |

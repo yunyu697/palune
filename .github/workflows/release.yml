@@ -146,6 +146,12 @@ jobs:
     needs: version
     runs-on: macos-latest
     timeout-minutes: 75
+    # GitHub 的 macOS 免费 runner 长期排队：排队满 15 分钟即 cancel（2026-12-22 实测三连
+    # 21:24/21:36/21:43 起跑，都在 15:0x 被 cancel，结论恒为 cancelled）。这不是构建失败，
+    # 而是没抢到机器。继续让它阻塞发版等于把整版产物押在一次抽签上（2.0.0 曾重推 5 次）。
+    # 现在的分工：本 job 抢到机器就产 dmg；抢不到也只标记失败、不拖垮整条 run，
+    # Windows / Linux 照常进入 manifest 与 publish；miss 掉的 dmg 由 macos-backfill.yml 补发。
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 
@@ -285,7 +291,10 @@ jobs:
 
   manifest:
     name: 生成 latest.json 与 SHA256SUMS
-    needs: [version, windows, macos, linux]
+    # 只等 windows / linux：macOS 抢不到 runner 时不能把发版一起拖死（见 macos job 注释）。
+    # 本 job 的 download-artifact 是「全量下载」，抢到的 dmg 仍会进清单；
+    # 清单缺 dmg 时发布页会写明「本版暂缺 macOS」，补发后由 macos-backfill.yml 重写清单。
+    needs: [version, windows, linux]
     runs-on: ubuntu-latest
     env:
       RELEASE_REPO: ${{ github.repository }}
@@ -395,12 +404,29 @@ jobs:
             PRERELEASE_ARG="--prerelease"
           fi
           echo "通道=$CHANNEL 预发布=$PRERELEASE 参数=${PRERELEASE_ARG:-（无）}"
+          # 本版缺了哪个平台的主产物，就在发布页正面写明，不让用户自己对着资产列表猜。
+          MISSING=""
+          for spec in "macos:Palune-*-macos-arm64.dmg:macOS（dmg）" \
+                      "windows:Palune-*-win-x64.exe:Windows（exe）" \
+                      "linux:Palune-*-linux-x86_64.AppImage:Linux（AppImage）"; do
+            plat="${spec%%:*}"; rest="${spec#*:}"; glob="${rest%%:*}"; label="${rest#*:}"
+            if ls dist/$glob >/dev/null 2>&1; then
+              echo "[OK] $plat 主产物在"
+            else
+              echo "[WARN] $plat 主产物缺失"
+              MISSING="${MISSING}${MISSING:+、}${label}"
+            fi
+          done
+          NOTES="Palune $VERSION 发行产物。更新清单见 latest.json，校验值见 SHA256SUMS。"
+          if [ -n "$MISSING" ]; then
+            NOTES="${NOTES}"$'\n\n'"**本版暂缺：${MISSING}。** 根因是 GitHub macOS runner 排队超 15 分钟被 cancel（不是构建失败）；产物由「macOS 产物补发」工作流追加到本页，补发后 latest.json 与 SHA256SUMS 会一并重写。"
+          fi
           if gh release view "$TAG" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" "${FILES[@]}" --repo "$RELEASE_REPO" --clobber
           else
             gh release create "$TAG" "${FILES[@]}" --repo "$RELEASE_REPO" $PRERELEASE_ARG \
               --title "Palune $VERSION" \
-              --notes "Palune $VERSION 发行产物。更新清单见 latest.json，校验值见 SHA256SUMS。"
+              --notes "$NOTES"
           fi
           gh release view "$TAG" --repo "$RELEASE_REPO" --json assets --jq '.assets[].name'
 

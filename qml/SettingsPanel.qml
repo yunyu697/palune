@@ -150,32 +150,74 @@ Item {
     // 英文「Associations」被截成「Associ…」，而 88px 上限又放不下 9 项 → 8+1 孤行。
     // 规则：单行放得下（中文）就统一用最宽标签宽；放不下（英文）就按两行均分，
     // 让 Flow 排出 5+4，而不是 8+1。
-    readonly property real compactTabWidth: {
+    //
+    // 这两个宽度**必须由函数算、不能写成绑定**：绑定里给共享的 TextMetrics 赋 text
+    // 是副作用，QML 会把它当成「读了又改了 advanceWidth」，每次求值都自触发，
+    // 日志刷 `Binding loop detected for property "compactTabWidth"/"tabWidth"`（2026-12-22 修）。
+    // 现在改成 `recomputeTabWidths()` 里顺序测量后一次性赋值，量一次用一次，无环。
+    property real compactTabWidth: 52
+    // 左栏导航宽度：跟着最长标签走。中文最长「文件关联」4 字仍在 118 内，但英文
+    // 「File associations」按 118 会溢出 79px——Text 不裁剪，会直接压到分隔线上。
+    property real navTabWidth: 118
+
+    function recomputeTabWidths() {
+        // —— 窄窗横向页签 ——
+        // 可用宽度取卡片内容宽（卡片宽 − 两侧 narrow 边距），不读 compactTabs.width：
+        // 那是布局管着的宽度，拿它反算子项宽度就绕回自己了。
+        // tabModel / pageGroups 在 Component.onCompleted 阶段可能还没算出值（依赖 pageTitles），
+        // 这里必须兜住：早先直接读 .length 抛 TypeError，后面的日志与赋值全被跳过。
         const tabs = panelRoot.tabModel
-        const n = tabs.length
-        if (n === 0)
-            return 52
-        const avail = Math.max(1, compactTabs.width)
-        const sp = compactTabs.spacing
+        const n = tabs ? tabs.length : 0
+        const avail = Math.max(1, card.width - tokens.spaceL * 2)
+        const sp = compactTabs ? compactTabs.spacing : tokens.spaceXS
         let widest = 52
         for (let i = 0; i < n; ++i) {
-            compactLabelMetric.text = tabs[i].title
-            const w = Math.max(52, Math.min(88, Math.ceil(compactLabelMetric.advanceWidth) + tokens.spaceM * 2))
+            compactMeasure.text = tabs[i].title
+            const w = Math.max(52, Math.min(88, Math.ceil(compactMeasure.advanceWidth) + tokens.spaceM * 2))
             widest = Math.max(widest, w)
         }
-        // 一行是否真放得下，按「统一用最宽那一项的宽度」算：各自宽度能塞下、
-        // 但统一后反而溢出，就会出现 8+1 那种孤行（560 中文 9 项踩过）。
-        if (n * widest + (n - 1) * sp <= avail)
-            return widest
-        const perRow = Math.ceil(n / 2)
-        return Math.max(52, Math.min(88, Math.floor((avail - (perRow - 1) * sp) / perRow)))
+        if (n === 0) {
+            panelRoot.compactTabWidth = 52
+        } else if (n * widest + (n - 1) * sp <= avail) {
+            // 一行是否真放得下，按「统一用最宽那一项的宽度」算：各自宽度能塞下、
+            // 但统一后反而溢出，就会出现 8+1 那种孤行（560 中文 9 项踩过）。
+            panelRoot.compactTabWidth = widest
+        } else {
+            const perRow = Math.ceil(n / 2)
+            panelRoot.compactTabWidth = Math.max(52, Math.min(88, Math.floor((avail - (perRow - 1) * sp) / perRow)))
+        }
+
+        // —— 左栏分组导航 ——
+        let w = 118
+        const groups = panelRoot.pageGroups
+        for (let g = 0; groups && g < groups.length; ++g) {
+            const groupTabs = panelRoot.groupTabs(groups[g])
+            for (let i = 0; groupTabs && i < groupTabs.length; ++i) {
+                navMeasure.text = groupTabs[i].title
+                w = Math.max(w, Math.ceil(navMeasure.advanceWidth) + tokens.spaceL * 2)
+            }
+        }
+        panelRoot.navTabWidth = w
     }
+
+    // 测量字体必须与渲染字体一致：原来横向页签按默认字号量、按 fontSmall 画，
+    // 英文长标签会量短 1–2px，刚好卡在溢出边缘。
     TextMetrics {
-        id: compactLabelMetric
+        id: compactMeasure
         font.pixelSize: tokens.fontSmall
     }
+    TextMetrics {
+        id: navMeasure
+        font.pixelSize: tokens.fontBodyL
+    }
+
+    onNarrowChanged: recomputeTabWidths()
+    onPageGroupsChanged: recomputeTabWidths()
+    onWidthChanged: recomputeTabWidths()
+    Component.onCompleted: recomputeTabWidths()
     // 停在媒体库页时被关掉：退回首页，否则内容区整片空白。
     onLibraryEnabledChanged: {
+        recomputeTabWidths()
         if (!panelRoot.libraryEnabled && panelRoot.page === panelRoot.pageIndex("library"))
             panelRoot.page = panelRoot.pageIndex("general")
     }
@@ -349,21 +391,9 @@ Item {
                     Layout.alignment: Qt.AlignTop
                     spacing: tokens.spaceXS
 
-                    readonly property real tabWidth: {
-                        let w = 118
-                        for (let g = 0; g < panelRoot.pageGroups.length; ++g) {
-                            const tabs = panelRoot.groupTabs(panelRoot.pageGroups[g])
-                            for (let i = 0; i < tabs.length; ++i) {
-                                labelMetric.text = tabs[i].title
-                                w = Math.max(w, Math.ceil(labelMetric.advanceWidth) + tokens.spaceL * 2)
-                            }
-                        }
-                        return w
-                    }
-                    TextMetrics {
-                        id: labelMetric
-                        font.pixelSize: tokens.fontBodyL
-                    }
+                    // 宽度由 panelRoot.recomputeTabWidths() 预算（见文件头部说明），
+                    // 不在绑定里量文字——那会把共享 TextMetrics 写进依赖，形成绑定环。
+                    readonly property real tabWidth: panelRoot.navTabWidth
 
                     Repeater {
                         model: panelRoot.pageGroups
@@ -451,6 +481,12 @@ Item {
                     // 0 通用
                     ColumnLayout {
                         Layout.fillWidth: true
+                        // 页容器的宽上下限钉在内容区上：ColumnLayout 会把自己的「内容最小宽」
+                        // 当成 Layout.minimumWidth 往上抛，窄窗（560）时算成 642/1061，
+                        // 结果整页比卡片还宽、hint 不换行、右侧「参数」被推出窗口
+                        // （2026-12-22 实测 panel=560 flick=536 column=520 但页宽 642）。
+                        Layout.minimumWidth: 0
+                        Layout.maximumWidth: contentColumn.width
                         visible: panelRoot.page === panelRoot.pageIndex("general")
                         spacing: tokens.spaceL
 
@@ -607,12 +643,16 @@ Item {
                             color: panelRoot.accent
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
                         Text {
                             text: qsTr("配色只有深色 / 浅色两套，与布局无关；布局只有 A / B / C 三套，不设皮肤或主题包入口。")
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
+                            wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
+                            Layout.fillWidth: true
                         }
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
 
@@ -646,6 +686,7 @@ Item {
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
 
@@ -825,6 +866,7 @@ Item {
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
 
@@ -835,6 +877,10 @@ Item {
                     // 不该和每次启动都要看的开关挤在同一页）
                     ColumnLayout {
                         Layout.fillWidth: true
+                        // 页容器宽上下限钉在内容区（同通用页说明）：不钉的话它会把自己的
+                        // 内容最小宽往上抛，窄窗下整页比卡片宽、hint 不换行。
+                        Layout.minimumWidth: 0
+                        Layout.maximumWidth: contentColumn.width
                         visible: panelRoot.page === panelRoot.pageIndex("associations")
                         spacing: tokens.spaceL
 
@@ -849,6 +895,7 @@ Item {
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
                         PillButton {
@@ -980,6 +1027,7 @@ ColumnLayout {
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
 
@@ -989,6 +1037,10 @@ ColumnLayout {
                     // 2 播放
                     ColumnLayout {
                         Layout.fillWidth: true
+                        // 页容器宽上下限钉在内容区（同通用页说明）：不钉的话它会把自己的
+                        // 内容最小宽往上抛，窄窗下整页比卡片宽、hint 不换行。
+                        Layout.minimumWidth: 0
+                        Layout.maximumWidth: contentColumn.width
                         visible: panelRoot.page === panelRoot.pageIndex("playback")
                         spacing: tokens.spaceM
 
@@ -1006,7 +1058,7 @@ ColumnLayout {
 
                         Text { text: qsTr("解码与渲染"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
                         Text { text: qsTr("渲染：libmpv（动态加载）· 输出：") + Qt.platform.os + qsTr(" 原生窗口")
-                               color: panelRoot.mutedColor; font.pixelSize: tokens.fontBody; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                               color: panelRoot.mutedColor; font.pixelSize: tokens.fontBody; wrapMode: Text.WordWrap; Layout.fillWidth: true; Layout.minimumWidth: 0 }
                         SettingRow {
                             label: qsTr("硬件解码")
                             hint: qsTr("可选 auto / hardware / off，即时生效（切文件后重新初始化解码器）")
@@ -1188,7 +1240,7 @@ ColumnLayout {
                             }
                         }
                         Text { text: qsTr("播放速度在退出时写入 [playback] speed，下次启动恢复。")
-                               color: panelRoot.mutedColor; font.pixelSize: tokens.fontSmall; wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                               color: panelRoot.mutedColor; font.pixelSize: tokens.fontSmall; wrapMode: Text.WordWrap; Layout.fillWidth: true; Layout.minimumWidth: 0 }
 
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
 
@@ -1210,6 +1262,7 @@ ColumnLayout {
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
                         ColumnLayout {
@@ -1257,6 +1310,10 @@ ColumnLayout {
                     ColumnLayout {
                         id: subtitlePage
                         Layout.fillWidth: true
+                        // 页容器宽上下限钉在内容区（同通用页说明）：不钉的话它会把自己的
+                        // 内容最小宽往上抛，窄窗下整页比卡片宽、hint 不换行。
+                        Layout.minimumWidth: 0
+                        Layout.maximumWidth: contentColumn.width
                         visible: panelRoot.page === panelRoot.pageIndex("subtitle")
                         spacing: tokens.spaceM
 
@@ -1557,6 +1614,7 @@ ColumnLayout {
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                         }
                         Text {
                             Layout.fillWidth: true
@@ -1564,6 +1622,7 @@ ColumnLayout {
                             color: tokens.textFaint
                             font.pixelSize: tokens.fontCaption
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                         }
 
                         Rectangle {
@@ -1598,6 +1657,10 @@ ColumnLayout {
                     // 4 音频
                     ColumnLayout {
                         Layout.fillWidth: true
+                        // 页容器宽上下限钉在内容区（同通用页说明）：不钉的话它会把自己的
+                        // 内容最小宽往上抛，窄窗下整页比卡片宽、hint 不换行。
+                        Layout.minimumWidth: 0
+                        Layout.maximumWidth: contentColumn.width
                         visible: panelRoot.page === panelRoot.pageIndex("audio")
                         spacing: tokens.spaceL
 
@@ -1624,6 +1687,7 @@ ColumnLayout {
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
 
@@ -1789,6 +1853,10 @@ ColumnLayout {
                     ColumnLayout {
                         id: shortcutsPage
                         Layout.fillWidth: true
+                        // 页容器宽上下限钉在内容区（同通用页说明）：不钉的话它会把自己的
+                        // 内容最小宽往上抛，窄窗下整页比卡片宽、hint 不换行。
+                        Layout.minimumWidth: 0
+                        Layout.maximumWidth: contentColumn.width
                         visible: panelRoot.page === panelRoot.pageIndex("shortcuts")
                         spacing: tokens.spaceM
 
@@ -1821,6 +1889,7 @@ ColumnLayout {
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
                         RowLayout {
@@ -1944,6 +2013,10 @@ ColumnLayout {
                     ColumnLayout {
                         id: serverForm
                         Layout.fillWidth: true
+                        // 页容器宽上下限钉在内容区（同通用页说明）：不钉的话它会把自己的
+                        // 内容最小宽往上抛，窄窗下整页比卡片宽、hint 不换行。
+                        Layout.minimumWidth: 0
+                        Layout.maximumWidth: contentColumn.width
                         visible: panelRoot.page === panelRoot.pageIndex("library")
                         spacing: tokens.spaceL
 
@@ -2003,6 +2076,7 @@ ColumnLayout {
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
 
@@ -2016,6 +2090,7 @@ ColumnLayout {
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
 
@@ -2403,6 +2478,7 @@ ColumnLayout {
                                 color: panelRoot.mutedColor
                                 font.pixelSize: tokens.fontBody
                                 wrapMode: Text.WordWrap
+                                Layout.minimumWidth: 0
                             }
 
                             // 发现多台服务器时逐个列出：直连地址优先，只有远程地址的会标出 Plex Pass。
@@ -2448,6 +2524,7 @@ ColumnLayout {
                                 color: panelRoot.mutedColor
                                 font.pixelSize: tokens.fontSmall
                                 wrapMode: Text.WordWrap
+                                Layout.minimumWidth: 0
                             }
                         }
 
@@ -2499,6 +2576,7 @@ ColumnLayout {
                                 color: tokens.dangerDim
                                 font.pixelSize: tokens.fontBody
                                 wrapMode: Text.WordWrap
+                                Layout.minimumWidth: 0
                                 Layout.fillWidth: true
                             }
                             PillButton {
@@ -2590,6 +2668,7 @@ ColumnLayout {
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                         }
 
                         // 状态单独占一行：与按钮同排时会被 RowLayout 压成 0 宽而不显示。
@@ -2603,6 +2682,7 @@ ColumnLayout {
                             color: library.serverFailed && !library.serverBusy ? tokens.dangerDim : panelRoot.mutedColor
                             font.pixelSize: tokens.fontBody
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                         }
 
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
@@ -2615,6 +2695,7 @@ ColumnLayout {
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontBody
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
                         // 扫描进度：遍历阶段总量未知（走不确定态），缩略图阶段总量已知（走百分比）。
@@ -2763,6 +2844,7 @@ ColumnLayout {
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
                         ColumnLayout {
@@ -2795,6 +2877,10 @@ ColumnLayout {
                     ColumnLayout {
                         id: storagePage
                         Layout.fillWidth: true
+                        // 页容器宽上下限钉在内容区（同通用页说明）：不钉的话它会把自己的
+                        // 内容最小宽往上抛，窄窗下整页比卡片宽、hint 不换行。
+                        Layout.minimumWidth: 0
+                        Layout.maximumWidth: contentColumn.width
                         visible: panelRoot.page === panelRoot.pageIndex("storage")
                         spacing: tokens.spaceM
 
@@ -2822,6 +2908,7 @@ ColumnLayout {
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontBody
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
                         Text {
@@ -2902,6 +2989,7 @@ ColumnLayout {
                             color: panelRoot.accent
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
                         RowLayout {
@@ -2925,6 +3013,7 @@ ColumnLayout {
                             color: panelRoot.accent
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
                         Text {
@@ -2933,6 +3022,7 @@ ColumnLayout {
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
                         Item { Layout.fillHeight: true }
@@ -2942,6 +3032,10 @@ ColumnLayout {
                     ColumnLayout {
                         id: aboutPage
                         Layout.fillWidth: true
+                        // 页容器宽上下限钉在内容区（同通用页说明）：不钉的话它会把自己的
+                        // 内容最小宽往上抛，窄窗下整页比卡片宽、hint 不换行。
+                        Layout.minimumWidth: 0
+                        Layout.maximumWidth: contentColumn.width
                         visible: panelRoot.page === panelRoot.pageIndex("about")
                         spacing: tokens.spaceL
 
@@ -2989,7 +3083,7 @@ ColumnLayout {
                                      + (typeof player !== "undefined" ? " · " + player.backendVersion : "")
                                      + qsTr(" · 渲染路径：") + Qt.platform.os
                                color: panelRoot.mutedColor; font.pixelSize: tokens.fontBody
-                               wrapMode: Text.WordWrap; Layout.fillWidth: true }
+                               wrapMode: Text.WordWrap; Layout.fillWidth: true; Layout.minimumWidth: 0 }
                         Text {
                             visible: panelRoot.hasWindow
                             text: panelRoot.hasWindow
@@ -2998,6 +3092,7 @@ ColumnLayout {
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
 
@@ -3095,6 +3190,7 @@ ColumnLayout {
                             color: tokens.dangerDim
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
                         }
                         SettingRow {
                             label: qsTr("下载目录")
@@ -3217,6 +3313,7 @@ ColumnLayout {
                         color: panelRoot.textColor
                         font.pixelSize: tokens.fontBody
                         wrapMode: Text.WordWrap
+                        Layout.minimumWidth: 0
                         Layout.fillWidth: true
                     }
                     // 直通开启时曲线不参与，压暗只是「本栏当前不生效」的可视提示，不额外加控件。
@@ -3338,6 +3435,7 @@ ColumnLayout {
                         color: panelRoot.mutedColor
                         font.pixelSize: tokens.fontCaption
                         wrapMode: Text.WordWrap
+                        Layout.minimumWidth: 0
                         Layout.fillWidth: true
                     }
                     Text {
@@ -3345,6 +3443,7 @@ ColumnLayout {
                         color: panelRoot.mutedColor
                         font.pixelSize: tokens.fontCaption
                         wrapMode: Text.WordWrap
+                        Layout.minimumWidth: 0
                         Layout.fillWidth: true
                     }
                     Item { Layout.fillHeight: true }
@@ -3353,3 +3452,5 @@ ColumnLayout {
         }
     }
 }
+
+

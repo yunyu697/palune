@@ -5,6 +5,9 @@ import "tokens"
 
 ColumnLayout {
     id: root
+    // 输入上限：整块嵌在设置页里，窄窗（560）内容区只有 520 宽，
+    // 「当前版本 / 上次检查 / 两个按钮」一行按隐式宽能到 579，会把整页顶宽。
+    Layout.minimumWidth: 0
     spacing: tokens.spaceL
 
     Tokens { id: tokens }
@@ -20,18 +23,23 @@ ColumnLayout {
     // 常驻：当前版本 + 检查更新 + 打开主页
     RowLayout {
         Layout.fillWidth: true
+        Layout.minimumWidth: 0
         spacing: tokens.spaceM
 
         Text {
+            Layout.minimumWidth: 0
             text: qsTr("当前版本 ") + updater.currentVersion
             color: root.textColor
             font.pixelSize: tokens.fontBody
+            elide: Text.ElideRight
         }
 
         Text {
+            Layout.minimumWidth: 0
             text: qsTr("上次检查：") + updater.lastCheckedText
             color: root.mutedColor
             font.pixelSize: tokens.fontSmall
+            elide: Text.ElideRight
         }
 
         Item { Layout.fillWidth: true }
@@ -54,6 +62,7 @@ ColumnLayout {
         color: (updater.state === "error" || updater.state === "nomanifest") ? tokens.danger : root.mutedColor
         font.pixelSize: tokens.fontBody
         wrapMode: Text.WordWrap
+        Layout.minimumWidth: 0
     }
 
     // 发现新版本的详细信息
@@ -93,6 +102,7 @@ ColumnLayout {
                 color: tokens.textMuted
                 font.pixelSize: tokens.fontBody
                 wrapMode: Text.WordWrap
+                Layout.minimumWidth: 0
             }
         }
     }
@@ -184,6 +194,7 @@ ColumnLayout {
             color: tokens.textFaint
             font.pixelSize: tokens.fontCaption
             wrapMode: Text.WordWrap
+            Layout.minimumWidth: 0
         }
     }
 

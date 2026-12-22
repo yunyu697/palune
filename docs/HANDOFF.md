@@ -735,6 +735,13 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 6. **发版结果**：`tag 1.9.0` → `ae30a57`；Release run `50942859160` 七作业全绿，17 个资产，`releases/latest` = 1.9.0，`latest.json` 的 `payload.version` = `1.9.0` 已核；main CI `50942822724` 六作业一次全绿。Windows 交付包 `Palune-1.9.0-win-x64.zip` 65,360,291 B（内 `Palune-1.9.0-win-x64.exe` 65,793,578 B，其 sha256 与 Release `SHA256SUMS` 第 5 行逐字一致）。
 7. **取证两个坑（本机 PowerShell）**：① `Start-Process -ArgumentList` 用数组拼接**不会**为含空格路径自动加引号，`--ui-capture` 传绝对路径（`Tyler Zhang`）会静默写到别处，必须自己套 `'"..."'`；② 判断「图已生成」不能只看文件存在——文件先被创建成 0 B 再写入，要等 `Length -gt 10000`，否则拿到 0 B png。
 8. **测试噪声**：全量 `ctest` 时 `subtitle_autoselect` 曾红、单跑 1.38s 绿，属「全量红 / 单跑绿 = 机器负载」（`DT-1376` 同日第三现场），不是回归。
+### 3.4aj 设置页绑定环 + 窄窗内容溢出（2026-12-22，未发版）
+
+1. **绑定环真因**：`compactTabWidth` / `navColumn.tabWidth` 都在**绑定体内给共享 `TextMetrics` 赋 `text` 再读 `advanceWidth`**——写副作用会被 QML 当成自触发依赖，日志刷 `Binding loop detected`（`SettingsPanel.qml:343`/`:153`）。改成普通 `property real` + `recomputeTabWidths()` 顺序测量后一次性赋值，触发点收在 `onNarrowChanged` / `onPageGroupsChanged` / `onWidthChanged` / `Component.onCompleted` / `onLibraryEnabledChanged`（library 回退逻辑并进同一 handler，避免同对象两个同名 handler）。改后四种尺寸（1020×900 / 560×760 中英 / 560×470 中英）`Binding loop` 计数 0。
+2. **窄窗溢出真因不在布局引擎**：报障现象是 560 宽下 hint 不换行、右侧「参数」列被推出屏幕。实测页容器 520 而页内 `SettingRow`/文本仍是 642——642 正是某条长文案的**隐式宽**（`Two palettes…` 641.7）。Qt 的布局项在没显式给 `Layout.minimumWidth` 时按内容隐式宽兜底，一条长文本就能把整页的最小宽顶上去，之后所有子项都按 642 摆。修法两条：所有 `wrapMode: Text.WordWrap` 的文本补 `Layout.minimumWidth: 0`（`SettingsPanel.qml` 31 处、`UpdateSection.qml` 3 处），`SettingRow` 根与内部两层 RowLayout、两处文本同样补 0 并加 `Layout.maximumWidth: 父宽`；`UpdateSection` 的「当前版本/上次检查/两个按钮」一行改 elide，`关于`页「配置/日志/崩溃」三行不再顶宽。
+3. **别只看宽度读回就改代码**：中途按「父 520 子 642」判断成 Qt 布局失效，加了诊断走查器（递归 walk + 父链打印）才定位到是文本隐式宽在抬最小宽；诊断代码用完即删，只留修法。
+4. **顺手修的 i18n 缺陷**：英文「关于」页把 `\n` 显示成字面反斜杠——`i18n/palune_en_US.ts` 里 `<translation>\nLog: </translation>` 是字面 `\n`，TS 不认这个转义。改成真实换行后必须走 `python tools/i18n/build_qm.py`（自带的 6.8.3 lrelease 加同步戳）；手敲 `lrelease` 只出 660 条、门禁会报 `.qm` 与 `.ts` 不同批。
+5. **验证口径**：`qmllint` 只剩既有 `layout-positioning` 警告；八项门禁全绿（`check_exe_deps` 必须带 `--exe`）；`ctest` 24/25，`subtitle_autoselect` 单跑绿属 `DT-1376` 噪声。
 ### 3.5 本地构建环境
 
 | 项 | 状态 |

@@ -1866,13 +1866,15 @@
         <location filename="../qml/SettingsPanel.qml" line="2645"/>
         <source>
 崩溃：</source>
-        <translation>\nCrash: </translation>
+        <translation>
+Crash: </translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="2645"/>
         <source>
 日志：</source>
-        <translation>\nLog: </translation>
+        <translation>
+Log: </translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="679"/>

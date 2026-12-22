@@ -44,6 +44,17 @@ const QString kHdrPassthrough = QStringLiteral("playback.hdrPassthrough");
 const QString kHdrComputePeak = QStringLiteral("playback.hdrComputePeak");
 const QString kDeinterlace = QStringLiteral("playback.deinterlace");
 const QString kScaleAlgorithm = QStringLiteral("playback.scale");
+const QString kCropLeft = QStringLiteral("playback.cropLeft");
+const QString kCropTop = QStringLiteral("playback.cropTop");
+const QString kCropRight = QStringLiteral("playback.cropRight");
+const QString kCropBottom = QStringLiteral("playback.cropBottom");
+const QString kDebandStrength = QStringLiteral("playback.deband");
+const QString kVideoBrightness = QStringLiteral("picture.brightness");
+const QString kVideoContrast = QStringLiteral("picture.contrast");
+const QString kVideoSaturation = QStringLiteral("picture.saturation");
+const QString kVideoGamma = QStringLiteral("picture.gamma");
+const QString kTargetPrim = QStringLiteral("picture.targetPrim");
+const QString kTargetTrc = QStringLiteral("picture.targetTrc");
 const QString kResume = QStringLiteral("playback.resume");
 const QString kAutoNext = QStringLiteral("playback.autoNext");
 const QString kLoopMode = QStringLiteral("playback.loop");
@@ -78,6 +89,7 @@ const QString kAudioChannels = QStringLiteral("audio.channels");
 const QString kAudioDelay = QStringLiteral("audio.delay");
 const QString kAudioGain = QStringLiteral("audio.gain");
 const QString kAudioSpdif = QStringLiteral("audio.spdif");
+const QString kAudioNormalizeDownmix = QStringLiteral("audio.normalizeDownmix");
 const QString kAudioNormalize = QStringLiteral("audio.normalize");
 const QString kAudioNightMode = QStringLiteral("audio.nightMode");
 const QString kAudioEq = QStringLiteral("audio.eq");
@@ -274,6 +286,18 @@ void Preferences::reload()
     m_hdrComputePeak = boolValue(kHdrComputePeak, false);
     m_deinterlace = stringValue(kDeinterlace, QStringLiteral("auto"));
     m_scaleAlgorithm = stringValue(kScaleAlgorithm, QStringLiteral("auto"));
+    // 裁切四边与画质滑杆读盘时都夹一次：手改配置文件写出 200% 或 -999 也不该让画面消失。
+    m_cropLeft = qBound(0, intValue(kCropLeft, 0), 40);
+    m_cropTop = qBound(0, intValue(kCropTop, 0), 40);
+    m_cropRight = qBound(0, intValue(kCropRight, 0), 40);
+    m_cropBottom = qBound(0, intValue(kCropBottom, 0), 40);
+    m_debandStrength = qBound(0, intValue(kDebandStrength, 0), 3);
+    m_videoBrightness = qBound(-100, intValue(kVideoBrightness, 0), 100);
+    m_videoContrast = qBound(-100, intValue(kVideoContrast, 0), 100);
+    m_videoSaturation = qBound(-100, intValue(kVideoSaturation, 0), 100);
+    m_videoGamma = qBound(-100, intValue(kVideoGamma, 0), 100);
+    m_targetPrim = stringValue(kTargetPrim, QStringLiteral("auto"));
+    m_targetTrc = stringValue(kTargetTrc, QStringLiteral("auto"));
     m_resumePlayback = boolValue(kResume, true);
     m_autoNext = boolValue(kAutoNext, false);
     m_loopMode = normalizeLoopMode(stringValue(kLoopMode, QStringLiteral("off")));
@@ -309,6 +333,7 @@ void Preferences::reload()
     m_audioDelay = doubleValue(kAudioDelay, 0.0);
     m_audioGain = doubleValue(kAudioGain, 0.0);
     m_audioSpdif = boolValue(kAudioSpdif, false);
+    m_audioNormalizeDownmix = boolValue(kAudioNormalizeDownmix, false);
     m_audioNormalize = boolValue(kAudioNormalize, false);
     m_audioNightMode = boolValue(kAudioNightMode, false);
     m_audioEq = normalizeAudioEq(stringValue(kAudioEq, QStringLiteral("off")));
@@ -512,6 +537,114 @@ void Preferences::setScaleAlgorithm(const QString &value)
     m_scaleAlgorithm = value;
     store(kScaleAlgorithm, value);
     applyPlayback();
+    emit preferencesChanged();
+}
+
+void Preferences::setCropLeft(int value)
+{
+    const int bounded = qBound(0, value, 40);
+    if (bounded == m_cropLeft) return;
+    m_cropLeft = bounded;
+    store(kCropLeft, bounded);
+    applyPicture();
+    emit preferencesChanged();
+}
+
+void Preferences::setCropTop(int value)
+{
+    const int bounded = qBound(0, value, 40);
+    if (bounded == m_cropTop) return;
+    m_cropTop = bounded;
+    store(kCropTop, bounded);
+    applyPicture();
+    emit preferencesChanged();
+}
+
+void Preferences::setCropRight(int value)
+{
+    const int bounded = qBound(0, value, 40);
+    if (bounded == m_cropRight) return;
+    m_cropRight = bounded;
+    store(kCropRight, bounded);
+    applyPicture();
+    emit preferencesChanged();
+}
+
+void Preferences::setCropBottom(int value)
+{
+    const int bounded = qBound(0, value, 40);
+    if (bounded == m_cropBottom) return;
+    m_cropBottom = bounded;
+    store(kCropBottom, bounded);
+    applyPicture();
+    emit preferencesChanged();
+}
+
+void Preferences::setDebandStrength(int value)
+{
+    const int bounded = qBound(0, value, 3);
+    if (bounded == m_debandStrength) return;
+    m_debandStrength = bounded;
+    store(kDebandStrength, bounded);
+    applyPicture();
+    emit preferencesChanged();
+}
+
+void Preferences::setVideoBrightness(int value)
+{
+    const int bounded = qBound(-100, value, 100);
+    if (bounded == m_videoBrightness) return;
+    m_videoBrightness = bounded;
+    store(kVideoBrightness, bounded);
+    applyPicture();
+    emit preferencesChanged();
+}
+
+void Preferences::setVideoContrast(int value)
+{
+    const int bounded = qBound(-100, value, 100);
+    if (bounded == m_videoContrast) return;
+    m_videoContrast = bounded;
+    store(kVideoContrast, bounded);
+    applyPicture();
+    emit preferencesChanged();
+}
+
+void Preferences::setVideoSaturation(int value)
+{
+    const int bounded = qBound(-100, value, 100);
+    if (bounded == m_videoSaturation) return;
+    m_videoSaturation = bounded;
+    store(kVideoSaturation, bounded);
+    applyPicture();
+    emit preferencesChanged();
+}
+
+void Preferences::setVideoGamma(int value)
+{
+    const int bounded = qBound(-100, value, 100);
+    if (bounded == m_videoGamma) return;
+    m_videoGamma = bounded;
+    store(kVideoGamma, bounded);
+    applyPicture();
+    emit preferencesChanged();
+}
+
+void Preferences::setTargetPrim(const QString &value)
+{
+    if (value == m_targetPrim) return;
+    m_targetPrim = value;
+    store(kTargetPrim, value);
+    applyPicture();
+    emit preferencesChanged();
+}
+
+void Preferences::setTargetTrc(const QString &value)
+{
+    if (value == m_targetTrc) return;
+    m_targetTrc = value;
+    store(kTargetTrc, value);
+    applyPicture();
     emit preferencesChanged();
 }
 
@@ -807,6 +940,15 @@ void Preferences::setAudioSpdif(bool value)
     emit preferencesChanged();
 }
 
+void Preferences::setAudioNormalizeDownmix(bool value)
+{
+    if (value == m_audioNormalizeDownmix) return;
+    m_audioNormalizeDownmix = value;
+    store(kAudioNormalizeDownmix, value);
+    applyAudio();
+    emit preferencesChanged();
+}
+
 void Preferences::setAudioNormalize(bool value)
 {
     if (value == m_audioNormalize) return;
@@ -1029,9 +1171,22 @@ void Preferences::applyPlayback()
     m_player->setHdrComputePeak(m_hdrComputePeak);
     m_player->setDeinterlace(m_deinterlace);
     m_player->setScaleAlgorithm(m_scaleAlgorithm);
+    applyPicture();
     // 启动回读：循环档位与跳片头/片尾都是「下次开还在」的设置，
     // 只有 one 档需要写 mpv；all 档由 end-file 的队列回绕实现。
     m_player->setLoopFile(loopFileEnabled(m_loopMode));
+}
+
+void Preferences::applyPicture()
+{
+    if (!m_player)
+        return;
+    // 裁切、去色带、色彩四项、目标色域/曲线一次全下发：它们互相独立，
+    // 单独改任何一项都要把整组重放，避免漏项（比如只改伽马却把裁切清掉了）。
+    m_player->setVideoCrop(m_cropLeft, m_cropTop, m_cropRight, m_cropBottom);
+    m_player->setDebandStrength(m_debandStrength);
+    m_player->setColorAdjust(m_videoBrightness, m_videoContrast, m_videoSaturation, m_videoGamma);
+    m_player->setTargetColor(m_targetPrim, m_targetTrc);
 }
 
 void Preferences::applySubtitles()
@@ -1056,6 +1211,7 @@ void Preferences::applyAudio()
         return;
     m_player->setAudioDevice(m_audioDevice);
     m_player->setAudioChannels(m_audioChannels);
+    m_player->setAudioNormalizeDownmix(m_audioNormalizeDownmix);
     m_player->setAudioDelay(m_audioDelay);
     m_player->setAudioGain(m_audioGain);
     m_player->setAudioSpdif(m_audioSpdif);

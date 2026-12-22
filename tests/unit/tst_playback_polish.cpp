@@ -1,6 +1,7 @@
 #include <QtTest>
 
 #include "mpv/LoopMode.h"
+#include "mpv/MpvClient.h"
 #include "mpv/SkipWindow.h"
 
 using namespace palune;
@@ -106,6 +107,51 @@ private slots:
         const auto whole = computeSkip(SkipKind::Outro, 0.0, 3600.0, 3600);
         QVERIFY(!whole.ok);
         QCOMPARE(whole.reason, QStringLiteral("too-short"));
+    }
+
+    // ---- 画面裁切（1.10.0）----
+    // mpv 的 video-crop 吃 "WxH+X+Y" 像素矩形，界面上给的是四边百分比。
+    // 换算写错不会报错，只会「裁了但裁歪」或者「四边一拉画面没了」，钉在这里。
+
+    void zeroCropMeansNoCrop()
+    {
+        // 全 0 必须给空串：写 "1920x1080+0+0" 也能用，但那会让 mpv 多走一条裁剪路径。
+        QCOMPARE(MpvClient::videoCropSpec(1920, 1080, 0, 0, 0, 0), QString());
+    }
+
+    void symmetricCropConvertsPercentToPixels()
+    {
+        // 1920x800 上下各 10%：y=80、h=800-160=640；左右各 10%：x=192、w=1536。
+        QCOMPARE(MpvClient::videoCropSpec(1920, 800, 10, 10, 10, 10),
+                 QStringLiteral("1536x640+192+80"));
+    }
+
+    void asymmetricCropKeepsEachSideSeparate()
+    {
+        // 只有左边和下面：x=100、w=900；y=0、h=950。左右写反、上下写反都会在这里红。
+        QCOMPARE(MpvClient::videoCropSpec(1000, 1000, 10, 0, 0, 5),
+                 QStringLiteral("900x950+100+0"));
+    }
+
+    void unknownVideoSizeProducesNoSpec()
+    {
+        // 音频文件或不支持的片源：宽高为 0 时不能下发，否则 mpv 会拿 0×0 去裁。
+        QCOMPARE(MpvClient::videoCropSpec(0, 0, 10, 10, 10, 10), QString());
+        QCOMPARE(MpvClient::videoCropSpec(1920, 0, 0, 10, 0, 0), QString());
+    }
+
+    void percentsAreClampedToZeroToForty()
+    {
+        // 负值按 0、超过 40 按 40：手改配置文件写进 -5 / 99 也不该裁穿。
+        QCOMPARE(MpvClient::videoCropSpec(1000, 1000, -5, 0, 0, 0), QString());
+        QCOMPARE(MpvClient::videoCropSpec(1000, 1000, 99, 99, 99, 99),
+                 QStringLiteral("200x200+400+400"));
+    }
+
+    void overCropIsRejectedInsteadOfZeroSized()
+    {
+        // 30px 宽再左右各裁 40%：只剩 6px，低于 16px 下限，宁可不裁也不给一个 6px 的画面。
+        QCOMPARE(MpvClient::videoCropSpec(30, 30, 40, 0, 40, 0), QString());
     }
 };
 

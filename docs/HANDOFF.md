@@ -753,6 +753,17 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 6. **`--ui-size` 之前只管主窗，设置页抓图静默按主题默认尺寸出图**。设置页的尺寸是另一条链路，只读 `PALUNE_SHOT_SETTINGS_WIDTH/HEIGHT`；`main.cpp` 里现在把 CLI 值同步成这两个环境变量（环境变量仍优先）。症状很隐蔽：`--ui-size 560x760` 抓出来是 2040×1320 像素（1020×660@DPR2），一次「窄窗无溢出」的证据其实是满宽图。**取图后必须核像素宽高，别只看字节数。**
 7. **构建耗时**：`cmake --build` 前台调用会撞 2 分钟工具上限，进程仍在跑；`--target Palune` 增量约 3 分钟、全量（含单测）约 12 分钟。判断进度看 `build-693\Release\Palune.exe` 时间戳 + `Get-Process cl` 的 CPU 增量，不要以为没输出就是卡死。
 8. **本机打的包比 CI 的小 6.7 MB，原因是 `dxcompiler.dll` / `dxil.dll`**：这两个由 windeployqt 从 Qt 的 `bin` 拷，CI 装的 Qt（aqtinstall）带、本机 `C:\Qt\6.9.3` 不带，于是本机安装器 59,018,794 B、CI 的 65,798,276 B。实测在没有这两个 DLL 的目录里 `vo=gpu-next` 仍能 `vo-configured=yes`（`qa/runtime/vo_probe.py`），但 HDR/D3D12 相关路径没有真人显示器验不了。**交付以 CI 发布资产为准**（`gh release download 1.9.1 --pattern Palune-1.9.1-win-x64.exe`，再用 `SHA256SUMS` 核）；要本机也一致，就把这两个 DLL 一并放进 `third_party/libmpv` 并加进 `install(FILES)`。
+### 3.4al 1.10.0：裁切 + 去色带 + 色彩四项 + 声道 14 项 + 下混归一（2026-12-22，tag `1.10.0`）
+
+1. **Atmos 高度布局在这版 mpv 上做不了，已实测判死**。`qa/runtime/mpvopt_chlayouts.py` 逐布局试写 `audio-channels`：`auto / auto-safe / mono / stereo / 2.1 / 3.0 / 4.0 / quad / 5.0 / 5.1 / 5.1(side) / 6.1 / 7.0 / 7.1 / 7.1(wide)` 全部 `rc=0` 且回读一致；`5.1.2 / 5.1.4 / 7.1.2 / 7.1.4 / 9.1.6` 全部 **`rc=-9`（unsupported format）**，回读保持上一个值。所以白名单从 6 项扩到 14 项，Atmos 一项都不列——列表里放一个写了没反应的值，比不放更糟。FEATURE-GAP 里「缺 5.1.2 / 7.1.4」这条从此划掉，不再当待办。
+2. **`video-crop` 的两种写法都认**：`WxH`（居中裁）与 `WxH+X+Y`（自由矩形）实测都 `rc=0`。Palune 走后者——界面给的是四边百分比，换算成像素矩形后语义与四边一一对应。换算抽成纯函数 `MpvClient::videoCropSpec`，`tst_playback_polish` 钉住五种情形（对称 / 非对称 / 宽高未知 / 上下限夹取 / 16px 下限）。**别用 `WxH` 走对称快路径**：非对称裁切（只删下边字幕黑边）会静默变成上下都裁。
+3. **裁切与去色带是 per-file 选项**：mpv 换片会清空，所以在 `MPV_EVENT_FILE_LOADED` 后 150ms（与轨表补读同一时机，等视频尺寸解析出来）按记忆重放一次。少了这一步的症状是「第一部片裁了，第二部片又回来了」，而界面上的百分比还显示着——很像用户自己调错了。
+4. **色彩与目标色域没有 per-file 问题**：`brightness` / `contrast` / `saturation` / `gamma` / `target-prim` / `target-trc` 都是全局属性，设置一次就一直在，不需要重放。
+5. **选项普查结论（`qa/runtime/mpvopt_info2.py`）**：`video-crop` 类型是 `Video rect`（默认空串，不是矩形对象）；`deband-*` 是 Integer/Float（iterations 0–16、threshold/grain 0–4096）；`brightness…gamma` 是 Float ±100；`target-prim` 18 项、`target-trc` 18 项——界面只挑了会用的 5 项 / 5 项，其余（`film-c`、`aces-ap0`、`s-log2` 等）不暴露，白名单外一律回落 `auto`。
+6. **探针扩到 12 项 checks**：新增 `picture` 一组（`video-crop` 回读 + 清空回读、`deband` 与迭代/阈值、色彩四项、`target-prim/trc`、`audio-normalize-downmix`），声道组补 `5.1(side)` 与 `7.1(wide)` 两条回读。裁切期望值由探针自己量到的 `videoWidth/videoHeight` 算，换样片不会红。
+7. **逐声道测试音没做**，原因写进 FEATURE-GAP 与发布说明：需要独立音源，且不能抢当前播放的 mpv 实例（否则一按测试正在看的片子就被顶掉）。下一批单独做。
+8. **本机与 CI 包体差 6.7MB 的老问题依旧**（`dxcompiler.dll` / `dxil.dll`，见 §3.4ak 第 8 条）；本版仍按「交付以 CI 资产为准」处理，没在本机追 parity。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |

@@ -3721,6 +3721,206 @@ Log: </translation>
         <source>默认 0.0s；第二条轨（通常是另一套译文或听障轨）与主字幕不同步时单独校时，不动主字幕</source>
         <translation>Default 0.0s; use it when the second track (usually another translation or an SDH track) is out of sync — the main subtitle delay stays untouched</translation>
     </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>画面</source>
+        <translation>Picture</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>裁切上边</source>
+        <translation>Crop top</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>按画面高度的百分比裁掉上边（0–40%），删黑边用；四边全 0 即不裁，换片自动沿用。</source>
+        <translation>Crop the top by a percentage of the picture height (0-40%), for removing the black bar. All four sides at 0 means no cropping, and the setting carries over to the next file.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>裁切下边</source>
+        <translation>Crop bottom</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>按画面高度的百分比裁掉下边；字幕在黑边里的片源别裁太多，字幕会一起没。</source>
+        <translation>Crop the bottom by a percentage of the picture height. If the subtitles sit in the black bar, don't crop too much or they go away with it.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>裁切左边</source>
+        <translation>Crop left</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>按画面宽度的百分比裁掉左边，处理老片两侧毛边。</source>
+        <translation>Crop the left by a percentage of the picture width, for the ragged edges of older transfers.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>裁切右边</source>
+        <translation>Crop right</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>按画面宽度的百分比裁掉右边；裁切不改变窗口比例，只重划画面内容。</source>
+        <translation>Crop the right by a percentage of the picture width. Cropping reframes the picture only; the window ratio stays as it is.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>去色带</source>
+        <translation>Deband</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>默认关。渐变天空、暗场里出现一圈圈色阶时开；强度越高去得越狠，代价是细节略糊、耗一点显卡。</source>
+        <translation>Off by default. Turn it on when gradients or dark scenes show visible bands; higher strength removes more, at the cost of some fine detail and a little GPU time.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>轻</source>
+        <translation>Light</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>中</source>
+        <translation>Medium</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>强</source>
+        <translation>Strong</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>亮度</source>
+        <translation>Brightness</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>默认 0（原样），每格 5，范围 -100…100；播放中即时预览，调到看着不对就先归 0。</source>
+        <translation>0 means untouched, 5 per step, range -100 to 100; previews live during playback, so put it back to 0 if it looks wrong.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>对比度</source>
+        <translation>Contrast</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>默认 0（原样），每格 5；和亮度一起调，单拉对比度容易把暗部压死。</source>
+        <translation>0 means untouched, 5 per step. Adjust it together with brightness; contrast alone tends to crush the shadows.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>饱和度</source>
+        <translation>Saturation</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>默认 0（原样），每格 5；拉到 -100 是黑白。只影响画面，不影响字幕颜色。</source>
+        <translation>0 means untouched, 5 per step; -100 is black and white. Affects the picture only, not the subtitle color.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>伽马</source>
+        <translation>Gamma</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>默认 0（原样），每格 5；只抬中间调，黑位和高光比「亮度」稳，暗场发灰时先动它。</source>
+        <translation>0 means untouched, 5 per step. It lifts midtones only and holds blacks and highlights better than brightness, so try it first when darks look washed out.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>目标色域</source>
+        <translation>Target gamut</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>默认自动（按显示器和片源判断）。广色域屏上觉得红色过艳/偏橙时才手动指定，选错会整体偏色。</source>
+        <translation>Auto by default (judged from the display and the source). Only set it by hand when reds look oversaturated or orange on a wide-gamut screen; a wrong pick tints the whole picture.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>传输曲线</source>
+        <translation>Transfer curve</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>默认自动。显示器做 HDR 但画面发灰时试 PQ / HLG，也只在这几种屏上才有意义。</source>
+        <translation>Auto by default. Try PQ / HLG when an HDR-capable display shows a washed-out picture; these only mean anything on such screens.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>默认原样输出。耳机用「立体声」，接功放或回音壁按实际摆位选；把 5.1 压成立体声会丢环绕信息，反过来把立体声拆成 5.1 只是把声音分到更多喇叭。列表只含本机 mpv 认的布局，全景声高度声道（5.1.2 / 7.1.4）这一版不支持。</source>
+        <translation>Output as-is by default. Use Stereo on headphones and match the real speaker layout on a receiver or soundbar; downmixing 5.1 to stereo loses the surround information, and upmixing stereo to 5.1 just spreads the sound over more speakers. The list only holds layouts this mpv build accepts; Atmos height channels (5.1.2 / 7.1.4) are not supported in this version.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>下混归一化</source>
+        <translation>Normalize downmix</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>默认关。把 5.1 / 7.1 压成立体声耳机听时打开，mpv 会按功率归一而不是直接相加，避免人声一起就爆音；上混和原样直出不受影响。</source>
+        <translation>Off by default. Turn it on when listening to 5.1 / 7.1 downmixed to stereo on headphones: mpv normalizes by power instead of summing, so dialogue doesn't clip. Upmixing and passthrough are unaffected.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>四方声（quad）</source>
+        <translation>Quad</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>5.1（侧环绕）</source>
+        <translation>5.1 (side surround)</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>7.1（宽）</source>
+        <translation>7.1 (wide)</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>BT.709</source>
+        <translation>BT.709</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>BT.2020</source>
+        <translation>BT.2020</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>DCI-P3</source>
+        <translation>DCI-P3</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>Display-P3</source>
+        <translation>Display-P3</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>BT.1886</source>
+        <translation>BT.1886</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>sRGB</source>
+        <translation>sRGB</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>PQ (HDR10)</source>
+        <translation>PQ (HDR10)</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>HLG</source>
+        <translation>HLG</translation>
+    </message>
 </context>
 <context>
     <name>SubtitleSearch</name>

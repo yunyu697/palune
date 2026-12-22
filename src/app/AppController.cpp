@@ -1342,6 +1342,11 @@ void AppController::runP0Probe()
         channels.insert(QStringLiteral("sevenOneReadback"), chSevenOne);
         const QString chMono = channelsReadback(QStringLiteral("mono"));
         channels.insert(QStringLiteral("monoReadback"), chMono);
+        // 1.10.0 扩进来的侧环绕 / 宽 7.1：两者都是实测可写的布局，写进去必须原样回读。
+        const QString chSide = channelsReadback(QStringLiteral("5.1(side)"));
+        channels.insert(QStringLiteral("sideReadback"), chSide);
+        const QString chWide = channelsReadback(QStringLiteral("7.1(wide)"));
+        channels.insert(QStringLiteral("wideReadback"), chWide);
         const QString chUnknown = channelsReadback(QStringLiteral("nonsense-layout"));
         channels.insert(QStringLiteral("unknownReadback"), chUnknown);
         player.setAudioChannels(QStringLiteral("auto"));
@@ -1349,8 +1354,64 @@ void AppController::runP0Probe()
         const bool channelsOk = chTwoOne.contains(QLatin1String("2.1"))
             && chSevenOne.contains(QLatin1String("7.1"))
             && chMono.contains(QLatin1String("mono"))
+            && chSide.contains(QLatin1String("5.1(side)"))
+            && chWide.contains(QLatin1String("7.1(wide)"))
             && chUnknown == QLatin1String("auto");
         report.insert(QStringLiteral("audioChannels"), channels);
+
+        // 3f) 1.10.0 画面链：下混归一化、裁切、去色带、色彩四项、目标色域与曲线。
+        // 每一项都走真实 mpv 属性回读，而不是只看「调用没崩」：mpv 对不认识的值是静默忽略的。
+        QJsonObject picture;
+        const auto settle = []() { return false; };
+        player.setAudioNormalizeDownmix(true);
+        waitFor(settle, 300);
+        picture.insert(QStringLiteral("normalizeDownmixReadback"),
+                       player.propertyString(QStringLiteral("audio-normalize-downmix")));
+        player.setAudioNormalizeDownmix(false);
+        waitFor(settle, 200);
+
+        player.setVideoCrop(10, 10, 10, 10);
+        waitFor(settle, 400);
+        const QString cropReadback = player.propertyString(QStringLiteral("video-crop"));
+        picture.insert(QStringLiteral("cropReadback"), cropReadback);
+        player.setVideoCrop(0, 0, 0, 0);
+        waitFor(settle, 300);
+        const QString cropCleared = player.propertyString(QStringLiteral("video-crop"));
+        picture.insert(QStringLiteral("cropClearedReadback"), cropCleared);
+
+        player.setDebandStrength(2);
+        waitFor(settle, 300);
+        const QString deband = player.propertyString(QStringLiteral("deband"));
+        const QString debandIterations = player.propertyString(QStringLiteral("deband-iterations"));
+        const QString debandThreshold = player.propertyString(QStringLiteral("deband-threshold"));
+        picture.insert(QStringLiteral("debandReadback"), deband);
+        picture.insert(QStringLiteral("debandIterations"), debandIterations);
+        picture.insert(QStringLiteral("debandThreshold"), debandThreshold);
+        player.setDebandStrength(0);
+        waitFor(settle, 200);
+
+        player.setColorAdjust(10, -15, 20, 5);
+        waitFor(settle, 400);
+        const QString brightness = player.propertyString(QStringLiteral("brightness"));
+        const QString contrast = player.propertyString(QStringLiteral("contrast"));
+        const QString saturation = player.propertyString(QStringLiteral("saturation"));
+        const QString gamma = player.propertyString(QStringLiteral("gamma"));
+        picture.insert(QStringLiteral("brightness"), brightness);
+        picture.insert(QStringLiteral("contrast"), contrast);
+        picture.insert(QStringLiteral("saturation"), saturation);
+        picture.insert(QStringLiteral("gamma"), gamma);
+        player.setColorAdjust(0, 0, 0, 0);
+        waitFor(settle, 200);
+
+        player.setTargetColor(QStringLiteral("bt.2020"), QStringLiteral("pq"));
+        waitFor(settle, 300);
+        const QString prim = player.propertyString(QStringLiteral("target-prim"));
+        const QString trc = player.propertyString(QStringLiteral("target-trc"));
+        picture.insert(QStringLiteral("targetPrim"), prim);
+        picture.insert(QStringLiteral("targetTrc"), trc);
+        player.setTargetColor(QStringLiteral("auto"), QStringLiteral("auto"));
+        waitFor(settle, 200);
+        report.insert(QStringLiteral("picture"), picture);
 
         // 4) 截图：screenshot-to-file 真写盘，检查文件存在且非空。
         const QString shot = player.screenshotToDir(shotDir);
@@ -1377,6 +1438,22 @@ void AppController::runP0Probe()
             && nearValue(style.value(QStringLiteral("sub-spacing")).toString(), 0.8)
             && style.value(QStringLiteral("sub-ass-override")).toString() == QLatin1String("force");
         const bool chapterOk = !chapters.isEmpty();
+        // 画面链（1.10.0）：裁切回读按探针自己量到的视频尺寸算期望值，换个样片也不会红。
+        const QString expectedCrop = MpvClient::videoCropSpec(player.videoWidth(), player.videoHeight(),
+                                                             10, 10, 10, 10);
+        const bool pictureOk = !expectedCrop.isEmpty()
+            && picture.value(QStringLiteral("cropReadback")).toString() == expectedCrop
+            && picture.value(QStringLiteral("cropClearedReadback")).toString().isEmpty()
+            && picture.value(QStringLiteral("normalizeDownmixReadback")).toString() == QLatin1String("yes")
+            && picture.value(QStringLiteral("debandReadback")).toString() == QLatin1String("yes")
+            && picture.value(QStringLiteral("debandIterations")).toString() == QLatin1String("2")
+            && nearValue(picture.value(QStringLiteral("debandThreshold")).toString(), 48.0)
+            && nearValue(picture.value(QStringLiteral("brightness")).toString(), 10.0)
+            && nearValue(picture.value(QStringLiteral("contrast")).toString(), -15.0)
+            && nearValue(picture.value(QStringLiteral("saturation")).toString(), 20.0)
+            && nearValue(picture.value(QStringLiteral("gamma")).toString(), 5.0)
+            && picture.value(QStringLiteral("targetPrim")).toString() == QLatin1String("bt.2020")
+            && picture.value(QStringLiteral("targetTrc")).toString() == QLatin1String("pq");
         // video-rotate 是浮点属性，回读可能是 90 也可能是 90.000000，按数值比。
         const bool rotateOk = nearValue(orientation.value(QStringLiteral("rotate90")).toString(), 90.0)
             && nearValue(orientation.value(QStringLiteral("rotate180")).toString(), 180.0)
@@ -1399,6 +1476,7 @@ void AppController::runP0Probe()
                            {QStringLiteral("audioSpdif"), spdifOk},
                            {QStringLiteral("audioFilters"), audioFiltersOk},
                            {QStringLiteral("audioChannels"), channelsOk},
+                           {QStringLiteral("picture"), pictureOk},
                            {QStringLiteral("rotation"), rotateOk},
                            {QStringLiteral("mirror"), mirrorOk},
                            {QStringLiteral("rotationFrame"), frameOk}};
@@ -1407,17 +1485,18 @@ void AppController::runP0Probe()
             checks.insert(QStringLiteral("secondarySubtitle"), secondaryOk);
         report.insert(QStringLiteral("checks"), checks);
         ok = chapterOk && aspectOk && styleOk && shotOk && rotateOk && mirrorOk && frameOk
-            && secondaryOk && spdifOk && audioFiltersOk && channelsOk;
+            && secondaryOk && spdifOk && audioFiltersOk && channelsOk && pictureOk;
         if (!ok)
             error = QStringLiteral("片段未通过：chapters=%1 aspect=%2 style=%3 screenshot=%4 "
-                                   "rotation=%5 mirror=%6 frame=%7 secondary=%8 spdif=%9 filters=%10 channels=%11")
+                                   "rotation=%5 mirror=%6 frame=%7 secondary=%8 spdif=%9 filters=%10 channels=%11 picture=%12")
                         .arg(chapterOk).arg(aspectOk).arg(styleOk).arg(shotOk)
                         .arg(rotateOk).arg(mirrorOk).arg(frameOk)
                         .arg(secondaryTested ? QString::number(secondaryOk)
                                              : QStringLiteral("跳过（单字幕样本）"))
                         .arg(spdifOk)
                         .arg(audioFiltersOk)
-                        .arg(channelsOk);
+                        .arg(channelsOk)
+                        .arg(pictureOk);
         player.stop();
     }
 

@@ -47,6 +47,26 @@ class Preferences : public QObject
     Q_PROPERTY(QString deinterlace READ deinterlace WRITE setDeinterlace NOTIFY preferencesChanged)
     Q_PROPERTY(QString scaleAlgorithm READ scaleAlgorithm WRITE setScaleAlgorithm
                    NOTIFY preferencesChanged)
+    // 画面裁切：四边各按视频宽高的百分比裁掉（0…40），全 0 = 不裁。
+    // 裁切是 mpv 的 per-file 选项，换片后由 MpvClient 按这组记忆重放。
+    Q_PROPERTY(int cropLeft READ cropLeft WRITE setCropLeft NOTIFY preferencesChanged)
+    Q_PROPERTY(int cropTop READ cropTop WRITE setCropTop NOTIFY preferencesChanged)
+    Q_PROPERTY(int cropRight READ cropRight WRITE setCropRight NOTIFY preferencesChanged)
+    Q_PROPERTY(int cropBottom READ cropBottom WRITE setCropBottom NOTIFY preferencesChanged)
+    // 去色带强度：0 关 / 1 轻 / 2 中 / 3 强（mpv deband 的迭代次数与阈值三档固定组合）。
+    Q_PROPERTY(int debandStrength READ debandStrength WRITE setDebandStrength
+                   NOTIFY preferencesChanged)
+    // 画质微调：亮度 / 对比度 / 饱和度 / 伽马，范围 -100…100，0 为原样（mpv 同名属性）。
+    Q_PROPERTY(int videoBrightness READ videoBrightness WRITE setVideoBrightness
+                   NOTIFY preferencesChanged)
+    Q_PROPERTY(int videoContrast READ videoContrast WRITE setVideoContrast
+                   NOTIFY preferencesChanged)
+    Q_PROPERTY(int videoSaturation READ videoSaturation WRITE setVideoSaturation
+                   NOTIFY preferencesChanged)
+    Q_PROPERTY(int videoGamma READ videoGamma WRITE setVideoGamma NOTIFY preferencesChanged)
+    // 输出目标色域（target-prim）与传输曲线（target-trc）：auto 交给 mpv 判断。
+    Q_PROPERTY(QString targetPrim READ targetPrim WRITE setTargetPrim NOTIFY preferencesChanged)
+    Q_PROPERTY(QString targetTrc READ targetTrc WRITE setTargetTrc NOTIFY preferencesChanged)
     Q_PROPERTY(bool resumePlayback READ resumePlayback WRITE setResumePlayback
                    NOTIFY preferencesChanged)
     Q_PROPERTY(bool autoNext READ autoNext WRITE setAutoNext NOTIFY preferencesChanged)
@@ -120,6 +140,9 @@ class Preferences : public QObject
     Q_PROPERTY(double audioGain READ audioGain WRITE setAudioGain NOTIFY preferencesChanged)
     // 音频直通（SPDIF/HDMI）：交给功放/回音壁解码 AC3/E-AC3/DTS 系。
     Q_PROPERTY(bool audioSpdif READ audioSpdif WRITE setAudioSpdif NOTIFY preferencesChanged)
+    // 下混归一化：多声道压到少数声道时按功率归一，避免简单相加后削波；上混不受影响。
+    Q_PROPERTY(bool audioNormalizeDownmix READ audioNormalizeDownmix
+                   WRITE setAudioNormalizeDownmix NOTIFY preferencesChanged)
     // 响度处理：音量归一化（dynaudnorm）与夜间模式（acompressor），共用一条 af 链。
     Q_PROPERTY(bool audioNormalize READ audioNormalize WRITE setAudioNormalize
                    NOTIFY preferencesChanged)
@@ -218,6 +241,28 @@ public:
     void setDeinterlace(const QString &value);
     QString scaleAlgorithm() const { return m_scaleAlgorithm; }
     void setScaleAlgorithm(const QString &value);
+    int cropLeft() const { return m_cropLeft; }
+    void setCropLeft(int value);
+    int cropTop() const { return m_cropTop; }
+    void setCropTop(int value);
+    int cropRight() const { return m_cropRight; }
+    void setCropRight(int value);
+    int cropBottom() const { return m_cropBottom; }
+    void setCropBottom(int value);
+    int debandStrength() const { return m_debandStrength; }
+    void setDebandStrength(int value);
+    int videoBrightness() const { return m_videoBrightness; }
+    void setVideoBrightness(int value);
+    int videoContrast() const { return m_videoContrast; }
+    void setVideoContrast(int value);
+    int videoSaturation() const { return m_videoSaturation; }
+    void setVideoSaturation(int value);
+    int videoGamma() const { return m_videoGamma; }
+    void setVideoGamma(int value);
+    QString targetPrim() const { return m_targetPrim; }
+    void setTargetPrim(const QString &value);
+    QString targetTrc() const { return m_targetTrc; }
+    void setTargetTrc(const QString &value);
     bool resumePlayback() const { return m_resumePlayback; }
     void setResumePlayback(bool value);
     bool autoNext() const { return m_autoNext; }
@@ -278,6 +323,8 @@ public:
     void setAudioGain(double value);
     bool audioSpdif() const { return m_audioSpdif; }
     void setAudioSpdif(bool value);
+    bool audioNormalizeDownmix() const { return m_audioNormalizeDownmix; }
+    void setAudioNormalizeDownmix(bool value);
     bool audioNormalize() const { return m_audioNormalize; }
     void setAudioNormalize(bool value);
     bool audioNightMode() const { return m_audioNightMode; }
@@ -366,6 +413,8 @@ private:
     int intValue(const QString &key, int fallback) const;
     double doubleValue(const QString &key, double fallback) const;
     void applyPlayback();
+    // 画面组：裁切 / 去色带 / 色彩四项 / 目标色域与曲线，整组一起下发。
+    void applyPicture();
     void applySubtitles();
     void applyAudio();
     void applyUpdates();
@@ -397,6 +446,17 @@ private:
     bool m_hdrComputePeak = false;
     QString m_deinterlace = QStringLiteral("auto");
     QString m_scaleAlgorithm = QStringLiteral("auto");
+    int m_cropLeft = 0;
+    int m_cropTop = 0;
+    int m_cropRight = 0;
+    int m_cropBottom = 0;
+    int m_debandStrength = 0;
+    int m_videoBrightness = 0;
+    int m_videoContrast = 0;
+    int m_videoSaturation = 0;
+    int m_videoGamma = 0;
+    QString m_targetPrim = QStringLiteral("auto");
+    QString m_targetTrc = QStringLiteral("auto");
     bool m_resumePlayback = true;
     bool m_autoNext = false;
     QString m_loopMode = QStringLiteral("off");
@@ -430,6 +490,7 @@ private:
     double m_audioDelay = 0.0;
     double m_audioGain = 0.0;
     bool m_audioSpdif = false;
+    bool m_audioNormalizeDownmix = false;
     bool m_audioNormalize = false;
     bool m_audioNightMode = false;
     QString m_audioEq = QStringLiteral("off");

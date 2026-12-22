@@ -23,22 +23,24 @@
 
 | 功能域 | 已有且可用 | 有但残缺 | 没有 | 不该做 | 其中 P0 缺口 |
 |---|---:|---:|---:|---:|---:|
-| 1 播放核心 | 10 | 0 | 1 | 0 | 0 |
+| 1 播放核心 | 11 | 0 | 0 | 0 | 0 |
 | 2 播放控制 | 7 | 0 | 1 | 0 | 0 |
 | 3 字幕 | 9 | 0 | 0 | 0 | 0 |
-| 4 音频 | 5 | 1 | 0 | 0 | 0 |
-| 5 画面 | 2 | 0 | 2 | 1 | 0 |
+| 4 音频 | 6 | 0 | 0 | 0 | 0 |
+| 5 画面 | 2 | 2 | 0 | 1 | 0 |
 | 6 媒体库与片单 | 5 | 0 | 0 | 0 | 0 |
 | 7 窗口与交互 | 8 | 0 | 0 | 0 | 0 |
 | 8 快捷键与遥控 | 3 | 0 | 0 | 1 | 0 |
 | 9 网络播放 | 3 | 0 | 0 | 1 | 0 |
-| **合计** | **52** | **1** | **4** | **3** | **0** |
+| **合计** | **54** | **2** | **1** | **3** | **0** |
 
-P0 缺口 0 条。剩余 1 条"有但残缺"、4 条"没有"全部是 P1/P2，按 §10 的顺序排期。
+P0 缺口 0 条。剩余 2 条"有但残缺"（色彩管理的 ICC、锐化）、1 条"没有"（书签）全部是 P1/P2，按 §10 的顺序排期。
 
 > **2026-12-22 第四轮回填（1.9.0）**：§1.3 HDR 播放随 1.9.0 的直通与峰值控制改判为"已有且可用"（`target-colorspace-hint` + `hdr-compute-peak` 已落地并有 mpv 读回证据），汇总重算为 51 / 2 / 4 / 3。
 >
 > **2026-12-22 第五轮回填（1.9.1）**：§3.7 ASS 特效支持度随 1.9.1 的颜色换算四档 + 实拍证据改判为"已有且可用"，§3.2 双字幕补齐 `secondary-sub-delay`；§3 由 8 / 1 变 9 / 0，汇总重算为 52 / 1 / 4 / 3。同轮实测发现 `sub-ass-vsfilter-blur-compat` 已被 mpv 0.42 移除，判定依据里同步写明，避免下一轮再当缺口做。
+>
+> **2026-12-22 第六轮回填（1.10.0）**：§1 裁切（`video-crop` 四边百分比）、§4 声道映射（14 项布局 + `audio-normalize-downmix`）随 1.10.0 改判为"已有且可用"；§5 拆得更细——色彩管理从"没有"改为"有但残缺"（目标色域/传输曲线 + 亮度对比度饱和度伽马已落地，ICC 配置文件未做），锐化/降噪同样记"有但残缺"（去色带三档已落地，锐化未做）。汇总按表内实算为 **54 / 2 / 1 / 3**。同轮实测确认本版 mpv 对 Atmos 高度布局（`5.1.2` / `5.1.4` / `7.1.2` / `7.1.4` / `9.1.6`）一律 `rc=-9`，故"补 Atmos"从缺口里划掉而不是留作待办。
 
 ---
 
@@ -52,7 +54,7 @@ P0 缺口 0 条。剩余 1 条"有但残缺"、4 条"没有"全部是 P1/P2，�
 | 音轨切换 | 已有且可用 | `MpvClient` 解析 `track-list` 生成音轨列表，`setAudioTrack` 写 `aid`；`A` 走 `ActionRegistry`。 | P0 | —（已实现） |
 | 画面比例（16:9 / 4:3 / 原始 / 填充 / 自定义） | 已有且可用 | `MpvClient` 写 `video-aspect-override`，入口在 `qml/components/AspectPopup.qml`；`AppController` 的 P0 探针回读 `video-aspect-override` 落证据。 | P0 | —（已实现） |
 | 旋转（90° 步进 / 水平镜像） | 已有且可用 | `MpvClient::rotateVideo` 写 `video-rotate`（四档归一），`toggleVideoMirror` 写 `vf=hflip`，`resetVideoOrientation` 一起复位；证据 `docs/evidence/orientation-2026-12-19/`。 | P1 | —（已实现） |
-| 裁切（黑边 / 自定义区域） | 没有 | 全仓未命中 `video-crop` 写入；媒体库缩略图的裁切只作用于缩略图。 | P2 | 中 |
+| 裁切（黑边 / 自定义区域） | 已有且可用 | 1.10.0：`MpvClient::setVideoCrop` 把四边百分比换算成 mpv `video-crop` 的像素矩形（纯函数 `videoCropSpec` 由 `tst_playback_polish` 钉住换算与 16px 下限），设置 → 播放页四行（上/下/左/右，0–40%）；裁切是 per-file 选项，`MpvClient` 在 FILE_LOADED 后 150ms 按记忆重放。探针从 mpv 读回 `video-crop` 与清空回读。 | P2 | —（已实现） |
 | 音频直通（AC3/DTS/TrueHD → HDMI） | 已有且可用 | `MpvClient::setAudioSpdif` 写 `audio-spdif`；设置页开关，键 `audio.spdif`；证据 `docs/evidence/audio-spdif-2026-12-19/`。边界：功放点灯属真人验收。 | P1 | —（已实现） |
 | 变速不变调 | 已有且可用 | `MpvClient::setSpeed` 写 `speed`，mpv 默认 `audio-pitch-correction=yes` 未被关闭。 | P1 | —（已实现） |
 | 去隔行 | 已有且可用 | `MpvClient::setDeinterlace` 写 `deinterlace=auto/yes/no`，设置页入口并落盘。 | P2 | —（已实现） |
@@ -93,15 +95,15 @@ P0 缺口 0 条。剩余 1 条"有但残缺"、4 条"没有"全部是 P1/P2，�
 | 输出设备选择 | 已有且可用 | `setAudioDevice` 写 `audio-device`，列表来自 `audio-device-list`。 | P1 | —（已实现） |
 | 音频延迟 | 已有且可用 | `setAudioDelay` 写 `audio-delay`。 | P1 | —（已实现） |
 | 均衡器 | 已有且可用 | `MpvClient::equalizerChain` 拼 `equalizer=f=…` 四档曲线 + 关闭，挂在 `af` 链最前；键 `audio.eq`；证据 `docs/evidence/audio-eq-2026-12-19/`。 | P1 | —（已实现） |
-| 声道映射 | 有但残缺 | `setAudioChannels` 白名单 `auto/mono/stereo/2.1/5.1/7.1`，白名单外回落 `auto`。仍缺：自定义下混/上混、`5.1.2` / `7.1.4` 等 Atmos 布局、逐声道测试音。 | P1 | 中 |
+| 声道映射 | 已有且可用 | 1.10.0：`MpvClient::setAudioChannels` 白名单扩到 14 项（`auto/mono/stereo/2.1/3.0/4.0/quad/5.0/5.1/5.1(side)/6.1/7.0/7.1/7.1(wide)`，逐项实测可写见 `qa/runtime/mpvopt_chlayouts.py`），白名单外回落 `auto`；新增 `setAudioNormalizeDownmix` 写 `audio-normalize-downmix`（键 `audio.normalizeDownmix`），设置 → 音频页两行。**边界（实测结论，别再当缺口做）**：mpv 0.42 对 Atmos 高度布局 `5.1.2` / `5.1.4` / `7.1.2` / `7.1.4` / `9.1.6` 一律 `rc=-9` 不接受，故不列、也不做假开关；逐声道测试音仍未做（需要独立音源，不与当前播放抢 mpv 实例，另批做）。 | P1 | —（已实现） |
 | 音量归一化 / 夜间模式 | 已有且可用 | `setAudioFilters` 一条 `af` 链写 `dynaudnorm` + `acompressor`；键 `audio.normalize` / `audio.nightMode`；证据 `docs/evidence/audio-loudness-2026-12-19/`。 | P1 | —（已实现） |
 
 ## 5. 画面（色彩管理 / 锐化降噪 / 截图录像 / 旋转）
 
 | 条目 | 状态 | 判定依据（文件 / 行为） | 优先级 | 成本 |
 |---|---|---|---|---|
-| 色彩管理（ICC / 色域 / gamma / 亮度对比度） | 没有 | 只有 `tone-mapping` / `target-peak`；全仓未命中 `icc-profile*`、`target-prim`、`target-trc`、`brightness` / `contrast` / `saturation` 写入。 | P2 | 大 |
-| 锐化 / 降噪 | 没有 | 无 `deband` / 自定义 shader 设置；缩放算法（`scale` / `dscale`）只在自检里被读，没暴露给用户。 | P2 | 中 |
+| 色彩管理（ICC / 色域 / gamma / 亮度对比度） | 有但残缺 | 1.10.0 已落：`MpvClient::setColorAdjust` 写 `brightness` / `contrast` / `saturation` / `gamma`（±100，0 为原样），`setTargetColor` 写 `target-prim`（auto/bt.709/bt.2020/dci-p3/display-p3）与 `target-trc`（auto/bt.1886/srgb/pq/hlg），设置 → 播放页六行，键在 `picture.*`，探针逐项回读。仍缺：ICC 配置文件（`icc-profile` / `icc-profile-auto` 未暴露），HDR/广色域实际观感属真人验收。 | P2 | 中 |
+| 锐化 / 降噪 | 有但残缺 | 1.10.0 已落去色带 `MpvClient::setDebandStrength`（0 关 / 1 轻 / 2 中 / 3 强，三档固定 `deband-iterations|threshold|grain` 组合），缩放算法（`scale`）上一版已在设置页。仍缺：锐化（unsharp / 自定义 shader 未接）。 | P2 | 小 |
 | 截图 | 已有且可用 | `ActionRegistry` 有 `screenshot` 与 `openScreenshotFolder`；`MpvClient` 调 `screenshot-to-file` 真写盘，P0 探针校验文件存在且非空。 | P0 | —（已实现） |
 | 录像 / 片段导出 | 不该做 | libmpv 不提供封装/编码接口；要做需另起 FFmpeg 编码管线，与"只依赖随包 libmpv、内核只做播放"的约束冲突。 | P2 | 大 |
 | 旋转 | 已有且可用 | 同 §1 旋转，不重复计数。 | P1 | —（已实现） |
@@ -162,12 +164,19 @@ P0 缺口 0 条。剩余 1 条"有但残缺"、4 条"没有"全部是 P1/P2，�
 4. **循环播放入口**（§2.4）：off / one / all 三档进动作表、右键菜单与设置页，`loop-file` 收敛到唯一写入口。
 5. **跳片头 / 片尾**（§2.7）：手动跳转 + 可配秒数，判定抽 `computeSkip` 单测。
 
+**1.10.0（已完成，2026-12-22）**
+
+- **裁切**（§1.7）：四边百分比 → `video-crop` 像素矩形，per-file 重放，单测钉住换算。
+- **声道映射**（§4.5）：14 项实测可写布局 + `audio-normalize-downmix`；Atmos 高度布局实测不可用，已划掉。
+- **色彩管理**（§5.1，部分）：`target-prim` / `target-trc` + 亮度 / 对比度 / 饱和度 / 伽马。
+- **去色带**（§5.2，部分）：`deband` 三档固定组合。
+
 **更后**
 
 6. **系统面板封面**（§8.3）：需引内嵌封面解码路径（mpv 无内嵌封面字节属性）。
 7. ~~**HDR 直通与峰值控制**（§1.3）~~ —— 1.9.0 已完成（`target-colorspace-hint` + `hdr-compute-peak` + 设置四行，证据见 `docs/evidence/hdr-passthrough-2026-12-22/`）。
-8. ~~**ASS 细项与实拍证据**（§3.7）~~ —— 1.9.1 已完成（颜色换算四档 + 三档对照实拍 `docs/evidence/ass-2026-12-22/`；`blur-compat` 已被 mpv 0.42 移除）。**自定义下混 / 逐声道测试音**（§4.5）仍未做。
-9. P2：书签、裁切、色彩管理、锐化降噪。
+8. ~~**ASS 细项与实拍证据**（§3.7）~~ —— 1.9.1 已完成（颜色换算四档 + 三档对照实拍 `docs/evidence/ass-2026-12-22/`；`blur-compat` 已被 mpv 0.42 移除）。
+9. **下一批候选**：书签（§2.5，唯一"没有"）、ICC 配置文件（§5.1 残项，`icc-profile` / `icc-profile-auto`）、锐化（§5.2 残项）、逐声道测试音（§4.5 残项，需独立音源不抢播放实例）。
 
 ## 11. "不该做"（3 条）
 

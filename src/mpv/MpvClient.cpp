@@ -970,12 +970,24 @@ void MpvClient::setAudioChannels(const QString &channels)
 {
     // 只放行 mpv 真的认的布局名；写错（比如 "2.0" 之外的花样）mpv 会静默忽略，
     // 界面却仍显示已选中，用户以为切了其实没切。
+    // 这份清单是逐个试写回读出来的（qa/runtime/mpvopt_chlayouts.py）：Atmos 高度布局
+    // 5.1.2 / 5.1.4 / 7.1.2 / 7.1.4 / 9.1.6 在本版 mpv 上 rc=-9 不支持，故不接受。
     static const QStringList kLayouts = {
         QStringLiteral("auto"), QStringLiteral("mono"), QStringLiteral("stereo"),
-        QStringLiteral("2.1"), QStringLiteral("5.1"), QStringLiteral("7.1")
+        QStringLiteral("2.1"), QStringLiteral("3.0"), QStringLiteral("4.0"),
+        QStringLiteral("quad"), QStringLiteral("5.0"), QStringLiteral("5.1"),
+        QStringLiteral("5.1(side)"), QStringLiteral("6.1"), QStringLiteral("7.0"),
+        QStringLiteral("7.1"), QStringLiteral("7.1(wide)")
     };
     const QString value = kLayouts.contains(channels) ? channels : QStringLiteral("auto");
     setStringProperty("audio-channels", value.toUtf8().constData());
+}
+
+void MpvClient::setAudioNormalizeDownmix(bool enabled)
+{
+    // 默认关（mpv 默认 false）。开了以后 5.1→立体声这种下混按功率归一，不再简单相加；
+    // 只有真下混时才生效，上混与同布局直出不受影响。
+    setStringProperty("audio-normalize-downmix", enabled ? "yes" : "no");
 }
 
 void MpvClient::setAudioSpdif(bool enabled)
@@ -1190,6 +1202,107 @@ void MpvClient::setScaleAlgorithm(const QString &algorithm)
         return;
     if (m_api->setPropertyString(m_mpv, "scale", algorithm.toUtf8().constData()) < 0)
         Log::warn(QStringLiteral("缩放算法设置失败：%1").arg(algorithm));
+}
+
+QString MpvClient::videoCropSpec(int videoWidth, int videoHeight,
+                                 int leftPercent, int topPercent,
+                                 int rightPercent, int bottomPercent)
+{
+    const auto clampPct = [](int pct) { return qBound(0, pct, 40); };
+    const int l = clampPct(leftPercent);
+    const int t = clampPct(topPercent);
+    const int r = clampPct(rightPercent);
+    const int b = clampPct(bottomPercent);
+    if (l == 0 && t == 0 && r == 0 && b == 0)
+        return {};
+    // 尺寸未知（音频文件、还没出画面）时不下发：mpv 会按 0×0 算出空矩形，反而报错。
+    if (videoWidth <= 0 || videoHeight <= 0)
+        return {};
+    const int x = videoWidth * l / 100;
+    const int y = videoHeight * t / 100;
+    int w = videoWidth - x - videoWidth * r / 100;
+    int h = videoHeight - y - videoHeight * b / 100;
+    // 四边都拉到 40% 会只剩 20%，再各扣一点就可能归零：留 16px 下限，别把画面裁成 0。
+    if (w < 16 || h < 16)
+        return {};
+    return QStringLiteral("%1x%2+%3+%4").arg(w).arg(h).arg(x).arg(y);
+}
+
+void MpvClient::setVideoCrop(int leftPercent, int topPercent,
+                             int rightPercent, int bottomPercent)
+{
+    m_cropLeft = qBound(0, leftPercent, 40);
+    m_cropTop = qBound(0, topPercent, 40);
+    m_cropRight = qBound(0, rightPercent, 40);
+    m_cropBottom = qBound(0, bottomPercent, 40);
+    if (!m_initialized)
+        return;
+    // 尺寸从 mpv 读，而不是缓存上次解析的 width/height：这条路径要在换片后立刻可用。
+    const int w = propertyString(QStringLiteral("width")).toInt();
+    const int h = propertyString(QStringLiteral("height")).toInt();
+    const QString spec = videoCropSpec(w, h,
+                                       m_cropLeft, m_cropTop, m_cropRight, m_cropBottom);
+    if (spec.isEmpty() && (m_cropLeft || m_cropTop || m_cropRight || m_cropBottom) && (w <= 0 || h <= 0)) {
+        // 还没有视频：记住百分比，等 FILE_LOADED 再重放（不在日志里刷错误）。
+        return;
+    }
+    setStringProperty("video-crop", spec.toUtf8().constData());
+    Log::info(QStringLiteral("画面裁切：%1").arg(spec.isEmpty() ? QStringLiteral("关") : spec));
+}
+
+void MpvClient::setDebandStrength(int strength)
+{
+    m_debandStrength = qBound(0, strength, 3);
+    if (!m_initialized)
+        return;
+    // 三档固定组合：轻=1 迭代/32，中=2/48，强=4/64；grain 跟着阈值走，避免去带后死板。
+    static const int kIterations[] = {1, 1, 2, 4};
+    static const int kThreshold[] = {48, 32, 48, 64};
+    static const int kGrain[] = {32, 24, 32, 48};
+    const int level = m_debandStrength;
+    setStringProperty("deband", level > 0 ? "yes" : "no");
+    if (level > 0) {
+        setStringProperty("deband-iterations", QByteArray::number(kIterations[level]).constData());
+        setStringProperty("deband-threshold", QByteArray::number(kThreshold[level]).constData());
+        setStringProperty("deband-grain", QByteArray::number(kGrain[level]).constData());
+    }
+}
+
+void MpvClient::setColorAdjust(int brightness, int contrast, int saturation, int gamma)
+{
+    if (!m_initialized)
+        return;
+    const struct { const char *name; int value; } fields[] = {
+        {"brightness", qBound(-100, brightness, 100)},
+        {"contrast", qBound(-100, contrast, 100)},
+        {"saturation", qBound(-100, saturation, 100)},
+        {"gamma", qBound(-100, gamma, 100)},
+    };
+    for (const auto &field : fields) {
+        if (m_api->setPropertyString(m_mpv, field.name,
+                                     QByteArray::number(field.value).constData()) < 0)
+            Log::warn(QStringLiteral("画质参数设置失败：%1=%2")
+                          .arg(QString::fromLatin1(field.name)).arg(field.value));
+    }
+}
+
+void MpvClient::setTargetColor(const QString &prim, const QString &trc)
+{
+    if (!m_initialized)
+        return;
+    // 只写界面上真列出来的取值；auto 也照写（mpv 的 auto 就是默认值，写它等于显式归位）。
+    static const QStringList kPrim = {
+        QStringLiteral("auto"), QStringLiteral("bt.709"), QStringLiteral("bt.2020"),
+        QStringLiteral("dci-p3"), QStringLiteral("display-p3")
+    };
+    static const QStringList kTrc = {
+        QStringLiteral("auto"), QStringLiteral("bt.1886"), QStringLiteral("srgb"),
+        QStringLiteral("pq"), QStringLiteral("hlg")
+    };
+    const QString p = kPrim.contains(prim) ? prim : QStringLiteral("auto");
+    const QString t = kTrc.contains(trc) ? trc : QStringLiteral("auto");
+    setStringProperty("target-prim", p.toUtf8().constData());
+    setStringProperty("target-trc", t.toUtf8().constData());
 }
 
 QString MpvClient::propertyString(const QString &name) const
@@ -1454,6 +1567,19 @@ void MpvClient::handleEvents()
             for (const int delay : {150, 450, 900})
                 QTimer::singleShot(delay, this, [this]() { refreshTrackList(); });
             updateVideoInfo();
+            // video-crop 与 deband 都是 per-file 选项：换片后 mpv 会清空，按记忆的档位重放。
+            // 尺寸要等这一帧的视频参数出来，所以挪到 150ms 后（与轨表补读同一个时机）。
+            QTimer::singleShot(150, this, [this]() {
+                if (m_cropLeft || m_cropTop || m_cropRight || m_cropBottom) {
+                    const QString spec = videoCropSpec(m_videoWidth, m_videoHeight,
+                                                       m_cropLeft, m_cropTop,
+                                                       m_cropRight, m_cropBottom);
+                    if (!spec.isEmpty())
+                        setStringProperty("video-crop", spec.toUtf8().constData());
+                }
+                if (m_debandStrength > 0)
+                    setDebandStrength(m_debandStrength);
+            });
             emit fileLoaded();
             break;
         case MPV_EVENT_PROPERTY_CHANGE:

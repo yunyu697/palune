@@ -24,6 +24,27 @@
 
 - **1.9.0 已于 2026-12-22 收口**：功能版本——HDR 从「只能色调映射」补到「能直通、能自动算峰值」：新增 HDR 直通（`playback.hdrPassthrough`，mpv `target-colorspace-hint`）与自动计算峰值（`playback.hdrComputePeak`，mpv `hdr-compute-peak`），设置 → 播放页 HDR 段两行扩四行，右栏曲线说明改为按状态说话。两项默认关，等于 1.8.0 行为；配置向后兼容，无迁移。
 
+- **1.10.0 已于 2026-12-22 收口**：功能版本——画面与声道一批补齐：裁切（四边百分比 → `video-crop`）、去色带三档（`deband`）、亮度 / 对比度 / 饱和度 / 伽马、目标色域与传输曲线（`target-prim` / `target-trc`）、声道布局 6 → 14 项、下混归一化（`audio-normalize-downmix`）。全部默认值等于 1.9.1 行为；配置向后兼容（新增 `playback.crop*` / `playback.deband` / `picture.*` / `audio.normalizeDownmix`），无迁移。FEATURE-GAP 汇总 52 / 1 / 4 / 3 → **54 / 2 / 1 / 3**。
+
+## [1.10.0] - 2026-12-22
+
+画面与声道补齐，配置向后兼容（新增 `playback.cropTop|cropBottom|cropLeft|cropRight`、`playback.deband`、`picture.brightness|contrast|saturation|gamma`、`picture.targetPrim|targetTrc`、`audio.normalizeDownmix`，缺省值等于旧行为），无迁移。完整说明见 `docs/release-notes/1.10.0.md`。
+
+### 新增
+
+- **画面裁切**（设置 → 播放 → 画面上/下/左/右，`playback.crop*` → mpv `video-crop`）：四边各按画面宽高的百分比裁 0–40%，用来删片源自带黑边或老片毛边。裁切只重划画面内容、不改窗口比例；四边全 0 即不裁。这是 mpv 的 per-file 选项，换片后按记忆自动重放，不用每次重设。
+- **去色带**（设置 → 播放 → 去色带，`playback.deband` → mpv `deband`）：关 / 轻 / 中 / 强四档，三档对应固定的迭代次数、阈值与颗粒补偿组合。渐变天空、暗场里出现一圈圈色阶时开；强度越高去得越狠，代价是细节略糊。
+- **画质微调四项**（设置 → 播放 → 亮度 / 对比度 / 饱和度 / 伽马，`picture.*` → mpv 同名属性）：各 −100…+100、每格 5、0 为原样，播放中即时预览。伽马只抬中间调，暗场发灰时比亮度更稳。
+- **目标色域与传输曲线**（设置 → 播放 → 目标色域 / 传输曲线，`picture.targetPrim|targetTrc` → mpv `target-prim` / `target-trc`）：色域可选自动 / BT.709 / BT.2020 / DCI-P3 / Display-P3，曲线可选自动 / BT.1886 / sRGB / PQ / HLG。默认都是自动，只在广色域屏或 HDR 屏上出现偏色、发灰时手动指定。
+- **声道布局 6 → 14 项**（设置 → 音频 → 声道，`audio.channels` → mpv `audio-channels`）：新增 3.0 / 4.0 / 四方声 / 5.0 / 5.1（侧环绕）/ 6.1 / 7.0 / 7.1（宽）。清单是逐项实测可写才列进来的。
+- **下混归一化**（设置 → 音频 → 下混归一化，`audio.normalizeDownmix` → mpv `audio-normalize-downmix`）：默认关。把 5.1 / 7.1 压成立体声耳机听时打开，mpv 按功率归一而不是直接相加，避免人声一起就削波；上混与直出不受影响。
+
+### 说明
+
+- **全景声高度声道（5.1.2 / 5.1.4 / 7.1.2 / 7.1.4 / 9.1.6）本版做不了**：本版捆绑的 libmpv（mpv v0.42.0）对这些布局一律返回 `rc=-9`（unsupported format），写进去读回来还是上一个值。所以清单里不列、也不做「点了没反应」的假开关；实测脚本与结论见 `docs/release-notes/1.10.0.md`。
+- **逐声道测试音仍未做**：它需要一份独立的音源，且不能跟当前播放抢同一个 mpv 实例（否则一测试就把正在看的片子顶掉），单独一批做。
+- 裁切、去色带与色彩四项的**实际观感**（尤其是 HDR / 广色域屏上的目标色域与曲线）属真人验收，本版不发实机结论。
+
 ## [1.9.1] - 2026-12-22
 
 字幕补齐 + 设置页收口，配置向后兼容（新增 `sub.secondaryDelay` / `sub.assColorCompat`，缺省值等于旧行为），无迁移。完整说明见 `docs/release-notes/1.9.1.md`。

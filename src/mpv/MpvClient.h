@@ -138,9 +138,15 @@ Q_INVOKABLE void frameStep(bool forward);
     void setAudioDelay(double seconds);
     // 音频增益（dB），映射 mpv volume-gain，范围 [-20, 20]。
     void setAudioGain(double db);
-    // 声道映射：auto / mono / stereo / 2.1 / 5.1 / 7.1，映射 mpv audio-channels。
+    // 声道映射：auto / mono / stereo / 2.1 / 3.0 / 4.0 / quad / 5.0 / 5.1 / 5.1(side) /
+    // 6.1 / 7.0 / 7.1 / 7.1(wide)，映射 mpv audio-channels。
+    // 白名单都是实测可写项（mpv 0.42）：Atmos 高度布局 5.1.2 / 5.1.4 / 7.1.2 / 7.1.4 /
+    // 9.1.6 写进去 rc=-9，本版 mpv 不认，所以列都不列。
     // 白名单之外一律回落 auto（写错布局名 mpv 会整条忽略，界面却显示已选中）。
     void setAudioChannels(const QString &channels);
+    // 下混归一化：多声道压到少数声道时按功率归一（mpv audio-normalize-downmix），
+    // 避免 5.1 压成立体声后电平翻倍削波；上混时不影响。
+    void setAudioNormalizeDownmix(bool enabled);
     // 音频直通（SPDIF/HDMI）：开启后 AC3/E-AC3/DTS/DTS-HD/TrueHD 比特流原样交给
     // 功放/回音壁解码；关闭写 "no"，由 mpv 自己解。对模拟输出无效果。
     void setAudioSpdif(bool enabled);
@@ -165,6 +171,19 @@ Q_INVOKABLE void frameStep(bool forward);
     void setDeinterlace(const QString &mode);
     // 视频缩放算法，映射 mpv scale（gpu-next 运行时可改）；auto 交给 mpv 默认。
     void setScaleAlgorithm(const QString &algorithm);
+    // 画面裁切：四边各按视频宽高的百分比（0…40）裁掉，换成 mpv video-crop 的像素矩形。
+    // 全 0 = 不裁（写空串清除）。裁切是 per-file 的，换片要在 FILE_LOADED 后重放。
+    void setVideoCrop(int leftPercent, int topPercent, int rightPercent, int bottomPercent);
+    // 纯函数形式：把百分比换算成 mpv 认的 "WxH+X+Y"；全 0 或尺寸未知返回空串。
+    static QString videoCropSpec(int videoWidth, int videoHeight,
+                                 int leftPercent, int topPercent,
+                                 int rightPercent, int bottomPercent);
+    // 去色带（mpv deband）：0 = 关，1/2/3 = 轻/中/强，对应迭代次数与阈值的三档固定组合。
+    void setDebandStrength(int strength);
+    // 画质微调：亮度/对比度/饱和度/伽马，范围 -100…100，0 为原样（mpv 同名属性）。
+    void setColorAdjust(int brightness, int contrast, int saturation, int gamma);
+    // 输出目标色域（mpv target-prim）与传输曲线（mpv target-trc）；auto 交给 mpv 自己判断。
+    void setTargetColor(const QString &prim, const QString &trc);
     // 长时压测用：循环播放避免样本先于压测时长结束（产品默认关闭）。
     void setLoopFile(bool enabled);
 
@@ -341,6 +360,12 @@ private:
     QString m_aspectRatio = QStringLiteral("auto");
     int m_videoRotation = 0;
     bool m_videoMirror = false;
+    // 裁切四边百分比与去色带强度：per-file 选项，换片要在 FILE_LOADED 后按记忆重放。
+    int m_cropLeft = 0;
+    int m_cropTop = 0;
+    int m_cropRight = 0;
+    int m_cropBottom = 0;
+    int m_debandStrength = 0;
     qint64 m_trackCount = -1;
     // 切换音轨/字幕（或自动选中）后，轨道数不变但 selected 标记会变：
     // 在这段时间内强制重读轨表，避免缓存停在旧状态（曾导致自动选中被误判未生效）。

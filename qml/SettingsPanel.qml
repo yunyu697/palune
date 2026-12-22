@@ -1180,6 +1180,164 @@ ColumnLayout {
 
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
 
+                        Text { text: qsTr("画面"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
+                        SettingRow {
+                            label: qsTr("裁切上边")
+                            hint: qsTr("按画面高度的百分比裁掉上边（0–40%），删黑边用；四边全 0 即不裁，换片自动沿用。")
+                            tech: "[playback] cropTop → mpv video-crop"
+                            SettingStepper {
+                                value: prefs.cropTop
+                                minimum: 0
+                                maximum: 40
+                                step: 1
+                                decimals: 0
+                                suffix: "%"
+                                onChanged: function (v) { prefs.cropTop = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("裁切下边")
+                            hint: qsTr("按画面高度的百分比裁掉下边；字幕在黑边里的片源别裁太多，字幕会一起没。")
+                            tech: "[playback] cropBottom → mpv video-crop"
+                            SettingStepper {
+                                value: prefs.cropBottom
+                                minimum: 0
+                                maximum: 40
+                                step: 1
+                                decimals: 0
+                                suffix: "%"
+                                onChanged: function (v) { prefs.cropBottom = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("裁切左边")
+                            hint: qsTr("按画面宽度的百分比裁掉左边，处理老片两侧毛边。")
+                            tech: "[playback] cropLeft → mpv video-crop"
+                            SettingStepper {
+                                value: prefs.cropLeft
+                                minimum: 0
+                                maximum: 40
+                                step: 1
+                                decimals: 0
+                                suffix: "%"
+                                onChanged: function (v) { prefs.cropLeft = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("裁切右边")
+                            hint: qsTr("按画面宽度的百分比裁掉右边；裁切不改变窗口比例，只重划画面内容。")
+                            tech: "[playback] cropRight → mpv video-crop"
+                            SettingStepper {
+                                value: prefs.cropRight
+                                minimum: 0
+                                maximum: 40
+                                step: 1
+                                decimals: 0
+                                suffix: "%"
+                                onChanged: function (v) { prefs.cropRight = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("去色带")
+                            hint: qsTr("默认关。渐变天空、暗场里出现一圈圈色阶时开；强度越高去得越狠，代价是细节略糊、耗一点显卡。")
+                            tech: "[playback] deband / deband-iterations / deband-threshold / deband-grain"
+                            SettingCycle {
+                                current: prefs.debandStrength
+                                options: [
+                                    { label: qsTr("关闭"), value: 0 },
+                                    { label: qsTr("轻"), value: 1 },
+                                    { label: qsTr("中"), value: 2 },
+                                    { label: qsTr("强"), value: 3 }
+                                ]
+                                onPicked: function (v) { prefs.debandStrength = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("亮度")
+                            hint: qsTr("默认 0（原样），每格 5，范围 -100…100；播放中即时预览，调到看着不对就先归 0。")
+                            tech: "[picture] brightness → mpv brightness"
+                            SettingStepper {
+                                value: prefs.videoBrightness
+                                minimum: -100
+                                maximum: 100
+                                step: 5
+                                decimals: 0
+                                onChanged: function (v) { prefs.videoBrightness = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("对比度")
+                            hint: qsTr("默认 0（原样），每格 5；和亮度一起调，单拉对比度容易把暗部压死。")
+                            tech: "[picture] contrast → mpv contrast"
+                            SettingStepper {
+                                value: prefs.videoContrast
+                                minimum: -100
+                                maximum: 100
+                                step: 5
+                                decimals: 0
+                                onChanged: function (v) { prefs.videoContrast = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("饱和度")
+                            hint: qsTr("默认 0（原样），每格 5；拉到 -100 是黑白。只影响画面，不影响字幕颜色。")
+                            tech: "[picture] saturation → mpv saturation"
+                            SettingStepper {
+                                value: prefs.videoSaturation
+                                minimum: -100
+                                maximum: 100
+                                step: 5
+                                decimals: 0
+                                onChanged: function (v) { prefs.videoSaturation = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("伽马")
+                            hint: qsTr("默认 0（原样），每格 5；只抬中间调，黑位和高光比「亮度」稳，暗场发灰时先动它。")
+                            tech: "[picture] gamma → mpv gamma"
+                            SettingStepper {
+                                value: prefs.videoGamma
+                                minimum: -100
+                                maximum: 100
+                                step: 5
+                                decimals: 0
+                                onChanged: function (v) { prefs.videoGamma = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("目标色域")
+                            hint: qsTr("默认自动（按显示器和片源判断）。广色域屏上觉得红色过艳/偏橙时才手动指定，选错会整体偏色。")
+                            tech: "[picture] targetPrim → mpv target-prim"
+                            SettingCycle {
+                                current: prefs.targetPrim
+                                options: [
+                                    { label: qsTr("自动"), value: "auto" },
+                                    { label: qsTr("BT.709"), value: "bt.709" },
+                                    { label: qsTr("BT.2020"), value: "bt.2020" },
+                                    { label: qsTr("DCI-P3"), value: "dci-p3" },
+                                    { label: qsTr("Display-P3"), value: "display-p3" }
+                                ]
+                                onPicked: function (v) { prefs.targetPrim = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("传输曲线")
+                            hint: qsTr("默认自动。显示器做 HDR 但画面发灰时试 PQ / HLG，也只在这几种屏上才有意义。")
+                            tech: "[picture] targetTrc → mpv target-trc"
+                            SettingCycle {
+                                current: prefs.targetTrc
+                                options: [
+                                    { label: qsTr("自动"), value: "auto" },
+                                    { label: qsTr("BT.1886"), value: "bt.1886" },
+                                    { label: qsTr("sRGB"), value: "srgb" },
+                                    { label: qsTr("PQ (HDR10)"), value: "pq" },
+                                    { label: qsTr("HLG"), value: "hlg" }
+                                ]
+                                onPicked: function (v) { prefs.targetTrc = v }
+                            }
+                        }
+
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
                         Text { text: qsTr("播放行为"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
                         SettingRow {
                             label: qsTr("断点续播")
@@ -1782,7 +1940,7 @@ ColumnLayout {
                         }
                         SettingRow {
                             label: qsTr("声道")
-                            hint: qsTr("默认原样输出。耳机用「立体声」，接功放或回音壁按实际摆位选；把 5.1 压成立体声会丢环绕信息，反过来把立体声拆成 5.1 只是把声音分到更多喇叭。")
+                            hint: qsTr("默认原样输出。耳机用「立体声」，接功放或回音壁按实际摆位选；把 5.1 压成立体声会丢环绕信息，反过来把立体声拆成 5.1 只是把声音分到更多喇叭。列表只含本机 mpv 认的布局，全景声高度声道（5.1.2 / 7.1.4）这一版不支持。")
                             tech: "[audio] channels → mpv audio-channels"
                             SettingCycle {
                                 current: prefs.audioChannels
@@ -1791,10 +1949,27 @@ ColumnLayout {
                                     { label: qsTr("单声道"), value: "mono" },
                                     { label: qsTr("立体声"), value: "stereo" },
                                     { label: "2.1", value: "2.1" },
+                                    { label: "3.0", value: "3.0" },
+                                    { label: "4.0", value: "4.0" },
+                                    { label: qsTr("四方声（quad）"), value: "quad" },
+                                    { label: "5.0", value: "5.0" },
                                     { label: "5.1", value: "5.1" },
-                                    { label: "7.1", value: "7.1" }
+                                    { label: qsTr("5.1（侧环绕）"), value: "5.1(side)" },
+                                    { label: "6.1", value: "6.1" },
+                                    { label: "7.0", value: "7.0" },
+                                    { label: "7.1", value: "7.1" },
+                                    { label: qsTr("7.1（宽）"), value: "7.1(wide)" }
                                 ]
                                 onPicked: function (v) { prefs.audioChannels = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("下混归一化")
+                            hint: qsTr("默认关。把 5.1 / 7.1 压成立体声耳机听时打开，mpv 会按功率归一而不是直接相加，避免人声一起就爆音；上混和原样直出不受影响。")
+                            tech: "[audio] normalizeDownmix → mpv audio-normalize-downmix"
+                            SettingSwitch {
+                                checked: prefs.audioNormalizeDownmix
+                                onToggled: function (v) { prefs.audioNormalizeDownmix = v }
                             }
                         }
                         SettingRow {

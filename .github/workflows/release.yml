@@ -141,81 +141,11 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  macos:
-    name: macOS 打包
-    needs: version
-    runs-on: macos-latest
-    timeout-minutes: 75
-    # GitHub 的 macOS 免费 runner 长期排队：排队满 15 分钟即 cancel（2026-12-22 实测三连
-    # 21:24/21:36/21:43 起跑，都在 15:0x 被 cancel，结论恒为 cancelled）。这不是构建失败，
-    # 而是没抢到机器。继续让它阻塞发版等于把整版产物押在一次抽签上（2.0.0 曾重推 5 次）。
-    # 现在的分工：本 job 抢到机器就产 dmg；抢不到也只标记失败、不拖垮整条 run，
-    # Windows / Linux 照常进入 manifest 与 publish；miss 掉的 dmg 由 macos-backfill.yml 补发。
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: 安装 Qt 6.9.3
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: "6.9.3"
-          arch: clang_64
-          cache: true
-
-      - name: 准备运行时依赖（brew 的 libmpv / libsodium）
-        run: |
-          set -euo pipefail
-          brew install mpv libsodium dylibbundler
-          mkdir -p third_party/libmpv third_party/libsodium
-          MPV_LIB="$(brew --prefix mpv)/lib/libmpv.dylib"
-          [ -f "$MPV_LIB" ] || MPV_LIB="$(brew --prefix)/lib/libmpv.dylib"
-          cp "$MPV_LIB" third_party/libmpv/libmpv.dylib
-          cp "$(brew --prefix)/lib/libsodium.dylib" third_party/libsodium/libsodium.dylib
-          ls -l third_party/libmpv third_party/libsodium
-
-      - name: 配置
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-
-      - name: 构建
-        run: cmake --build build --config Release --parallel 4
-
-      - name: 全部单元测试
-        run: |
-          set -euo pipefail
-          # 测试二进制在 build/，UpdateCrypto 只按「可执行文件同目录 / 系统库名」找 libsodium；
-          # brew 的 dylib 不在 dyld 默认搜索路径，先放到同目录再跑用例。
-          cp third_party/libsodium/libsodium.dylib build/
-          ctest --test-dir build -C Release --output-on-failure
-
-      - name: 打包（dmg）
-        run: bash tools/release/package_macos.sh
-
-      - name: 双主题起窗自检（装出来的 .app，A + B 各一次）
-        # 装出来的 .app 里库和插件都已就位，跑它才算验到真产物。
-        # 报告在收尾前写出，析构阶段崩掉时报告仍是 PASS，所以退出码与崩溃记录都要看。
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: |
-          set -euo pipefail
-          APP="build/stage/Palune.app/Contents/MacOS/Palune"
-          [ -x "$APP" ] || { echo "[FAIL] 找不到 $APP" >&2; exit 1; }
-          TIMEOUT=180 bash tools/release/verify_dual_theme.sh "$APP" qa/runtime
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: macos-dual-theme
-          path: |
-            qa/runtime/dual-theme.json
-            qa/runtime/launch-theme-*.json
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: macos-dist
-          path: dist/*
-          if-no-files-found: error
-
+  # macOS 打包不在这条 run 里：GitHub 免费 macOS runner 排队满 15 分钟即 cancel，
+  # 而 job 级 continue-on-error 对 cancelled 不生效 —— 挂在发版 run 上只会让
+  # 「Windows / Linux 都成功」的发布永远带一个红色徽标。macOS 改为独立 run
+  # （.github/workflows/macos-backfill.yml：tag push 自动尝试，也可手动重试），
+  # 抢到机器就把 dmg 追加到发布页并重写 latest.json / SHA256SUMS。
   linux:
     name: Linux 打包
     needs: version

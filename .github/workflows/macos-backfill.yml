@@ -6,6 +6,10 @@ name: macOS 产物补发
 # 这样「发版」不再取决于 macOS 抽签，缺的那一块也有明确的补口。
 
 on:
+  # tag 一推就自动试一次：抢到 macOS runner 就把 dmg 补进发布页，抢不到也不影响发版那条 run。
+  push:
+    tags:
+      - "*"
   workflow_dispatch:
     inputs:
       tag:
@@ -17,7 +21,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: macos-backfill-${{ inputs.tag }}
+  group: macos-backfill-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -28,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ inputs.tag || github.ref_name }}
 
       - name: 安装 Qt 6.9.3
         uses: jurplel/install-qt-action@v4
@@ -95,11 +99,11 @@ jobs:
     env:
       RELEASE_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: ${{ inputs.tag }}
+      TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag }}
+          ref: ${{ inputs.tag || github.ref_name }}
 
       - uses: actions/download-artifact@v4
         with:
@@ -117,6 +121,13 @@ jobs:
         # 清单要对「本次发布的全量资产」重算，所以先把发布页上已有的 exe/msi/AppImage/deb/rpm 拉回来。
         run: |
           set -euo pipefail
+          # tag push 触发时本工作流与发版 run 同时起跑：先等发布页出现（最多 20 分钟）。
+          ok=0
+          for i in $(seq 1 40); do
+            if gh release view "$TAG" --repo "$RELEASE_REPO" >/dev/null 2>&1; then ok=1; break; fi
+            echo "等发布页就绪…（第 $i 次）"; sleep 30
+          done
+          [ "$ok" = "1" ] || { echo "::error::20 分钟内没有等到 $TAG 的发布页，放弃追加"; exit 1; }
           gh release view "$TAG" --repo "$RELEASE_REPO" --json assets --jq '.assets[].name' | sed '/^$/d' > assets.txt
           cat assets.txt
           mkdir -p dist

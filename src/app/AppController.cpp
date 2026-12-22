@@ -3554,6 +3554,34 @@ void AppController::runPreferencesProbe(const QString &path)
 
     prefs->setKeyBinding(QStringLiteral("playPause"), QStringLiteral("Ctrl+F9"));
 
+    // 2.1.0 界面自定义四档：只断言「档名往返 + 非法值归一」。像素换算是 QML 令牌层的事，
+    // 探针拿 C++ 侧读不到 tokens，把它写成 C++ 断言等于在第二处复制一套换算规则。
+    QJsonObject uiTiers;
+    {
+        prefs->setFontTier(QStringLiteral("large"));
+        prefs->setMotionTier(QStringLiteral("reduced"));
+        prefs->setChromeAutoHide(QStringLiteral("never"));
+        prefs->setQueueDockWidthTier(QStringLiteral("wide"));
+        uiTiers.insert(QStringLiteral("fontTier"), prefs->fontTier());
+        uiTiers.insert(QStringLiteral("motionTier"), prefs->motionTier());
+        uiTiers.insert(QStringLiteral("chromeAutoHide"), prefs->chromeAutoHide());
+        uiTiers.insert(QStringLiteral("queueDockWidthTier"), prefs->queueDockWidthTier());
+
+        // 非法值必须回标准档：界面上一个坏值会让整页字号/动效停在谁也不认识的档位。
+        prefs->setFontTier(QStringLiteral("huge"));
+        prefs->setMotionTier(QStringLiteral("sometimes"));
+        prefs->setChromeAutoHide(QStringLiteral("1h"));
+        prefs->setQueueDockWidthTier(QStringLiteral("ultra"));
+        uiTiers.insert(QStringLiteral("fontTierInvalidFallsBack"),
+                       prefs->fontTier() == QLatin1String("standard"));
+        uiTiers.insert(QStringLiteral("motionTierInvalidFallsBack"),
+                       prefs->motionTier() == QLatin1String("full"));
+        uiTiers.insert(QStringLiteral("chromeAutoHideInvalidFallsBack"),
+                       prefs->chromeAutoHide() == QLatin1String("2.5s"));
+        uiTiers.insert(QStringLiteral("queueDockWidthInvalidFallsBack"),
+                       prefs->queueDockWidthTier() == QLatin1String("standard"));
+    }
+
     // 存储整组行为验证：真实写文件、真实删除、真实导出/导入，不是只读键值。
     QJsonObject storageProbe;
     {
@@ -3759,7 +3787,7 @@ void AppController::runPreferencesProbe(const QString &path)
     prefs->saveSessionState();
     prefs->setLogLevel(QStringLiteral("info")); // 探针后回落，避免日志膨胀
 
-    QTimer::singleShot(1500, this, [this, path, prefs, storageProbe, behavior]() {
+    QTimer::singleShot(1500, this, [this, path, prefs, storageProbe, behavior, uiTiers]() {
         const QStringList mpvNames = {
             QStringLiteral("sub-font-size"), QStringLiteral("sub-color"),
             QStringLiteral("sub-border-size"), QStringLiteral("sub-pos"),
@@ -3795,6 +3823,8 @@ void AppController::runPreferencesProbe(const QString &path)
             QStringLiteral("keys.playPause"), QStringLiteral("diag.logLevel"),
             QStringLiteral("storage.thumbCacheLimitMb"), QStringLiteral("storage.logRetentionDays"),
             QStringLiteral("ui.language"),
+            QStringLiteral("ui.fontTier"), QStringLiteral("ui.motionTier"),
+            QStringLiteral("ui.chromeAutoHide"), QStringLiteral("ui.queueDockWidthTier"),
         };
         QJsonObject saved;
         for (const QString &key : keys)
@@ -3823,6 +3853,7 @@ void AppController::runPreferencesProbe(const QString &path)
         report.insert(QStringLiteral("storageUsage"),
                       QJsonObject::fromVariantMap(prefs->storageUsage()));
         report.insert(QStringLiteral("language"), prefs->language());
+        report.insert(QStringLiteral("uiTiers"), uiTiers);
         report.insert(QStringLiteral("behavior"), behavior);
         report.insert(QStringLiteral("updaterState"), m_updater->state());
         report.insert(QStringLiteral("updaterFeed"), m_updater->feedUrl().toString());

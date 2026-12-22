@@ -196,6 +196,20 @@ class Preferences : public QObject
     // 免得每个面板各自判断系统主题、同一次切换里前后错位。
     Q_PROPERTY(bool darkAppearance READ darkAppearance NOTIFY appearanceChanged)
 
+    // ---------- 界面自定义（2.1） ----------
+    // 四项都只存「档名」，像素值由令牌层换算（qml/tokens/Tokens.qml 顶部一组）：
+    // 改数值不需要迁移已存的配置，也不必让每个组件各自乘系数。
+    // 字号档：small / standard / large（0.92 / 1.0 / 1.10 倍字号与配套行高）。
+    Q_PROPERTY(QString fontTier READ fontTier WRITE setFontTier NOTIFY preferencesChanged)
+    // 动效档：full / reduced / off（1.0 / 0.55 / 0；循环两档留下限，避免满核空转）。
+    Q_PROPERTY(QString motionTier READ motionTier WRITE setMotionTier NOTIFY preferencesChanged)
+    // 控制条自动隐藏：2.5s / 5s / 10s / never（never = 常显，计时器不跑）。即时生效。
+    Q_PROPERTY(QString chromeAutoHide READ chromeAutoHide WRITE setChromeAutoHide
+                   NOTIFY preferencesChanged)
+    // 播放队列列宽档：narrow / standard / wide（300 / 360 / 420）。
+    Q_PROPERTY(QString queueDockWidthTier READ queueDockWidthTier
+                   WRITE setQueueDockWidthTier NOTIFY preferencesChanged)
+
     // 播放队列「固定」：固定后点面板以外的地方不再自动收起（跨会话记住）。
     Q_PROPERTY(bool queuePinned READ queuePinned WRITE setQueuePinned NOTIFY preferencesChanged)
     // 监控播放文件夹：开启后按 queueWatchFolders 扫描，新文件自动入队、失效条目自动移除。
@@ -366,6 +380,15 @@ public:
     void setAppearance(const QString &value);
     bool darkAppearance() const;
 
+    QString fontTier() const { return m_fontTier; }
+    void setFontTier(const QString &value);
+    QString motionTier() const { return m_motionTier; }
+    void setMotionTier(const QString &value);
+    QString chromeAutoHide() const { return m_chromeAutoHide; }
+    void setChromeAutoHide(const QString &value);
+    QString queueDockWidthTier() const { return m_queueDockWidthTier; }
+    void setQueueDockWidthTier(const QString &value);
+
     bool queuePinned() const { return m_queuePinned; }
     void setQueuePinned(bool value);
     bool queueWatchEnabled() const { return m_queueWatchEnabled; }
@@ -528,6 +551,10 @@ private:
     QString m_language = QStringLiteral("system");
     QString m_panelDock = QStringLiteral("float");
     QString m_appearance = QStringLiteral("auto");
+    QString m_fontTier = QStringLiteral("standard");
+    QString m_motionTier = QStringLiteral("full");
+    QString m_chromeAutoHide = QStringLiteral("2.5s");
+    QString m_queueDockWidthTier = QStringLiteral("standard");
     bool m_queuePinned = false;
     bool m_queueWatchEnabled = false;
     QStringList m_queueWatchFolders;

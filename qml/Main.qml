@@ -374,9 +374,10 @@ Item {
     // 实机表现为控制栏永不隐藏（alpha10 复验发现，差分仅 4.6%）。
     Timer {
         id: chromeHideTimer
-        interval: 2500
+        // 档位在令牌层（tokens.chromeHideDelay）：0 = 用户选了「常显」，计时器根本不跑。
+        interval: tokens.chromeHideDelay
         repeat: false
-        running: root.hasFile && !player.paused && uiState.chromeVisible
+        running: tokens.chromeHideDelay > 0 && root.hasFile && !player.paused && uiState.chromeVisible
                  && !controlZone.hovered && root.overlayPanel === ""
         onTriggered: uiState.chromeVisible = false
     }

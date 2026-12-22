@@ -111,6 +111,12 @@ const QString kLanguage = QStringLiteral("ui.language");
 const QString kPanelDock = QStringLiteral("ui.panelDock");
 // 界面明暗：auto / light / dark。auto 读系统深浅色（QStyleHints::colorScheme）。
 const QString kAppearance = QStringLiteral("ui.appearance");
+// 界面自定义四组（2.1）：字号档、动效档、控制条自动隐藏、播放队列列宽档。
+// 只存档名不存像素：档位到数值的换算在令牌层一处做，改数值不需要迁移配置。
+const QString kFontTier = QStringLiteral("ui.fontTier");
+const QString kMotionTier = QStringLiteral("ui.motionTier");
+const QString kChromeAutoHide = QStringLiteral("ui.chromeAutoHide");
+const QString kQueueDockWidthTier = QStringLiteral("ui.queueDockWidthTier");
 const QString kQueuePinned = QStringLiteral("queue.pinned");
 const QString kQueueWatchEnabled = QStringLiteral("queue.watchEnabled");
 const QString kQueueWatchFolders = QStringLiteral("queue.watchFolders");
@@ -367,6 +373,21 @@ void Preferences::reload()
     // 写坏的值按 auto：宁可跟系统，也不要停在一套谁也不认识的配色上。
     if (m_appearance != QLatin1String("light") && m_appearance != QLatin1String("dark"))
         m_appearance = QStringLiteral("auto");
+
+    // 界面自定义四组：每项只认自己的合法档，写坏一律回标准档（界面不会因为一个坏值变形）。
+    m_fontTier = stringValue(kFontTier, QStringLiteral("standard"));
+    if (m_fontTier != QLatin1String("small") && m_fontTier != QLatin1String("large"))
+        m_fontTier = QStringLiteral("standard");
+    m_motionTier = stringValue(kMotionTier, QStringLiteral("full"));
+    if (m_motionTier != QLatin1String("reduced") && m_motionTier != QLatin1String("off"))
+        m_motionTier = QStringLiteral("full");
+    m_chromeAutoHide = stringValue(kChromeAutoHide, QStringLiteral("2.5s"));
+    if (m_chromeAutoHide != QLatin1String("5s") && m_chromeAutoHide != QLatin1String("10s")
+            && m_chromeAutoHide != QLatin1String("never"))
+        m_chromeAutoHide = QStringLiteral("2.5s");
+    m_queueDockWidthTier = stringValue(kQueueDockWidthTier, QStringLiteral("standard"));
+    if (m_queueDockWidthTier != QLatin1String("narrow") && m_queueDockWidthTier != QLatin1String("wide"))
+        m_queueDockWidthTier = QStringLiteral("standard");
 
     m_queuePinned = boolValue(kQueuePinned, false);
     // 监控默认关：这是"替用户动队列"的自动化，必须由用户显式打开。
@@ -1110,6 +1131,51 @@ void Preferences::setAppearance(const QString &value)
     m_appearance = normalized;
     store(kAppearance, normalized);
     emit appearanceChanged();
+}
+
+void Preferences::setFontTier(const QString &value)
+{
+    const QString tier = value == QLatin1String("small") || value == QLatin1String("large")
+                             ? value : QStringLiteral("standard");
+    if (tier == m_fontTier)
+        return;
+    m_fontTier = tier;
+    store(kFontTier, tier);
+    emit preferencesChanged();
+}
+
+void Preferences::setMotionTier(const QString &value)
+{
+    const QString tier = value == QLatin1String("reduced") || value == QLatin1String("off")
+                             ? value : QStringLiteral("full");
+    if (tier == m_motionTier)
+        return;
+    m_motionTier = tier;
+    store(kMotionTier, tier);
+    emit preferencesChanged();
+}
+
+void Preferences::setChromeAutoHide(const QString &value)
+{
+    const QString tier = value == QLatin1String("5s") || value == QLatin1String("10s")
+                             || value == QLatin1String("never")
+                             ? value : QStringLiteral("2.5s");
+    if (tier == m_chromeAutoHide)
+        return;
+    m_chromeAutoHide = tier;
+    store(kChromeAutoHide, tier);
+    emit preferencesChanged();
+}
+
+void Preferences::setQueueDockWidthTier(const QString &value)
+{
+    const QString tier = value == QLatin1String("narrow") || value == QLatin1String("wide")
+                             ? value : QStringLiteral("standard");
+    if (tier == m_queueDockWidthTier)
+        return;
+    m_queueDockWidthTier = tier;
+    store(kQueueDockWidthTier, tier);
+    emit preferencesChanged();
 }
 
 bool Preferences::darkAppearance() const

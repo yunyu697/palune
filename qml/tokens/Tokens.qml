@@ -12,6 +12,37 @@ QtObject {
                                  ? true : prefs.darkAppearance
     readonly property bool light: !dark
 
+    // ---------- 用户自定义（2.1 界面自定义） ----------
+    // 四组档位只在这里解析一次，组件继续只读 tokens.*：同一个控件在两处各乘一次系数，
+    // 就会出现「列表 12 / 按钮 13」这种同屏两套字号。与 dark 同口径——没有 prefs 的场合
+    // （--qml-check、纯 JS 求值、单测）取标准档，画面与 2.0.0 完全一致。
+    readonly property string uiFontTier: (typeof prefs === "undefined" || prefs === null)
+                                         ? "standard" : prefs.fontTier
+    // 小 0.92 / 标准 1.0 / 大 1.10。只缩字号与配套行高，不动间距与控件高度：
+    // 大档把 12 号字抬到 13，30 高的行仍装得下（行高按 1.4 比例，13×1.4≈18）。
+    readonly property real fontScale: uiFontTier === "small" ? 0.92
+                                     : uiFontTier === "large" ? 1.10 : 1.0
+    readonly property string uiMotionTier: (typeof prefs === "undefined" || prefs === null)
+                                           ? "full" : prefs.motionTier
+    // 完整 1.0 / 精简 0.55 / 关闭 0。关闭档不是「全 0」：循环脉冲与横扫压到 300/400ms，
+    // duration 为 0 的无限循环动画会变成满 CPU 空转（帧率无关，纯耗电）。
+    readonly property real motionScale: uiMotionTier === "off" ? 0.0
+                                       : uiMotionTier === "reduced" ? 0.55 : 1.0
+    // 控制条自动隐藏：0 = 常显（计时器不启动）。Main.qml 的 chromeHideTimer 只读这一处。
+    readonly property int chromeHideDelay: {
+        const tier = (typeof prefs === "undefined" || prefs === null)
+                     ? "2.5s" : prefs.chromeAutoHide
+        return tier === "never" ? 0 : tier === "5s" ? 5000 : tier === "10s" ? 10000 : 2500
+    }
+    // 播放队列列宽档：窄 300 / 标准 360 / 宽 420（紧凑档同步给 220/240/280）。
+    // 仍受 queueDockMaxRatio 与 queueDockMinVideo 两道夹取——宽档在小窗里不会吃掉画面。
+    readonly property string queueDockTier: (typeof prefs === "undefined" || prefs === null)
+                                            ? "standard" : prefs.queueDockWidthTier
+    readonly property int queueDockWidthTierValue: queueDockTier === "narrow" ? 300
+                                                  : queueDockTier === "wide" ? 420 : 360
+    readonly property int queueDockWidthCompactTierValue: queueDockTier === "narrow" ? 220
+                                                         : queueDockTier === "wide" ? 280 : 240
+
     // ---------- 颜色：品牌与层次 ----------
     // 双值写法：`dark ? 深色值 : 浅色值`，两套值必须同时给（D14 逐条校验）。
     // 取值口径见 docs/DESIGN-SYSTEM.md「明暗两套配色」：文字与底线要过 WCAG 4.5:1、
@@ -122,22 +153,23 @@ QtObject {
     readonly property int strokeFocus: 2
 
     // ---------- 字号阶梯 ----------
-    readonly property int fontCaption: 10
-    readonly property int fontSmall: 11
-    readonly property int fontBody: 12
-    readonly property int fontBodyL: 13
-    readonly property int fontSubtitle: 14
-    readonly property int fontTitle: 16
-    readonly property int fontDisplay: 20
+    // 基准值是标准档（与 2.0.0 一致），实际像素 = 基准 × fontScale，取整避免 11.96 这类半像素。
+    readonly property int fontCaption: Math.round(10 * fontScale)
+    readonly property int fontSmall: Math.round(11 * fontScale)
+    readonly property int fontBody: Math.round(12 * fontScale)
+    readonly property int fontBodyL: Math.round(13 * fontScale)
+    readonly property int fontSubtitle: Math.round(14 * fontScale)
+    readonly property int fontTitle: Math.round(16 * fontScale)
+    readonly property int fontDisplay: Math.round(20 * fontScale)
     // 兼容旧调用点（等价于上面的阶梯）
     readonly property int fontS: fontSmall
     readonly property int fontM: fontBody
     readonly property int fontL: fontDisplay
 
     // ---------- 行高（与字号成对使用） ----------
-    readonly property int lineCaption: 14
-    readonly property int lineBody: 18
-    readonly property int lineTitle: 22
+    readonly property int lineCaption: Math.round(14 * fontScale)
+    readonly property int lineBody: Math.round(18 * fontScale)
+    readonly property int lineTitle: Math.round(22 * fontScale)
     // 多行文本用比例行高：lineHeight: tokens.lineRatioBody
     readonly property real lineRatioBody: 1.4
     readonly property real lineRatioTitle: 1.25
@@ -220,8 +252,8 @@ QtObject {
     readonly property int dockBCompactW: 224
     // 播放队列侧栏（A/C 共用，B 用自带检查器）。360 与 dockBW 344 属同一读感档位，
     // 不再另立一套数值；窄窗口由 QueuePanel 按「画面至少留 420」夹取。
-    readonly property int queueDockWidth: 360
-    readonly property int queueDockWidthCompact: 240
+    readonly property int queueDockWidth: queueDockWidthTierValue
+    readonly property int queueDockWidthCompact: queueDockWidthCompactTierValue
     readonly property int queueDockMinVideo: 420
     // 侧栏最多占窗口 30%：1000 宽下 360 会吃掉 36%，画面只剩 628，读起来像"半屏"。
     readonly property real queueDockMaxRatio: 0.3
@@ -248,12 +280,12 @@ QtObject {
     // 时长与曲线只从这里取（D11 / D12）：散落的 120/130/150/200/900/1100 已归一。
     // 三档状态时长 + 两档循环时长是两种不同语义：状态时长是「一次到位就停」，
     // 循环时长是「来回跑到用户看不见为止」，混用会让骨架脉冲看起来在抽帧。
-    readonly property int durationFast: 120      // 状态切换：开关、图标、淡入淡出
-    readonly property int durationNormal: 220    // 内容与尺寸过渡：条状进度、轨道展开
-    readonly property int durationSlow: 320      // 大面展开：面板几何
-    readonly property int durationPulse: 900     // 循环脉冲：骨架 / 未知进度来回一趟
-    readonly property int durationSweep: 1100    // 匀速横扫：不确定进度条跑一趟
-    readonly property int chromeHideDelay: 2500
+    readonly property int durationFast: Math.round(120 * motionScale)      // 状态切换：开关、图标、淡入淡出
+    readonly property int durationNormal: Math.round(220 * motionScale)    // 内容与尺寸过渡：条状进度、轨道展开
+    readonly property int durationSlow: Math.round(320 * motionScale)      // 大面展开：面板几何
+    // 循环两档留下限：0ms 的无限循环动画等于满核空转（见上方 motionScale 注释）。
+    readonly property int durationPulse: Math.max(300, Math.round(900 * motionScale))   // 循环脉冲：骨架 / 未知进度
+    readonly property int durationSweep: Math.max(400, Math.round(1100 * motionScale))  // 匀速横扫：不确定进度条
     readonly property int toastDuration: 2600
     readonly property int easingStandard: Easing.OutCubic   // 状态与内容过渡：减速收尾
     readonly property int easingPulse: Easing.InOutQuad     // 循环脉冲：两端都慢，首尾接得上

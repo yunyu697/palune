@@ -168,7 +168,7 @@ Item { anchors.margins: tokens.space3XL }
 | `easingStandard` | `Easing.OutCubic` | 状态组默认曲线：减速收尾 |
 | `easingPulse` | `Easing.InOutQuad` | 循环组脉冲：两端都慢，首尾接得上不跳变 |
 | `easingSweep` | `Easing.Linear` | 循环组横扫：速度恒定才像在跑 |
-| `chromeHideDelay` | 2500ms | 控制栏自动隐藏延迟（时长令牌，不是动画时长） |
+| `chromeHideDelay` | 2500ms（档位 0 / 5000 / 10000） | 控制栏自动隐藏延迟（时长令牌，不是动画时长）；2.1 起由「控制条自动隐藏」档位派生，`0` = 常显 |
 | `toastDuration` | 2600ms | 提示条停留（同上） |
 
 规则：
@@ -178,6 +178,22 @@ Item { anchors.margins: tokens.space3XL }
 2. `duration: player.duration`、`property real duration: 0` 这类是**媒体时长**不是动效，D11 只抓数字字面量。
 3. 循环动画必须 `loops: Animation.Infinite` 且 `running` 绑定可见性，不让隐藏元素在后台空转。
 4. 控制栏显隐用「声明式 `running` 绑定 + 延迟令牌」，不用鼠标事件临时 restart。
+
+### 6.1 界面自定义档位（2.1 起）
+
+设置 → 通用 → 界面自定义 四行只写**档名**进配置（`ui.fontTier` / `ui.motionTier` / `ui.chromeAutoHide` / `ui.queueDockWidthTier`），像素换算全在 `Tokens.qml` 顶部一处派生。理由是同一件事不能有两套换算：C++ 侧若也存像素，改倍率就得写配置迁移。
+
+| 档位 | 取值 | 派生 |
+| --- | --- | --- |
+| `uiFontTier` | `small` 0.92 / `standard` 1.0 / `large` 1.10 | `Math.round(基准 * fontScale)`，只乘字号与行高（`lineCaption/Body/Title`），**不动间距与控件高度** |
+| `uiMotionTier` | `full` 1.0 / `reduced` 0.55 / `off` 0.0 | `durationFast/Normal/Slow` 乘 `motionScale`；`durationPulse/Sweep` 加下限 `Math.max(300,…)` / `Math.max(400,…)`——压到 0 会让无限循环动画变成满核空转 |
+| `ui.chromeAutoHide` | 2.5s / 5s / 10s / `never` | `chromeHideDelay` 取 2500 / 5000 / 10000 / 0，`0` 时 `chromeHideTimer.running` 直接为假 |
+| `ui.queueDockWidthTier` | `narrow` / `standard` / `wide` | `queueDockWidth` 300 / 360 / 420、`queueDockWidthCompact` 220 / 240 / 280，仍受 `queueDockMaxRatio`(0.3) 与 `queueDockMinVideo`(420) 两道夹取 |
+
+口径两条：
+
+1. **`prefs` 不可用时（`--qml-check`、单测、纯 JS 求值）一律取标准档**，保证无宿主环境下的观感和 2.0.0 一致，不因缺 `prefs` 掉成 0。
+2. **不做强调色档与圆角档**：D14 要求每个颜色令牌写 `dark ? 深 : 浅` 两个字面量，令牌变成表达式后没有字面量可判；D8 要求窗口圆角取阶梯值，令牌变表达式后阶梯为空、判据静默失效。要做得先改判据，属另一件事（见 `docs/FEATURE-GAP.md` §12）。
 
 ---
 
@@ -770,7 +786,7 @@ SP7 要求「各皮肤的层归属必须一致（P0/P1/P2 判定相同）」，�
 控制条只有两种状态：常显、隐藏。谁说了算必须只有一处：
 
 ```
-hidden  ← chromeHideTimer(2500ms) ← 有文件 且 正在播放 且 常显 且 鼠标不在热区 且 无面板
+hidden  ← chromeHideTimer(tokens.chromeHideDelay) ← 有文件 且 正在播放 且 常显 且 鼠标不在热区 且 无面板
 shown   ← controlZone.hovered（鼠标进热区）／手动 toggleChrome／打开面板
 ```
 
@@ -790,7 +806,7 @@ shown   ← controlZone.hovered（鼠标进热区）／手动 toggleChrome／打
 
 **已固化进走查（T 链）。** `tools/qa/run_experience_audit.ps1` 的 `T 控制条显隐` 链覆盖**三个主题**，每个主题一对：`T1/T3/T5-…-钉住热区`（`PALUNE_SHOT_CHROME=auto` + `PALUNE_SHOT_PIN=chrome-hover`）与 `T2/T4/T6-…-静置隐藏`（只带 `auto`），抓图点由 `PALUNE_SHOT_DELAY=10000` 钉在启动后 10s。三套壳层的 chrome 组成不同（A 顶栏 + 两行控制条；B 另有右上文件信息卡与底部技术信息条，共三层；C 是文件名胶囊 + 浮起胶囊控制条），「整层一起走」是三次独立实现，只测 A 等于默认另外两个皮肤没事。四道锁，缺一不可：
 
-1. **场景表静态断言**：逐主题（A/B/C）必须凑齐「钉住 + 不钉」两张且都带 `auto`，抓图点不得早于 2500ms。
+1. **场景表静态断言**：逐主题（A/B/C）必须凑齐「钉住 + 不钉」两张且都带 `auto`，抓图点不得早于 `tokens.chromeHideDelay` 的**标准档 2500ms**（2.1 起该值可被用户调到 5s/10s/常显，走查一律用标准档配置跑，档位证明见 `docs/evidence/ui-custom-2026-12-22/`）。
 2. **源码静态锁**：`AppController` 里那段强制常显必须仍挂在 `forceChrome` 上。改回无条件执行时，两张图会重新变成同一张，而运行记录照样是 OK。
 3. **跑完的像素判据**：同主题两张必须尺寸相同、画面差异 ≥0.5%（实测 A 9.35% / B 17.92% / C 5.03%）。
 4. **静置那张整窗全暗**（亮像素 ≤0.02%）。只比差异不够：B 的技术信息条若没跟着走，差异依然有 9% 以上，判据照样通过，而用户看到的是「控件藏了一半」。实测三主题静置图 SHA256 完全相同——都是同一张纯黑。

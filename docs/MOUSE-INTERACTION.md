@@ -29,14 +29,14 @@
 | 左键点击 | 控制条任意控件 | 执行控件动作，**不穿透到视频区** | 控制条位于 layoutSlot 之上 |
 | 左键拖动 | 进度条轨道 | seek（拖动期间不触发播放/暂停） | — |
 | 悬停进入 | 控制栏区（整条，含隐藏态） | **立即显示控制栏** | 无文件时不显示 |
-| 悬停离开 | 控制栏区 | **2500ms 后隐藏控制栏**（仅播放中） | 暂停时不自动隐藏；面板打开时不隐藏 |
+| 悬停离开 | 控制栏区 | **2.5s 后隐藏控制栏**（仅播放中；2.1 起可在设置里换成 5s / 10s / 常显） | 暂停时不自动隐藏；面板打开时不隐藏 |
 
 ## 3. 实现要点与根因对应
 
 1. **单击不再切换控件显示**。alpha9 及以前：`Main.qml` 全窗 `MouseArea` 的 `onClicked` 是 `uiState.chromeVisible = !uiState.chromeVisible`，导致"点一下视频控件消失、布局 B 右栏跟着消失"。现改为 `win.action("playPause")`。
 2. **控制条热区用 `HoverHandler`**，不用 `MouseArea`：`HoverHandler` 只接收悬停、不消费点击，因此控制条隐藏时该区域不会拦住视频区的单击/双击。
 3. **控制栏显示/隐藏只有一个入口**：`uiState.chromeVisible`。手动切换仍可通过 `toggleChrome` 动作（快捷键），但鼠标单击不再触发。
-4. **自动隐藏计时器**：`Main.qml` `chromeHideTimer`，2500ms；触发条件为"有文件 + 未暂停 + 鼠标不在热区 + 没有打开面板"。
+4. **自动隐藏计时器**：`Main.qml` `chromeHideTimer`，`interval` 读 `tokens.chromeHideDelay`（标准档 2500ms，档位 5s / 10s / `0` = 常显）；触发条件为"有文件 + 未暂停 + 鼠标不在热区 + 没有打开面板"，且 `chromeHideDelay > 0` 才 `running`。
 5. **右键菜单**：`Main.qml` `Menu`，动作全部走 `win.action(...)`，与快捷键共用同一分发。
 
 ## 4. 键盘（摘录，完整 40 条见 `src/ui/ActionRegistry.cpp`）

@@ -3966,6 +3966,106 @@ Log: </translation>
         <source>HLG</source>
         <translation>HLG</translation>
     </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="660"/>
+        <source>界面自定义</source>
+        <translation>Interface customization</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="666"/>
+        <source>界面字号</source>
+        <translation>Interface text size</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="667"/>
+        <source>小＝0.92 倍、大＝1.10 倍，只缩字号与配套行高，间距与控件高度不动；大档在 560 窄窗里也不换行</source>
+        <translation>Small = 0.92x, Large = 1.10x: only the text size and its line height scale, spacing and control heights stay put. The large tier still fits a 560-wide window without wrapping.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="671"/>
+        <source>小</source>
+        <translation>Small</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="672"/>
+        <source>标准</source>
+        <translation>Standard</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="673"/>
+        <source>大</source>
+        <translation>Large</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="679"/>
+        <source>界面动效</source>
+        <translation>Interface motion</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="680"/>
+        <source>精简＝过渡压到 55%，无动效＝状态切换零时长；骨架脉冲与进度横扫保留最慢一档，压到 0 会变成满核空转</source>
+        <translation>Reduced = transitions at 55%, No motion = zero-duration state changes. Skeleton pulses and progress sweeps keep their slowest step, because at 0 they would spin the CPU for nothing.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="684"/>
+        <source>精简</source>
+        <translation>Reduced</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="692"/>
+        <source>控制条自动隐藏</source>
+        <translation>Auto-hide the control bar</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="693"/>
+        <source>播放中鼠标离开底部热区后多久收起控制条；常显＝一直留着（暂停时本来就常显）</source>
+        <translation>How long the control bar stays after the pointer leaves the bottom hot zone during playback; Always on keeps it there (it already stays when paused).</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="697"/>
+        <source>2.5 秒</source>
+        <translation>2.5 s</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="698"/>
+        <source>5 秒</source>
+        <translation>5 s</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="699"/>
+        <source>10 秒</source>
+        <translation>10 s</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="700"/>
+        <source>常显</source>
+        <translation>Always on</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="706"/>
+        <source>播放队列宽度</source>
+        <translation>Queue width</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="707"/>
+        <source>窄 300 / 标准 360 / 宽 420；窗口窄时仍先保画面，列宽会被 %1 与「画面至少 %2」两道夹取</source>
+        <translation>Narrow 300 / Standard 360 / Wide 420. Narrow windows still protect the picture: the column is clamped by %1 and by "at least %2 for the picture".</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="712"/>
+        <source>窄</source>
+        <translation>Narrow</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="714"/>
+        <source>宽</source>
+        <translation>Wide</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="686"/>
+        <source>无动效</source>
+        <translation>No motion</translation>
+    </message>
 </context>
 <context>
     <name>SubtitleSearch</name>

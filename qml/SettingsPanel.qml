@@ -654,6 +654,74 @@ Item {
                             Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
+
+                        Text {
+                            text: qsTr("界面自定义")
+                            color: panelRoot.textColor
+                            font.pixelSize: tokens.fontSubtitle
+                            font.weight: Font.DemiBold
+                        }
+                        SettingRow {
+                            label: qsTr("界面字号")
+                            hint: qsTr("小＝0.92 倍、大＝1.10 倍，只缩字号与配套行高，间距与控件高度不动；大档在 560 窄窗里也不换行")
+                            tech: "[ui] fontTier = small / standard / large"
+                            SettingCycle {
+                                current: prefs.fontTier
+                                options: [
+                                    { label: qsTr("小"), value: "small" },
+                                    { label: qsTr("标准"), value: "standard" },
+                                    { label: qsTr("大"), value: "large" }
+                                ]
+                                onPicked: function (v) { prefs.fontTier = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("界面动效")
+                            hint: qsTr("精简＝过渡压到 55%，无动效＝状态切换零时长；骨架脉冲与进度横扫保留最慢一档，压到 0 会变成满核空转")
+                            tech: "[ui] motionTier = full / reduced / off"
+                            SettingCycle {
+                                current: prefs.motionTier
+                                options: [
+                                    { label: qsTr("完整"), value: "full" },
+                                    { label: qsTr("精简"), value: "reduced" },
+                                    // 不写「关闭」：SettingsPanel 里「关闭」已有译文 Close（按钮语义），
+                                    // ts 只按 source 串查表，同一串两义会让英文界面把动效档显示成 Close。
+                                    { label: qsTr("无动效"), value: "off" }
+                                ]
+                                onPicked: function (v) { prefs.motionTier = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("控制条自动隐藏")
+                            hint: qsTr("播放中鼠标离开底部热区后多久收起控制条；常显＝一直留着（暂停时本来就常显）")
+                            tech: "[ui] chromeAutoHide = 2.5s / 5s / 10s / never"
+                            SettingCycle {
+                                current: prefs.chromeAutoHide
+                                options: [
+                                    { label: qsTr("2.5 秒"), value: "2.5s" },
+                                    { label: qsTr("5 秒"), value: "5s" },
+                                    { label: qsTr("10 秒"), value: "10s" },
+                                    { label: qsTr("常显"), value: "never" }
+                                ]
+                                onPicked: function (v) { prefs.chromeAutoHide = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("播放队列宽度")
+                            hint: qsTr("窄 300 / 标准 360 / 宽 420；窗口窄时仍先保画面，列宽会被 %1 与「画面至少 %2」两道夹取")
+                                      .arg(Math.round(tokens.queueDockMaxRatio * 100) + "%")
+                                      .arg(tokens.queueDockMinVideo)
+                            tech: "[ui] queueDockWidthTier = narrow / standard / wide"
+                            SettingCycle {
+                                current: prefs.queueDockWidthTier
+                                options: [
+                                    { label: qsTr("窄"), value: "narrow" },
+                                    { label: qsTr("标准"), value: "standard" },
+                                    { label: qsTr("宽"), value: "wide" }
+                                ]
+                                onPicked: function (v) { prefs.queueDockWidthTier = v }
+                            }
+                        }
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
 
                         Text {

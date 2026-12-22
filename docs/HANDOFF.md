@@ -784,7 +784,7 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 | 本机构建 Qt | **6.9.3 MSVC**（`C:\Qt\6.9.3\msvc2022_64`，与 CI 同版本，见 §3.4q；6.8.3 留在 `C:\Qt\6.8.3` 但不再作门禁口径） |
 | ctest | 完整路径：`"C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\ctest.exe"` |
 | 本机构建命令 | `cmake --build build-693 --config Release --parallel 4`（`build-693` 即 6.9.3 树；旧 `build\` 是 6.8.3 历史树） |
-| 本地 ctest | 23/23 通过（`-C Release --test-dir build-693`，约 44 s） |
+| 本地 ctest | 26/26 通过（`-C Release --test-dir build-693`，约 25 s） |
 | NSIS | 本机无 WiX/MSI 工具链，MSI 由 CI 产出；NSIS 脚本 `packaging/windows/` 可用，但本地没验证过 |
 | 依赖 | `third_party/libmpv/libmpv-2.dll`、`third_party/libsodium/libsodium.dll`（源码树里需放置，否则构建时跳过部署） |
 

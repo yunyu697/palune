@@ -2,17 +2,28 @@
 
 > **维护约定**：本文件是项目唯一的交接入口。每个 RC / 里程碑结束必须更新 §2（仓库状态）与 §3（待办），改名或新增文档时同步 §6.1 的索引；**改完先 `git add` 再提交**——它曾因长期未入库，从 RC2 起失同步到 RC4 才补齐。
 
-> 生成时间：2026-12-21（**1.7.1 已发版**：1.7.0 之后的界面五项补丁——C 抽屉窗控取色、字幕预览底板与描边口径、窄窗海报列预算、设置行对齐；tag 与 CI 三平台资产齐）
+> 生成时间：2026-12-22（**1.9.0 已收口**：HDR 直通 + 自动计算峰值，设置 → 播放页 HDR 段两行扩四行；另含 1.8.0 之后的走查器 U 链 10 格、等图两段式与 `P-02`/`P-03` 两条定论）
 > 仓库：https://github.com/yunyu697/palune （main）
-> 当前版本：`VERSION` = `1.7.1`
-> 最新 tag：`1.7.1`（**补丁版**，annotated 指向 `345e9e2`；Release run `50811158998` 七作业全绿，17 个资产，`releases/latest` = 1.7.1，`latest.json` 的 `payload.version` 已核）；`1.7.0`（指向 `89476af`）为上一版
-> 上一 tag：`1.7.0`（功能版，2026-12-21，指向 `89476af`）
+> 当前版本：`VERSION` = `1.9.0`
+> 最新 tag：`1.8.0`（界面版，annotated 指向 `7a1d70d`；Release run `50844877454` 七作业全绿，17 个资产，`latest.json` 的 `payload.version` 已核）；`1.9.0` 的 tag 与资产见 §3.4ai
+> 上一 tag：`1.7.1`（补丁版，2026-12-21，指向 `345e9e2`）
 
 ---
 
-## 0. 当前状态：1.7.0（2026-12-21 已收口，tag 待发）
+## 0. 当前状态：1.9.0（2026-12-22 已收口）
 
-**这轮做了什么**：三项功能——循环播放、跳片头/片尾、迷你模式。
+**1.9.0 做了什么**：把「HDR 只能色调映射」补成「能直通、能自动算峰值」，这是 `docs/FEATURE-GAP.md` §10 排期里第 7 项（§1.3，P1）。
+
+- **HDR 直通**：`MpvClient::setHdrPassthrough` 写 mpv `target-colorspace-hint`；`Preferences` 增 `playback.hdrPassthrough`（默认 false），`applyPlayback()` 紧接 `setToneMapping` 下发。只写开关、**不探显示器**——SDR 屏上 mpv 自己仍走 tone-mapping，所以文案写「不支持 HDR 时不生效」而不是「关掉映射」。
+- **自动计算峰值**：同形态，`setHdrComputePeak` 写 `hdr-compute-peak`，键 `playback.hdrComputePeak`，默认 false。
+- **设置页**：播放页 HDR 段两行扩四行，「映射目标峰值」hint 补「开了下面的「自动计算峰值」时本行不参与」；tech 标记 `[playback] hdrPassthrough` / `[playback] hdrComputePeak`。
+- **顺手修的真缺陷**：右栏曲线原来固定写「目标峰值 N nits，即时生效」，与开关无关。改三态——直通开 → 说明「HDR 信号直出、这条曲线不参与」且 EETF 曲线 `opacity 0.45`（只做视觉降级，不加控件）；自动峰值开 → 「按画面自动计算（当前 N nits）」；都关 → 原口径。
+- 验证：偏好探针读回 `target-colorspace-hint=yes` / `hdr-compute-peak=yes`（配置为 true 时），并且应用重写 `settings.toml` 会保留这两键；`--m0-selftest` 能跑（`fullscreen=FAIL` / `dpi=NOT_VERIFIED` 属本机环境，非本次改动）；门禁八项 + `check_version` 全绿，`ctest` 25/25；i18n 806 条。证据 `docs/evidence/hdr-passthrough-2026-12-22/`。
+- **没验的**：HDR「显示器点灯」属真人验收（`docs/manual-acceptance.md` §4 共 25 项）继续搁置。
+
+> 以下两段是 1.6.0 / 1.6.x 的历史记录，保留原文以便追溯。
+
+**1.6.0 做了什么**：三项功能——循环播放、跳片头/片尾、迷你模式。
 
 - **循环播放**：`src/mpv/LoopMode.h` 定义 off / one / all 三档与「什么时候才写 `loop-file`」；`Preferences` 增 `playback.loop`，`WindowController::applyLoopToPlayer()` 是 `loop-file` 的唯一写入口；`all` 档在 `endFile` 回绕队列首项。入口：动作 `toggleLoop`（`L`）、右键菜单子菜单、设置页一行。
 - **跳片头 / 片尾**：`src/mpv/SkipWindow.h::computeSkip` 判定四类不该跳的理由（时长未知 / 未配置 / 贴边 / 已过目标点）；`WindowController::skipTo` 据判定 seek 并按原因提示。只做手动跳，秒数可配 0–600（`playback.introSkip` / `playback.outroSkip`）。入口：动作 `skipIntro`（`I`）/ `skipOutro`（`Shift+I`）、右键菜单两项、设置页两行。

@@ -23,7 +23,7 @@
 
 | 功能域 | 已有且可用 | 有但残缺 | 没有 | 不该做 | 其中 P0 缺口 |
 |---|---:|---:|---:|---:|---:|
-| 1 播放核心 | 9 | 1 | 1 | 0 | 0 |
+| 1 播放核心 | 10 | 0 | 1 | 0 | 0 |
 | 2 播放控制 | 7 | 0 | 1 | 0 | 0 |
 | 3 字幕 | 8 | 1 | 0 | 0 | 0 |
 | 4 音频 | 5 | 1 | 0 | 0 | 0 |
@@ -32,9 +32,11 @@
 | 7 窗口与交互 | 8 | 0 | 0 | 0 | 0 |
 | 8 快捷键与遥控 | 3 | 0 | 0 | 1 | 0 |
 | 9 网络播放 | 3 | 0 | 0 | 1 | 0 |
-| **合计** | **50** | **3** | **4** | **3** | **0** |
+| **合计** | **51** | **2** | **4** | **3** | **0** |
 
-P0 缺口 0 条。剩余 3 条"有但残缺"、4 条"没有"全部是 P1/P2，按 §10 的顺序排期。
+P0 缺口 0 条。剩余 2 条"有但残缺"、4 条"没有"全部是 P1/P2，按 §10 的顺序排期。
+
+> **2026-12-22 第四轮回填（1.9.0）**：§1.3 HDR 播放随 1.9.0 的直通与峰值控制改判为"已有且可用"（`target-colorspace-hint` + `hdr-compute-peak` 已落地并有 mpv 读回证据），汇总重算为 51 / 2 / 4 / 3。
 
 ---
 
@@ -44,7 +46,7 @@ P0 缺口 0 条。剩余 3 条"有但残缺"、4 条"没有"全部是 P1/P2，�
 |---|---|---|---|---|
 | 视频解码与容器覆盖 | 已有且可用 | `src/mpv/MpvClient.cpp` 的 `applyOptions` 以 `vo=gpu-next` 初始化，`openFile` 走 mpv `loadfile`；既有证据 `docs/evidence/m1-smoke.json` 20 样本 20/20。 | P0 | —（已实现） |
 | 硬件解码 | 已有且可用 | `applyOptions` 在 Windows 默认写 `hwdec=d3d11va`；`MpvClient::setHwdecMode` 按设置写 `hwdec`；技术信息读 `hwdec-current`。 | P0 | —（已实现） |
-| HDR 播放（检测 + 色调映射） | 有但残缺 | 已有：`MpvClient::setToneMapping` 写 `tone-mapping=bt.2390` 与 `target-peak`，按 `video-params` 的 gamma/primaries 识别 HDR10/HLG。缺：全仓无 `target-colorspace-hint` / `hdr-compute-peak` 写入，Windows 下不请求系统进 HDR 输出；无峰值/色域手动覆盖。 | P1 | 中 |
+| HDR 播放（检测 + 色调映射 + 直通） | 已有且可用 | `MpvClient::setToneMapping` 写 `tone-mapping=bt.2390` / `target-peak`；1.9.0 补 `setHdrPassthrough`（`target-colorspace-hint`）与 `setHdrComputePeak`（`hdr-compute-peak`），设置 → 播放页四行（开关 + 峰值档）；偏好探针从 mpv 读回 `target-colorspace-hint=yes` / `hdr-compute-peak=yes`，证据 `docs/evidence/hdr-passthrough-2026-12-22/`。边界：显示器真进 HDR 属真人验收；仍无手动色域 / primaries 覆盖。 | P1 | —（已实现） |
 | 音轨切换 | 已有且可用 | `MpvClient` 解析 `track-list` 生成音轨列表，`setAudioTrack` 写 `aid`；`A` 走 `ActionRegistry`。 | P0 | —（已实现） |
 | 画面比例（16:9 / 4:3 / 原始 / 填充 / 自定义） | 已有且可用 | `MpvClient` 写 `video-aspect-override`，入口在 `qml/components/AspectPopup.qml`；`AppController` 的 P0 探针回读 `video-aspect-override` 落证据。 | P0 | —（已实现） |
 | 旋转（90° 步进 / 水平镜像） | 已有且可用 | `MpvClient::rotateVideo` 写 `video-rotate`（四档归一），`toggleVideoMirror` 写 `vf=hflip`，`resetVideoOrientation` 一起复位；证据 `docs/evidence/orientation-2026-12-19/`。 | P1 | —（已实现） |
@@ -161,7 +163,7 @@ P0 缺口 0 条。剩余 3 条"有但残缺"、4 条"没有"全部是 P1/P2，�
 **更后**
 
 6. **系统面板封面**（§8.3）：需引内嵌封面解码路径（mpv 无内嵌封面字节属性）。
-7. **HDR 直通与峰值控制**（§1.3）：`target-colorspace-hint` / `hdr-compute-peak` + 手动峰值，单独一轮。
+7. ~~**HDR 直通与峰值控制**（§1.3）~~ —— 1.9.0 已完成（`target-colorspace-hint` + `hdr-compute-peak` + 设置四行，证据见 `docs/evidence/hdr-passthrough-2026-12-22/`）。
 8. **自定义下混 / 逐声道测试音**（§4.5）、**ASS 细项与实拍证据**（§3.7）。
 9. P2：书签、裁切、色彩管理、锐化降噪。
 

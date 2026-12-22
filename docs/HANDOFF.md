@@ -752,6 +752,7 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 5. **验证口径**：P0 探针 11 项 checks 全 `true`（`--p0-probe --video build\qa\p0-media\dual-sub.mkv`）；`check_i18n` 814 条 0 缺失（新增 8 条英文）；设置页 1020×900 与 560×760 两档实拍无溢出（`qa/runtime/sub191b-p3-*.png`）。
 6. **`--ui-size` 之前只管主窗，设置页抓图静默按主题默认尺寸出图**。设置页的尺寸是另一条链路，只读 `PALUNE_SHOT_SETTINGS_WIDTH/HEIGHT`；`main.cpp` 里现在把 CLI 值同步成这两个环境变量（环境变量仍优先）。症状很隐蔽：`--ui-size 560x760` 抓出来是 2040×1320 像素（1020×660@DPR2），一次「窄窗无溢出」的证据其实是满宽图。**取图后必须核像素宽高，别只看字节数。**
 7. **构建耗时**：`cmake --build` 前台调用会撞 2 分钟工具上限，进程仍在跑；`--target Palune` 增量约 3 分钟、全量（含单测）约 12 分钟。判断进度看 `build-693\Release\Palune.exe` 时间戳 + `Get-Process cl` 的 CPU 增量，不要以为没输出就是卡死。
+8. **本机打的包比 CI 的小 6.7 MB，原因是 `dxcompiler.dll` / `dxil.dll`**：这两个由 windeployqt 从 Qt 的 `bin` 拷，CI 装的 Qt（aqtinstall）带、本机 `C:\Qt\6.9.3` 不带，于是本机安装器 59,018,794 B、CI 的 65,798,276 B。实测在没有这两个 DLL 的目录里 `vo=gpu-next` 仍能 `vo-configured=yes`（`qa/runtime/vo_probe.py`），但 HDR/D3D12 相关路径没有真人显示器验不了。**交付以 CI 发布资产为准**（`gh release download 1.9.1 --pattern Palune-1.9.1-win-x64.exe`，再用 `SHA256SUMS` 核）；要本机也一致，就把这两个 DLL 一并放进 `third_party/libmpv` 并加进 `install(FILES)`。
 ### 3.5 本地构建环境
 
 | 项 | 状态 |

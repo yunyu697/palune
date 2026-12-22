@@ -800,6 +800,8 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 7. **`tech:` 串必须纯 ASCII**：设置行右侧的 `tech:` 标注是源码字面量，带中文会被 `check_hardcoded_text` 判成未本地化。三行新设置全部只用英文键名（`ui.accentSeed` 之类）。
 8. **取证边界的真相**：`--ui-capture`（`QWindow::grabWindow`）与本机桌面 `CopyFromScreen` 都拿不到 mpv 子窗像素；本机桌面抓图更极端——只有壁纸层，DWM 合成结果不可读（`PrintWindow` 能拿到 QML 壳层，画面区仍是黑）。所以「控制条压白画面」「两窗叠放」这两项**没有截图**，由 D17 数值与 L\* 差证明，写进 release notes 的已知限制。新增 `tools/qa/screencap.ps1`（PrintWindow，`-TitleLike` 选窗）留给后续抓壳层。
 9. **验证口径**：`check_version` `[OK] 2.2.0`；`check_design_tokens` 自测 31/31（D11–D17）、扫 33 个 QML / 232 令牌；`check_i18n` 797 处 `qsTr` / 896 条 / `.qm` 97,358 B；`ctest` 26/26；八项门禁全绿；探针 `uiTiers` 14 字段全对；证据见 `docs/evidence/ui-custom-2.2.0-2026-12-22/`。
+10. **发版这一次没踩 macOS 排队的坑**：tag `2.2.0` → `045b5ef`，Release run `51080484342` 六个 job 一次全绿（版本号校验 / macOS / Windows / Linux / manifest / 发布 / 匿名断言），17 个资产、`prerelease=false`。<br>`release.yml` 是否改成「macOS 打包失败不阻塞发布」仍未决——2.0.0 靠重推 tag 5 次、2.1.0 靠重推 1 次才拿到 runner，同类故障还会复现。
+11. **下载链路的坑（新）**：本机拉 GitHub release 资产约 45 KB/s，65 MB 要 20 分钟量级；`curl -C -` 续传对 `release-assets.githubusercontent.com` 的签名重定向**会从头再发一遍并追加**，得到比预期更大的坏包（实测 68,388,384 B > 65,837,840 B）。续传不可信时只能整包重下，并用 `Length` 比对原始字节数判完整。
 
 ### 3.5 本地构建环境
 

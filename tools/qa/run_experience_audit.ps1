@@ -361,6 +361,9 @@ $scenarios = @(
     # 三段要挤进 420 - 胶囊带，最容易被挤掉的是海报墙本身——它一旦被压到 0 高，
     # 用户看到的是「有分组标题、没有海报」，而面板本身还在，看起来不像坏了。
     @{ Id = 'U9-C-库矮窗420'; Chain = 'U 矮窗'; Title = '主题 C：660×420 + 抽屉媒体库——工具行与日期分组在，海报墙仍有整行可见、不压胶囊'; Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; Size = '660x420'; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'float' }; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
+    # U10：同一高度的队列浮卡。库是通高抽屉、队列是浮卡，两者的下边界各算各的
+    # （卡片底 = 窗口高 − 胶囊带 − spaceL），只测其中一个会漏掉另一半。
+    @{ Id = 'U10-C-队列矮窗420'; Chain = 'U 矮窗'; Title = '主题 C：660×420 + 队列浮卡——卡片底停在胶囊上沿之上 12px，列表末行按滚动区裁切'; Theme = 'C'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; Size = '660x420'; SeedQueue = 'qa\runtime\wide-queue'; SeedSettings = @{ 'ui.panelDock' = 'float' }; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
 )
 
 # 覆盖断言（先查「这屏有没有场景」，再谈判据）：对场景表本身做静态检查，与 -Only 无关。
@@ -573,6 +576,14 @@ $drawerShortest = @($shortScenes | Where-Object {
 })
 if (-not $drawerShortest) {
     throw "缺少「主题 C + 抽屉媒体库 + 窗口高 ≤440」场景（U9）：抽屉内容有没有让开胶囊拍不出来。"
+}
+# 静态锁：同一高度还要有队列浮卡（U10）。库是通高抽屉、队列是浮卡，下边界分开算；
+# 只锁抽屉的话，队列 card 把胶囊让位算错（多留或少留）都拍不出来。
+$queueShortest = @($shortScenes | Where-Object {
+    $_.Theme -eq 'C' -and $_.Actions -match 'openQueue' -and $_.Size -and [int](($_.Size -split 'x')[1]) -le 440
+})
+if (-not $queueShortest) {
+    throw "缺少「主题 C + 队列浮卡 + 窗口高 ≤440」场景（U10）：队列卡底与控制条胶囊的间距拍不出来。"
 }
 # 静态锁：矮窗判定必须走 tokens.bpShort，不能退回裸数字（D6）。三套布局各查一次。
 foreach ($layout in @('LayoutA', 'LayoutB', 'LayoutC')) {

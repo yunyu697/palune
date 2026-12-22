@@ -552,6 +552,19 @@ void MpvClient::setSecondarySubtitlePos(int percentFromBottom)
                       QByteArray::number(100 - clamped).constData());
 }
 
+void MpvClient::setSecondarySubtitleDelay(double seconds)
+{
+    if (!m_initialized)
+        return;
+    const double clamped = qBound(-10.0, seconds, 10.0);
+    m_secondarySubtitleDelay = clamped;
+    double writable = clamped;
+    if (m_api->setProperty(m_mpv, "secondary-sub-delay", MPV_FORMAT_DOUBLE, &writable) < 0)
+        Log::warn(QStringLiteral("第二字幕延迟设置失败：%1").arg(seconds, 0, 'f', 2));
+    else
+        Log::info(QStringLiteral("第二字幕延迟 %1s").arg(clamped, 0, 'f', 2));
+}
+
 bool MpvClient::setStringProperty(const char *name, const char *value)
 {
     if (!m_initialized) {
@@ -574,7 +587,8 @@ void MpvClient::setSubtitleStyle(int fontSize, const QString &color, double outl
                                  int positionPercent, const QString &fontFamily,
                                  const QString &fontWeight, const QString &background,
                                  double shadowOffset, double lineSpacing,
-                                 const QString &assOverride)
+                                 const QString &assOverride,
+                                 const QString &assColorCompat)
 {
     // mpv 的 sub-font-size 以 720p 为基准（默认 55），界面上的 15 对应约 54。
     // 文本字幕（srt/ass）都由 libass 渲染；ASS 的样式归属由 sub-ass-override 决定：
@@ -585,6 +599,13 @@ void MpvClient::setSubtitleStyle(int fontSize, const QString &color, double outl
     // 以前这里固定走 mpv 默认，于是「设置了字号但某部片的字幕没变」只能靠猜。
     const QString override = assOverride.isEmpty() ? QStringLiteral("no") : assOverride;
     setStringProperty("sub-ass-override", override.toUtf8().constData());
+    // libass 的 VSFilter 颜色近似档（mpv 0.42 的 sub-ass-vsfilter-color-compat）：
+    //   no / basic(默认，按 1080p 换算) / full(按渲染分辨率完整换算) / force-601
+    // 老版本的 blur-compat 已被上游移除（mpv 0.38 起），这里不再写，写了只会刷一条
+    // "property not found" 的噪声日志（实测 2026-12-22）。
+    const QString colorCompat = assColorCompat.trimmed().isEmpty()
+        ? QStringLiteral("basic") : assColorCompat.trimmed();
+    setStringProperty("sub-ass-vsfilter-color-compat", colorCompat.toUtf8().constData());
     const int scaled = qBound(8, qRound(fontSize * 3.6), 200);
     setStringProperty("sub-font-size", QByteArray::number(scaled).constData());
     setStringProperty("sub-color", color.toUtf8().constData());
@@ -607,14 +628,15 @@ void MpvClient::setSubtitleStyle(int fontSize, const QString &color, double outl
     setStringProperty("sub-spacing", QByteArray::number(spacing, 'f', 1).constData());
     // A6：字幕菜单里改样式要能证明「确实写到了 mpv」，而不是只改了界面数字。
     // 一次点击一行，频率等同于用户手速，不需要节流。
-    Log::info(QStringLiteral("字幕样式：字号 %1（sub-font-size %2）描边 %3（%4）底部位置 %5%（sub-pos %6）ASS %7")
+    Log::info(QStringLiteral("字幕样式：字号 %1（sub-font-size %2）描边 %3（%4）底部位置 %5%（sub-pos %6）ASS %7（颜色换算 %8）")
                   .arg(fontSize)
                   .arg(scaled)
                   .arg(outline, 0, 'f', 1)
                   .arg(border)
                   .arg(positionPercent)
                   .arg(pos)
-                  .arg(override));
+                  .arg(override)
+                  .arg(colorCompat));
 }
 
 void MpvClient::setSubtitleDelayAbsolute(double seconds)

@@ -391,6 +391,15 @@ int main(int argc, char *argv[])
             return QSize();
         return QSize(w, h);
     }();
+    // --ui-size 只管主窗几何；设置页抓图的尺寸是另一条链路，只读 PALUNE_SHOT_SETTINGS_WIDTH/HEIGHT。
+    // 两套口径不打通时 `--ui-size 560x760` 会静默输出 1020x660 的图（实拍 2040x1320 像素、DPR2），
+    // 走查拿"窄窗"证据其实是满宽。这里把 CLI 值同步成环境变量；环境变量仍然优先，可单独覆盖。
+    if (options.uiSize.isValid()) {
+        if (!qEnvironmentVariableIsSet("PALUNE_SHOT_SETTINGS_WIDTH"))
+            qputenv("PALUNE_SHOT_SETTINGS_WIDTH", QByteArray::number(options.uiSize.width()));
+        if (!qEnvironmentVariableIsSet("PALUNE_SHOT_SETTINGS_HEIGHT"))
+            qputenv("PALUNE_SHOT_SETTINGS_HEIGHT", QByteArray::number(options.uiSize.height()));
+    }
     options.panelTiming = hasArg(argc, argv, "--panel-timing");
     options.libraryGateProbe = hasArg(argc, argv, "--library-gate-probe");
     options.seekPreviewShot = valueArg(argc, argv, "--seek-preview-shot");

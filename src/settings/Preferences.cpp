@@ -69,6 +69,8 @@ const QString kSubBackground = QStringLiteral("sub.background");
 const QString kSubShadow = QStringLiteral("sub.shadow");
 const QString kSubSpacing = QStringLiteral("sub.spacing");
 const QString kSubAssOverride = QStringLiteral("sub.assOverride");
+const QString kSubAssColorCompat = QStringLiteral("sub.assColorCompat");
+const QString kSubSecondaryDelay = QStringLiteral("sub.secondaryDelay");
 const QString kScreenshotDir = QStringLiteral("storage.screenshotDir");
 
 const QString kAudioDevice = QStringLiteral("audio.device");
@@ -108,6 +110,18 @@ const QString normalizeAssOverride(const QString &value)
     if (lowered == QLatin1String("force") || lowered == QLatin1String("strip"))
         return lowered;
     return QStringLiteral("no");
+}
+
+// libass 颜色换算只认这四档（mpv 0.42 的 sub-ass-vsfilter-color-compat 实测枚举）：
+//   no / basic(默认) / full / force-601。手改 toml 写坏的值一律回 basic。
+// 老版本的 blur-compat 上游已移除，这里也不保留键（写了只会刷 property not found）。
+const QString normalizeAssColorCompat(const QString &value)
+{
+    const QString lowered = value.trimmed().toLower();
+    if (lowered == QLatin1String("no") || lowered == QLatin1String("full")
+        || lowered == QLatin1String("force-601"))
+        return lowered;
+    return QStringLiteral("basic");
 }
 
 // 均衡预设只认这五个值；写坏的（旧配置、手改 toml、未来删掉的档）一律按 off，
@@ -275,6 +289,7 @@ void Preferences::reload()
     m_subtitleDelay = doubleValue(kSubDelay, 0.0);
     m_subtitlePosition = intValue(kSubPos, 8);
     m_secondarySubtitlePos = intValue(kSubSecondaryPos, 18);
+    m_secondarySubtitleDelay = qBound(-10.0, doubleValue(kSubSecondaryDelay, 0.0), 10.0);
     m_autoLoadSubtitles = boolValue(kSubAuto, true);
     m_subtitleEncoding = stringValue(kSubEncoding, QStringLiteral("auto"));
     m_openSubtitleApiKey = stringValue(kSubApiKey, QString());
@@ -285,6 +300,8 @@ void Preferences::reload()
     m_subtitleSpacing = doubleValue(kSubSpacing, 0.5);
     m_subtitleAssOverride = normalizeAssOverride(
         stringValue(kSubAssOverride, QStringLiteral("no")));
+    m_subtitleAssColorCompat = normalizeAssColorCompat(
+        stringValue(kSubAssColorCompat, QStringLiteral("basic")));
     m_screenshotDir = stringValue(kScreenshotDir, defaultScreenshotDir());
 
     m_audioDevice = stringValue(kAudioDevice, QStringLiteral("auto"));
@@ -670,6 +687,26 @@ void Preferences::setSubtitleAssOverride(const QString &value)
     emit preferencesChanged();
 }
 
+void Preferences::setSecondarySubtitleDelay(double value)
+{
+    value = qBound(-10.0, value, 10.0);
+    if (qFuzzyCompare(value + 1.0, m_secondarySubtitleDelay + 1.0)) return;
+    m_secondarySubtitleDelay = value;
+    store(kSubSecondaryDelay, value);
+    applySubtitles();
+    emit preferencesChanged();
+}
+
+void Preferences::setSubtitleAssColorCompat(const QString &value)
+{
+    const QString normalized = normalizeAssColorCompat(value);
+    if (normalized == m_subtitleAssColorCompat) return;
+    m_subtitleAssColorCompat = normalized;
+    store(kSubAssColorCompat, normalized);
+    applySubtitles();
+    emit preferencesChanged();
+}
+
 void Preferences::setSubtitleBackground(const QString &value)
 {
     if (value == m_subtitleBackground) return;
@@ -1004,8 +1041,9 @@ void Preferences::applySubtitles()
     m_player->setSubtitleStyle(m_subtitleFontSize, m_subtitleColor, m_subtitleOutline,
                                m_subtitlePosition, m_subtitleFontFamily, m_subtitleWeight,
                                m_subtitleBackground, m_subtitleShadow, m_subtitleSpacing,
-                               m_subtitleAssOverride);
+                               m_subtitleAssOverride, m_subtitleAssColorCompat);
     m_player->setSubtitleDelayAbsolute(m_subtitleDelay);
+    m_player->setSecondarySubtitleDelay(m_secondarySubtitleDelay);
     m_player->setSubtitleAutoLoad(m_autoLoadSubtitles);
     m_player->setSubtitleEncoding(m_subtitleEncoding);
     // 双字幕位置：开关在字幕菜单里，高度是长期偏好，所以放这里统一下发。

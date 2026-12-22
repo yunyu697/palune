@@ -75,6 +75,10 @@ class Preferences : public QObject
     // 双字幕：第二条字幕距底部的百分比（越大越靠上），设置页可调，播放中即时生效。
     Q_PROPERTY(int secondarySubtitlePos READ secondarySubtitlePos WRITE setSecondarySubtitlePos
                    NOTIFY preferencesChanged)
+    // 双字幕：第二字幕独立延迟（秒）。第二条轨常是另一套译文/听障轨，与主字幕常常不同步，
+    // 只能单独校时（mpv 的 secondary-sub-delay），不能拿主字幕的 delay 一起推。
+    Q_PROPERTY(double secondarySubtitleDelay READ secondarySubtitleDelay
+                   WRITE setSecondarySubtitleDelay NOTIFY preferencesChanged)
     Q_PROPERTY(bool autoLoadSubtitles READ autoLoadSubtitles WRITE setAutoLoadSubtitles
                    NOTIFY preferencesChanged)
     Q_PROPERTY(QString subtitleEncoding READ subtitleEncoding WRITE setSubtitleEncoding
@@ -99,6 +103,11 @@ class Preferences : public QObject
     // mpv 还有个 yes 档，实测对带样式表的 ASS 与 no 完全一致，不单独暴露，见 Preferences.cpp。
     Q_PROPERTY(QString subtitleAssOverride READ subtitleAssOverride
                    WRITE setSubtitleAssOverride NOTIFY preferencesChanged)
+    // libass 的 VSFilter 颜色近似档（mpv 0.42 的 sub-ass-vsfilter-color-compat，实测四档）：
+    //   no / basic（默认，按 1080p 换算）/ full（按渲染分辨率完整换算）/ force-601
+    // 老版本的 blur-compat 上游已移除（mpv 0.38 起），不暴露。
+    Q_PROPERTY(QString subtitleAssColorCompat READ subtitleAssColorCompat
+                   WRITE setSubtitleAssColorCompat NOTIFY preferencesChanged)
 
     // 截图保存目录：默认 图片/Palune，可改；播放器截图落到这里。
     Q_PROPERTY(QString screenshotDir READ screenshotDir WRITE setScreenshotDir
@@ -234,6 +243,10 @@ public:
     void setSubtitlePosition(int value);
     int secondarySubtitlePos() const { return m_secondarySubtitlePos; }
     void setSecondarySubtitlePos(int value);
+    double secondarySubtitleDelay() const { return m_secondarySubtitleDelay; }
+    void setSecondarySubtitleDelay(double value);
+    QString subtitleAssColorCompat() const { return m_subtitleAssColorCompat; }
+    void setSubtitleAssColorCompat(const QString &value);
     bool autoLoadSubtitles() const { return m_autoLoadSubtitles; }
     void setAutoLoadSubtitles(bool value);
     QString subtitleEncoding() const { return m_subtitleEncoding; }
@@ -398,6 +411,7 @@ private:
     int m_subtitlePosition = 8;
     // 18%：主字幕在 8% 一行，第二字幕正好叠在它上方一行，不压主字幕。
     int m_secondarySubtitlePos = 18;
+    double m_secondarySubtitleDelay = 0.0;
     bool m_autoLoadSubtitles = true;
     QString m_subtitleEncoding = QStringLiteral("auto");
     QString m_openSubtitleApiKey;
@@ -408,6 +422,7 @@ private:
     double m_subtitleSpacing = 0.5;
     // 默认 no = 跟随文件，与 1.1.x 的画面一致（mpv 的 yes 对带样式的 ASS 等同于 no，实测见台账）。
     QString m_subtitleAssOverride = QStringLiteral("no");
+    QString m_subtitleAssColorCompat = QStringLiteral("basic");
     QString m_screenshotDir;
 
     QString m_audioDevice = QStringLiteral("auto");

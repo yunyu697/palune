@@ -1434,6 +1434,23 @@ ColumnLayout {
                                 onPicked: function (v) { prefs.subtitleAssOverride = v }
                             }
                         }
+                        // libass 的 VSFilter 颜色近似档：默认 1080p；广色域/高分辨率片源的 ASS 颜色跟画面
+// 明显对不上时换「完整」档；反而偏色时可以关掉（no）。四档是 mpv 0.42 的实测枚举。
+                        SettingRow {
+                            label: qsTr("ASS 颜色换算")
+                            hint: qsTr("默认 1080p（按 1080p 矩阵换算）；ASS 的 \\c 颜色与画面明显不符时试「完整」，仍偏色可关掉")
+                            tech: "[sub] assColorCompat → sub-ass-vsfilter-color-compat"
+                            SettingCycle {
+                                current: prefs.subtitleAssColorCompat
+                                options: [
+                                    { label: qsTr("不做换算"), value: "no" },
+                                    { label: qsTr("1080p"), value: "basic" },
+                                    { label: qsTr("完整"), value: "full" },
+                                    { label: qsTr("强制 601"), value: "force-601" }
+                                ]
+                                onPicked: function (v) { prefs.subtitleAssColorCompat = v }
+                            }
+                        }
                         SettingRow {
                             label: qsTr("字重")
                             hint: qsTr("默认常规")
@@ -1540,6 +1557,20 @@ ColumnLayout {
                                 step: 2
                                 suffix: "%"
                                 onChanged: function (v) { prefs.secondarySubtitlePos = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("第二字幕延迟")
+                            hint: qsTr("默认 0.0s；第二条轨（通常是另一套译文或听障轨）与主字幕不同步时单独校时，不动主字幕")
+                            tech: "[sub] secondaryDelay → mpv secondary-sub-delay"
+                            SettingStepper {
+                                value: prefs.secondarySubtitleDelay
+                                minimum: -10
+                                maximum: 10
+                                step: 0.1
+                                decimals: 1
+                                suffix: "s"
+                                onChanged: function (v) { prefs.secondarySubtitleDelay = v }
                             }
                         }
                         SettingRow {

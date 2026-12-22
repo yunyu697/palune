@@ -25,18 +25,20 @@
 |---|---:|---:|---:|---:|---:|
 | 1 播放核心 | 10 | 0 | 1 | 0 | 0 |
 | 2 播放控制 | 7 | 0 | 1 | 0 | 0 |
-| 3 字幕 | 8 | 1 | 0 | 0 | 0 |
+| 3 字幕 | 9 | 0 | 0 | 0 | 0 |
 | 4 音频 | 5 | 1 | 0 | 0 | 0 |
 | 5 画面 | 2 | 0 | 2 | 1 | 0 |
 | 6 媒体库与片单 | 5 | 0 | 0 | 0 | 0 |
 | 7 窗口与交互 | 8 | 0 | 0 | 0 | 0 |
 | 8 快捷键与遥控 | 3 | 0 | 0 | 1 | 0 |
 | 9 网络播放 | 3 | 0 | 0 | 1 | 0 |
-| **合计** | **51** | **2** | **4** | **3** | **0** |
+| **合计** | **52** | **1** | **4** | **3** | **0** |
 
-P0 缺口 0 条。剩余 2 条"有但残缺"、4 条"没有"全部是 P1/P2，按 §10 的顺序排期。
+P0 缺口 0 条。剩余 1 条"有但残缺"、4 条"没有"全部是 P1/P2，按 §10 的顺序排期。
 
 > **2026-12-22 第四轮回填（1.9.0）**：§1.3 HDR 播放随 1.9.0 的直通与峰值控制改判为"已有且可用"（`target-colorspace-hint` + `hdr-compute-peak` 已落地并有 mpv 读回证据），汇总重算为 51 / 2 / 4 / 3。
+>
+> **2026-12-22 第五轮回填（1.9.1）**：§3.7 ASS 特效支持度随 1.9.1 的颜色换算四档 + 实拍证据改判为"已有且可用"，§3.2 双字幕补齐 `secondary-sub-delay`；§3 由 8 / 1 变 9 / 0，汇总重算为 52 / 1 / 4 / 3。同轮实测发现 `sub-ass-vsfilter-blur-compat` 已被 mpv 0.42 移除，判定依据里同步写明，避免下一轮再当缺口做。
 
 ---
 
@@ -77,9 +79,9 @@ P0 缺口 0 条。剩余 2 条"有但残缺"、4 条"没有"全部是 P1/P2，�
 | 字幕轨切换 / 关闭 | 已有且可用 | `MpvClient::setSubtitleTrack` 写 `sid`（-1 关闭）；`V` / `Shift+V`。 | P0 | —（已实现） |
 | 在线字幕搜索 / 下载 | 已有且可用 | `src/subtitle/SubtitleFinder.cpp`（OpenSubtitles v1 + 本地同名匹配），API Key 键 `sub.openSubtitlesApiKey`；未配 Key 时界面明说只搜本地。 | P0 | —（已实现） |
 | 时间轴整体位移 | 已有且可用 | `MpvClient::setSubtitleDelayAbsolute` 读写 `sub-delay`；`Shift+Z` / `Shift+X`。 | P0 | —（已实现） |
-| 双字幕（主 / 次） | 已有且可用 | `setSecondarySubtitleTrack` 写 `secondary-sid`，`setSecondarySubtitlePos` 写 `secondary-sub-pos`；`Shift+B` / `Ctrl+Shift+V`，键 `sub.secondaryPos`。缺：第二字幕独立样式与 `secondary-sub-delay`。 | P1 | —（已实现） |
+| 双字幕（主 / 次） | 已有且可用 | `setSecondarySubtitleTrack` 写 `secondary-sid`，`setSecondarySubtitlePos` 写 `secondary-sub-pos`，1.9.1 补 `setSecondarySubtitleDelay` 写 `secondary-sub-delay`（键 `sub.secondaryDelay`，设置页「第二字幕延迟」±10s）；`Shift+B` / `Ctrl+Shift+V`，键 `sub.secondaryPos`。探针写 1.5s 回读 1.5、归零回读 0。缺：第二字幕独立字体/颜色（mpv 无对应选项，只能靠 `secondary-sub-pos` + 主样式）。 | P1 | —（已实现） |
 | 字体与样式 | 已有且可用 | `MpvClient::setSubtitleStyle` 写 `sub-font`（字体族）/ `sub-font-size` / `sub-color` / `sub-border-size` / `sub-pos` / `sub-bold` / `sub-spacing`；字体族持久化键 `sub.fontFamily`；`AppController` P0 探针逐项回读。 | P0 | —（已实现） |
-| ASS 特效支持度 | 有但残缺 | 已写 `sub-ass-override`（四态贯通，`AppController` 探针校验），ASS 由随包 libmpv 的 libass 渲染。缺：`sub-ass-vsfilter-*` 细项、仓库内无 ASS 特效实拍证据。 | P1 | 小 |
+| ASS 特效支持度 | 已有且可用 | 已写 `sub-ass-override`（四态贯通，`AppController` 探针校验）与 `sub-ass-vsfilter-color-compat`（1.9.1，四档 `no/basic/full/force-601`，键 `sub.assColorCompat`），ASS 由随包 libmpv 的 libass 渲染。实拍证据 `docs/evidence/ass-2026-12-22/`（`\pos`/`\c`/`\blur`/`\3c`/`\fad`/`\t` 三档对照）。边界：`sub-ass-vsfilter-blur-compat` 已被 mpv 0.42 移除，不再提供；颜色差异需真实广色域片源才能看出。 | P1 | —（已实现） |
 | 字幕编码 | 已有且可用 | `MpvClient::setSubtitleEncoding` 写 `sub-codepage`（auto / utf-8 / gb18030）。 | P2 | —（已实现） |
 | 同名字幕自动加载 | 已有且可用 | `MpvClient::setSubtitleAutoLoad` 写 `sub-auto=fuzzy/no`。 | P2 | —（已实现） |
 
@@ -164,7 +166,7 @@ P0 缺口 0 条。剩余 2 条"有但残缺"、4 条"没有"全部是 P1/P2，�
 
 6. **系统面板封面**（§8.3）：需引内嵌封面解码路径（mpv 无内嵌封面字节属性）。
 7. ~~**HDR 直通与峰值控制**（§1.3）~~ —— 1.9.0 已完成（`target-colorspace-hint` + `hdr-compute-peak` + 设置四行，证据见 `docs/evidence/hdr-passthrough-2026-12-22/`）。
-8. **自定义下混 / 逐声道测试音**（§4.5）、**ASS 细项与实拍证据**（§3.7）。
+8. ~~**ASS 细项与实拍证据**（§3.7）~~ —— 1.9.1 已完成（颜色换算四档 + 三档对照实拍 `docs/evidence/ass-2026-12-22/`；`blur-compat` 已被 mpv 0.42 移除）。**自定义下混 / 逐声道测试音**（§4.5）仍未做。
 9. P2：书签、裁切、色彩管理、锐化降噪。
 
 ## 11. "不该做"（3 条）

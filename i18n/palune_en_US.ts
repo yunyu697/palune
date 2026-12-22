@@ -3670,7 +3670,8 @@ Log: </translation>
         <location filename="../qml/SettingsPanel.qml" line="2537"/>
         <source>挤压</source>
         <translation>Squeeze</translation>
-    </message>    <message>
+    </message>
+    <message>
         <location filename="../qml/SettingsPanel.qml" line="1800"/>
         <source>筛选动作名或键位，例如「字幕」「Ctrl+Shift」</source>
         <translation>Filter by action or key, e.g. "subtitle" or "Ctrl+Shift"</translation>
@@ -3679,6 +3680,46 @@ Log: </translation>
         <location filename="../qml/SettingsPanel.qml" line="1812"/>
         <source>没有匹配的动作。清掉筛选框可以看全部。</source>
         <translation>No matching action. Clear the filter to see them all.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1440"/>
+        <source>ASS 颜色换算</source>
+        <translation>ASS colour conversion</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1441"/>
+        <source>默认 1080p（按 1080p 矩阵换算）；ASS 的 \c 颜色与画面明显不符时试「完整」，仍偏色可关掉</source>
+        <translation>Default 1080p (recalculated with the 1080p matrix); if ASS \c colours clearly do not match the picture, try Full — or turn it off if they still drift</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1446"/>
+        <source>不做换算</source>
+        <translation>No conversion</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1447"/>
+        <source>1080p</source>
+        <translation>1080p</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1448"/>
+        <source>完整</source>
+        <translation>Full</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1448"/>
+        <source>强制 601</source>
+        <translation>Force 601</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1563"/>
+        <source>第二字幕延迟</source>
+        <translation>Secondary subtitle delay</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1564"/>
+        <source>默认 0.0s；第二条轨（通常是另一套译文或听障轨）与主字幕不同步时单独校时，不动主字幕</source>
+        <translation>Default 0.0s; use it when the second track (usually another translation or an SDH track) is out of sync — the main subtitle delay stays untouched</translation>
     </message>
 </context>
 <context>

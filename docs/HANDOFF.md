@@ -742,6 +742,16 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 3. **别只看宽度读回就改代码**：中途按「父 520 子 642」判断成 Qt 布局失效，加了诊断走查器（递归 walk + 父链打印）才定位到是文本隐式宽在抬最小宽；诊断代码用完即删，只留修法。
 4. **顺手修的 i18n 缺陷**：英文「关于」页把 `\n` 显示成字面反斜杠——`i18n/palune_en_US.ts` 里 `<translation>\nLog: </translation>` 是字面 `\n`，TS 不认这个转义。改成真实换行后必须走 `python tools/i18n/build_qm.py`（自带的 6.8.3 lrelease 加同步戳）；手敲 `lrelease` 只出 660 条、门禁会报 `.qm` 与 `.ts` 不同批。
 5. **验证口径**：`qmllint` 只剩既有 `layout-positioning` 警告；八项门禁全绿（`check_exe_deps` 必须带 `--exe`）；`ctest` 24/25，`subtitle_autoselect` 单跑绿属 `DT-1376` 噪声。
+
+### 3.4ak 1.9.1：第二字幕延迟 + ASS 颜色换算 + ASS 实拍（2026-12-22，tag `1.9.1`）
+
+1. **本版 libmpv 是 mpv v0.42.0，`sub-ass-vsfilter-blur-compat` 已被上游移除**。第一版实现按旧文档同时写了 blur-compat 与 color-compat，探针回读 `blur-compat=""`、日志 `property not found` 才暴露。而且 color-compat 的可选值也变了：`option-info/sub-ass-vsfilter-color-compat` 实测是 `no / basic / full / force-601`（旧文档的 `full-1080p` / `full-2160p` 写进去会 `Invalid value`）。**结论：mpv 选项名与枚举一律先问 `option-info/<name>`，别照旧文档写。** 排查脚本 `qa/runtime/mpvopt.py`。
+2. **`sub-ass-override` 的默认值也变了**：mpv 0.42 的 `default-value` 是 `scale`（只缩放不改样式），不再是 `no`。Palune 每轮都显式写 `no`，所以观感不变；但**不能靠「不写就是默认」来省一次写入**，升 libmpv 时这类隐式默认最容易被悄悄改掉。
+3. **第二字幕延迟**：`MpvClient::setSecondarySubtitleDelay` 写 `secondary-sub-delay`（±10s），偏好键 `sub.secondaryDelay`，设置 → 字幕 → 第二字幕延迟。探针写 1.5s 回读 `1.500000`、归零回读 `0.000000`，模型值同步；`secondary` 段现共 8 项断言。
+4. **ASS 实拍证据怎么来的**：抓窗口拿不到 mpv 子窗（`WT-543`），改走 **mpv 自己的 `screenshot-to-file … subtitles`**——`qa/runtime/ass/ass_shot.py` 用 ctypes 起 libmpv（`vo=null` 也能截图，和 `--p0-probe` 同一路径），载入自带 `\pos`/`\c`/`\blur`/`\3c`/`\fad`/`\t` 的样片，按 `no` / `no+full` / `strip` 各截一帧，落在 `docs/evidence/ass-2026-12-22/`。`basic` 与 `full` 两帧字节完全相同（MD5 一致）——**这条选项在本样片上没有可见差异**，只能证明写进去了，颜色差异要真实广色域片源才看得出。
+5. **验证口径**：P0 探针 11 项 checks 全 `true`（`--p0-probe --video build\qa\p0-media\dual-sub.mkv`）；`check_i18n` 814 条 0 缺失（新增 8 条英文）；设置页 1020×900 与 560×760 两档实拍无溢出（`qa/runtime/sub191b-p3-*.png`）。
+6. **`--ui-size` 之前只管主窗，设置页抓图静默按主题默认尺寸出图**。设置页的尺寸是另一条链路，只读 `PALUNE_SHOT_SETTINGS_WIDTH/HEIGHT`；`main.cpp` 里现在把 CLI 值同步成这两个环境变量（环境变量仍优先）。症状很隐蔽：`--ui-size 560x760` 抓出来是 2040×1320 像素（1020×660@DPR2），一次「窄窗无溢出」的证据其实是满宽图。**取图后必须核像素宽高，别只看字节数。**
+7. **构建耗时**：`cmake --build` 前台调用会撞 2 分钟工具上限，进程仍在跑；`--target Palune` 增量约 3 分钟、全量（含单测）约 12 分钟。判断进度看 `build-693\Release\Palune.exe` 时间戳 + `Get-Process cl` 的 CPU 增量，不要以为没输出就是卡死。
 ### 3.5 本地构建环境
 
 | 项 | 状态 |

@@ -95,6 +95,9 @@ Q_INVOKABLE void frameStep(bool forward);
     Q_INVOKABLE bool setSecondarySubtitleTrack(int id);
     // 第二字幕在画面上的高度：距底部百分比（越大越靠上），默认避开主字幕。
     Q_INVOKABLE void setSecondarySubtitlePos(int percentFromBottom);
+    // 第二字幕独立延迟（秒，正值为推迟）：第二条轨常常是另一套译文，
+    // 与主字幕不同步时只能单独校时，不能拿 sub-delay 一起推。
+    Q_INVOKABLE void setSecondarySubtitleDelay(double seconds);
     // 诊断/自动化：读取 mpv 属性字符串（不存在返回空串）。
     Q_INVOKABLE QString propertyString(const QString &name) const;
     // 设置项（Preferences 调用）：均为 mpv 属性写入，可在播放中即时生效。
@@ -102,7 +105,8 @@ Q_INVOKABLE void frameStep(bool forward);
                           int positionPercent, const QString &fontFamily = QString(),
                           const QString &fontWeight = QString(), const QString &background = QString(),
                           double shadowOffset = 0.0, double lineSpacing = 0.0,
-                          const QString &assOverride = QStringLiteral("no"));
+                          const QString &assOverride = QStringLiteral("no"),
+                          const QString &assColorCompat = QStringLiteral("basic"));
     void setSubtitleDelayAbsolute(double seconds);
     void setSubtitleAutoLoad(bool enabled);
     void setSubtitleEncoding(const QString &encoding);
@@ -180,6 +184,7 @@ Q_INVOKABLE void frameStep(bool forward);
     QVariantList subtitleTracks() const { return m_subtitleTracks; }
     int secondarySubtitleId() const { return m_secondarySubtitleId; }
     int secondarySubtitlePos() const { return m_secondarySubtitlePos; }
+    double secondarySubtitleDelay() const { return m_secondarySubtitleDelay; }
     QVariantList chapters() const { return m_chapters; }
     int currentChapter() const { return chapterIndexAt(m_position); }
     QString aspectRatio() const { return m_aspectRatio; }
@@ -330,6 +335,7 @@ private:
     // 双字幕：位置默认 18%（主字幕在 8% 附近，18% 刚好叠在它上方一行）。
     int m_secondarySubtitleId = -1;
     int m_secondarySubtitlePos = 18;
+    double m_secondarySubtitleDelay = 0.0;
     QVariantList m_chapters;
     qint64 m_chapterCount = -1;
     QString m_aspectRatio = QStringLiteral("auto");

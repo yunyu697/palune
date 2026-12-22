@@ -1166,16 +1166,23 @@ void AppController::runP0Probe()
         player.setSubtitleStyle(20, QStringLiteral("#ffeedd"), 2.0, 94,
                                 QStringLiteral("Microsoft YaHei"), QStringLiteral("bold"),
                                 QStringLiteral("#80000000"), 2.0, 0.8,
-                                QStringLiteral("force"));
+                                QStringLiteral("force"),
+                                QStringLiteral("full"));
         QJsonObject style;
         const QStringList styleKeys = {
             QStringLiteral("sub-font"), QStringLiteral("sub-bold"),
             QStringLiteral("sub-back-color"), QStringLiteral("sub-shadow-offset"),
             QStringLiteral("sub-spacing"), QStringLiteral("sub-font-size"),
             QStringLiteral("sub-border-size"), QStringLiteral("sub-pos"),
-            QStringLiteral("sub-ass-override")};
+            QStringLiteral("sub-ass-override"),
+            QStringLiteral("sub-ass-vsfilter-color-compat")};
         for (const QString &key : styleKeys)
             style.insert(key, player.propertyString(key));
+        // 颜色换算写成非默认值（full），回读要能证明写进去了；
+        // blur-compat 在 mpv 0.42 已被上游移除，这里不探（探了只会是空串）。
+        style.insert(QStringLiteral("checkOk"),
+                     style.value(QStringLiteral("sub-ass-vsfilter-color-compat")).toString()
+                         == QLatin1String("full"));
         report.insert(QStringLiteral("subtitleStyle"), style);
 
         // 3b) 双字幕：主字幕 + 第二字幕同时挂上，回读 secondary-sid / secondary-sub-pos。
@@ -1202,6 +1209,16 @@ void AppController::runP0Probe()
             waitFor([]() { return false; }, 400);
             secondary.insert(QStringLiteral("shiftedPosReadback"),
                              player.propertyString(QStringLiteral("secondary-sub-pos")));
+            // 第二字幕延迟：与主字幕各管各的，写 1.5s 后回读，再归零。
+            player.setSecondarySubtitleDelay(1.5);
+            waitFor([]() { return false; }, 300);
+            secondary.insert(QStringLiteral("delayReadback"),
+                             player.propertyString(QStringLiteral("secondary-sub-delay")));
+            secondary.insert(QStringLiteral("delayModel"), player.secondarySubtitleDelay());
+            player.setSecondarySubtitleDelay(0.0);
+            waitFor([]() { return false; }, 300);
+            secondary.insert(QStringLiteral("delayResetReadback"),
+                             player.propertyString(QStringLiteral("secondary-sub-delay")));
             // 视觉证据：把两行字幕一起截进图（默认截图只留画面，不带字幕）。
             const QString dualShot = player.screenshotToDir(shotDir, true);
             secondary.insert(QStringLiteral("dualShot"), dualShot);
@@ -1211,7 +1228,12 @@ void AppController::runP0Probe()
                         - 82.0) < 0.01
                 && secondary.value(QStringLiteral("modelId")).toInt() == secondaryId
                 && qAbs(secondary.value(QStringLiteral("shiftedPosReadback")).toString().toDouble()
-                        - 70.0) < 0.01;
+                        - 70.0) < 0.01
+                && qAbs(secondary.value(QStringLiteral("delayReadback")).toString().toDouble()
+                        - 1.5) < 0.01
+                && qAbs(secondary.value(QStringLiteral("delayModel")).toDouble() - 1.5) < 0.01
+                && qAbs(secondary.value(QStringLiteral("delayResetReadback")).toString().toDouble())
+                       < 0.01;
             player.setSecondarySubtitleTrack(-1);
             waitFor([]() { return false; }, 400);
             const QString closedSid = player.propertyString(QStringLiteral("secondary-sid"));
@@ -3419,6 +3441,8 @@ void AppController::runPreferencesProbe(const QString &path)
     prefs->setSubtitleOutline(2.0);
     prefs->setSubtitleDelay(0.5);
     prefs->setSubtitlePosition(20);
+    prefs->setSecondarySubtitleDelay(0.8);
+    prefs->setSubtitleAssColorCompat(QStringLiteral("full"));
     prefs->setAutoLoadSubtitles(false);
     prefs->setSubtitleEncoding(QStringLiteral("utf-8"));
 

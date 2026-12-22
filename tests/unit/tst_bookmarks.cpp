@@ -179,5 +179,7 @@ void TestBookmarks::remoteUrlIsKeptVerbatim()
     QCOMPARE(restored.items(url).first().seconds, 66.0);
 }
 
-QTEST_MAIN(TestBookmarks)
+// 不用 QTEST_MAIN：它建 QGuiApplication，无头 Linux（CI runner）下没有平台插件，
+// 直接 "no Qt platform plugin could be initialized" 整条用例 abort。这里只用 QFile/QDir。
+QTEST_GUILESS_MAIN(TestBookmarks)
 #include "tst_bookmarks.moc"

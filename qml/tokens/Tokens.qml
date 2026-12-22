@@ -50,9 +50,19 @@ QtObject {
     readonly property string accentSeedRaw: (typeof prefs === "undefined" || prefs === null)
                                             ? "" : prefs.accentSeed
     readonly property bool accentSeedValid: /^#[0-9a-fA-F]{6}$/.test(accentSeedRaw)
+    // 种子以「字符串」进、以「颜色」算：_accentTone 内部要读 .r/.g/.b，
+    // 直接传字符串会得到 undefined → NaN → 循环走满 60 步 → 落到 toward（深底纯白 / 浅底纯黑）。
+    // 2.2.0 就是栽在这里：任何种子都算成黑白，浅色下选蓝等于选黑。
+    readonly property color accentSeedColor: accentSeedValid ? accentSeedRaw : accentDefault
     // 文字/图标与底色的最小对比度（WCAG AA）。判据 D17 拿这个数复算一遍——
     // 真实下限只有这一处，改这里等于同时改判据。
+    // 两档对比度门槛，不是拍脑袋：
+    //   4.5 是正文字级（accent 当字色、图标色、描边色用）；
+    //   3.0 是非文字图形级（大色块：选中块、开关轨道、实心按钮）。
+    // 2.2.0 只用 4.5 一档，结果浅色主题下选蓝/选绿都被压成一团灰蓝灰绿——那是「把文字标准
+    // 强加给色块」。2.2.1 拆开：色块按 3.0 收敛，色块上的字（accentFillInk）另按 4.5 复核。
     readonly property real accentMinContrast: 4.5
+    readonly property real accentFillMinContrast: 3.0
     // 收敛余量：QML 里通道是浮点、渲染时才量化到 8 位，留 0.05 抵掉量化损失。
     readonly property real accentToneMargin: 0.05
 
@@ -106,15 +116,30 @@ QtObject {
     // 2.2 起这一组改成「默认值 + 派生值」两段：
     //   *Default 是 2.1 的原字面量，种子色为空时逐字沿用（默认观感不变、老配置不回退）；
     //   accent* 是派生令牌，种子色有效时由 _accentTone 算出，对比度由判据 D17 复算。
+    // 2.2.1 又把派生值拆成两档，因为「一个令牌两种用途」在浅色主题下必然打架：
+    //   accent    = 文字/图标/描边/进度条，按 4.5:1 收敛（字必须先看清）；
+    //   accentFill= 选中块、开关轨道这类大色块，按 3:1 收敛（块只要看得见，不必压成墨）；
+    //   accentFillInk = 压在那块底色上的字，回到 4.5:1 另算。
+    // 2.2.0 只用 4.5 一档时，浅色选蓝得到 #467084、选绿得到 #4e714a——色相还在，辨识度没了。
     readonly property color accentDefault: dark ? "#e7b27c" : "#8a4a12"
     readonly property color accentSoftDefault: dark ? "#33e7b27c" : "#33e6a253"
     readonly property color accentFaintDefault: dark ? "#22e7b27c" : "#1fe6a253"
     readonly property color accentOnDefault: dark ? "#15110c" : "#ffffff"
+    // 大色块用的两档：accentFill 是按 3:1 收敛的「底色级」强调色，
+    // accentFillInk 是压在这块底色上的字。默认档逐字沿用 2.1 的值。
+    readonly property color accentFillDefault: dark ? "#e7b27c" : "#8a4a12"
+    readonly property color accentFillInkDefault: dark ? "#15110c" : "#ffffff"
     readonly property color accentHoverDefault: dark ? "#f0c394" : "#6f3a0c"
     readonly property color accentBorderDefault: dark ? "#66e7b27c" : "#3de6a253"
     readonly property color accent: accentSeedValid
-                                    ? _accentTone(accentSeedRaw, bg, accentMinContrast + accentToneMargin)
+                                    ? _accentTone(accentSeedColor, bg, accentMinContrast + accentToneMargin)
                                     : accentDefault
+    readonly property color accentFill: accentSeedValid
+                                        ? _accentTone(accentSeedColor, bg,
+                                                      accentFillMinContrast + accentToneMargin)
+                                        : accentFillDefault
+    readonly property color accentFillInk: accentSeedValid ? _accentInk(accentFill)
+                                                           : accentFillInkDefault
     readonly property color accentSoft: accentSeedValid
                                         ? Qt.rgba(accent.r, accent.g, accent.b, 0.20) : accentSoftDefault
     readonly property color accentFaint: accentSeedValid
@@ -152,24 +177,30 @@ QtObject {
     // 开关的「开」态：深色沿用「淡金底 + 金钮」，浅色改成「实心墨棕轨 + 白钮」——
     // 上一版浅色是棕边 + 米底 + 棕钮，看着像一块焦糖。off 态给一条能看出边界的灰轨。
     // 2.2 起这两行跟随强调色种子：改了强调色、开关还是金棕，等于只改了一半界面。
+    // 浅色的「开」是实心色块，走 3:1 那档（accentFill），块上的滑块按 4.5 另取（accentFillInk）。
     readonly property color switchOnTrackDefault: dark ? "#33e7b27c" : "#8a4a12"
     readonly property color switchOnKnobDefault: dark ? "#e7b27c" : "#ffffff"
     readonly property color switchOnTrack: accentSeedValid
-                                          ? (dark ? Qt.rgba(accent.r, accent.g, accent.b, 0.20) : accent)
+                                          ? (dark ? Qt.rgba(accent.r, accent.g, accent.b, 0.20)
+                                                  : accentFill)
                                           : switchOnTrackDefault
     readonly property color switchOnKnob: accentSeedValid
-                                         ? (dark ? accent : accentOn) : switchOnKnobDefault
+                                         ? (dark ? accent : accentFillInk) : switchOnKnobDefault
     readonly property color switchOffTrack: dark ? "#14ffffff" : "#2e000000"
-    // 选中项（筛选 chip、设置左栏当前页）：浅色用实心墨棕 + 白字，不再「描边 + 淡底 + 棕字」三件套。
+    // 选中项（筛选 chip、设置左栏当前页）：浅色用实心色块 + 深字，不再「描边 + 淡底 + 棕字」三件套。
+    // 2.2.1 起这块底色是 accentFill（3:1 档），字是 accentFillInk（回到 4.5 档）——
+    // 2.2.0 用 4.5 一档填块，浅色下蓝绿粉全被压成灰调，等于没选色。
     readonly property color chipActiveFillDefault: dark ? "#33e7b27c" : "#8a4a12"
     readonly property color chipActiveInkDefault: dark ? "#e7b27c" : "#ffffff"
     readonly property color chipActiveBorderDefault: dark ? "#e7b27c" : "#8a4a12"
     readonly property color chipActiveFill: accentSeedValid
-                                           ? (dark ? Qt.rgba(accent.r, accent.g, accent.b, 0.20) : accent)
+                                           ? (dark ? Qt.rgba(accent.r, accent.g, accent.b, 0.20)
+                                                   : accentFill)
                                            : chipActiveFillDefault
     readonly property color chipActiveInk: accentSeedValid
-                                          ? (dark ? accent : accentOn) : chipActiveInkDefault
-    readonly property color chipActiveBorder: accentSeedValid ? accent : chipActiveBorderDefault
+                                          ? (dark ? accent : accentFillInk) : chipActiveInkDefault
+    readonly property color chipActiveBorder: accentSeedValid
+                                             ? (dark ? accent : accentFill) : chipActiveBorderDefault
 
     // ---------- 颜色：层次/遮罩（阴影用透明层模拟，不引 DropShadow） ----------
     readonly property color scrim: dark ? "#99000000" : "#59000000"
@@ -202,7 +233,7 @@ QtObject {
     // 直接套到徽标上就只剩 2.3:1。种子色有效时按「黑底」收敛一版，追随强调色但不跟着变暗。
     readonly property color floatAccentDefault: "#e7b27c"
     readonly property color floatAccent: accentSeedValid
-                                         ? _accentTone(accentSeedRaw, Qt.rgba(0, 0, 0, 1), 4.5)
+                                         ? _accentTone(accentSeedColor, Qt.rgba(0, 0, 0, 1), 4.5)
                                          : floatAccentDefault
 
     // ---------- 描边/分隔线颜色与网格 ----------

@@ -823,11 +823,17 @@ shown   ← controlZone.hovered（鼠标进热区）／手动 toggleChrome／打
 
 这一节只写「用户能改什么、改了之后判据怎么保证不崩」，不写实现流水。三处都有同一个前提：**界面颜色不能出现没有判据接手的表达式**。
 
-### 14.1 强调色：一个种子，两套收敛
+### 14.1 强调色：一个种子，两档收敛
 
 - **存种子，不存结果**。配置里只有 `ui.accentSeed`（`#rrggbb`，空=皮肤默认）。界面用的强调色是种子按当前明暗**收敛**后的值，不落盘。这样调明暗、换主题都不需要迁移配置。
-- **收敛规则（D17 强制）**：向亮（深色主题）或向深（浅色主题）每档混 5%，直到与 `surface` 的对比度 ≥ `accentMinContrast = 4.5` 才停；收敛带 `0.05` 余量抵 8 位量化。强调色上的文字（`accentOn`）与强调色本身也必须 ≥4.5。
-- **派生令牌必须引用来源**：`accent` / `accentHover` / `accentSoft` / `accentFaint` / `accentBorder` / `accentOn` / `floatAccent` / `switchOnTrack` / `switchOnKnob` / `chipActiveFill` / `chipActiveInk` / `chipActiveBorder` / `chromePlate` / `chromePlateEdge` 全部进 D14 派生白名单——**不许写颜色字面量**，**必须引用** `accentSeed` / `accent` / `dark` / `tokens.` / `Qt.` 之一。
+- **两档，不是一个门槛**（2.2.1 起）：
+  - `accent`（文字/图标/描边/进度条）→ 对比度 ≥ `accentMinContrast = 4.5`：字必须先看清。
+  - `accentFill`（选中块、开关轨道这类大色块）→ ≥ `accentFillMinContrast = 3.0`：块只要看得见，不必压成墨。
+  - `accentFillInk`（压在大色块上的字）→ 回到 4.5 复算，**块放宽了、块上的字没放宽**。
+  - 上一版只用 4.5 一档：浅色选蓝被压到 `#467084`、选绿到 `#4e714a`，色相还在、辨识度没了——等于用户选了色也认不出。
+- **收敛规则（D17 强制）**：向亮（深色主题）或向深（浅色主题）每档混 5%，直到达标才停；带 `0.05` 余量抵 8 位量化。两档都按同一套混色，只是停手门槛不同。判据还会断言 `accentFillMinContrast` 必须严于 1.0 且宽于文字档——两档写反时直接红。
+- **颜色推导只吃 color 令牌**：`_accentTone` 第一参必须是 `accentSeedColor`（`property color`），**不许**传 `accentSeedRaw`（string）。2.2.0 就栽在这里——字符串进函数后 `.r/.g/.b` 全 undefined，NaN 让收敛循环走满 60 步落到兜底值，于是任何种子都被算成浅底纯黑 / 深底纯白，而 Python 侧的数值判据照样全绿。这一条只能由 D17 守「类型」，算不出来。
+- **派生令牌必须引用来源**：`accent` / `accentFill` / `accentFillInk` / `accentSeedColor` / `accentHover` / `accentSoft` / `accentFaint` / `accentBorder` / `accentOn` / `floatAccent` / `switchOnTrack` / `switchOnKnob` / `chipActiveFill` / `chipActiveInk` / `chipActiveBorder` / `chromePlate` / `chromePlateEdge` 全部进 D14 派生白名单——**不许写颜色字面量**，**必须引用** `accentSeed` / `accent` / `dark` / `tokens.` / `Qt.` 之一。
 - **兜底**：种子非法（非 `#rrggbb`）时逐字沿用上一版字面量（`*Default`），默认观感不许因为「加了自定义」而变化。
 - **不许只改一半**：开关轨道、左栏选中块、滑杆填充都吃强调色。新增任何「被强调色染过」的元素，必须同时进白名单，否则就是「强调色改了、开关还是原色」的半成品。
 

@@ -708,7 +708,7 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("强调色")
-                            hint: qsTr("只选一个种子色：深色主题自动提亮、浅色自动压深，与底色的对比度不足 4.5:1 就继续推。色块是种子，界面里的实际强调色是收敛后的结果，所以深色下会比色块亮一档")
+                            hint: qsTr("只选一个种子色，对比度分两档收敛：选中块、开关轨道这类大色块与底色至少 3:1，文字与图标至少 4.5:1。色块是种子，界面里的实际色是收敛后的结果，所以深色下会比色块亮一档")
                             tech: "[ui] accentSeed = #rrggbb (empty = default amber)"
                             Row {
                                 spacing: tokens.spaceXS

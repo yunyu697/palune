@@ -803,6 +803,16 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 10. **发版这一次没踩 macOS 排队的坑**：tag `2.2.0` → `045b5ef`，Release run `51080484342` 六个 job 一次全绿（版本号校验 / macOS / Windows / Linux / manifest / 发布 / 匿名断言），17 个资产、`prerelease=false`。<br>`release.yml` 是否改成「macOS 打包失败不阻塞发布」仍未决——2.0.0 靠重推 tag 5 次、2.1.0 靠重推 1 次才拿到 runner，同类故障还会复现。
 11. **下载链路的坑（新）**：本机拉 GitHub release 资产约 45 KB/s，65 MB 要 20 分钟量级；`curl -C -` 续传对 `release-assets.githubusercontent.com` 的签名重定向**会从头再发一遍并追加**，得到比预期更大的坏包（实测 68,388,384 B > 65,837,840 B）。续传不可信时只能整包重下，并用 `Length` 比对原始字节数判完整。
 
+### 3.4ap 2.2.1：强调色真的生效了 + 对比度拆两档（2026-12-23）
+
+1. **2.2.0 的自定义强调色从未生效**：种子是以 `string` 传给 `_accentTone` 的，函数里 `seed.r/.g/.b` 全 undefined → NaN → `contrastRatio(...) >= minRatio` 恒假 → 循环走满 60 步落到 `toward` → 浅色底纯黑、深色底纯白。界面上的表现是「选了蓝，选中块还是黑的」，而 Python 侧 D17 拿着解析出来的 hex 复算，一直是绿的。**修法**：加 `property color accentSeedColor: accentSeedValid ? accentSeedRaw : accentDefault`，三个调用点全部改传它。
+2. **这类错只能守类型，守不了数值**：D17 新增静态锁——必须存在 `property color accentSeedColor`，且 `_accentTone(` 的第一参只允许 `accentSeedColor`（正则加了 `(?<!function )` 排除函数定义本身）。教训：判据与实现各自独立复算同一个公式，仍然漏「入参类型」，因为两边吃的都是「已解析的数值」。凡是「字符串 → 颜色」的边界，必须有一条判据盯住转换本身。
+3. **对比度拆两档**（用户提出的口径修正）：`accent` 4.5:1（文字/图标/描边/进度条）、`accentFill` 3:1（选中块/开关轨道）、`accentFillInk` 4.5:1（块上的字，按块底色重算白/黑）。一档 4.5 的结果是浅色选蓝压到 `#467084`、选绿到 `#4e714a`，色相在、辨识度没了——那是把正文标准强加给色块。
+4. **实测值（浅色 + 蓝种子 `#7cc4e7`）**：截图取色 `#5789a1`（模型算 `#5689a2`，8 位量化差 1），块上的字取纯黑 5.50:1；文字级仍是 `#467084`（4.62:1）。深色主题两档都原样通过（预设种子 ≥8:1），观感不变。
+5. **判据自测补一条**：3:1 档收敛结果必须比 4.5:1 档更亮（`_luminance` 比较），否则「拆档等于没拆」。另断言 `accentFillMinContrast` 必须 `>1.0 且 < accentMinContrast`，两档写反直接红。
+6. **i18n 改源串要连 `.ts` 一起改**：设置页那句 hint 换了措辞（写明两档），`.ts` 的 `<source>` 与 `<translation>` 必须同步替换，否则 `check_i18n` 会按旧串找不到译文。
+7. **验证口径**：`check_version` `[OK] 2.2.1`；`check_design_tokens` 自测 31/31、扫 33 个 QML / 238 令牌；八项门禁全绿；`ctest` 26/26；证据 `docs/evidence/ui-accent-2.2.1-2026-12-23/`（5 张：浅色蓝 / 浅色绿 / 浅色默认 / 深色蓝 / 560 窄窗）。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |

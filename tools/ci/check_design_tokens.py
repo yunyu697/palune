@@ -85,6 +85,9 @@ HEX_COLOR_RE = re.compile(r'"#[0-9a-fA-F]{3,8}"')
 # 算不过就红。名单是「谁在看守」的登记，不是免检通行证。
 DERIVED_COLORS = {
     "accent", "accentHover", "accentSoft", "accentFaint", "accentBorder", "accentOn",
+    # 2.2.1 拆档：accent 是「文字级」（4.5:1），accentFill 是「色块级」（3:1），
+    # accentFillInk 是压在那块底色上的字——三者都由 D17 接手复算。
+    "accentFill", "accentFillInk", "accentSeedColor",
     "floatAccent", "chromePlate", "chromePlateEdge",
     # 开关 / 选中项：2.2 起跟随强调色种子（只改强调色、开关与左栏还留金棕就是改了一半）。
     "switchOnTrack", "switchOnKnob", "chipActiveFill", "chipActiveInk", "chipActiveBorder",
@@ -283,6 +286,23 @@ def d17_failures(source: str) -> list[str]:
     if not m:
         return ["D17 读不到 accentMinContrast（令牌缺失，判据拒绝静默通过）"]
     min_ratio = float(m.group(1))
+    # 2.2.0 的实机 bug：种子以字符串进了 _accentTone，函数里读 .r/.g/.b 得到 undefined，
+    # NaN 让收敛循环走满 60 步、落到 toward，于是任何种子都变成浅底纯黑 / 深底纯白。
+    # 数值判据（下面这套 Python 复算）永远算不出这种错——只能守「类型」：
+    # 颜色推导的第一参必须是 color 类型的令牌，不许直接喂 accentSeedRaw（string）。
+    if "readonly property color accentSeedColor" not in source:
+        return ["D17 缺少 accentSeedColor（颜色推导的入参必须是 color 令牌，不能直接传字符串种子）"]
+    for call in re.finditer(r"(?<!function )_accentTone\(\s*(\w+)", source):
+        if call.group(1) != "accentSeedColor":
+            return [f"D17 _accentTone 第一参传了 {call.group(1)}（只允许 accentSeedColor，"
+                    "字符串种子会让推导静默变成纯黑/纯白）"]
+    m = re.search(r"accentFillMinContrast\s*:\s*([0-9.]+)", source)
+    if not m:
+        return ["D17 读不到 accentFillMinContrast（色块档令牌缺失，判据拒绝静默通过）"]
+    fill_ratio = float(m.group(1))
+    if not 1.0 < fill_ratio < min_ratio:
+        return [f"D17 accentFillMinContrast={fill_ratio} 必须严于 1.0 且宽于文字档 {min_ratio}"
+                "（两档写反了，色块会比字更暗）"]
     m = re.search(r"chromeOpacityFloor\s*:\s*dark\s*\?\s*([0-9.]+)\s*:\s*([0-9.]+)", source)
     if not m:
         return ["D17 读不到 chromeOpacityFloor（令牌缺失，判据拒绝静默通过）"]
@@ -315,6 +335,20 @@ def d17_failures(source: str) -> list[str]:
                 failures.append(
                     f"D17 强调色上的字（种子 {seed}/{theme}）对比度 {on_ratio:.2f}:1 < 4.5，{on} 也不够"
                 )
+            # 色块档：同一个种子按 3:1 只推到「块能看清」为止，比文字档浅一档（浅底）/深一档（深底）。
+            fill = tone_for(seed, surface_color, fill_ratio)
+            fill_got = contrast_ratio(fill, surface_color)
+            if fill_got + 1e-6 < fill_ratio:
+                failures.append(
+                    f"D17 色块色 {seed} 在{theme}主题下只到 {fill_got:.2f}:1（门槛 {fill_ratio:.1f}）"
+                )
+            ink = "#ffffff" if contrast_ratio("#ffffff", fill) >= contrast_ratio("#000000", fill) else "#000000"
+            ink_got = max(contrast_ratio("#ffffff", fill), contrast_ratio("#000000", fill))
+            if ink_got + 1e-6 < min_ratio:
+                failures.append(
+                    f"D17 色块上的字（种子 {seed}/{theme}）对比度 {ink_got:.2f}:1 < {min_ratio:.1f}"
+                    f"（色块放宽了，块上的字没有放宽；{ink} 也不够）"
+                )
         # 控制条底板：最坏情况是压在纯白画面上，按各主题的不透明度下限算混合色。
         worst = mix_hex("#ffffff", plate[index], floors[theme])
         body = contrast_ratio(text[index], worst)
@@ -338,6 +372,13 @@ def self_test_d17() -> list[str]:
         fails.append("D17 自测：黄种子在浅底上未能达标（tone_for 失效）")
     if mix_hex("#ffffff", "#000000", 0.5) != "#808080":
         fails.append("D17 自测：mix_hex 中值应为 #808080，实得 " + mix_hex("#ffffff", "#000000", 0.5))
+    # 拆档必须真的拆开：蓝种子在浅底上，3:1 那档要比 4.5:1 那档更亮（更接近原色）。
+    loose = tone_for("#7cc4e7", "#eceef2", 3.0)
+    strict = tone_for("#7cc4e7", "#eceef2", 4.5)
+    if contrast_ratio(loose, "#eceef2") < 3.0:
+        fails.append("D17 自测：3:1 档未达标（色块档失效）")
+    if _luminance(loose) <= _luminance(strict):
+        fails.append("D17 自测：3:1 档没有比 4.5:1 档更亮，拆档等于没拆")
     return fails
 
 

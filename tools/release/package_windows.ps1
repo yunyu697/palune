@@ -75,8 +75,13 @@ Write-Output ("安装树自检通过：{0} 项运行时组件齐全" -f $require
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $py = Get-Command python -ErrorAction SilentlyContinue
 if (-not $py) { throw "未找到 python，无法执行安装树依赖完整性校验（不允许跳过出包门禁）" }
+# Get-Command 在 pwsh 里可能返回别名（没有 .Source），直接 & $py.Source 会报
+# "expression after '&' produced an object that was not valid"。按 Source → Path → Definition 兜底。
+$pyExe = if ($py.PSObject.Properties['Source'] -and $py.Source) { $py.Source }
+         elseif ($py.PSObject.Properties['Path'] -and $py.Path) { $py.Path }
+         else { $py.Definition }
 $depsJson = Join-Path $BuildDir "stage-deps.json"
-& $py.Source (Join-Path $repoRoot "tools/ci/check_exe_deps.py") --root $binDir --recursive --json $depsJson
+& $pyExe (Join-Path $repoRoot "tools/ci/check_exe_deps.py") --root $binDir --recursive --json $depsJson
 if ($LASTEXITCODE -ne 0) { throw "安装树依赖完整性校验失败（详情见 $depsJson），拒绝出包" }
 Write-Output "安装树依赖完整性校验通过"
 

@@ -48,6 +48,7 @@
 ### 工程
 
 - `--ui-size` 现在同时决定设置页抓图尺寸。此前它只作用于主窗，设置页走另一条链路读 `PALUNE_SHOT_SETTINGS_WIDTH/HEIGHT`，于是 `--ui-size 560x760` 会静默输出 1020×660 的图——「窄窗无溢出」的证据其实是满宽图。命令行值现在同步进这两个环境变量（环境变量仍优先）。
+- 打包脚本 `tools/release/package_windows.ps1` 在 pwsh 下能跑完：`Get-Command python` 返回别名时没有 `.Source`，原来会直接抛错中断安装树依赖门禁。
 
 ## [1.9.0] - 2026-12-22
 

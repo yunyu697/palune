@@ -724,6 +724,17 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 10. **矮窗抽屉头部不压（`P-02`）**：660×420 的 C 抽屉头部 0–105、墙高 247、卡高 246，正好一行；把来源页签并进标题行只省 36px，而第二行需要 500，够了也还是不够——省下的只是空白。所以维持「一整行 + 可滚动」，不再当待改项（账在 `DESIGN-SYSTEM` §13.3 `P-02`）。
 
 11. **CI 里 macOS 作业红不等于我们红了**：`50929290114`/`50927846719`/`50848380865` 三次 macOS 红都是 `The job was not acquired by Runner of type hosted` 或 `Canceling since a higher priority waiting request ... exists`，即 GitHub 托管 macOS 机排队拿不到 / 被后一次 push 顶掉，同轮 Windows/Linux/单测/静态检查全绿。判据：`gh run view <id> --repo yunyu697/palune` 先看红的是哪个作业、再看失败文案有没有 `not been acquired`；是这类就 `gh run rerun <id> --failed` 重排队，别去改代码或放宽门禁。`50932301732`（`3eab78c`）重排队后七作业全绿，已验证。
+
+### 3.4ai 1.9.0：HDR 直通 + 自动计算峰值（2026-12-22，tag `1.9.0` → `ae30a57`）
+
+1. **缺口判断**：这是 `docs/FEATURE-GAP.md` §10 排期第 7 项（§1.3 HDR，P1）。原状是「色调映射开关 + 映射目标峰值」三档固定值（600/800/1000 nits），播放 HDR 片源只能靠固定峰值映射，既没有直通也没有按画面算峰值。做完把 §1.3 从「有但残缺」改判「已有且可用」，汇总 50/3/4/3 → **51/2/4/3**。
+2. **只写开关、不探显示器**：`MpvClient::setHdrPassthrough` 写 `target-colorspace-hint`、`setHdrComputePeak` 写 `hdr-compute-peak`（随包 libmpv v0.42.0-3 两个属性都在）。不去查显示器 HDR 能力——SDR 屏上 mpv 自己仍走 tone-mapping，所以文案写「不支持 HDR 时不生效」而不是「关掉映射」。这是刻意的口径选择：探显示器要引 Qt 平台 API 分叉，收益只在一句话。
+3. **偏好与默认值**：`playback.hdrPassthrough` / `playback.hdrComputePeak` 默认 false（等于 1.8.0 行为），`applyPlayback()` 里紧跟 `setToneMapping` 下发，所以切主题 / 换片 / 重开窗都不会漏写。
+4. **顺手修的真缺陷（右栏三态）**：设置 → 播放的右栏曲线原来固定写「目标峰值 N nits，即时生效」，与两个开关状态无关，开了直通还在说「这条曲线生效」。改成三态：直通开 → 说明「HDR 信号直出、这条曲线不参与，显示器不支持 HDR 时仍按 N nits 映射」且 EETF 曲线 `opacity: 0.45`（只做视觉降级，不加新控件、不加新文案位）；自动峰值开 → 「按画面自动计算（当前 N nits）」；都关 → 原口径。
+5. **验证靠属性读回，不靠自检**：`--m0-selftest` 能跑，但 `fullscreen=FAIL` / `dpi=NOT_VERIFIED` 是本机环境（与 1.7.x 同因），不能当本次证据。决定性证据是偏好探针（`PALUNE_PREFS_PROBE`）里的 mpv 读回：配置为 true 时 `target-colorspace-hint=yes` / `hdr-compute-peak=yes`，且应用重写 `settings.toml` 会保留这两键。证据目录 `docs/evidence/hdr-passthrough-2026-12-22/`（深色默认 / 浅色默认 / 直通开启三张 + 四行属性对照表）。
+6. **发版结果**：`tag 1.9.0` → `ae30a57`；Release run `50942859160` 七作业全绿，17 个资产，`releases/latest` = 1.9.0，`latest.json` 的 `payload.version` = `1.9.0` 已核；main CI `50942822724` 六作业一次全绿。Windows 交付包 `Palune-1.9.0-win-x64.zip` 65,360,291 B（内 `Palune-1.9.0-win-x64.exe` 65,793,578 B，其 sha256 与 Release `SHA256SUMS` 第 5 行逐字一致）。
+7. **取证两个坑（本机 PowerShell）**：① `Start-Process -ArgumentList` 用数组拼接**不会**为含空格路径自动加引号，`--ui-capture` 传绝对路径（`Tyler Zhang`）会静默写到别处，必须自己套 `'"..."'`；② 判断「图已生成」不能只看文件存在——文件先被创建成 0 B 再写入，要等 `Length -gt 10000`，否则拿到 0 B png。
+8. **测试噪声**：全量 `ctest` 时 `subtitle_autoselect` 曾红、单跑 1.38s 绿，属「全量红 / 单跑绿 = 机器负载」（`DT-1376` 同日第三现场），不是回归。
 ### 3.5 本地构建环境
 
 | 项 | 状态 |

@@ -242,6 +242,8 @@ qt_add_resources(Palune "app_resources"
         qml/components/EmptyState.qml
         qml/components/WindowButtons.qml
         qml/components/SettingRow.qml
+        qml/components/SettingSlider.qml
+        qml/components/ChromeSheen.qml
         qml/components/SettingSwitch.qml
         qml/components/SettingCycle.qml
         qml/components/SettingStepper.qml

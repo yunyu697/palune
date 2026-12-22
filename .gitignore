@@ -52,3 +52,6 @@ qa/w*.png
 # --qml-check 的产物（每次本地跑都会在仓库根落一份）
 qml-check.json
 m1-m2-actions-report.json
+
+# 本地构建日志（每次构建一份，不入库）
+build-log-*.txt

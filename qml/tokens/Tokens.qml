@@ -43,6 +43,47 @@ QtObject {
     readonly property int queueDockWidthCompactTierValue: queueDockTier === "narrow" ? 220
                                                          : queueDockTier === "wide" ? 280 : 240
 
+    // ---------- 强调色种子（2.2 可自定义）----------
+    // 配置里只存一个「种子色」，亮/暗两套强调色都由它算出来：浅色要压深、深色要提亮，
+    // 两个值互相无关——存计算结果等于把明暗切换时的重算锁死。
+    // 空串 = 皮肤默认（2.1 的琥珀），保证老配置与默认观感逐像素不变。
+    readonly property string accentSeedRaw: (typeof prefs === "undefined" || prefs === null)
+                                            ? "" : prefs.accentSeed
+    readonly property bool accentSeedValid: /^#[0-9a-fA-F]{6}$/.test(accentSeedRaw)
+    // 文字/图标与底色的最小对比度（WCAG AA）。判据 D17 拿这个数复算一遍——
+    // 真实下限只有这一处，改这里等于同时改判据。
+    readonly property real accentMinContrast: 4.5
+    // 收敛余量：QML 里通道是浮点、渲染时才量化到 8 位，留 0.05 抵掉量化损失。
+    readonly property real accentToneMargin: 0.05
+
+    // ---------- 控制条底板（2.2 可自定义样式与不透明度）----------
+    // 三档：实色（不透明）/ 着色（单一 tint + 半透明）/ 玻璃（半透明 + 顶边受光）。
+    // 「玻璃」只能是伪玻璃：mpv 是 wid 原生子窗，QML 采不到视频像素，
+    // 真模糊要把渲染路径换成 QML 纹理，属另一件事（见 docs/DESIGN-SYSTEM.md 6.2）。
+    readonly property string chromeStyleTier: (typeof prefs === "undefined" || prefs === null)
+                                             ? "tinted" : prefs.chromeStyle
+    readonly property real chromeOpacityPref: (typeof prefs === "undefined" || prefs === null)
+                                              ? 0.92 : prefs.chromeOpacity
+    readonly property color chromePlateBase: dark ? "#101216" : "#f7f8fa"
+    readonly property color chromeEdgeBase: dark ? "#1affffff" : "#80ffffff"
+    // 不透明度下限不是偏好：控制条压在画面上，透明度一低，正文与图标就会跟画面混色。
+    // 这两个数是「最坏情况是纯白画面」算出来的（D17 按同一口径复算），低于它就抬回来。
+    readonly property real chromeOpacityFloor: dark ? 0.75 : 0.55
+    readonly property real chromeOpacity: chromeStyleTier === "solid"
+                                          ? 1.0 : Math.max(chromeOpacityFloor, chromeOpacityPref)
+    readonly property color chromePlate: Qt.rgba(chromePlateBase.r, chromePlateBase.g,
+                                                chromePlateBase.b, chromeOpacity)
+    readonly property color chromePlateEdge: Qt.rgba(chromeEdgeBase.r, chromeEdgeBase.g,
+                                                    chromeEdgeBase.b,
+                                                    chromeStyleTier === "glass" ? 1.0 : 0.0)
+
+    // ---------- 立面与压暗（2.2 窗口边界）----------
+    // 独立设置窗与主窗叠在一起时不画轮廓线：靠「底色差一档 + 顶部受光 + 主窗压暗」读前后关系。
+    // panelElevated 与 bg 的 L* 差约 5（深色）/ 7（浅色），都超过 4 的下限。
+    readonly property color panelElevated: dark ? "#15171d" : "#ffffff"
+    readonly property color panelTopLight: dark ? "#0dffffff" : "#0a000000"
+    readonly property color backdropDim: dark ? "#2e000000" : "#1a000000"
+
     // ---------- 颜色：品牌与层次 ----------
     // 双值写法：`dark ? 深色值 : 浅色值`，两套值必须同时给（D14 逐条校验）。
     // 取值口径见 docs/DESIGN-SYSTEM.md「明暗两套配色」：文字与底线要过 WCAG 4.5:1、
@@ -62,10 +103,39 @@ QtObject {
     readonly property color glassSoft: dark ? "#9910141a" : "#eef7f8fa"
     // 浅色的 accent 是「墨」不是「砂」：它只用来写字、画图标、填进度，
     // 上一版把强调色压到 #a45f1c 再拿去当描边和淡底，白底上就成了米黄+焦糖三重叠加。
-    readonly property color accent: dark ? "#e7b27c" : "#8a4a12"
-    readonly property color accentSoft: dark ? "#33e7b27c" : "#33e6a253"
-    readonly property color accentFaint: dark ? "#22e7b27c" : "#1fe6a253"
-    readonly property color accentOn: dark ? "#15110c" : "#ffffff"
+    // 2.2 起这一组改成「默认值 + 派生值」两段：
+    //   *Default 是 2.1 的原字面量，种子色为空时逐字沿用（默认观感不变、老配置不回退）；
+    //   accent* 是派生令牌，种子色有效时由 _accentTone 算出，对比度由判据 D17 复算。
+    readonly property color accentDefault: dark ? "#e7b27c" : "#8a4a12"
+    readonly property color accentSoftDefault: dark ? "#33e7b27c" : "#33e6a253"
+    readonly property color accentFaintDefault: dark ? "#22e7b27c" : "#1fe6a253"
+    readonly property color accentOnDefault: dark ? "#15110c" : "#ffffff"
+    readonly property color accentHoverDefault: dark ? "#f0c394" : "#6f3a0c"
+    readonly property color accentBorderDefault: dark ? "#66e7b27c" : "#3de6a253"
+    readonly property color accent: accentSeedValid
+                                    ? _accentTone(accentSeedRaw, bg, accentMinContrast + accentToneMargin)
+                                    : accentDefault
+    readonly property color accentSoft: accentSeedValid
+                                        ? Qt.rgba(accent.r, accent.g, accent.b, 0.20) : accentSoftDefault
+    readonly property color accentFaint: accentSeedValid
+                                         ? Qt.rgba(accent.r, accent.g, accent.b, 0.12) : accentFaintDefault
+    readonly property color accentOn: accentSeedValid ? _accentInk(accent) : accentOnDefault
+
+    // 强调色候选（设置页色块）。这八个是「种子」，不是成品色：选中后仍要过 _accentTone，
+    // 深色提亮、浅色压深——所以深色下的色块看起来会比选出来的界面强调色略暗。
+    // 只给色值不给名字：色块自己会说话，加名字反而要翻译八个词。
+    readonly property color accentPresetAmber: "#e7b27c"
+    readonly property color accentPresetBlue: "#7cc4e7"
+    readonly property color accentPresetGreen: "#8fd18a"
+    readonly property color accentPresetPink: "#e78fb8"
+    readonly property color accentPresetViolet: "#c4a0f0"
+    readonly property color accentPresetOrange: "#e7a05c"
+    readonly property color accentPresetTeal: "#6fc9c2"
+    readonly property color accentPresetSlate: "#b9bcc4"
+    readonly property var accentPresets: [
+        accentPresetAmber, accentPresetBlue, accentPresetGreen, accentPresetPink,
+        accentPresetViolet, accentPresetOrange, accentPresetTeal, accentPresetSlate
+    ]
     readonly property color text: dark ? "#e8eaee" : "#1b1f26"
     readonly property color textMuted: dark ? "#9aa0a6" : "#5b6270"
     readonly property color textFaint: dark ? "#6b7076" : "#767d89"
@@ -81,13 +151,25 @@ QtObject {
     readonly property color track: dark ? "#33ffffff" : "#24000000"
     // 开关的「开」态：深色沿用「淡金底 + 金钮」，浅色改成「实心墨棕轨 + 白钮」——
     // 上一版浅色是棕边 + 米底 + 棕钮，看着像一块焦糖。off 态给一条能看出边界的灰轨。
-    readonly property color switchOnTrack: dark ? "#33e7b27c" : "#8a4a12"
-    readonly property color switchOnKnob: dark ? "#e7b27c" : "#ffffff"
+    // 2.2 起这两行跟随强调色种子：改了强调色、开关还是金棕，等于只改了一半界面。
+    readonly property color switchOnTrackDefault: dark ? "#33e7b27c" : "#8a4a12"
+    readonly property color switchOnKnobDefault: dark ? "#e7b27c" : "#ffffff"
+    readonly property color switchOnTrack: accentSeedValid
+                                          ? (dark ? Qt.rgba(accent.r, accent.g, accent.b, 0.20) : accent)
+                                          : switchOnTrackDefault
+    readonly property color switchOnKnob: accentSeedValid
+                                         ? (dark ? accent : accentOn) : switchOnKnobDefault
     readonly property color switchOffTrack: dark ? "#14ffffff" : "#2e000000"
     // 选中项（筛选 chip、设置左栏当前页）：浅色用实心墨棕 + 白字，不再「描边 + 淡底 + 棕字」三件套。
-    readonly property color chipActiveFill: dark ? "#33e7b27c" : "#8a4a12"
-    readonly property color chipActiveInk: dark ? "#e7b27c" : "#ffffff"
-    readonly property color chipActiveBorder: dark ? "#e7b27c" : "#8a4a12"
+    readonly property color chipActiveFillDefault: dark ? "#33e7b27c" : "#8a4a12"
+    readonly property color chipActiveInkDefault: dark ? "#e7b27c" : "#ffffff"
+    readonly property color chipActiveBorderDefault: dark ? "#e7b27c" : "#8a4a12"
+    readonly property color chipActiveFill: accentSeedValid
+                                           ? (dark ? Qt.rgba(accent.r, accent.g, accent.b, 0.20) : accent)
+                                           : chipActiveFillDefault
+    readonly property color chipActiveInk: accentSeedValid
+                                          ? (dark ? accent : accentOn) : chipActiveInkDefault
+    readonly property color chipActiveBorder: accentSeedValid ? accent : chipActiveBorderDefault
 
     // ---------- 颜色：层次/遮罩（阴影用透明层模拟，不引 DropShadow） ----------
     readonly property color scrim: dark ? "#99000000" : "#59000000"
@@ -117,12 +199,19 @@ QtObject {
     readonly property color floatOn: "#e8eaee"
     readonly property color floatOnMuted: "#9aa0a6"
     // 徽标上的强调色：深底上用浅琥珀。界面里的 accent 在浅色主题会变深，
-    // 直接套到徽标上就只剩 2.3:1。
-    readonly property color floatAccent: "#e7b27c"
+    // 直接套到徽标上就只剩 2.3:1。种子色有效时按「黑底」收敛一版，追随强调色但不跟着变暗。
+    readonly property color floatAccentDefault: "#e7b27c"
+    readonly property color floatAccent: accentSeedValid
+                                         ? _accentTone(accentSeedRaw, Qt.rgba(0, 0, 0, 1), 4.5)
+                                         : floatAccentDefault
 
     // ---------- 描边/分隔线颜色与网格 ----------
-    readonly property color accentBorder: dark ? "#66e7b27c" : "#3de6a253"
-    readonly property color accentHover: dark ? "#f0c394" : "#6f3a0c"
+    readonly property color accentBorder: accentSeedValid
+                                          ? Qt.rgba(accent.r, accent.g, accent.b, 0.40) : accentBorderDefault
+    readonly property color accentHover: accentSeedValid
+                                         ? _accentMix(accent, dark ? Qt.rgba(1, 1, 1, 1)
+                                                                   : Qt.rgba(0, 0, 0, 1), 0.12)
+                                         : accentHoverDefault
     readonly property color gridLine: dark ? "#3affffff" : "#3a000000"
     readonly property color layerDanger: dark ? "#f2160f12" : "#f2fdf3f2"
     readonly property color layerSolidAlt: dark ? "#ff0c0e12" : "#fff7f8fa"
@@ -211,6 +300,9 @@ QtObject {
     // 该收的是可收的按钮，不是进度条。
     readonly property int seekTrackMin: 120
     readonly property int volumeW: 120
+    // 设置页比例滑杆（2.2 控制条不透明度）：比音量条短一档，
+    // 一行里还要放得下「标签 + 滑杆 + 百分比」，560 窄窗不折行。
+    readonly property int sliderW: 96
     // 控制条里的音量条宽度：三布局共用一个值，否则容量账本（TransportCapacity）
     // 在 A/B/C 里算出来的可用空间不可比，同一个窗口切主题会出现按钮进出。
     readonly property int transportVolumeW: 110
@@ -352,5 +444,45 @@ QtObject {
     function capsuleBandAt(compact) {
         return (compact ? compactCapsuleH : capsuleHeight)
                + (compact ? spaceL : space3XL)
+    }
+
+    // ---------- 颜色推导（强调色 / 控制条）----------
+    // WCAG 相对亮度与对比度。与 tools/ci/check_design_tokens.py 的 _luminance/contrast_ratio
+    // 同一套公式，但**刻意各写一份**：判据与实现共享代码时，实现错了判据也跟着错。
+    function _linear(channel) {
+        return channel <= 0.04045 ? channel / 12.92 : Math.pow((channel + 0.055) / 1.055, 2.4)
+    }
+    function _luminance(color) {
+        return 0.2126 * _linear(color.r) + 0.7152 * _linear(color.g) + 0.0722 * _linear(color.b)
+    }
+    function contrastRatio(a, b) {
+        const la = _luminance(a)
+        const lb = _luminance(b)
+        const hi = Math.max(la, lb)
+        const lo = Math.min(la, lb)
+        return (hi + 0.05) / (lo + 0.05)
+    }
+    function _accentMix(a, b, t) {
+        return Qt.rgba(a.r * (1 - t) + b.r * t, a.g * (1 - t) + b.g * t,
+                       a.b * (1 - t) + b.b * t, 1.0)
+    }
+    // 把种子色朝白/朝黑推，每步 5%、最多 60 步：深底提亮、浅底压深，直到够对比度。
+    // 用混色而不是 Qt.lighter/Qt.darker：后者按 HSL 的 V 缩，纯黑永远推不亮（V=0），
+    // 而用户把种子色选成 #000000 是完全合法的输入。
+    function _accentTone(seed, surface, minRatio) {
+        const toward = _luminance(surface) < 0.2 ? Qt.rgba(1, 1, 1, 1) : Qt.rgba(0, 0, 0, 1)
+        let current = seed
+        for (let step = 0; step < 60; ++step) {
+            if (contrastRatio(current, surface) >= minRatio)
+                return current
+            current = _accentMix(current, toward, 0.05)
+        }
+        return toward
+    }
+    // 强调色上的字：白字与黑字取对比度大的那个，别假设种子色永远是浅色。
+    function _accentInk(base) {
+        const white = Qt.rgba(1, 1, 1, 1)
+        const black = Qt.rgba(0, 0, 0, 1)
+        return contrastRatio(white, base) >= contrastRatio(black, base) ? white : black
     }
 }

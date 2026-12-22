@@ -143,9 +143,16 @@ Item {
         }
         height: (layoutA.compact || layoutA.shortLayout) ? tokens.compactBarH : tokens.transportHeight
         radius: tokens.radiusL
-        color: tokens.glass
+        // 底板走 chromePlate：样式（实色/着色/玻璃）与不透明度都由令牌层算，
+        // 下限（深 0.75 / 浅 0.55）保证压在纯白画面上字还看得见（D17 复算）。
+        color: tokens.chromePlate
         border.width: tokens.stroke
         border.color: tokens.border
+
+        ChromeSheen {
+            anchors.fill: parent
+            cornerRadius: bottomBar.radius
+        }
 
         ColumnLayout {
             anchors.fill: parent

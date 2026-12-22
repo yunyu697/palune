@@ -182,6 +182,10 @@ Q_INVOKABLE void frameStep(bool forward);
     void setDebandStrength(int strength);
     // 画质微调：亮度/对比度/饱和度/伽马，范围 -100…100，0 为原样（mpv 同名属性）。
     void setColorAdjust(int brightness, int contrast, int saturation, int gamma);
+    // 只改亮度，不动另外三项（2.2 窗口边界：设置窗打开时压暗主窗）。
+    // 单独开一个入口是因为 setColorAdjust 要四项齐给，调用方还得回读对比度/饱和度/伽马，
+    // 任何一项读错都会把用户的画面调色抹掉。
+    void setBrightness(int brightness);
     // 输出目标色域（mpv target-prim）与传输曲线（mpv target-trc）；auto 交给 mpv 自己判断。
     void setTargetColor(const QString &prim, const QString &trc);
     // ICC：profilePath 为空 = 不手动指定；autoProfile = mpv icc-profile-auto

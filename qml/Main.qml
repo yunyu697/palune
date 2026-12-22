@@ -529,7 +529,7 @@ Item {
 
             Rectangle {
                 anchors.fill: parent
-                color: tokens.glass
+                color: tokens.chromePlate
             }
 
             RowLayout {
@@ -596,9 +596,11 @@ Item {
             id: miniBar
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             height: tokens.ctrlH + tokens.spaceM * 2
-            color: tokens.glass
+            color: tokens.chromePlate
             border.width: tokens.stroke
             border.color: tokens.border
+
+            ChromeSheen { anchors.fill: parent }
 
             RowLayout {
                 anchors.fill: parent
@@ -1264,6 +1266,17 @@ Item {
     Connections {
         target: typeof win !== "undefined" ? win : null
         function onFirstFrameReady() { startupCover.fadeOut() }
+    }
+
+    // 设置独立窗打开时主窗压暗一档（2.2 窗口边界 C）。
+    // 视频区是原生子窗，QML 压不住它——那一块由 C++ 走 mpv brightness（WindowController::applyBackdropDim），
+    // 这层只压 QML 自己画的部分（顶栏、控制条、面板），两处合起来才是「整窗暗一档」。
+    // 没有输入处理器：事件继续落到下面，不改变任何可达性。
+    Rectangle {
+        anchors.fill: parent
+        z: 20
+        visible: typeof win !== "undefined" && win.backdropDimmed
+        color: tokens.backdropDim
     }
 
     // 播放内二级菜单：音轨 / 字幕 / 章节。布局按钮与右键菜单都走 showTrackMenu。

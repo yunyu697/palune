@@ -67,6 +67,10 @@ namespace palune {
 namespace {
 const QStringList &kMediaSuffixes = mediaSuffixes();
 
+// 设置窗打开时主窗的压暗量（mpv brightness 单位，-100..100）。
+// -22 与设计稿的「压暗 8–12%」对齐：再深就变成「主窗不可用」，再浅就看不出前后关系。
+constexpr int kBackdropDimOffset = -22;
+
 bool isMediaFile(const QFileInfo &info)
 {
     return info.isFile() && kMediaSuffixes.contains(info.suffix().toLower());
@@ -2528,6 +2532,7 @@ void WindowController::openSettingsWindow()
         return;
     ensureSettingsWindow();
     m_settingsWindow->open(m_overlay->geometry());
+    applyBackdropDim(true);
     // 自动化与手工排查：直接落到指定设置页（例如 PALUNE_SETTINGS_PAGE=6 打开媒体库页）。
     const QString pageText = qEnvironmentVariable("PALUNE_SETTINGS_PAGE");
     if (!pageText.isEmpty()) {
@@ -2543,8 +2548,22 @@ void WindowController::closeSettingsWindow()
     if (!m_settingsWindow)
         return;
     m_settingsWindow->hide();
+    applyBackdropDim(false);
     if (m_overlay)
         m_overlay->requestActivate();
+}
+
+void WindowController::applyBackdropDim(bool dimmed)
+{
+    if (m_backdropDimmed == dimmed)
+        return;
+    m_backdropDimmed = dimmed;
+    // 视频那侧：用户设的 brightness 减一档（-22 ≈ 8–12% 观感压暗）。
+    // 恢复时直接回用户值而不是「加回去」：期间用户可能在设置里改过亮度，
+    // 加回去会把新值再叠一次偏移，越调越偏。
+    if (m_player && m_preferences)
+        m_player->setBrightness(m_preferences->videoBrightness() + (dimmed ? kBackdropDimOffset : 0));
+    emit backdropDimmedChanged();
 }
 
 void WindowController::applyLoopToPlayer()

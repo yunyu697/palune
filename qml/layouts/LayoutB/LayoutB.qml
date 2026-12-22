@@ -127,7 +127,9 @@ Item {
         // 挤压档：右端让出队列列宽，窗控停在画面右缘（否则系统控件会画在面板底色上）。
         anchors { top: parent.top; left: parent.left; right: parent.right
                   rightMargin: layoutB.columnOpen ? layoutB.columnReserve : 0 }
-        color: tokens.glass
+        color: tokens.chromePlate
+
+        ChromeSheen { anchors.fill: parent }
 
         RowLayout {
             anchors.fill: parent
@@ -517,7 +519,9 @@ Item {
         // 挤压档：控制条与画面一起左收，右端停在列左缘（缝留在这里）。
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom
                   rightMargin: layoutB.columnOpen ? layoutB.columnReserve : 0 }
-        color: tokens.glass
+        color: tokens.chromePlate
+
+        ChromeSheen { anchors.fill: parent }
 
         RowLayout {
             anchors.fill: parent

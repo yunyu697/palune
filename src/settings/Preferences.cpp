@@ -19,6 +19,7 @@
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QNetworkProxy>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QStyleHints>
 #include <QUrl>
@@ -117,6 +118,11 @@ const QString kFontTier = QStringLiteral("ui.fontTier");
 const QString kMotionTier = QStringLiteral("ui.motionTier");
 const QString kChromeAutoHide = QStringLiteral("ui.chromeAutoHide");
 const QString kQueueDockWidthTier = QStringLiteral("ui.queueDockWidthTier");
+// 界面自定义（2.2）：强调色种子、控制条底板样式与不透明度。
+// 种子只存一个 #rrggbb，亮/暗两套强调色由令牌层算出来；样式只存档名。
+const QString kAccentSeed = QStringLiteral("ui.accentSeed");
+const QString kChromeStyle = QStringLiteral("ui.chromeStyle");
+const QString kChromeOpacity = QStringLiteral("ui.chromeOpacity");
 const QString kQueuePinned = QStringLiteral("queue.pinned");
 const QString kQueueWatchEnabled = QStringLiteral("queue.watchEnabled");
 const QString kQueueWatchFolders = QStringLiteral("queue.watchFolders");
@@ -388,6 +394,23 @@ void Preferences::reload()
     m_queueDockWidthTier = stringValue(kQueueDockWidthTier, QStringLiteral("standard"));
     if (m_queueDockWidthTier != QLatin1String("narrow") && m_queueDockWidthTier != QLatin1String("wide"))
         m_queueDockWidthTier = QStringLiteral("standard");
+
+    // 2.2 强调色种子：只认小写 #rrggbb（令牌层的正则同口径），其余一律清空 = 皮肤默认。
+    // 手改 toml 写 "red"/"#fff"/空 都不会让界面停在一套算不出对比度的配色上。
+    m_accentSeed = stringValue(kAccentSeed, QString()).trimmed().toLower();
+    {
+        static const QRegularExpression seedPattern(QStringLiteral("^#[0-9a-f]{6}$"));
+        if (!seedPattern.match(m_accentSeed).hasMatch())
+            m_accentSeed.clear();
+    }
+    m_chromeStyle = stringValue(kChromeStyle, QStringLiteral("tinted"));
+    if (m_chromeStyle != QLatin1String("solid") && m_chromeStyle != QLatin1String("glass"))
+        m_chromeStyle = QStringLiteral("tinted");
+    // 不透明度：0 与负数会让底板彻底消失、1 以上等于实色（有实色档），一律回默认 0.92。
+    // 低于令牌层下限的合法值不在这里夹——下限属于「明暗相关」的规则，只有令牌层知道。
+    m_chromeOpacity = doubleValue(kChromeOpacity, 0.92);
+    if (!(m_chromeOpacity > 0.0 && m_chromeOpacity <= 1.0))
+        m_chromeOpacity = 0.92;
 
     m_queuePinned = boolValue(kQueuePinned, false);
     // 监控默认关：这是"替用户动队列"的自动化，必须由用户显式打开。
@@ -1175,6 +1198,42 @@ void Preferences::setQueueDockWidthTier(const QString &value)
         return;
     m_queueDockWidthTier = tier;
     store(kQueueDockWidthTier, tier);
+    emit preferencesChanged();
+}
+
+void Preferences::setAccentSeed(const QString &value)
+{
+    // 归一化与 reload() 同口径：不合规就落到空串（皮肤默认），不保留半成品值。
+    QString seed = value.trimmed().toLower();
+    static const QRegularExpression seedPattern(QStringLiteral("^#[0-9a-f]{6}$"));
+    if (!seedPattern.match(seed).hasMatch())
+        seed.clear();
+    if (seed == m_accentSeed)
+        return;
+    m_accentSeed = seed;
+    store(kAccentSeed, seed);
+    emit preferencesChanged();
+}
+
+void Preferences::setChromeStyle(const QString &value)
+{
+    const QString style = value == QLatin1String("solid") || value == QLatin1String("glass")
+                              ? value : QStringLiteral("tinted");
+    if (style == m_chromeStyle)
+        return;
+    m_chromeStyle = style;
+    store(kChromeStyle, style);
+    emit preferencesChanged();
+}
+
+void Preferences::setChromeOpacity(double value)
+{
+    const double opacity = (value > 0.0 && value <= 1.0) ? value : 0.92;
+    // 拖动滑杆会连续触发：只在真的变了时写盘（0.005 是四舍五入到两位小数的粒度）。
+    if (qAbs(opacity - m_chromeOpacity) < 0.005)
+        return;
+    m_chromeOpacity = opacity;
+    store(kChromeOpacity, opacity);
     emit preferencesChanged();
 }
 

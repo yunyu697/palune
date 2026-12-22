@@ -3580,6 +3580,26 @@ void AppController::runPreferencesProbe(const QString &path)
                        prefs->chromeAutoHide() == QLatin1String("2.5s"));
         uiTiers.insert(QStringLiteral("queueDockWidthInvalidFallsBack"),
                        prefs->queueDockWidthTier() == QLatin1String("standard"));
+
+        // 2.2 强调色 / 控制条：种子只认小写 #rrggbb，其余落空串＝皮肤默认；
+        // 样式只认三档；不透明度超出 (0,1] 回 0.92（下限由令牌层按明暗夹，C++ 不重复判）。
+        prefs->setAccentSeed(QStringLiteral("#7CC4E7"));
+        prefs->setChromeStyle(QStringLiteral("glass"));
+        prefs->setChromeOpacity(0.6);
+        uiTiers.insert(QStringLiteral("accentSeed"), prefs->accentSeed());
+        uiTiers.insert(QStringLiteral("chromeStyle"), prefs->chromeStyle());
+        uiTiers.insert(QStringLiteral("chromeOpacity"), prefs->chromeOpacity());
+
+        prefs->setAccentSeed(QStringLiteral("steel"));
+        prefs->setAccentSeed(QStringLiteral("#7cc4e"));
+        prefs->setChromeStyle(QStringLiteral("frosted"));
+        prefs->setChromeOpacity(0.0);
+        uiTiers.insert(QStringLiteral("accentSeedInvalidClears"),
+                       prefs->accentSeed().isEmpty());
+        uiTiers.insert(QStringLiteral("chromeStyleInvalidFallsBack"),
+                       prefs->chromeStyle() == QLatin1String("tinted"));
+        uiTiers.insert(QStringLiteral("chromeOpacityInvalidFallsBack"),
+                       qAbs(prefs->chromeOpacity() - 0.92) < 1e-6);
     }
 
     // 存储整组行为验证：真实写文件、真实删除、真实导出/导入，不是只读键值。

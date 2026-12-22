@@ -86,9 +86,11 @@ Item {
         height: 36
         width: titleText.implicitWidth + 32
         radius: tokens.radiusL
-        color: tokens.glass
+        color: tokens.chromePlate
         border.width: tokens.stroke
         border.color: tokens.border
+
+        ChromeSheen { anchors.fill: parent; cornerRadius: parent.radius }
 
         Text {
             id: titleText
@@ -129,9 +131,11 @@ Item {
         height: layoutC.denseChrome ? tokens.compactCapsuleH : tokens.capsuleHeight
         width: layoutC.capsuleW
         radius: height / 2
-        color: tokens.glass
+        color: tokens.chromePlate
         border.width: tokens.stroke
         border.color: tokens.borderStrong
+
+        ChromeSheen { anchors.fill: parent; cornerRadius: parent.radius; reach: 0.30 }
 
         RowLayout {
             anchors.fill: parent

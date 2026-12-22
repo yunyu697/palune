@@ -266,11 +266,26 @@ Item {
         // 加上 DWM 那条 1px 边框正好穿过这块空隙 —— 四个圆角看起来就是一圈"白边"。
         radius: panelRoot.windowMode ? 0 : (panelRoot.narrow ? tokens.radiusS : tokens.radiusL)
         // 独立窗口模式下必须完全不透明：窗口本身是透明的，卡片用 0xf2 会让桌面/视频透上来。
-        color: panelRoot.windowMode ? tokens.layerSolid : tokens.layerCard
+        // 2.2 起换成 panelElevated：比主窗 bg 亮/暗一档，两窗叠在一起靠底色差读前后关系（不画轮廓线）。
+        color: panelRoot.windowMode ? tokens.panelElevated : tokens.layerCard
         // 独立窗口模式下窗口外框由系统负责（圆角 + 边框色，见 SettingsWindow::setFrameColor），
         // 卡片不再自绘描边，否则会在系统边框里面再叠一条线。
         border.width: panelRoot.windowMode ? 0 : tokens.stroke
         border.color: panelRoot.lineColor
+
+        // 立面受光：独立窗顶部一道极淡的光，向下 24px 淡出（深色偏白、浅色偏黑）。
+        // 这一层只给独立窗用；主窗内的设置卡本来就有 scrim 和描边，不需要再加。
+        Rectangle {
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: tokens.space3XL
+            visible: panelRoot.windowMode
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: tokens.panelTopLight }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+        }
 
         ColumnLayout {
             anchors.fill: parent
@@ -689,6 +704,101 @@ Item {
                                     { label: qsTr("无动效"), value: "off" }
                                 ]
                                 onPicked: function (v) { prefs.motionTier = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("强调色")
+                            hint: qsTr("只选一个种子色：深色主题自动提亮、浅色自动压深，与底色的对比度不足 4.5:1 就继续推。色块是种子，界面里的实际强调色是收敛后的结果，所以深色下会比色块亮一档")
+                            tech: "[ui] accentSeed = #rrggbb (empty = default amber)"
+                            Row {
+                                spacing: tokens.spaceXS
+                                Repeater {
+                                    // 0 号是「默认」（种子为空），1..8 是候选种子。
+                                    model: tokens.accentPresets.length + 1
+                                    delegate: Item {
+                                        id: swatch
+                                        width: tokens.minHit
+                                        height: tokens.minHit
+                                        readonly property bool isDefault: index === 0
+                                        readonly property color seedColor: isDefault
+                                            ? tokens.accentDefault : tokens.accentPresets[index - 1]
+                                        readonly property string seedValue: isDefault
+                                            ? "" : seedColor.toString().toLowerCase()
+                                        readonly property bool selected: isDefault
+                                            ? prefs.accentSeed === ""
+                                            : prefs.accentSeed.toLowerCase() === seedValue
+
+                                        Rectangle {
+                                            anchors.centerIn: parent
+                                            width: tokens.spaceXXL
+                                            height: tokens.spaceXXL
+                                            radius: width / 2
+                                            color: swatch.seedColor
+                                            border.width: tokens.stroke
+                                            border.color: tokens.border
+
+                                            Rectangle {
+                                                anchors.centerIn: parent
+                                                width: parent.width + tokens.spaceXS * 2
+                                                height: width
+                                                radius: width / 2
+                                                color: "transparent"
+                                                border.width: tokens.stroke
+                                                border.color: tokens.text
+                                                visible: swatch.selected
+                                            }
+                                        }
+                                        // 默认档加一道斜线：它不是「第九个颜色」，是「不选」。
+                                        Rectangle {
+                                            visible: swatch.isDefault
+                                            anchors.centerIn: parent
+                                            width: tokens.spaceXXL - tokens.spaceM
+                                            height: tokens.stroke
+                                            rotation: -45
+                                            color: tokens.bg
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: prefs.accentSeed = swatch.seedValue
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("控制条样式")
+                            hint: qsTr("实色＝不透明底板；着色＝单色半透明；玻璃＝半透明加顶边受光。玻璃是伪玻璃：控制条压在原生视频子窗上，拿不到视频像素，真模糊要换整条渲染路径")
+                            tech: "[ui] chromeStyle = solid / tinted / glass"
+                            SettingCycle {
+                                current: prefs.chromeStyle
+                                options: [
+                                    { label: qsTr("实色"), value: "solid" },
+                                    { label: qsTr("着色"), value: "tinted" },
+                                    { label: qsTr("玻璃"), value: "glass" }
+                                ]
+                                onPicked: function (v) { prefs.chromeStyle = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("控制条不透明度")
+                            hint: qsTr("低于下限会自动抬回来（深色 75%、浅色 55%）：再透下去，控制条压在白画面上就分不清字和画面。实色档恒为 100%，这一项只在着色与玻璃档生效")
+                            tech: "[ui] chromeOpacity = 0.05-1.00 (floor clamped by tokens per appearance)"
+                            Row {
+                                spacing: tokens.spaceS
+                                SettingSlider {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    value: tokens.chromeOpacity
+                                    onValuePicked: function (v) { prefs.chromeOpacity = v }
+                                }
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: tokens.minHit
+                                    text: Math.round(tokens.chromeOpacity * 100) + "%"
+                                    color: panelRoot.mutedColor
+                                    font.pixelSize: tokens.fontCaption
+                                    horizontalAlignment: Text.AlignRight
+                                }
                             }
                         }
                         SettingRow {

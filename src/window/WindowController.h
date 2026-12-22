@@ -87,6 +87,11 @@ class WindowController : public QObject
     Q_PROPERTY(QString crashDir READ crashDir CONSTANT)
     Q_PROPERTY(QString logFile READ logFile CONSTANT)
 
+    // 2.2 窗口边界：设置独立窗打开时主窗压暗一档。
+    // QML 只负责自己画的那部分（顶栏、控制条、面板）；视频是原生子窗，QML 压不住，
+    // 那一块由 applyBackdropDim 走 mpv brightness，两处合起来才是「整窗压暗」。
+    Q_PROPERTY(bool backdropDimmed READ backdropDimmed NOTIFY backdropDimmedChanged)
+
 public:
     WindowController(MpvClient *player,
                      UpdateService *updater,
@@ -109,6 +114,7 @@ public:
 
     bool isFullscreen() const { return m_fullscreen; }
     bool isMaximized() const { return m_maximized; }
+    bool backdropDimmed() const { return m_backdropDimmed; }
     bool isAlwaysOnTop() const { return m_alwaysOnTop; }
     // 当前主题的窗口圆角（逻辑像素），QML 壳层与原生窗口 Region 共用同一值。
     int windowRadius() const { return m_cornerRadius; }
@@ -281,9 +287,14 @@ signals:
     // 首帧覆盖层可淡出的时机：视频已加载/渲染或启动超时后发一次（只发一次）。
     void firstFrameReady();
     void resumeNoticeChanged();
+    void backdropDimmedChanged();
 
 private:
     bool loadQml();
+    // 设置独立窗开/关时切换「主窗压暗」：QML 那侧跟着 backdropDimmed 画暗幕，
+    // 视频那侧改 mpv brightness（原生子窗 QML 压不住）。恢复时回用户设定值，不做增量。
+    void applyBackdropDim(bool dimmed);
+    bool m_backdropDimmed = false;
     bool m_startupFaded = false;
     bool m_revealReported = false;
     // 布局重建后按 UiStateStore 记录的动作 ID 恢复焦点（跨主题等价控件）。

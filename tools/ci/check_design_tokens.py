@@ -68,13 +68,29 @@ HEIGHT_EXEMPT = {"trackHitH", "switchH", "seekH", "badgeH", "chipH"}
 # 它们是「对付白底素材」的深底板与其浅字色，不是界面底色——跟着明暗变就会变成深字压深底。
 FIXED_COLORS = {
     "floatPlate", "floatPlateHover", "floatBorder",
-    "floatOn", "floatOnMuted", "floatAccent", "badgeBg",
+    "floatOn", "floatOnMuted", "floatAccentDefault", "badgeBg",
     "dangerHover", "dangerHoverText",
     # 有画面时舞台永远是黑场：视频黑边、字幕、封面白素材都按深底设计，
     # 跟着界面明暗变会把画面框成一块发灰的相框。
     "stageVideo",
+    # 强调色候选（2.2 设置页色块）：它们是「种子」候选值，单值是正确的，
+    # 真正的对比度不在这里保证——D17 会把 8 个候选逐个算一遍。
+    "accentPresetAmber", "accentPresetBlue", "accentPresetGreen", "accentPresetPink",
+    "accentPresetViolet", "accentPresetOrange", "accentPresetTeal", "accentPresetSlate",
 }
 HEX_COLOR_RE = re.compile(r'"#[0-9a-fA-F]{3,8}"')
+
+# 派生令牌（D14 白名单）：值由用户可选参数算出来，字面量本来就不存在。
+# 放行的代价是 D14 对它们失效，所以它们必须由 D17 接手——对比度真的算一遍，
+# 算不过就红。名单是「谁在看守」的登记，不是免检通行证。
+DERIVED_COLORS = {
+    "accent", "accentHover", "accentSoft", "accentFaint", "accentBorder", "accentOn",
+    "floatAccent", "chromePlate", "chromePlateEdge",
+    # 开关 / 选中项：2.2 起跟随强调色种子（只改强调色、开关与左栏还留金棕就是改了一半）。
+    "switchOnTrack", "switchOnKnob", "chipActiveFill", "chipActiveInk", "chipActiveBorder",
+}
+# 派生令牌必须引用这些来源之一（用户种子 / 明暗 / 已有令牌），否则说明它是硬写的。
+DERIVED_SOURCES = ("accentSeed", "accent", "dark", "tokens.", "Qt.")
 COLOR_DECL_RE = re.compile(r"^\s*readonly\s+property\s+color\s+(\w+)\s*:\s*(.*)$")
 # 颜色候选表（字幕颜色/背景）是内容数据，不是界面底色：同一行里有 value: 就放行。
 RAW_COLOR_ALLOW_RE = re.compile(r"\bvalue\s*:")
@@ -164,6 +180,14 @@ def color_hits(filename: str, line: str) -> list[tuple[str, str]]:
             return []
         name, value = m.group(1), m.group(2).strip()
         count = len(HEX_COLOR_RE.findall(value))
+        if name in DERIVED_COLORS:
+            # 派生令牌没有字面量，交给 D17 算对比度。这里只守一件事：
+            # 它必须真的从种子/明暗/令牌算出来，不能借着白名单硬写一个色值。
+            if count:
+                return [("D14", f"派生令牌 {name} 不得直接写颜色字面量（应由 accentSeed 派生）")]
+            if not any(src in value for src in DERIVED_SOURCES):
+                return [("D14", f"派生令牌 {name} 未引用任何来源（accentSeed/dark/tokens.*）")]
+            return []
         if name in FIXED_COLORS:
             if count != 1 or "?" in value:
                 return [("D14", f"固定色 {name} 应只有一个值（不随明暗），实得 {count} 个")]
@@ -191,7 +215,130 @@ COLOR_SELF_TEST = [
     ("Main.qml", 'color: "transparent"', []),
     ("SettingsPanel.qml", '{ label: qsTr("白色"), value: "#ffffff" }', []),
     ("OutlinedText.qml", 'property color textColor: "#ffffff"', []),
+    # 派生令牌：不许硬写色值，也不许绕开来源凭空算。
+    ("Tokens.qml", 'readonly property color accent: "#ff0000"', ["D14"]),
+    ("Tokens.qml", "readonly property color accent: _whatever(1)", ["D14"]),
+    ("Tokens.qml", "readonly property color accent: accentSeedValid ? _accentTone(accentSeedRaw, bg, 4.5) : accentDefault", []),
 ]
+
+
+# ---------- D17：强调色与控制条底板的对比度 ----------
+# D14 对派生令牌必然失效（值里没有字面量），所以这几条颜色必须由判据真的算一遍。
+# 算法与 Tokens.qml 的 _accentTone/_mixHex 同参数同步长，但这里**刻意独立实现**：
+# 判据跟实现共享代码时，实现错了判据也跟着错，等于没有判据。
+ACCENT_EDGE_SEEDS = [
+    "#000000", "#ffffff", "#808080", "#ff0000", "#00ff00", "#0000ff",
+    "#ffff00", "#00ffff", "#ff00ff", "#7f00ff", "#f2f2f2", "#0d0d0d",
+]
+
+
+def _channel(v: int) -> float:
+    c = v / 255.0
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def _luminance(hex_color: str) -> float:
+    value = hex_color.lstrip("#")
+    if len(value) == 3:
+        value = "".join(ch * 2 for ch in value)
+    r, g, b = (int(value[i:i + 2], 16) for i in (0, 2, 4))
+    return 0.2126 * _channel(r) + 0.7152 * _channel(g) + 0.0722 * _channel(b)
+
+
+def contrast_ratio(a: str, b: str) -> float:
+    la, lb = _luminance(a), _luminance(b)
+    hi, lo = max(la, lb), min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def mix_hex(a: str, b: str, t: float) -> str:
+    va, vb = a.lstrip("#"), b.lstrip("#")
+    out = []
+    for i in (0, 2, 4):
+        ca, cb = int(va[i:i + 2], 16), int(vb[i:i + 2], 16)
+        out.append(round(ca * (1 - t) + cb * t))
+    return "#%02x%02x%02x" % tuple(out)
+
+
+def tone_for(seed: str, surface: str, min_ratio: float) -> str:
+    """把种子色朝白/朝黑推到达标：深底往白推、浅底往黑推（与 QML 的 accentTone 同口径）。"""
+    target = "#ffffff" if _luminance(surface) < 0.2 else "#000000"
+    current = seed
+    for _ in range(60):
+        if contrast_ratio(current, surface) >= min_ratio:
+            return current
+        current = mix_hex(current, target, 0.05)
+    return target
+
+
+def _parse_literal_pair(source: str, prop: str) -> tuple[str, str] | None:
+    m = re.search(rf"{prop}\s*:\s*dark\s*\?\s*\"(#[0-9a-fA-F]{{3,8}})\"\s*:\s*\"(#[0-9a-fA-F]{{3,8}})\"", source)
+    return (m.group(1), m.group(2)) if m else None
+
+
+def d17_failures(source: str) -> list[str]:
+    """强调色与控制条底板的对比度：两套主题 × 预设与边界种子全算一遍。"""
+    failures: list[str] = []
+    m = re.search(r"accentMinContrast\s*:\s*([0-9.]+)", source)
+    if not m:
+        return ["D17 读不到 accentMinContrast（令牌缺失，判据拒绝静默通过）"]
+    min_ratio = float(m.group(1))
+    m = re.search(r"chromeOpacityFloor\s*:\s*dark\s*\?\s*([0-9.]+)\s*:\s*([0-9.]+)", source)
+    if not m:
+        return ["D17 读不到 chromeOpacityFloor（令牌缺失，判据拒绝静默通过）"]
+    floors = {"dark": float(m.group(1)), "light": float(m.group(2))}
+    plate = _parse_literal_pair(source, "chromePlateBase")
+    text = _parse_literal_pair(source, "text")
+    muted = _parse_literal_pair(source, "textMuted")
+    surface = _parse_literal_pair(source, "bg")
+    if not (plate and text and muted and surface):
+        return ["D17 读不到 chromePlateBase/text/textMuted/bg（令牌缺失）"]
+    # 候选种子从令牌文件里读：设置页给哪八个色块，判据就在哪八个色块上算，
+    # 不在脚本里再抄一份（抄一份的下场是页面上多一个没人验过的候选）。
+    presets = [item.group(1).lower() for item in
+               re.finditer(r"accentPreset\w+\s*:\s*\"(#[0-9a-fA-F]{6})\"", source)]
+    if not presets:
+        return ["D17 读不到 accentPreset*（设置页色块没有可验的候选）"]
+
+    for index, theme in enumerate(("dark", "light")):
+        surface_color = surface[index]
+        for seed in presets + ACCENT_EDGE_SEEDS:
+            toned = tone_for(seed, surface_color, min_ratio)
+            ratio = contrast_ratio(toned, surface_color)
+            if ratio + 1e-6 < min_ratio:
+                failures.append(
+                    f"D17 强调色种子 {seed} 在{theme}主题下只到 {ratio:.2f}:1（门槛 {min_ratio:.1f}）"
+                )
+            on = "#ffffff" if contrast_ratio("#ffffff", toned) >= contrast_ratio("#000000", toned) else "#000000"
+            on_ratio = max(contrast_ratio("#ffffff", toned), contrast_ratio("#000000", toned))
+            if on_ratio + 1e-6 < 4.5:
+                failures.append(
+                    f"D17 强调色上的字（种子 {seed}/{theme}）对比度 {on_ratio:.2f}:1 < 4.5，{on} 也不够"
+                )
+        # 控制条底板：最坏情况是压在纯白画面上，按各主题的不透明度下限算混合色。
+        worst = mix_hex("#ffffff", plate[index], floors[theme])
+        body = contrast_ratio(text[index], worst)
+        meta = contrast_ratio(muted[index], worst)
+        if body + 1e-6 < 4.5:
+            failures.append(f"D17 {theme}主题控制条压白画面时正文对比度 {body:.2f}:1 < 4.5")
+        if meta + 1e-6 < 3.0:
+            failures.append(f"D17 {theme}主题控制条压白画面时次要文字对比度 {meta:.2f}:1 < 3.0")
+    return failures
+
+
+def self_test_d17() -> list[str]:
+    fails: list[str] = []
+    if abs(contrast_ratio("#000000", "#ffffff") - 21.0) > 0.05:
+        fails.append("D17 自测：黑白对比度应为 21:1，实得 %.2f" % contrast_ratio("#000000", "#ffffff"))
+    toned = tone_for("#ffffff", "#0b0c10", 4.5)
+    if contrast_ratio(toned, "#0b0c10") < 4.5:
+        fails.append("D17 自测：白种子在深底上未能达标（tone_for 失效）")
+    toned = tone_for("#ffff00", "#eceef2", 4.5)
+    if contrast_ratio(toned, "#eceef2") < 4.5:
+        fails.append("D17 自测：黄种子在浅底上未能达标（tone_for 失效）")
+    if mix_hex("#ffffff", "#000000", 0.5) != "#808080":
+        fails.append("D17 自测：mix_hex 中值应为 #808080，实得 " + mix_hex("#ffffff", "#000000", 0.5))
+    return fails
 
 
 def icon_image_blocks(text: str) -> list[str]:
@@ -246,11 +393,16 @@ def self_test() -> int:
             failed += 1
             print(f"FAIL color self-test: ({filename}) {line!r} 期望 {want} 实得 {got}")
     failed += block_self_test()
-    total = len(SELF_TEST) + len(COLOR_SELF_TEST) + len(ICON_IMAGE_SELF_TEST)
+    d17_fails = self_test_d17()
+    if d17_fails:
+        failed += len(d17_fails)
+        for msg in d17_fails:
+            print(f"FAIL {msg}")
+    total = len(SELF_TEST) + len(COLOR_SELF_TEST) + len(ICON_IMAGE_SELF_TEST) + 4
     if failed:
         print(f"check_design_tokens: self-test {total - failed}/{total} 通过，{failed} 条不符")
         return 1
-    print(f"check_design_tokens: self-test {total}/{total} 通过（D11–D16 命中与豁免口径）")
+    print(f"check_design_tokens: self-test {total}/{total} 通过（D11–D17 命中与豁免口径）")
     return 0
 
 
@@ -270,12 +422,16 @@ def main() -> int:
     # 令牌文件本身先查：颜色必须深/浅双值（D14）。这一条要是漏了，
     # 界面上永远只有一套配色，而所有调用点看起来都是「用了令牌」的。
     if TOKENS_FILE.is_file():
-        token_lines = TOKENS_FILE.read_text(encoding="utf-8").splitlines()
+        token_source = TOKENS_FILE.read_text(encoding="utf-8")
+        token_lines = token_source.splitlines()
         for i, line in enumerate(token_lines):
             if exempted(token_lines, i):
                 continue
             for rule, msg in color_hits(TOKENS_FILE.name, line):
                 failures.append(f"qml/tokens/Tokens.qml:{i + 1} {rule} {msg}")
+        # D17：派生令牌（强调色、控制条底板）D14 管不到，交对比度判据接手。
+        for msg in d17_failures(token_source):
+            failures.append(f"qml/tokens/Tokens.qml {msg}")
 
     for path in sorted(QML.rglob("*.qml")):
         if path == TOKENS_FILE:

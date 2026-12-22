@@ -210,6 +210,16 @@ class Preferences : public QObject
     Q_PROPERTY(QString queueDockWidthTier READ queueDockWidthTier
                    WRITE setQueueDockWidthTier NOTIFY preferencesChanged)
 
+    // ---------- 界面自定义（2.2） ----------
+    // 强调色只存一个种子（#rrggbb，空 = 皮肤默认琥珀）：亮/暗两套强调色都由令牌层算，
+    // 浅色压深、深色提亮，对比度不足时自动收敛到 4.5:1。存计算结果就把明暗切换锁死了。
+    Q_PROPERTY(QString accentSeed READ accentSeed WRITE setAccentSeed NOTIFY preferencesChanged)
+    // 控制条底板样式：solid / tinted / glass（glass = 半透明 + 顶边受光，非真模糊）。
+    Q_PROPERTY(QString chromeStyle READ chromeStyle WRITE setChromeStyle NOTIFY preferencesChanged)
+    // 控制条底板不透明度（0–1，实际值受令牌层下限约束：深 0.75 / 浅 0.55）。
+    Q_PROPERTY(double chromeOpacity READ chromeOpacity WRITE setChromeOpacity
+                   NOTIFY preferencesChanged)
+
     // 播放队列「固定」：固定后点面板以外的地方不再自动收起（跨会话记住）。
     Q_PROPERTY(bool queuePinned READ queuePinned WRITE setQueuePinned NOTIFY preferencesChanged)
     // 监控播放文件夹：开启后按 queueWatchFolders 扫描，新文件自动入队、失效条目自动移除。
@@ -388,6 +398,12 @@ public:
     void setChromeAutoHide(const QString &value);
     QString queueDockWidthTier() const { return m_queueDockWidthTier; }
     void setQueueDockWidthTier(const QString &value);
+    QString accentSeed() const { return m_accentSeed; }
+    void setAccentSeed(const QString &value);
+    QString chromeStyle() const { return m_chromeStyle; }
+    void setChromeStyle(const QString &value);
+    double chromeOpacity() const { return m_chromeOpacity; }
+    void setChromeOpacity(double value);
 
     bool queuePinned() const { return m_queuePinned; }
     void setQueuePinned(bool value);
@@ -555,6 +571,9 @@ private:
     QString m_motionTier = QStringLiteral("full");
     QString m_chromeAutoHide = QStringLiteral("2.5s");
     QString m_queueDockWidthTier = QStringLiteral("standard");
+    QString m_accentSeed;  // 空 = 皮肤默认琥珀（2.2）
+    QString m_chromeStyle = QStringLiteral("tinted");
+    double m_chromeOpacity = 0.92;
     bool m_queuePinned = false;
     bool m_queueWatchEnabled = false;
     QStringList m_queueWatchFolders;

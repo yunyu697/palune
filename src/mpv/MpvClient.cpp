@@ -1268,6 +1268,15 @@ void MpvClient::setDebandStrength(int strength)
     }
 }
 
+void MpvClient::setBrightness(int brightness)
+{
+    if (!m_initialized)
+        return;
+    if (m_api->setPropertyString(m_mpv, "brightness",
+                                 QByteArray::number(qBound(-100, brightness, 100)).constData()) < 0)
+        Log::warn(QStringLiteral("亮度设置失败：%1").arg(brightness));
+}
+
 void MpvClient::setColorAdjust(int brightness, int contrast, int saturation, int gamma)
 {
     if (!m_initialized)

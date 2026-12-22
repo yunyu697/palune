@@ -1707,6 +1707,42 @@
 <context>
     <name>SettingsPanel</name>
     <message>
+        <source>强调色</source>
+        <translation>Accent color</translation>
+    </message>
+    <message>
+        <source>只选一个种子色：深色主题自动提亮、浅色自动压深，与底色的对比度不足 4.5:1 就继续推。色块是种子，界面里的实际强调色是收敛后的结果，所以深色下会比色块亮一档</source>
+        <translation>Pick a single seed: dark themes lighten it, light themes deepen it, and it keeps pushing until it reaches 4.5:1 against the surface. The swatches are seeds, so the accent you see is the converged result and sits a step brighter in dark mode</translation>
+    </message>
+    <message>
+        <source>控制条样式</source>
+        <translation>Control bar style</translation>
+    </message>
+    <message>
+        <source>实色＝不透明底板；着色＝单色半透明；玻璃＝半透明加顶边受光。玻璃是伪玻璃：控制条压在原生视频子窗上，拿不到视频像素，真模糊要换整条渲染路径</source>
+        <translation>Solid is an opaque plate; tinted is one translucent tint; glass is translucent with a highlight along the top edge. Glass is faux glass: the bar sits over a native video child window and cannot sample video pixels, so real blur would need a different render path</translation>
+    </message>
+    <message>
+        <source>实色</source>
+        <translation>Solid</translation>
+    </message>
+    <message>
+        <source>着色</source>
+        <translation>Tinted</translation>
+    </message>
+    <message>
+        <source>玻璃</source>
+        <translation>Glass</translation>
+    </message>
+    <message>
+        <source>控制条不透明度</source>
+        <translation>Control bar opacity</translation>
+    </message>
+    <message>
+        <source>低于下限会自动抬回来（深色 75%、浅色 55%）：再透下去，控制条压在白画面上就分不清字和画面。实色档恒为 100%，这一项只在着色与玻璃档生效</source>
+        <translation>Anything under the floor snaps back up (75% on dark, 55% on light): any lower and the bar's text melts into a white picture. Solid is always 100%, so this applies only to tinted and glass</translation>
+    </message>
+    <message>
         <location filename="../qml/SettingsPanel.qml" line="119"/>
         <source>常用</source>
         <translation>Common</translation>

@@ -1,0 +1,51 @@
+import QtQuick
+import "../tokens"
+
+// L1：设置页里的比例滑杆（0–1）。与 VolumeBar 同一套视觉：2px 轨道 + 9px 圆点。
+// 只负责「拖动 → 发值」，不夹取范围：下限这类与明暗相关的规则属于令牌层，不在这里判。
+Item {
+    id: slider
+    property real value: 0.92
+    signal valuePicked(real value)
+
+    implicitWidth: tokens.sliderW
+    implicitHeight: tokens.seekH
+
+    readonly property real ratio: Math.min(1, Math.max(0, slider.value))
+
+    Tokens { id: tokens }
+
+    Rectangle {
+        id: track
+        anchors.verticalCenter: parent.verticalCenter
+        width: parent.width
+        height: tokens.trackThickness
+        radius: height / 2
+        color: tokens.track
+    }
+    Rectangle {
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.max(0, track.width * slider.ratio)
+        height: tokens.trackThickness
+        radius: height / 2
+        color: tokens.accent
+    }
+    Rectangle {
+        width: tokens.knobSize
+        height: tokens.knobSize
+        radius: width / 2
+        color: tokens.accent
+        anchors.verticalCenter: parent.verticalCenter
+        x: Math.min(track.width - width, Math.max(0, track.width * slider.ratio - width / 2))
+    }
+    MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onPressed: function (mouse) { emitFrom(mouse.x) }
+        onPositionChanged: function (mouse) { if (pressed) emitFrom(mouse.x) }
+        function emitFrom(x) {
+            const raw = Math.max(0, Math.min(1, x / track.width))
+            slider.valuePicked(Math.round(raw * 20) / 20)
+        }
+    }
+}

@@ -789,6 +789,18 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 8. **截图三坑**：`--ui-capture` 的 PNG 在进程退出后数秒才落盘（先 0 B 再写），必须轮询 `Length -gt 10000`；残留 `Palune` 进程占单实例锁会让后续启动 0.3s 静默 `exit=0` 且不出图，每次拍前先杀；`PALUNE_SHOT_SETTINGS_SCROLL_AFTER` 第一轮取 700/900 全滚过了头（越过「界面自定义」落到「启动与系统」），1020×900 取 275、560×760 取 300 才框得正。
 9. **验证口径**：`check_version` `[OK] 2.1.0`；`check_i18n` 788 处 `qsTr` / 887 条 / `.qm` 同批（94,785 B）；`ctest` 见 §3.5；八项静态门禁全绿；证据见 `docs/evidence/ui-custom-2026-12-22/`。
 
+### 3.4ao 2.2.0：强调色派生 + 控制条三档 + 窗口边界三层（2026-12-22）
+
+1. **先补判据再动令牌，顺序不能反**。2.1.0 砍掉强调色的理由是「令牌变表达式后 D14 读不到字面量、判据静默失效」。这一批先把 D14 改成派生白名单（`accent*` / `chromePlate*` / `switchOn*` / `chipActive*` / `floatAccent` 共 14 名，要求「必须引用来源 + 不得含颜色字面量」），再加 D17 对比度判据，然后才让令牌说话。**表达式令牌不是问题，没有判据接手才是问题。**
+2. **一个种子派生全套**，不是「把 accent 改了就算」。开关轨道、左栏选中块、滑杆填充都吃强调色，只改 `accent` 会留下「强调色变了但开关还是金棕」的半成品——这四个令牌一起进派生白名单，各自保留 `*Default` 字面量兜底。
+3. **收敛算法用混色而不是 `Qt.lighter/darker`**：后者对纯黑无效（`darker(#000000)` 还是黑），浅色主题往深里压到极限会卡死。改成逐档向黑/白 `Qt.rgba` 混 5%，带 `accentToneMargin 0.05` 余量抵 8 位量化。
+4. **D17 与 QML 刻意不共享实现**：`check_design_tokens.py` 里另写一套 `_channel/_luminance/contrast_ratio/mix_hex/tone_for`。共享的话，实现写错判据跟着错，全绿也没意义；现在两边独立收敛到同一个值才算过。负向验证：把 `chromeOpacityFloor` 改成 0.30 立刻报「正文 1.65:1 < 4.5」。
+5. **控制条只能做伪玻璃**：mpv 用 `wid` 嵌的是原生子窗，QML 采不到视频像素，真模糊等于重写渲染路径。玻璃档落地为「半透明底板 + 顶边受光」，并在设置页 hint 里写清，不让用户以为能当模糊玻璃看。
+6. **窗口边界不加轮廓线**：用户明确否掉描边。改成 A 内侧受光（顶部 24px 渐变）+ B 立面色分层（`panelElevated` 与 `bg` L\* 差 5.3/7.0）+ C 主窗压暗（QML 暗幕 + mpv `brightness -22`）。压暗恢复时**回读用户当前亮度**，不是把 -22 加回去：用户中途调过亮度就会叠两次。`MpvClient` 为此加了独立的 `setBrightness(int)`，不走 `setColorAdjust`（那个要四项齐给，调它会抹掉用户调色）。
+7. **`tech:` 串必须纯 ASCII**：设置行右侧的 `tech:` 标注是源码字面量，带中文会被 `check_hardcoded_text` 判成未本地化。三行新设置全部只用英文键名（`ui.accentSeed` 之类）。
+8. **取证边界的真相**：`--ui-capture`（`QWindow::grabWindow`）与本机桌面 `CopyFromScreen` 都拿不到 mpv 子窗像素；本机桌面抓图更极端——只有壁纸层，DWM 合成结果不可读（`PrintWindow` 能拿到 QML 壳层，画面区仍是黑）。所以「控制条压白画面」「两窗叠放」这两项**没有截图**，由 D17 数值与 L\* 差证明，写进 release notes 的已知限制。新增 `tools/qa/screencap.ps1`（PrintWindow，`-TitleLike` 选窗）留给后续抓壳层。
+9. **验证口径**：`check_version` `[OK] 2.2.0`；`check_design_tokens` 自测 31/31（D11–D17）、扫 33 个 QML / 232 令牌；`check_i18n` 797 处 `qsTr` / 896 条 / `.qm` 97,358 B；`ctest` 26/26；八项门禁全绿；探针 `uiTiers` 14 字段全对；证据见 `docs/evidence/ui-custom-2.2.0-2026-12-22/`。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |

@@ -1305,6 +1305,34 @@ void MpvClient::setTargetColor(const QString &prim, const QString &trc)
     setStringProperty("target-trc", t.toUtf8().constData());
 }
 
+void MpvClient::setIcc(const QString &profilePath, bool autoProfile)
+{
+    m_iccProfile = profilePath;
+    m_iccAuto = autoProfile;
+    if (!m_initialized)
+        return;
+    // icc-profile 认绝对路径，空串 = 不手动指定；icc-profile-auto 只认 yes/no
+    // （实测写 0/1 直接 rc=-9），所以这里显式拼字符串。
+    setStringProperty("icc-profile", m_iccProfile.toUtf8().constData());
+    setStringProperty("icc-profile-auto", m_iccAuto ? "yes" : "no");
+    Log::info(QStringLiteral("ICC：%1，系统配置文件 %2")
+                  .arg(m_iccProfile.isEmpty() ? QStringLiteral("未指定") : m_iccProfile,
+                       m_iccAuto ? QStringLiteral("开") : QStringLiteral("关")));
+}
+
+void MpvClient::setSharpen(int level)
+{
+    m_sharpenLevel = qBound(0, level, 3);
+    if (!m_initialized)
+        return;
+    // mpv 的 sharpen 是浮点量（实测 -2…5 都收，自身不夹取）。界面只给四档：
+    // 关 0 / 轻 0.3 / 中 0.6 / 强 1.0——再往上在 1080p 上是明显的白边。
+    static const double kValues[] = {0.0, 0.3, 0.6, 1.0};
+    const QByteArray value = QByteArray::number(kValues[m_sharpenLevel], 'f', 2);
+    if (m_api->setPropertyString(m_mpv, "sharpen", value.constData()) < 0)
+        Log::warn(QStringLiteral("锐化设置失败：%1").arg(m_sharpenLevel));
+}
+
 QString MpvClient::propertyString(const QString &name) const
 {
     if (!m_initialized || !m_api)
@@ -1579,6 +1607,10 @@ void MpvClient::handleEvents()
                 }
                 if (m_debandStrength > 0)
                     setDebandStrength(m_debandStrength);
+                // ICC 与锐化同样在换片后重放：新文件会重建视频链，ICC 与 sharpen
+                // 若不重写，用户设置的档位就只在「设置那一刻」生效过一次。
+                setIcc(m_iccProfile, m_iccAuto);
+                setSharpen(m_sharpenLevel);
             });
             emit fileLoaded();
             break;

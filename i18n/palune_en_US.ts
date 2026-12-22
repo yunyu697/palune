@@ -1009,6 +1009,16 @@
         <translation>Chapters…</translation>
     </message>
     <message>
+        <location filename="../qml/Main.qml" line="280"/>
+        <source>加书签</source>
+        <translation>Add bookmark</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="281"/>
+        <source>书签…</source>
+        <translation>Bookmarks…</translation>
+    </message>
+    <message>
         <location filename="../qml/Main.qml" line="240"/>
         <source>设置</source>
         <translation>Settings</translation>
@@ -3848,6 +3858,41 @@ Log: </translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml"/>
+        <source>锐化</source>
+        <translation>Sharpening</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>默认关。低码率片、上采样到 4K 时开一档找回边缘；强档在白字边缘会有白边，字幕多的片源别用。</source>
+        <translation>Off by default. Raise it one step for low-bitrate sources or when upscaling to 4K to bring edges back; the strong step halos around white text, so avoid it on subtitle-heavy content.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>读取显示器配置</source>
+        <translation>Read display profile</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>默认开：mpv 读系统里给当前显示器关联的 ICC 配置，广色域屏上颜色才准。手动指定了配置文件时以文件为准。</source>
+        <translation>On by default: mpv reads the ICC profile the system associates with the current display, which keeps colors correct on wide-gamut screens. When a profile file is chosen manually, that file wins.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>ICC 配置文件</source>
+        <translation>ICC profile</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>当前：%1。选错文件会整体偏色，改回「未指定」即恢复默认。</source>
+        <translation>Current: %1. Picking the wrong file tints the whole picture; press Clear to go back to the default.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>默认未指定，交给系统和显示器自己决定。校过色的屏、或想让画面按某个色彩空间解释时，指定自己那份 .icc/.icm。</source>
+        <translation>Not set by default — the system and display decide. Choose your own .icc/.icm when the screen is calibrated, or when the picture should be interpreted in a specific color space.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
         <source>默认自动。显示器做 HDR 但画面发灰时试 PQ / HLG，也只在这几种屏上才有意义。</source>
         <translation>Auto by default. Try PQ / HLG when an HDR-capable display shows a washed-out picture; these only mean anything on such screens.</translation>
     </message>
@@ -3987,6 +4032,26 @@ Log: </translation>
 </context>
 <context>
     <name>TrackMenu</name>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="76"/>
+        <source>书签</source>
+        <translation>Bookmarks</translation>
+    </message>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="108"/>
+        <source>这部片还没有书签（播放中按 B 加一条）</source>
+        <translation>No bookmarks yet for this file (press B while playing)</translation>
+    </message>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="262"/>
+        <source>在当前位置加书签</source>
+        <translation>Bookmark current position</translation>
+    </message>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="268"/>
+        <source>%1 条</source>
+        <translation>%1 item(s)</translation>
+    </message>
     <message>
         <location filename="../qml/TrackMenu.qml" line="199"/>
         <source>第二字幕</source>

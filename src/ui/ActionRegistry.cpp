@@ -120,6 +120,10 @@ const QVector<ActionRegistry::Action> &ActionRegistry::actionTable()
         // 一个用来挑具体档位、一个用来一键跳过当前档）。
         {QStringLiteral("showAspectMenu"), QStringLiteral("打开画面比例菜单"), QStringLiteral("Open aspect ratio menu"), QStringLiteral("video"), QStringLiteral("global"), QString()},
         {QStringLiteral("openUrl"), QStringLiteral("打开网络地址"), QStringLiteral("Open URL"), QStringLiteral("file"), QStringLiteral("ui"), QStringLiteral("Ctrl+U")},
+        // 书签：B 加一条、Ctrl+B 打开列表。键位避开已占用的 Shift+B（切次级字幕）
+        // 与章节那一组 PageUp/PageDown/Ctrl+Shift+C。
+        {QStringLiteral("addBookmark"), QStringLiteral("在当前位置加书签"), QStringLiteral("Add bookmark here"), QStringLiteral("chapter"), QStringLiteral("global"), QStringLiteral("B")},
+        {QStringLiteral("showBookmarks"), QStringLiteral("打开书签菜单"), QStringLiteral("Open bookmark menu"), QStringLiteral("chapter"), QStringLiteral("global"), QStringLiteral("Ctrl+B")},
     };
     return table;
 }

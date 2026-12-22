@@ -1336,6 +1336,50 @@ ColumnLayout {
                                 onPicked: function (v) { prefs.targetTrc = v }
                             }
                         }
+                        SettingRow {
+                            label: qsTr("锐化")
+                            hint: qsTr("默认关。低码率片、上采样到 4K 时开一档找回边缘；强档在白字边缘会有白边，字幕多的片源别用。")
+                            tech: "[picture] sharpenLevel → mpv sharpen（0 / 0.3 / 0.6 / 1.0）"
+                            SettingCycle {
+                                current: prefs.sharpenLevel
+                                options: [
+                                    { label: qsTr("关闭"), value: 0 },
+                                    { label: qsTr("轻"), value: 1 },
+                                    { label: qsTr("中"), value: 2 },
+                                    { label: qsTr("强"), value: 3 }
+                                ]
+                                onPicked: function (v) { prefs.sharpenLevel = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("读取显示器配置")
+                            hint: qsTr("默认开：mpv 读系统里给当前显示器关联的 ICC 配置，广色域屏上颜色才准。手动指定了配置文件时以文件为准。")
+                            tech: "[picture] iccAuto → mpv icc-profile-auto"
+                            SettingSwitch {
+                                checked: prefs.iccAuto
+                                onToggled: function (v) { prefs.iccAuto = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("ICC 配置文件")
+                            hint: prefs.iccProfile !== ""
+                                  ? qsTr("当前：%1。选错文件会整体偏色，改回「未指定」即恢复默认。").arg(prefs.iccProfile.split(/[\\/]/).pop())
+                                  : qsTr("默认未指定，交给系统和显示器自己决定。校过色的屏、或想让画面按某个色彩空间解释时，指定自己那份 .icc/.icm。")
+                            tech: "[picture] iccProfile → mpv icc-profile"
+                            RowLayout {
+                                spacing: tokens.spaceS
+                                PillButton {
+                                    label: qsTr("选择…")
+                                    onClicked: prefs.chooseIccProfile()
+                                }
+                                PillButton {
+                                    label: qsTr("清除")
+                                    enabled: prefs.iccProfile !== ""
+                                    opacity: enabled ? 1 : 0.5
+                                    onClicked: prefs.iccProfile = ""
+                                }
+                            }
+                        }
 
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
                         Text { text: qsTr("播放行为"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }

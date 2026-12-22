@@ -184,6 +184,11 @@ Q_INVOKABLE void frameStep(bool forward);
     void setColorAdjust(int brightness, int contrast, int saturation, int gamma);
     // 输出目标色域（mpv target-prim）与传输曲线（mpv target-trc）；auto 交给 mpv 自己判断。
     void setTargetColor(const QString &prim, const QString &trc);
+    // ICC：profilePath 为空 = 不手动指定；autoProfile = mpv icc-profile-auto
+    // （是否读系统/显示器配置文件）。两者分开是因为 mpv 就是两个属性。
+    void setIcc(const QString &profilePath, bool autoProfile);
+    // 锐化：0 关 / 1 轻 / 2 中 / 3 强，落 mpv float 属性 sharpen。
+    void setSharpen(int level);
     // 长时压测用：循环播放避免样本先于压测时长结束（产品默认关闭）。
     void setLoopFile(bool enabled);
 
@@ -366,6 +371,10 @@ private:
     int m_cropRight = 0;
     int m_cropBottom = 0;
     int m_debandStrength = 0;
+    // ICC 与锐化：vo 重建/换片都可能把它们清掉，这里留一份记忆供重放。
+    QString m_iccProfile;
+    bool m_iccAuto = true;
+    int m_sharpenLevel = 0;
     qint64 m_trackCount = -1;
     // 切换音轨/字幕（或自动选中）后，轨道数不变但 selected 标记会变：
     // 在这段时间内强制重读轨表，避免缓存停在旧状态（曾导致自动选中被误判未生效）。

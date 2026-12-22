@@ -15,6 +15,7 @@ class QTimer;
 #include "ui/PlayQueue.h"
 #include "subtitle/SubtitleFinder.h"
 #include "subtitle/SubtitleMemory.h"
+#include "media/Bookmarks.h"
 #include "mpv/SkipWindow.h"
 
 namespace palune {
@@ -67,6 +68,9 @@ class WindowController : public QObject
     Q_PROPERTY(double resumeNoticePosition READ resumeNoticePosition NOTIFY resumeNoticeChanged)
     Q_PROPERTY(QString resumeNoticeText READ resumeNoticeText NOTIFY resumeNoticeChanged)
     Q_PROPERTY(QVariantList recentFiles READ recentFiles NOTIFY recentFilesChanged)
+    // 当前这部片的书签（[{seconds, label, time}]，按时间升序）。mpv 没有书签能力，
+    // 数据在 configDir/bookmarks.json，换片时重算。
+    Q_PROPERTY(QVariantList bookmarks READ bookmarks NOTIFY bookmarksChanged)
     // 媒体库总开关：三套布局的入口、右键菜单、设置页签都绑这一个属性，
     // 门控只写一处——三处各写一套条件就是「A 主题修好、C 主题被盖住」的来源。
     Q_PROPERTY(bool libraryEnabled READ libraryEnabled WRITE setLibraryEnabled
@@ -110,6 +114,7 @@ public:
     int windowRadius() const { return m_cornerRadius; }
     QString windowTitle() const { return m_windowTitle; }
     QVariantList recentFiles() const;
+    QVariantList bookmarks() const;
     bool libraryEnabled() const;
     bool holdStartupCover() const { return qEnvironmentVariableIsSet("PALUNE_SHOT_HOLD_COVER"); }
     bool shotMiniInfoPeek() const
@@ -177,6 +182,13 @@ public:
     Q_INVOKABLE void removeRecentFile(const QString &path);
     // 上一章/下一章：按当前播放位置找到章节后跳转。
     void jumpChapter(int delta);
+    // 书签：在当前位置加一条（重复位置不加）、跳到第 N 条、删第 N 条。
+    // 序号一律指 bookmarks() 的顺序（按时间升序），QML 直接拿 model.index。
+    Q_INVOKABLE void addBookmark();
+    Q_INVOKABLE void jumpBookmark(int index);
+    Q_INVOKABLE void removeBookmark(int index);
+    // 打开书签菜单（走 TrackMenu 的 bookmarks 形态），入口在右键菜单与快捷键 B。
+    Q_INVOKABLE void showBookmarkMenu();
     // 播放中直接加载外挂字幕，不再要求用户跳到设置页。
     Q_INVOKABLE void openSubtitleFile();
     // 拖放统一入口：区分媒体 / 字幕 / 网络地址，目录递归展开，多文件全部入队。
@@ -263,6 +275,7 @@ signals:
     void windowRadiusChanged();
     void windowTitleChanged();
     void recentFilesChanged();
+    void bookmarksChanged();
     void libraryEnabledChanged();
     void uiActionRequested(const QString &name, const QVariant &value);
     // 首帧覆盖层可淡出的时机：视频已加载/渲染或启动超时后发一次（只发一次）。
@@ -310,6 +323,8 @@ private:
     void attachRememberedSubtitle();
     // 把「当前片源 → 这条字幕」记下来并落盘。
     void rememberSubtitle(const QString &subtitlePath);
+    // 书签归属的媒体键：优先用持久化路径（远端地址已脱敏），否则用播放器当前地址。
+    QString currentMediaKey() const;
 
     MpvClient *m_player = nullptr;
     UpdateService *m_updater = nullptr;
@@ -327,6 +342,8 @@ private:
     SubtitleFinder *m_subtitles = nullptr;
     // 「这部片上次用过的字幕」记忆（configDir/subtitle-bindings.json）。
     SubtitleMemory m_subtitleMemory;
+    // 「这部片的时间点书签」（configDir/bookmarks.json）。
+    Bookmarks m_bookmarks;
     QString m_pendingRememberedSubtitle;
     bool m_playingFromQueue = false;
     // 当前播放是不是一串剧集（openSequence 进入）：结束一集即接下一集。

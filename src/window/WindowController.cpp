@@ -150,6 +150,11 @@ WindowController::WindowController(MpvClient *player,
     m_subtitleMemory.setFilePath(
         QDir(AppPaths::configDir()).filePath(QStringLiteral("subtitle-bindings.json")));
     m_subtitleMemory.load();
+    // 书签：与字幕记忆同一份 configDir，但单独一个文件——书签是随片走的用户数据，
+    // 条目会一直长，混进设置文件会让「改音量」变成「重写一份长文件」。
+    m_bookmarks.setFilePath(
+        QDir(AppPaths::configDir()).filePath(QStringLiteral("bookmarks.json")));
+    m_bookmarks.load();
     // 字幕查找：本地目录永远能用，在线源要 prefs 里的 API Key。命中后统一走 addSubtitleFile，
     // 和「加载字幕文件…」是同一条挂载路径，避免两条路出现两种行为。
     m_subtitles = new SubtitleFinder(this);
@@ -1665,6 +1670,92 @@ void WindowController::jumpChapter(int delta)
     m_player->setChapter(target);
 }
 
+QString WindowController::currentMediaKey() const
+{
+    // 书签的键必须跨会话稳定：远端地址实际播放时带 token，不能拿它当键
+    // （同一条目下次拼出的 token 不同，书签就全丢了）。
+    if (!m_currentPersistPath.isEmpty())
+        return m_currentPersistPath;
+    if (m_player && !m_player->filePath().isEmpty())
+        return m_player->filePath();
+    return QString();
+}
+
+QVariantList WindowController::bookmarks() const
+{
+    QVariantList rows;
+    const QString media = currentMediaKey();
+    if (media.isEmpty() || !m_player)
+        return rows;
+    // 时间码在这里拼好：QML 那边只有 formatTime 的显示格式，两处各写一遍必然漂移。
+    for (const Bookmarks::Item &item : m_bookmarks.items(media)) {
+        QVariantMap row;
+        row.insert(QStringLiteral("seconds"), item.seconds);
+        row.insert(QStringLiteral("label"), item.label);
+        row.insert(QStringLiteral("time"), clockText(item.seconds));
+        rows.append(row);
+    }
+    return rows;
+}
+
+void WindowController::addBookmark()
+{
+    const QString media = currentMediaKey();
+    if (media.isEmpty() || !m_player) {
+        emit uiActionRequested(QStringLiteral("notice"), QStringLiteral("先打开一个文件再加书签"));
+        return;
+    }
+    if (m_player->live()) {
+        emit uiActionRequested(QStringLiteral("notice"), QStringLiteral("直播流不记书签"));
+        return;
+    }
+    const double seconds = m_player->position();
+    if (seconds < 0) {
+        emit uiActionRequested(QStringLiteral("notice"), QStringLiteral("画面还没起来，稍等一下"));
+        return;
+    }
+    // 标签默认留空，菜单里显示时间码即可；将来要加「给书签起名」只有这一处要动。
+    if (!m_bookmarks.add(media, seconds)) {
+        emit uiActionRequested(QStringLiteral("notice"), QStringLiteral("这一处已经有书签了"));
+        return;
+    }
+    QString error;
+    if (!m_bookmarks.save(&error))
+        Log::warn(QStringLiteral("书签写入失败：%1").arg(error));
+    emit bookmarksChanged();
+    emit uiActionRequested(QStringLiteral("notice"),
+                           QStringLiteral("已加书签 %1").arg(clockText(seconds)));
+}
+
+void WindowController::jumpBookmark(int index)
+{
+    const QString media = currentMediaKey();
+    if (media.isEmpty() || !m_player)
+        return;
+    const QList<Bookmarks::Item> items = m_bookmarks.items(media);
+    if (index < 0 || index >= items.size())
+        return;
+    m_player->seek(items.at(index).seconds);
+}
+
+void WindowController::removeBookmark(int index)
+{
+    const QString media = currentMediaKey();
+    if (media.isEmpty())
+        return;
+    if (!m_bookmarks.remove(media, index))
+        return;
+    QString error;
+    if (!m_bookmarks.save(&error))
+        Log::warn(QStringLiteral("书签写入失败：%1").arg(error));
+    emit bookmarksChanged();
+}
+
+void WindowController::showBookmarkMenu()
+{
+    emit uiActionRequested(QStringLiteral("showTrackMenu"), QStringLiteral("bookmarks"));
+}
+
 void WindowController::openSubtitleFile()
 {
     const QString file = QFileDialog::getOpenFileName(
@@ -2391,6 +2482,14 @@ void WindowController::action(const QString &name, const QVariant &value)
             emit uiActionRequested(QStringLiteral("openQueue"), QVariant());
     } else if (name == QLatin1String("showChapterMenu")) {
         emit uiActionRequested(QStringLiteral("showTrackMenu"), QStringLiteral("chapters"));
+    } else if (name == QLatin1String("addBookmark")) {
+        addBookmark();
+    } else if (name == QLatin1String("showBookmarks")) {
+        showBookmarkMenu();
+    } else if (name == QLatin1String("jumpBookmark")) {
+        jumpBookmark(value.toInt());
+    } else if (name == QLatin1String("removeBookmark")) {
+        removeBookmark(value.toInt());
     } else if (name == QLatin1String("showAudioMenu")) {
         emit uiActionRequested(QStringLiteral("showTrackMenu"), QStringLiteral("audio"));
     } else if (name == QLatin1String("showSubtitleMenu")) {
@@ -2686,6 +2785,8 @@ void WindowController::openFile(const QUrl &url)
         return;
     }
     m_currentPersistPath = persistPath;
+    // 书签列表跟着片源走：换片必须重发一次，否则菜单里还是上一部片的书签。
+    emit bookmarksChanged();
     Log::info(QStringLiteral("开始播放：%1").arg(persistPath));
     if (!m_playingFromQueue) {
         // 单条打开（拖入、最近、命令行）：退出剧集连播态，别把上一部剧的顺序

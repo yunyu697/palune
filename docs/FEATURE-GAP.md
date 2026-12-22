@@ -24,17 +24,19 @@
 | 功能域 | 已有且可用 | 有但残缺 | 没有 | 不该做 | 其中 P0 缺口 |
 |---|---:|---:|---:|---:|---:|
 | 1 播放核心 | 11 | 0 | 0 | 0 | 0 |
-| 2 播放控制 | 7 | 0 | 1 | 0 | 0 |
+| 2 播放控制 | 8 | 0 | 0 | 0 | 0 |
 | 3 字幕 | 9 | 0 | 0 | 0 | 0 |
 | 4 音频 | 6 | 0 | 0 | 0 | 0 |
-| 5 画面 | 2 | 2 | 0 | 1 | 0 |
+| 5 画面 | 4 | 0 | 0 | 1 | 0 |
 | 6 媒体库与片单 | 5 | 0 | 0 | 0 | 0 |
 | 7 窗口与交互 | 8 | 0 | 0 | 0 | 0 |
 | 8 快捷键与遥控 | 3 | 0 | 0 | 1 | 0 |
 | 9 网络播放 | 3 | 0 | 0 | 1 | 0 |
-| **合计** | **54** | **2** | **1** | **3** | **0** |
+| **合计** | **57** | **0** | **0** | **3** | **0** |
 
-P0 缺口 0 条。剩余 2 条"有但残缺"（色彩管理的 ICC、锐化）、1 条"没有"（书签）全部是 P1/P2，按 §10 的顺序排期。
+P0 缺口 0 条；P1/P2 里「有但残缺」与「没有」两类**全部清零**。唯一还挂在表外的是 §4.5 逐声道测试音（需要独立音源，不能抢当前播放的 mpv 实例，且它本身就是"要听"的功能——实机验收搁置期间做出来也无从确认，故明确排到实机验收解禁之后）。
+
+> **2026-12-22 第七轮回填（2.0.0）**：§2.5 书签、§5.1 ICC 配置文件、§5.2 锐化三条随 2.0.0 落地改判为"已有且可用"，汇总重算为 **57 / 0 / 0 / 3**。
 
 > **2026-12-22 第四轮回填（1.9.0）**：§1.3 HDR 播放随 1.9.0 的直通与峰值控制改判为"已有且可用"（`target-colorspace-hint` + `hdr-compute-peak` 已落地并有 mpv 读回证据），汇总重算为 51 / 2 / 4 / 3。
 >
@@ -68,7 +70,7 @@ P0 缺口 0 条。剩余 2 条"有但残缺"（色彩管理的 ICC、锐化）�
 | 精细 seek（±1s / ±10s / ±60s / 拖拽） | 已有且可用 | `MpvClient::seek` 用 `absolute+exact`；`qml/components/SeekBar.qml` 支持拖拽定位与章节刻度。 | P0 | —（已实现） |
 | A-B 循环 | 已有且可用 | `MpvClient` 写 `ab-loop-a` / `ab-loop-b`（`no` 表示清空），动作 `abLoopCycle` / `abLoopClear` 在 `ActionRegistry`。 | P1 | —（已实现） |
 | 循环播放（单文件 / 列表） | 已有且可用 | 1.6.0：`src/mpv/LoopMode.h` 定义 off / one / all 三档，`Preferences::setLoopMode` 落到 `playback.loop` 并即时写 mpv；`WindowController::applyLoopToPlayer` 是唯一写 `loop-file` 的地方（只有单文件档或队列只剩一项时才开，避免队列走不动），`all` 档在 `endFile` 里回到队列首项。入口：动作 `toggleLoop`（L）、右键菜单循环子菜单、设置页「循环播放」。 | P1 | —（已实现） |
-| 书签 | 没有 | 全仓无书签读写；`Settings` 只持久化窗口几何、音量、速度、续播位置等。 | P2 | 中 |
+| 书签 | 已有且可用 | 2.0.0：`src/media/Bookmarks`（`add` / `remove` / `items`，按「媒体路径 + 文件名 + 大小」记，搬目录靠同名同大小认回；同处 1.5 秒内去重、单片上限 40 条），落 `configDir/bookmarks.json`（`version:1` + `bookmarks` 数组，`QSaveFile` 原子写）。入口：动作 `addBookmark`（B，在当前位置加）、`showBookmarks`（Ctrl+B，打开 `TrackMenu` 的 `bookmarks` 形态，行内点击跳转、✕ 删除）；右键菜单「加书签 / 书签…」；音量条与章节之间不占位。`WindowController::bookmarks` 是 QML 唯一数据源，换片在 `playPath` 末尾 `emit bookmarksChanged()`。 | P2 | —（已实现） |
 | 章节（列出 + 跳转） | 已有且可用 | `qml/components/TrackMenu.qml` 的 `menuKind === "chapters"` 整套列表 + `currentChapter` 高亮；`qml/components/SeekBar.qml` 有 `chapters` 属性与 `chapterAt(x)` 刻度；`AppController` 的 P0 探针读 `chapter-list` 落证据。 | P0 | —（已实现） |
 | 跳片头 / 片尾 | 已有且可用 | 1.6.0：`src/mpv/SkipWindow.h::computeSkip` 判定「该不该跳」，四类失败原因（无时长 / 未配置 / 目标点太靠边 / 已过目标点）由 `tst_playback_polish` 钉住；`WindowController::skipTo` 据判定 seek 并提示。只做手动跳（不自动跳），片头/片尾秒数可配（0–600，键 `playback.introSkip` / `playback.outroSkip`）；入口：动作 `skipIntro`（I）/ `skipOutro`（Shift+I）、右键菜单两项、设置页两行。 | P1 | —（已实现） |
 | 上一集 / 下一集 | 已有且可用 | `WindowController::playSibling(±1)` 按文件名排序取同目录相邻媒体（`N` / `P`），`endFile` 路径可自动续。 | P1 | —（已实现） |
@@ -102,8 +104,8 @@ P0 缺口 0 条。剩余 2 条"有但残缺"（色彩管理的 ICC、锐化）�
 
 | 条目 | 状态 | 判定依据（文件 / 行为） | 优先级 | 成本 |
 |---|---|---|---|---|
-| 色彩管理（ICC / 色域 / gamma / 亮度对比度） | 有但残缺 | 1.10.0 已落：`MpvClient::setColorAdjust` 写 `brightness` / `contrast` / `saturation` / `gamma`（±100，0 为原样），`setTargetColor` 写 `target-prim`（auto/bt.709/bt.2020/dci-p3/display-p3）与 `target-trc`（auto/bt.1886/srgb/pq/hlg），设置 → 播放页六行，键在 `picture.*`，探针逐项回读。仍缺：ICC 配置文件（`icc-profile` / `icc-profile-auto` 未暴露），HDR/广色域实际观感属真人验收。 | P2 | 中 |
-| 锐化 / 降噪 | 有但残缺 | 1.10.0 已落去色带 `MpvClient::setDebandStrength`（0 关 / 1 轻 / 2 中 / 3 强，三档固定 `deband-iterations|threshold|grain` 组合），缩放算法（`scale`）上一版已在设置页。仍缺：锐化（unsharp / 自定义 shader 未接）。 | P2 | 小 |
+| 色彩管理（ICC / 色域 / gamma / 亮度对比度） | 已有且可用 | 1.10.0 已落：`MpvClient::setColorAdjust` 写 `brightness` / `contrast` / `saturation` / `gamma`（±100，0 为原样），`setTargetColor` 写 `target-prim`（auto/bt.709/bt.2020/dci-p3/display-p3）与 `target-trc`（auto/bt.1886/srgb/pq/hlg）。2.0.0 补齐 ICC：`MpvClient::setIcc` 写 `icc-profile`（路径，空 = 不指定）与 `icc-profile-auto`（只认 `yes`/`no`，实测写 `0`/`1` 报 `rc=-9`），键 `picture.iccProfile` / `picture.iccAuto`，设置 → 播放页「读取显示器配置」开关 + 「ICC 配置文件」选择/清除两键（`Preferences::chooseIccProfile` 只收 `.icc/.icm`）。探针回读 `icc-profile` 空串与 `icc-profile-auto=no`。HDR/广色域实际观感仍属真人验收。 | P2 | —（已实现） |
+| 锐化 / 降噪 | 已有且可用 | 去色带：`MpvClient::setDebandStrength`（0 关 / 1 轻 / 2 中 / 3 强，三档固定 `deband-iterations|threshold|grain` 组合）；缩放算法 `scale` 早已在设置页。2.0.0 补锐化：`MpvClient::setSharpen` 写 mpv float 属性 `sharpen`（实测 -2…5 全收、默认 0，mpv 不夹取），界面四档 关 0 / 轻 0.3 / 中 0.6 / 强 1.0，键 `picture.sharpenLevel`，探针回读 0.6。降噪维持去色带一条路（不引 `hqdn3d`：它会把颗粒磨平，与「保留胶片感」相冲）。 | P2 | —（已实现） |
 | 截图 | 已有且可用 | `ActionRegistry` 有 `screenshot` 与 `openScreenshotFolder`；`MpvClient` 调 `screenshot-to-file` 真写盘，P0 探针校验文件存在且非空。 | P0 | —（已实现） |
 | 录像 / 片段导出 | 不该做 | libmpv 不提供封装/编码接口；要做需另起 FFmpeg 编码管线，与"只依赖随包 libmpv、内核只做播放"的约束冲突。 | P2 | 大 |
 | 旋转 | 已有且可用 | 同 §1 旋转，不重复计数。 | P1 | —（已实现） |
@@ -176,7 +178,7 @@ P0 缺口 0 条。剩余 2 条"有但残缺"（色彩管理的 ICC、锐化）�
 6. **系统面板封面**（§8.3）：需引内嵌封面解码路径（mpv 无内嵌封面字节属性）。
 7. ~~**HDR 直通与峰值控制**（§1.3）~~ —— 1.9.0 已完成（`target-colorspace-hint` + `hdr-compute-peak` + 设置四行，证据见 `docs/evidence/hdr-passthrough-2026-12-22/`）。
 8. ~~**ASS 细项与实拍证据**（§3.7）~~ —— 1.9.1 已完成（颜色换算四档 + 三档对照实拍 `docs/evidence/ass-2026-12-22/`；`blur-compat` 已被 mpv 0.42 移除）。
-9. **下一批候选**：书签（§2.5，唯一"没有"）、ICC 配置文件（§5.1 残项，`icc-profile` / `icc-profile-auto`）、锐化（§5.2 残项）、逐声道测试音（§4.5 残项，需独立音源不抢播放实例）。
+9. ~~**下一批候选**：书签（§2.5）、ICC 配置文件（§5.1 残项）、锐化（§5.2 残项）~~ —— 2.0.0 已完成。余下只有 **逐声道测试音**（§4.5 残项）：需要独立音源不抢播放实例，且功能本身就是「要听」，与当前实机验收搁置冲突，排到实机解禁之后。
 
 ## 11. "不该做"（3 条）
 

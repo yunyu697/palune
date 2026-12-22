@@ -27,7 +27,9 @@ Popup {
                                  ? (typeof player !== "undefined" ? player.audioTracks : [])
                                  : menuKind === "subtitle"
                                    ? (typeof player !== "undefined" ? player.subtitleTracks : [])
-                                   : (typeof player !== "undefined" ? player.chapters : [])
+                                   : menuKind === "bookmarks"
+                                     ? win.bookmarks
+                                     : (typeof player !== "undefined" ? player.chapters : [])
     // 当前章节由播放位置推导：后端章节表本身不带 selected 标记。
     // 归属阈值由播放器统一计算，避免与「上一章/下一章」判断不一致。
     readonly property int currentChapter: {
@@ -64,13 +66,15 @@ Popup {
     }
 
     function openFor(kind) {
-        menuKind = kind === "subtitle" || kind === "chapters" ? kind : "audio"
+        menuKind = kind === "subtitle" || kind === "chapters" || kind === "bookmarks"
+                  ? kind : "audio"
         open()
     }
 
     function titleFor(kind) {
         return kind === "audio" ? qsTr("音轨")
              : kind === "subtitle" ? qsTr("字幕")
+             : kind === "bookmarks" ? qsTr("书签")
              : qsTr("章节")
     }
 
@@ -103,7 +107,9 @@ Popup {
             visible: trackMenu.rows.length === 0
             text: trackMenu.menuKind === "chapters"
                   ? qsTr("当前文件没有章节")
-                  : qsTr("当前文件没有可选轨道")
+                  : trackMenu.menuKind === "bookmarks"
+                    ? qsTr("这部片还没有书签（播放中按 B 加一条）")
+                    : qsTr("当前文件没有可选轨道")
             color: tokens.textMuted
             font.pixelSize: tokens.fontS
         }
@@ -134,7 +140,9 @@ Popup {
                     anchors.verticalCenter: parent.verticalCenter
                     text: trackMenu.menuKind === "chapters"
                           ? (modelData.title || qsTr("章节"))
-                          : win.trackLabel(modelData)
+                          : trackMenu.menuKind === "bookmarks"
+                            ? (modelData.label !== "" ? modelData.label : modelData.time)
+                            : win.trackLabel(modelData)
                     color: tokens.text
                     font.pixelSize: tokens.fontS
                     elide: Text.ElideRight
@@ -142,18 +150,44 @@ Popup {
 
                 Text {
                     id: meta
-                    anchors.right: check.left
+                    anchors.right: bookmarkDelete.left
                     anchors.rightMargin: tokens.spaceM
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(implicitWidth, 110)
+                    visible: trackMenu.menuKind !== "bookmarks" || modelData.label !== ""
                     text: trackMenu.menuKind === "chapters"
                           ? trackMenu.timeText(modelData.time)
-                          : [modelData.default === true ? qsTr("默认") : "",
-                             modelData.external === true ? qsTr("外挂") : ""].filter(function (v) { return v }).join(" · ")
+                          : trackMenu.menuKind === "bookmarks"
+                            ? modelData.time
+                            : [modelData.default === true ? qsTr("默认") : "",
+                               modelData.external === true ? qsTr("外挂") : ""].filter(function (v) { return v }).join(" · ")
                     color: tokens.textFaint
                     font.pixelSize: tokens.fontCaption
                     elide: Text.ElideRight
                     horizontalAlignment: Text.AlignRight
+                }
+
+                // 书签行自带删除：不弹确认、不留对话框——删错了再按一次 B 就是。
+                Text {
+                    id: bookmarkDelete
+                    anchors.right: check.left
+                    anchors.rightMargin: tokens.spaceS
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 18
+                    visible: trackMenu.menuKind === "bookmarks"
+                    text: "×"
+                    color: deleteMouse.containsMouse ? tokens.danger : tokens.textFaint
+                    font.pixelSize: tokens.fontCaption
+                    horizontalAlignment: Text.AlignHCenter
+
+                    MouseArea {
+                        id: deleteMouse
+                        anchors.fill: parent
+                        anchors.margins: -tokens.spaceS
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: win.action("removeBookmark", index)
+                    }
                 }
 
                 Text {
@@ -179,6 +213,8 @@ Popup {
                             win.action("audioSet", modelData.id)
                         else if (trackMenu.menuKind === "subtitle")
                             win.action("subtitleSet", modelData.id)
+                        else if (trackMenu.menuKind === "bookmarks")
+                            win.action("jumpBookmark", index)
                         else
                             win.action("setChapter", modelData.index)
                         trackMenu.close()
@@ -274,6 +310,24 @@ Popup {
                       ? qsTr("第 %1/%2 章").arg(trackMenu.currentChapter + 1)
                             .arg(trackMenu.rows.length)
                       : ""
+                color: tokens.textFaint
+                font.pixelSize: tokens.fontCaption
+            }
+        }
+
+        // 书签：列表里就地加、就地删，不用回右键菜单。
+        RowLayout {
+            Layout.fillWidth: true
+            visible: trackMenu.menuKind === "bookmarks"
+            spacing: tokens.spaceS
+
+            PillButton {
+                label: qsTr("在当前位置加书签")
+                onClicked: win.action("addBookmark")
+            }
+            Item { Layout.fillWidth: true }
+            Text {
+                text: qsTr("%1 条").arg(trackMenu.rows.length)
                 color: tokens.textFaint
                 font.pixelSize: tokens.fontCaption
             }

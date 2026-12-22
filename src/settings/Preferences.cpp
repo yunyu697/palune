@@ -55,6 +55,9 @@ const QString kVideoSaturation = QStringLiteral("picture.saturation");
 const QString kVideoGamma = QStringLiteral("picture.gamma");
 const QString kTargetPrim = QStringLiteral("picture.targetPrim");
 const QString kTargetTrc = QStringLiteral("picture.targetTrc");
+const QString kIccProfile = QStringLiteral("picture.iccProfile");
+const QString kIccAuto = QStringLiteral("picture.iccAuto");
+const QString kSharpenLevel = QStringLiteral("picture.sharpenLevel");
 const QString kResume = QStringLiteral("playback.resume");
 const QString kAutoNext = QStringLiteral("playback.autoNext");
 const QString kLoopMode = QStringLiteral("playback.loop");
@@ -298,6 +301,9 @@ void Preferences::reload()
     m_videoGamma = qBound(-100, intValue(kVideoGamma, 0), 100);
     m_targetPrim = stringValue(kTargetPrim, QStringLiteral("auto"));
     m_targetTrc = stringValue(kTargetTrc, QStringLiteral("auto"));
+    m_iccProfile = stringValue(kIccProfile, QString());
+    m_iccAuto = boolValue(kIccAuto, true);
+    m_sharpenLevel = qBound(0, intValue(kSharpenLevel, 0), 3);
     m_resumePlayback = boolValue(kResume, true);
     m_autoNext = boolValue(kAutoNext, false);
     m_loopMode = normalizeLoopMode(stringValue(kLoopMode, QStringLiteral("off")));
@@ -644,6 +650,36 @@ void Preferences::setTargetTrc(const QString &value)
     if (value == m_targetTrc) return;
     m_targetTrc = value;
     store(kTargetTrc, value);
+    applyPicture();
+    emit preferencesChanged();
+}
+
+void Preferences::setIccProfile(const QString &value)
+{
+    // 文件被删掉后不要在每次启动都往 mpv 塞一条坏路径：这里不校验存在性，
+    // 校验放在 chooseIccProfile 的选择环节（用户当场就知道选了什么）。
+    if (value == m_iccProfile) return;
+    m_iccProfile = value;
+    store(kIccProfile, value);
+    applyPicture();
+    emit preferencesChanged();
+}
+
+void Preferences::setIccAuto(bool value)
+{
+    if (value == m_iccAuto) return;
+    m_iccAuto = value;
+    store(kIccAuto, value);
+    applyPicture();
+    emit preferencesChanged();
+}
+
+void Preferences::setSharpenLevel(int value)
+{
+    const int bounded = qBound(0, value, 3);
+    if (bounded == m_sharpenLevel) return;
+    m_sharpenLevel = bounded;
+    store(kSharpenLevel, bounded);
     applyPicture();
     emit preferencesChanged();
 }
@@ -1187,6 +1223,10 @@ void Preferences::applyPicture()
     m_player->setDebandStrength(m_debandStrength);
     m_player->setColorAdjust(m_videoBrightness, m_videoContrast, m_videoSaturation, m_videoGamma);
     m_player->setTargetColor(m_targetPrim, m_targetTrc);
+    // ICC 与锐化：ICC 是「颜色管线入口」，锐化是「缩放入口」，两者都只在 vo 重建或换片后
+    // 才可能被 mpv 清掉，所以跟裁切一样由 applyPicture 整组重放。
+    m_player->setIcc(m_iccProfile, m_iccAuto);
+    m_player->setSharpen(m_sharpenLevel);
 }
 
 void Preferences::applySubtitles()
@@ -1400,6 +1440,17 @@ void Preferences::chooseScreenshotDir()
 }
 
 // 截图目录未配置时与截图落盘口径一致（家目录），不能让「打开目录」跳到一个不存在的路径。
+QString Preferences::chooseIccProfile()
+{
+    const QString file = QFileDialog::getOpenFileName(
+        nullptr, QStringLiteral("选择 ICC 配置文件"), QString(),
+        QStringLiteral("颜色配置文件 (*.icc *.icm);;所有文件 (*)"));
+    if (file.isEmpty())
+        return QString();
+    const QString native = QDir::toNativeSeparators(file);
+    setIccProfile(native);
+    return native;
+}
 QString Preferences::screenshotDirEffective() const
 {
     if (!m_screenshotDir.trimmed().isEmpty())

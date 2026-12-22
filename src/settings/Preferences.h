@@ -67,6 +67,14 @@ class Preferences : public QObject
     // 输出目标色域（target-prim）与传输曲线（target-trc）：auto 交给 mpv 判断。
     Q_PROPERTY(QString targetPrim READ targetPrim WRITE setTargetPrim NOTIFY preferencesChanged)
     Q_PROPERTY(QString targetTrc READ targetTrc WRITE setTargetTrc NOTIFY preferencesChanged)
+    // ICC 配置：路径为空 = 用显示器自带 profile（不指定文件）。
+    // mpv 侧拆成两个属性：icc-profile（路径）+ icc-profile-auto（是否读系统配置文件），
+    // 这里保持同一个形态，免得界面要理解 mpv 的两层语义。
+    Q_PROPERTY(QString iccProfile READ iccProfile WRITE setIccProfile NOTIFY preferencesChanged)
+    Q_PROPERTY(bool iccAuto READ iccAuto WRITE setIccAuto NOTIFY preferencesChanged)
+    // 锐化档位：0 关 / 1 轻 / 2 中 / 3 强，落 mpv sharpen（0 / 0.3 / 0.6 / 1.0）。
+    Q_PROPERTY(int sharpenLevel READ sharpenLevel WRITE setSharpenLevel
+                   NOTIFY preferencesChanged)
     Q_PROPERTY(bool resumePlayback READ resumePlayback WRITE setResumePlayback
                    NOTIFY preferencesChanged)
     Q_PROPERTY(bool autoNext READ autoNext WRITE setAutoNext NOTIFY preferencesChanged)
@@ -263,6 +271,12 @@ public:
     void setTargetPrim(const QString &value);
     QString targetTrc() const { return m_targetTrc; }
     void setTargetTrc(const QString &value);
+    QString iccProfile() const { return m_iccProfile; }
+    void setIccProfile(const QString &value);
+    bool iccAuto() const { return m_iccAuto; }
+    void setIccAuto(bool value);
+    int sharpenLevel() const { return m_sharpenLevel; }
+    void setSharpenLevel(int value);
     bool resumePlayback() const { return m_resumePlayback; }
     void setResumePlayback(bool value);
     bool autoNext() const { return m_autoNext; }
@@ -381,6 +395,8 @@ public:
     Q_INVOKABLE void chooseDownloadDir();
     Q_INVOKABLE void chooseSubtitleFile();
     Q_INVOKABLE void chooseScreenshotDir();
+    // ICC 配置文件：选一个 .icc/.icm；返回空串表示用户取消（不改现状）。
+    Q_INVOKABLE QString chooseIccProfile();
     // 未配置目录时回落到家目录，与 MpvClient::screenshotToDir 的落盘口径一致。
     Q_INVOKABLE QString screenshotDirEffective() const;
     Q_INVOKABLE void revealScreenshotDir();
@@ -457,6 +473,10 @@ private:
     int m_videoGamma = 0;
     QString m_targetPrim = QStringLiteral("auto");
     QString m_targetTrc = QStringLiteral("auto");
+    // ICC：空路径 = 不手动指定；iccAuto 默认开（mpv 自己读系统 profile）。
+    QString m_iccProfile;
+    bool m_iccAuto = true;
+    int m_sharpenLevel = 0;
     bool m_resumePlayback = true;
     bool m_autoNext = false;
     QString m_loopMode = QStringLiteral("off");

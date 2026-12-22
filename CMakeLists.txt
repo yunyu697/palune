@@ -52,6 +52,8 @@ add_library(palune_core STATIC
     src/subtitle/SubtitleMemory.h
     src/media/WatchHistory.cpp
     src/media/WatchHistory.h
+    src/media/Bookmarks.cpp
+    src/media/Bookmarks.h
     src/mpv/MpvClient.cpp
     src/mpv/MpvClient.h
     src/settings/Settings.cpp
@@ -690,6 +692,11 @@ add_test(NAME subtitlememory COMMAND tst_subtitlememory)
 add_executable(tst_subtitle_autoselect tests/unit/tst_subtitle_autoselect.cpp)
 target_link_libraries(tst_subtitle_autoselect PRIVATE palune_core Qt6::Test)
 add_test(NAME subtitle_autoselect COMMAND tst_subtitle_autoselect)
+
+# 时间点书签：按片存、按时间排序、同处去重、搬目录靠同名同大小认回。
+add_executable(tst_bookmarks tests/unit/tst_bookmarks.cpp)
+target_link_libraries(tst_bookmarks PRIVATE palune_core Qt6::Test)
+add_test(NAME bookmarks COMMAND tst_bookmarks)
 
 # 剧集续播挑选（B3）：看了一半 → 已看完给下一集 → 全没看从第一集 → 全看完不给按钮。
 add_executable(tst_seriesresume tests/unit/tst_seriesresume.cpp)

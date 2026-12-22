@@ -1411,6 +1411,22 @@ void AppController::runP0Probe()
         picture.insert(QStringLiteral("targetTrc"), trc);
         player.setTargetColor(QStringLiteral("auto"), QStringLiteral("auto"));
         waitFor(settle, 200);
+
+        // 3g) 2.0.0 画面链续：ICC 与锐化。ICC 用「写空串 + 关自动」验证可回读，
+        // 锐化按 mpv float 属性比对（不设文件依赖，探针不拷 .icc 也能跑）。
+        player.setIcc(QString(), false);
+        waitFor(settle, 300);
+        picture.insert(QStringLiteral("iccProfileReadback"),
+                       player.propertyString(QStringLiteral("icc-profile")));
+        picture.insert(QStringLiteral("iccAutoReadback"),
+                       player.propertyString(QStringLiteral("icc-profile-auto")));
+        player.setSharpen(2);
+        waitFor(settle, 300);
+        picture.insert(QStringLiteral("sharpenReadback"),
+                       player.propertyString(QStringLiteral("sharpen")));
+        player.setSharpen(0);
+        player.setIcc(QString(), true);
+        waitFor(settle, 200);
         report.insert(QStringLiteral("picture"), picture);
 
         // 4) 截图：screenshot-to-file 真写盘，检查文件存在且非空。
@@ -1453,7 +1469,11 @@ void AppController::runP0Probe()
             && nearValue(picture.value(QStringLiteral("saturation")).toString(), 20.0)
             && nearValue(picture.value(QStringLiteral("gamma")).toString(), 5.0)
             && picture.value(QStringLiteral("targetPrim")).toString() == QLatin1String("bt.2020")
-            && picture.value(QStringLiteral("targetTrc")).toString() == QLatin1String("pq");
+            && picture.value(QStringLiteral("targetTrc")).toString() == QLatin1String("pq")
+            // 2.0.0：ICC 关自动后必须回读 no（写 0/1 会被 mpv 拒），锐化 0.6 档回读 0.6。
+            && picture.value(QStringLiteral("iccProfileReadback")).toString().isEmpty()
+            && picture.value(QStringLiteral("iccAutoReadback")).toString() == QLatin1String("no")
+            && nearValue(picture.value(QStringLiteral("sharpenReadback")).toString(), 0.6);
         // video-rotate 是浮点属性，回读可能是 90 也可能是 90.000000，按数值比。
         const bool rotateOk = nearValue(orientation.value(QStringLiteral("rotate90")).toString(), 90.0)
             && nearValue(orientation.value(QStringLiteral("rotate180")).toString(), 180.0)

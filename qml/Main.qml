@@ -276,6 +276,9 @@ Item {
         MenuItem { text: qsTr("音轨…"); onTriggered: win.action("showTrackMenu", "audio") }
         MenuItem { text: qsTr("字幕…"); onTriggered: win.action("showTrackMenu", "subtitle") }
         MenuItem { text: qsTr("章节…"); onTriggered: win.action("showTrackMenu", "chapters") }
+        // 书签紧跟在章节之后：都属于「按时间点定位」，放在一起比藏进设置页好找。
+        MenuItem { text: qsTr("加书签"); onTriggered: win.action("addBookmark") }
+        MenuItem { text: qsTr("书签…"); onTriggered: win.action("showBookmarks") }
         MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
         MenuItem { text: qsTr("添加到队列…"); onTriggered: win.action("addToQueue") }
         MenuItem { text: qsTr("播放队列…"); onTriggered: win.action("openQueue") }

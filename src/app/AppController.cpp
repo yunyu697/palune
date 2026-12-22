@@ -3646,6 +3646,7 @@ void AppController::runPreferencesProbe(const QString &path)
             QStringLiteral("audio-channels"), QStringLiteral("hwdec"),
             QStringLiteral("cache-secs"), QStringLiteral("tone-mapping"),
             QStringLiteral("target-peak"), QStringLiteral("deinterlace"),
+            QStringLiteral("target-colorspace-hint"), QStringLiteral("hdr-compute-peak"),
             QStringLiteral("volume"), QStringLiteral("mute"),
         };
         QJsonObject mpv;
@@ -3658,6 +3659,7 @@ void AppController::runPreferencesProbe(const QString &path)
             QStringLiteral("ui.minimizeToTray"), QStringLiteral("ui.confirmExit"),
             QStringLiteral("playback.hwdec"), QStringLiteral("playback.cacheSeconds"),
             QStringLiteral("playback.toneMapping"), QStringLiteral("playback.targetPeakNits"),
+            QStringLiteral("playback.hdrPassthrough"), QStringLiteral("playback.hdrComputePeak"),
             QStringLiteral("playback.deinterlace"), QStringLiteral("playback.resume"),
             QStringLiteral("playback.autoNext"), QStringLiteral("playback.speed"),
             QStringLiteral("sub.fontSize"), QStringLiteral("sub.color"),

@@ -2660,9 +2660,39 @@
         <translation>Duration: </translation>
     </message>
     <message>
+        <location filename="../qml/SettingsPanel.qml" line="3212"/>
+        <source>HDR 直通已开启：HDR 信号直出，不做映射，这条曲线不参与；显示器不支持 HDR 时仍按目标峰值 %1 nits 映射</source>
+        <translation>HDR passthrough is on: the HDR signal goes straight out with no mapping, so this curve does not apply. On an SDR display it still maps to a target peak of %1 nits</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="3214"/>
+        <source>目标峰值按画面自动计算（当前 %1 nits）</source>
+        <translation>Target peak computed from each frame (currently %1 nits)</translation>
+    </message>
+    <message>
         <location filename="../qml/SettingsPanel.qml" line="897"/>
         <source>映射目标峰值</source>
         <translation>Mapping target peak</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="902"/>
+        <source>HDR 直通</source>
+        <translation>HDR passthrough</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="903"/>
+        <source>开启后把 HDR 原始信号交给显示链，不做色调映射；显示器不支持 HDR 时不生效，画面仍按上面的映射参数处理</source>
+        <translation>Sends the HDR signal straight to the display chain instead of tone mapping. On an SDR display this has no effect and the mapping settings above still apply</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="911"/>
+        <source>自动计算峰值</source>
+        <translation>Compute peak automatically</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="912"/>
+        <source>按画面实时亮度算峰值，比固定值准、多耗一点显卡；关闭时用上面的「映射目标峰值」</source>
+        <translation>Derives peak from the actual frame brightness: more accurate than a fixed value and costs a little GPU. When off, the mapping target peak above is used</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="849"/>
@@ -3396,8 +3426,8 @@
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="898"/>
-        <source>默认 1000 nits，即时生效</source>
-        <translation>1000 nits by default; applies immediately</translation>
+        <source>默认 1000 nits，即时生效；开了下面的「自动计算峰值」时本行不参与</source>
+        <translation>1000 nits by default; applies immediately. Ignored while "Compute peak automatically" below is on</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="2499"/>

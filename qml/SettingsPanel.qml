@@ -1046,7 +1046,7 @@ ColumnLayout {
                         }
                         SettingRow {
                             label: qsTr("映射目标峰值")
-                            hint: qsTr("默认 1000 nits，即时生效")
+                            hint: qsTr("默认 1000 nits，即时生效；开了下面的「自动计算峰值」时本行不参与")
                             tech: "[playback] targetPeakNits"
                             SettingCycle {
                                 current: prefs.targetPeakNits
@@ -1056,6 +1056,24 @@ ColumnLayout {
                                     { label: "1000 nits", value: 1000 }
                                 ]
                                 onPicked: function (v) { prefs.targetPeakNits = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("HDR 直通")
+                            hint: qsTr("开启后把 HDR 原始信号交给显示链，不做色调映射；显示器不支持 HDR 时不生效，画面仍按上面的映射参数处理")
+                            tech: "[playback] hdrPassthrough"
+                            SettingSwitch {
+                                checked: prefs.hdrPassthrough
+                                onToggled: function (v) { prefs.hdrPassthrough = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("自动计算峰值")
+                            hint: qsTr("按画面实时亮度算峰值，比固定值准、多耗一点显卡；关闭时用上面的「映射目标峰值」")
+                            tech: "[playback] hdrComputePeak"
+                            SettingSwitch {
+                                checked: prefs.hdrComputePeak
+                                onToggled: function (v) { prefs.hdrComputePeak = v }
                             }
                         }
                         SettingRow {
@@ -3191,18 +3209,21 @@ ColumnLayout {
                         Layout.topMargin: tokens.spaceS
                     }
                     Text {
-                        text: qsTr("目标峰值 %1 nits，即时生效").arg(prefs.targetPeakNits)
+                        text: prefs.hdrPassthrough
+                              ? qsTr("HDR 直通已开启：HDR 信号直出，不做映射，这条曲线不参与；显示器不支持 HDR 时仍按目标峰值 %1 nits 映射").arg(prefs.targetPeakNits)
+                              : (prefs.hdrComputePeak
+                                 ? qsTr("目标峰值按画面自动计算（当前 %1 nits）").arg(prefs.targetPeakNits)
+                                 : qsTr("目标峰值 %1 nits，即时生效").arg(prefs.targetPeakNits))
                         color: panelRoot.textColor
                         font.pixelSize: tokens.fontBody
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }
-                    // BT.2390 EETF 曲线：按 ITU-R BT.2390 的 Hermite 分段公式实时计算，
-                    // 输入取 PQ 全量程 10000 nits，输出受目标峰值约束。曲线不是静态图，
-                    // 目标峰值一变就重算（原先这里是「曲线预览不可用」的说明文字）。
+                    // 直通开启时曲线不参与，压暗只是「本栏当前不生效」的可视提示，不额外加控件。
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 96
+                        opacity: prefs.hdrPassthrough ? 0.45 : 1.0
                         radius: tokens.radiusS
                         color: tokens.bg
                         border.width: tokens.stroke

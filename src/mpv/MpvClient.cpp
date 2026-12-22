@@ -1140,6 +1140,18 @@ void MpvClient::setToneMapping(bool enabled, int targetPeakNits)
         Log::warn(QStringLiteral("目标峰值亮度设置失败：%1").arg(peak));
 }
 
+void MpvClient::setHdrPassthrough(bool enabled)
+{
+    // 只写开关、不探显示器：target-colorspace-hint 让 mpv 把「本窗口的着色空间」
+    // 告诉显示链，HDR 屏上直出、SDR 屏上 mpv 仍按 tone-mapping 处理。
+    setStringProperty("target-colorspace-hint", enabled ? "yes" : "no");
+}
+
+void MpvClient::setHdrComputePeak(bool enabled)
+{
+    setStringProperty("hdr-compute-peak", enabled ? "yes" : "no");
+}
+
 void MpvClient::setDeinterlace(const QString &mode)
 {
     const QByteArray value = mode == QLatin1String("on") ? QByteArray("yes")

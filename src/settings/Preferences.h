@@ -40,6 +40,10 @@ class Preferences : public QObject
     Q_PROPERTY(bool toneMapping READ toneMapping WRITE setToneMapping NOTIFY preferencesChanged)
     Q_PROPERTY(int targetPeakNits READ targetPeakNits WRITE setTargetPeakNits
                    NOTIFY preferencesChanged)
+    Q_PROPERTY(bool hdrPassthrough READ hdrPassthrough WRITE setHdrPassthrough
+                   NOTIFY preferencesChanged)
+    Q_PROPERTY(bool hdrComputePeak READ hdrComputePeak WRITE setHdrComputePeak
+                   NOTIFY preferencesChanged)
     Q_PROPERTY(QString deinterlace READ deinterlace WRITE setDeinterlace NOTIFY preferencesChanged)
     Q_PROPERTY(QString scaleAlgorithm READ scaleAlgorithm WRITE setScaleAlgorithm
                    NOTIFY preferencesChanged)
@@ -197,6 +201,10 @@ public:
     void setToneMapping(bool value);
     int targetPeakNits() const { return m_targetPeakNits; }
     void setTargetPeakNits(int value);
+    bool hdrPassthrough() const { return m_hdrPassthrough; }
+    void setHdrPassthrough(bool value);
+    bool hdrComputePeak() const { return m_hdrComputePeak; }
+    void setHdrComputePeak(bool value);
     QString deinterlace() const { return m_deinterlace; }
     void setDeinterlace(const QString &value);
     QString scaleAlgorithm() const { return m_scaleAlgorithm; }
@@ -372,6 +380,8 @@ private:
     int m_cacheSeconds = 0;
     bool m_toneMapping = true;
     int m_targetPeakNits = 1000;
+    bool m_hdrPassthrough = false;
+    bool m_hdrComputePeak = false;
     QString m_deinterlace = QStringLiteral("auto");
     QString m_scaleAlgorithm = QStringLiteral("auto");
     bool m_resumePlayback = true;

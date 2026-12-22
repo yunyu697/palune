@@ -40,6 +40,8 @@ const QString kHwdec = QStringLiteral("playback.hwdec");
 const QString kCache = QStringLiteral("playback.cacheSeconds");
 const QString kToneMapping = QStringLiteral("playback.toneMapping");
 const QString kTargetPeak = QStringLiteral("playback.targetPeakNits");
+const QString kHdrPassthrough = QStringLiteral("playback.hdrPassthrough");
+const QString kHdrComputePeak = QStringLiteral("playback.hdrComputePeak");
 const QString kDeinterlace = QStringLiteral("playback.deinterlace");
 const QString kScaleAlgorithm = QStringLiteral("playback.scale");
 const QString kResume = QStringLiteral("playback.resume");
@@ -254,6 +256,8 @@ void Preferences::reload()
     m_cacheSeconds = intValue(kCache, 0);
     m_toneMapping = boolValue(kToneMapping, true);
     m_targetPeakNits = intValue(kTargetPeak, 1000);
+    m_hdrPassthrough = boolValue(kHdrPassthrough, false);
+    m_hdrComputePeak = boolValue(kHdrComputePeak, false);
     m_deinterlace = stringValue(kDeinterlace, QStringLiteral("auto"));
     m_scaleAlgorithm = stringValue(kScaleAlgorithm, QStringLiteral("auto"));
     m_resumePlayback = boolValue(kResume, true);
@@ -454,6 +458,24 @@ void Preferences::setTargetPeakNits(int value)
     if (value == m_targetPeakNits) return;
     m_targetPeakNits = value;
     store(kTargetPeak, value);
+    applyPlayback();
+    emit preferencesChanged();
+}
+
+void Preferences::setHdrPassthrough(bool value)
+{
+    if (value == m_hdrPassthrough) return;
+    m_hdrPassthrough = value;
+    store(kHdrPassthrough, value);
+    applyPlayback();
+    emit preferencesChanged();
+}
+
+void Preferences::setHdrComputePeak(bool value)
+{
+    if (value == m_hdrComputePeak) return;
+    m_hdrComputePeak = value;
+    store(kHdrComputePeak, value);
     applyPlayback();
     emit preferencesChanged();
 }
@@ -966,6 +988,8 @@ void Preferences::applyPlayback()
     m_player->setHwdecMode(m_hwdecMode);
     m_player->setCacheSeconds(m_cacheSeconds);
     m_player->setToneMapping(m_toneMapping, m_targetPeakNits);
+    m_player->setHdrPassthrough(m_hdrPassthrough);
+    m_player->setHdrComputePeak(m_hdrComputePeak);
     m_player->setDeinterlace(m_deinterlace);
     m_player->setScaleAlgorithm(m_scaleAlgorithm);
     // 启动回读：循环档位与跳片头/片尾都是「下次开还在」的设置，

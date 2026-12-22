@@ -153,6 +153,11 @@ Q_INVOKABLE void frameStep(bool forward);
     void setHwdecMode(const QString &mode);
     void setCacheSeconds(int seconds);
     void setToneMapping(bool enabled, int targetPeakNits);
+    // HDR 直通：把 HDR 原始信号交给显示链（mpv target-colorspace-hint），
+    // 不支持的显示器上 mpv 自己仍会走色调映射，所以这里只写开关、不做能力判断。
+    void setHdrPassthrough(bool enabled);
+    // 峰值自动计算：按画面实时亮度算峰值（mpv hdr-compute-peak），替代固定 target-peak。
+    void setHdrComputePeak(bool enabled);
     void setDeinterlace(const QString &mode);
     // 视频缩放算法，映射 mpv scale（gpu-next 运行时可改）；auto 交给 mpv 默认。
     void setScaleAlgorithm(const QString &algorithm);

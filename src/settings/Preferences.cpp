@@ -132,6 +132,16 @@ const QString kAccentSeed = QStringLiteral("ui.accentSeed");
 const QString kChromeStyle = QStringLiteral("ui.chromeStyle");
 const QString kChromeOpacity = QStringLiteral("ui.chromeOpacity");
 const QString kSeekPreview = QStringLiteral("ui.seekPreview");
+// 调整提示与鼠标（2.10）：只存档名与开关，像素与步长换算在令牌层与 QML 里各写一次。
+const QString kOsdEnabled = QStringLiteral("ui.osdEnabled");
+const QString kOsdPosition = QStringLiteral("ui.osdPosition");
+const QString kOsdSize = QStringLiteral("ui.osdSize");
+const QString kClickAction = QStringLiteral("mouse.clickAction");
+const QString kDoubleClickAction = QStringLiteral("mouse.doubleClickAction");
+const QString kWheelAction = QStringLiteral("mouse.wheelAction");
+const QString kWheelVolumeStep = QStringLiteral("mouse.wheelVolumeStep");
+const QString kSideButtonAction = QStringLiteral("mouse.sideButtonAction");
+const QString kContextMenuOnRightClick = QStringLiteral("mouse.contextMenuOnRightClick");
 const QString kQueuePinned = QStringLiteral("queue.pinned");
 const QString kQueueWatchEnabled = QStringLiteral("queue.watchEnabled");
 const QString kQueueWatchFolders = QStringLiteral("queue.watchFolders");
@@ -476,6 +486,40 @@ void Preferences::reload()
         m_chromeOpacity = 0.92;
     // 悬停预览默认开：不点不动，只是把目标时间先亮出来，关掉也不丢任何功能。
     m_seekPreview = boolValue(kSeekPreview, true);
+
+    // 调整提示默认开、顶部居中、标准宽度：中间偏上是画面主体，压那儿必然挡内容。
+    // 位置只认三档、尺寸只认三档，别的值一律回默认，免得旧配置或手改成不可渲染的值。
+    m_osdEnabled = boolValue(kOsdEnabled, true);
+    m_osdPosition = stringValue(kOsdPosition, QStringLiteral("top"));
+    if (m_osdPosition != QLatin1String("top") && m_osdPosition != QLatin1String("center")
+        && m_osdPosition != QLatin1String("bottom"))
+        m_osdPosition = QStringLiteral("top");
+    m_osdSize = stringValue(kOsdSize, QStringLiteral("standard"));
+    if (m_osdSize != QLatin1String("narrow") && m_osdSize != QLatin1String("standard")
+        && m_osdSize != QLatin1String("wide"))
+        m_osdSize = QStringLiteral("standard");
+
+    // 鼠标：默认沿用 2.9 及以前的实际行为（单击暂停、双击全屏、滚轮音量 5%）。
+    m_clickAction = stringValue(kClickAction, QStringLiteral("playPause"));
+    if (m_clickAction != QLatin1String("playPause") && m_clickAction != QLatin1String("none"))
+        m_clickAction = QStringLiteral("playPause");
+    m_doubleClickAction = stringValue(kDoubleClickAction, QStringLiteral("fullscreen"));
+    if (m_doubleClickAction != QLatin1String("fullscreen")
+        && m_doubleClickAction != QLatin1String("playPause")
+        && m_doubleClickAction != QLatin1String("none"))
+        m_doubleClickAction = QStringLiteral("fullscreen");
+    m_wheelAction = stringValue(kWheelAction, QStringLiteral("volume"));
+    if (m_wheelAction != QLatin1String("volume") && m_wheelAction != QLatin1String("seek"))
+        m_wheelAction = QStringLiteral("volume");
+    m_wheelVolumeStep = intValue(kWheelVolumeStep, 5);
+    if (m_wheelVolumeStep != 1 && m_wheelVolumeStep != 2 && m_wheelVolumeStep != 5)
+        m_wheelVolumeStep = 5;
+    m_sideButtonAction = stringValue(kSideButtonAction, QStringLiteral("prevEpisode"));
+    if (m_sideButtonAction != QLatin1String("prevEpisode")
+        && m_sideButtonAction != QLatin1String("nextEpisode")
+        && m_sideButtonAction != QLatin1String("none"))
+        m_sideButtonAction = QStringLiteral("prevEpisode");
+    m_contextMenuOnRightClick = boolValue(kContextMenuOnRightClick, true);
 
     m_queuePinned = boolValue(kQueuePinned, false);
     // 监控默认关：这是"替用户动队列"的自动化，必须由用户显式打开。
@@ -1753,6 +1797,105 @@ void Preferences::setQueuePinned(bool value)
     emit preferencesChanged();
 }
 
+void Preferences::setOsdEnabled(bool value)
+{
+    if (value == m_osdEnabled)
+        return;
+    m_osdEnabled = value;
+    store(kOsdEnabled, value);
+    emit preferencesChanged();
+}
+
+void Preferences::setOsdPosition(const QString &value)
+{
+    const QString position = (value == QLatin1String("center") || value == QLatin1String("bottom"))
+                                 ? value : QStringLiteral("top");
+    if (position == m_osdPosition)
+        return;
+    m_osdPosition = position;
+    store(kOsdPosition, position);
+    emit preferencesChanged();
+}
+
+void Preferences::setOsdSize(const QString &value)
+{
+    const QString size = (value == QLatin1String("narrow") || value == QLatin1String("wide"))
+                             ? value : QStringLiteral("standard");
+    if (size == m_osdSize)
+        return;
+    m_osdSize = size;
+    store(kOsdSize, size);
+    emit preferencesChanged();
+}
+
+void Preferences::setClickAction(const QString &value)
+{
+    const QString action = value == QLatin1String("none") ? value : QStringLiteral("playPause");
+    if (action == m_clickAction)
+        return;
+    m_clickAction = action;
+    store(kClickAction, action);
+    emit preferencesChanged();
+}
+
+void Preferences::setDoubleClickAction(const QString &value)
+{
+    const QString action = (value == QLatin1String("playPause") || value == QLatin1String("none"))
+                               ? value : QStringLiteral("fullscreen");
+    if (action == m_doubleClickAction)
+        return;
+    m_doubleClickAction = action;
+    store(kDoubleClickAction, action);
+    emit preferencesChanged();
+}
+
+void Preferences::setWheelAction(const QString &value)
+{
+    const QString action = value == QLatin1String("seek") ? value : QStringLiteral("volume");
+    if (action == m_wheelAction)
+        return;
+    m_wheelAction = action;
+    store(kWheelAction, action);
+    emit preferencesChanged();
+}
+
+void Preferences::setWheelVolumeStep(int value)
+{
+    const int step = (value == 1 || value == 2) ? value : 5;
+    if (step == m_wheelVolumeStep)
+        return;
+    m_wheelVolumeStep = step;
+    store(kWheelVolumeStep, step);
+    emit preferencesChanged();
+}
+
+void Preferences::setSideButtonAction(const QString &value)
+{
+    const QString action = (value == QLatin1String("nextEpisode") || value == QLatin1String("none"))
+                               ? value : QStringLiteral("prevEpisode");
+    if (action == m_sideButtonAction)
+        return;
+    m_sideButtonAction = action;
+    store(kSideButtonAction, action);
+    emit preferencesChanged();
+}
+
+void Preferences::setContextMenuOnRightClick(bool value)
+{
+    if (value == m_contextMenuOnRightClick)
+        return;
+    m_contextMenuOnRightClick = value;
+    store(kContextMenuOnRightClick, value);
+    emit preferencesChanged();
+}
+
+int Preferences::doubleClickIntervalMs() const
+{
+    // 系统设置里的双击速度，不在本层写死：Windows 默认 500ms，用户调过快/慢都要跟。
+    const int interval = QGuiApplication::styleHints()->mouseDoubleClickInterval();
+    return interval > 0 ? interval : 400;
+}
+
 void Preferences::setQueueWatchEnabled(bool value)
 {
     if (value == m_queueWatchEnabled)
@@ -2029,6 +2172,106 @@ QString Preferences::specForKey(int key, int modifiers) const
 QVariantList Preferences::keyConflicts() const
 {
     return m_actions ? m_actions->conflicts() : QVariantList();
+}
+
+QVariantList Preferences::keyPresets() const
+{
+    QVariantList rows;
+    for (const ActionRegistry::KeyPreset &preset : ActionRegistry::presetTable()) {
+        QVariantMap row;
+        row.insert(QStringLiteral("id"), preset.id);
+        row.insert(QStringLiteral("label"), preset.zh);
+        row.insert(QStringLiteral("note"), preset.note);
+        row.insert(QStringLiteral("count"), preset.keys.size());
+        rows.append(row);
+    }
+    return rows;
+}
+
+QString Preferences::activeKeyPreset() const
+{
+    if (!m_actions || !m_settings)
+        return QStringLiteral("custom");
+    const QString platform = ActionRegistry::currentPlatform();
+    for (const ActionRegistry::KeyPreset &preset : ActionRegistry::presetTable()) {
+        bool matches = true;
+        for (const ActionRegistry::Action &action : ActionRegistry::actionTable()) {
+            // 预设没登记的动作要求「没有覆盖」，否则切换预设留下的旧覆盖会被误认为仍在该预设里。
+            bool covered = false;
+            QString expected = action.keys;
+            for (const auto &pair : preset.keys) {
+                if (pair.first == action.id) {
+                    covered = true;
+                    expected = pair.second;
+                    break;
+                }
+            }
+            const QVariant raw = m_settings->value(QStringLiteral("keys.") + action.id);
+            if (!covered) {
+                if (raw.isValid()) {
+                    matches = false;
+                    break;
+                }
+                continue;
+            }
+            if (expected.isEmpty()) {
+                // 预设明确解绑（mpv 的停止键）：覆盖存在且为空串才算对。
+                if (!raw.isValid() || !raw.toString().isEmpty()) {
+                    matches = false;
+                    break;
+                }
+                continue;
+            }
+            // 与 platformKeySpec 同一条换算：默认键位统一写 Ctrl，macOS 上是 Command。
+            const QString wanted = platform == QLatin1String("macos")
+                                       ? QString(expected).replace(QLatin1String("Ctrl+"),
+                                                                   QLatin1String("Meta+"))
+                                       : expected;
+            if (m_actions->effectiveKeyFor(action.id, platform) != wanted) {
+                matches = false;
+                break;
+            }
+        }
+        if (matches)
+            return preset.id;
+    }
+    return QStringLiteral("custom");
+}
+
+void Preferences::applyKeyPreset(const QString &id)
+{
+    if (!m_actions || !m_settings)
+        return;
+    const ActionRegistry::KeyPreset *chosen = nullptr;
+    for (const ActionRegistry::KeyPreset &preset : ActionRegistry::presetTable()) {
+        if (preset.id == id) {
+            chosen = &preset;
+            break;
+        }
+    }
+    if (!chosen)
+        return;
+
+    // 先清掉全部 keys.* 覆盖，再按预设写一遍：切换预设不能留下上一个预设的残留
+    // （mpv 的「停止键解绑」这类空串覆盖留在 VLC 上，用户会以为键坏了）。
+    for (const ActionRegistry::Action &action : ActionRegistry::actionTable())
+        m_settings->removeValue(QStringLiteral("keys.") + action.id);
+    for (const auto &pair : chosen->keys) {
+        if (pair.second.isEmpty())
+            m_settings->setValue(QStringLiteral("keys.") + pair.first, QString());
+        else
+            m_settings->setValue(QStringLiteral("keys.") + pair.first, pair.second);
+    }
+    QString error;
+    if (!m_settings->save(&error))
+        Log::warn(QStringLiteral("键位预设写入失败：%1").arg(error));
+    rebuildKeyOverrides();
+    emit preferencesChanged();
+}
+
+void Preferences::resetAllKeyBindings()
+{
+    applyKeyPreset(QStringLiteral("palune"));
 }
 
 QString Preferences::downloadDirEffective() const

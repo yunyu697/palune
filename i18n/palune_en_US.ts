@@ -4225,6 +4225,146 @@ Log: </translation>
         <source>无动效</source>
         <translation>No motion</translation>
     </message>
+    <message>
+        <source>Ctrl + 滚轮始终是前后跳 10 秒，不受本行影响</source>
+        <translation>Ctrl + wheel always seeks 10 seconds back or forth, regardless of this row</translation>
+    </message>
+    <message>
+        <source>Palune</source>
+        <translation>Palune</translation>
+    </message>
+    <message>
+        <source>VLC</source>
+        <translation>VLC</translation>
+    </message>
+    <message>
+        <source>mpv</source>
+        <translation>mpv</translation>
+    </message>
+    <message>
+        <source>上一集 / 下一集</source>
+        <translation>Previous / next episode</translation>
+    </message>
+    <message>
+        <source>不响应</source>
+        <translation>Do nothing</translation>
+    </message>
+    <message>
+        <source>会等满系统的双击间隔（本机约 %1 ms）再执行，这样双击不会被当成两次单击</source>
+        <translation>Runs only after the system double-click interval (about %1 ms on this machine), so a double click is not taken as two single clicks</translation>
+    </message>
+    <message>
+        <source>作用在画面上（控制条与面板上的点击不受影响）。每一项都是点一下即生效，不需要确认。</source>
+        <translation>Applies to the picture area only (clicks on the control bar and panels are unaffected). Every row takes effect on a single click, with no confirmation.</translation>
+    </message>
+    <message>
+        <source>全屏 / 还原</source>
+        <translation>Fullscreen / restore</translation>
+    </message>
+    <message>
+        <source>关闭后右键不弹菜单，适合把右键留给系统手势或录制工具</source>
+        <translation>When off, right click shows no menu — useful when the button belongs to system gestures or a recorder</translation>
+    </message>
+    <message>
+        <source>出现位置</source>
+        <translation>Position</translation>
+    </message>
+    <message>
+        <source>单击</source>
+        <translation>Single click</translation>
+    </message>
+    <message>
+        <source>双击</source>
+        <translation>Double click</translation>
+    </message>
+    <message>
+        <source>双击会撤销挂起的单击，只执行这里选的动作</source>
+        <translation>A double click cancels the pending single click and runs only the action chosen here</translation>
+    </message>
+    <message>
+        <source>右键打开菜单</source>
+        <translation>Right click opens the menu</translation>
+    </message>
+    <message>
+        <source>后退键执行所选动作，前进键执行相反的那个（上一集 / 下一集互换）</source>
+        <translation>The back button runs the chosen action and the forward button runs the opposite one (previous / next episode swapped)</translation>
+    </message>
+    <message>
+        <source>宽度</source>
+        <translation>Width</translation>
+    </message>
+    <message>
+        <source>小 / 标准 / 大；只影响读数型（带轨道的那种），动作型按文字自适应</source>
+        <translation>Small / standard / large; affects readout overlays only (the ones with a rail), action overlays fit their text</translation>
+    </message>
+    <message>
+        <source>底部居中</source>
+        <translation>Bottom centre</translation>
+    </message>
+    <message>
+        <source>播放 / 暂停</source>
+        <translation>Play / pause</translation>
+    </message>
+    <message>
+        <source>显示调整提示</source>
+        <translation>Show adjustment overlay</translation>
+    </message>
+    <message>
+        <source>正中</source>
+        <translation>Centre</translation>
+    </message>
+    <message>
+        <source>每一格滚轮改变的音量百分比</source>
+        <translation>Volume percentage changed by one wheel notch</translation>
+    </message>
+    <message>
+        <source>滚轮</source>
+        <translation>Wheel</translation>
+    </message>
+    <message>
+        <source>滚轮音量步长</source>
+        <translation>Wheel volume step</translation>
+    </message>
+    <message>
+        <source>点一下即整套切换，不需要确认；选「Palune」等于清掉所有自定义。当前：</source>
+        <translation>One click switches the whole set, no confirmation; choosing Palune clears every customisation. Current: </translation>
+    </message>
+    <message>
+        <source>调整提示</source>
+        <translation>Adjustment overlay</translation>
+    </message>
+    <message>
+        <source>进度</source>
+        <translation>Position</translation>
+    </message>
+    <message>
+        <source>键位已被手工改动，不再等于任何一个预设</source>
+        <translation>The keys were edited by hand and no longer match any preset</translation>
+    </message>
+    <message>
+        <source>键位预设</source>
+        <translation>Key preset</translation>
+    </message>
+    <message>
+        <source>音量和倍速变化时在画面上浮出一行读数（图标 + 轨道 + 数值）；关闭后这些操作不再有任何浮层提示</source>
+        <translation>Shows a single readout line (icon + rail + value) over the picture when volume or speed changes; when off, those actions show no overlay at all</translation>
+    </message>
+    <message>
+        <source>顶部居中</source>
+        <translation>Top centre</translation>
+    </message>
+    <message>
+        <source>默认顶部居中——中心位置最容易压在画面主体上；底部档贴控制条上缘</source>
+        <translation>Top centre by default — the centre spot is the most likely to cover the subject; the bottom slot sits right above the control bar</translation>
+    </message>
+    <message>
+        <source>鼠标</source>
+        <translation>Mouse</translation>
+    </message>
+    <message>
+        <source>鼠标侧键</source>
+        <translation>Mouse side buttons</translation>
+    </message>
 </context>
 <context>
     <name>SubtitleSearch</name>

@@ -132,6 +132,56 @@ const QVector<ActionRegistry::Action> &ActionRegistry::actionTable()
     return table;
 }
 
+const QVector<ActionRegistry::KeyPreset> &ActionRegistry::presetTable()
+{
+    // 每个预设只登记「与该类播放器习惯不同、且在本仓库里确认不撞键」的动作。
+    // 不追求全量复刻：循环音轨、截图组合键这些没法一一对上，
+    // 硬凑只会让预设本身撞键（本仓库撞键的表现是「后注册的那个动作永远不触发」）。
+    // 档名只用键位习惯描述（品牌卫生门禁不允许出现外部播放器产品名）。
+    static const QVector<KeyPreset> presets = {
+        {QStringLiteral("palune"), QStringLiteral("Palune 默认"), QStringLiteral("Palune default"),
+         QStringLiteral("出厂键位，清掉所有自定义覆盖"), {}},
+        {QStringLiteral("mpv"), QStringLiteral("mpv"), QStringLiteral("mpv"),
+         QStringLiteral("方向键跳转、0/9 调音量、f 全屏、s 截图；停止键不设（与 s 同键）"),
+         {{QStringLiteral("seekForward60"), QStringLiteral("Up")},
+          {QStringLiteral("seekBack60"), QStringLiteral("Down")},
+          {QStringLiteral("seekForward1"), QStringLiteral("Shift+Right")},
+          {QStringLiteral("seekBack1"), QStringLiteral("Shift+Left")},
+          {QStringLiteral("volumeUp"), QStringLiteral("0")},
+          {QStringLiteral("volumeDown"), QStringLiteral("9")},
+          {QStringLiteral("speedUp"), QStringLiteral("]")},
+          {QStringLiteral("speedDown"), QStringLiteral("[")},
+          {QStringLiteral("speedReset"), QStringLiteral("Backspace")},
+          {QStringLiteral("abLoopCycle"), QStringLiteral("Ctrl+[")},
+          {QStringLiteral("abLoopClear"), QStringLiteral("Ctrl+]")},
+          {QStringLiteral("toggleFullscreen"), QStringLiteral("f")},
+          {QStringLiteral("screenshot"), QStringLiteral("s")},
+          {QStringLiteral("stop"), QString()},
+          {QStringLiteral("exit"), QStringLiteral("q")}}},
+        {QStringLiteral("vlc"), QStringLiteral("VLC"), QStringLiteral("VLC"),
+         QStringLiteral("Ctrl+方向键跳 60 秒、f 全屏、Shift+S 截图、= 复位倍速；停止键仍在 S"),
+         {{QStringLiteral("seekForward60"), QStringLiteral("Ctrl+Right")},
+          {QStringLiteral("seekBack60"), QStringLiteral("Ctrl+Left")},
+          {QStringLiteral("seekForward1"), QStringLiteral("Shift+Right")},
+          {QStringLiteral("seekBack1"), QStringLiteral("Shift+Left")},
+          {QStringLiteral("speedUp"), QStringLiteral("]")},
+          {QStringLiteral("speedDown"), QStringLiteral("[")},
+          {QStringLiteral("speedReset"), QStringLiteral("=")},
+          {QStringLiteral("abLoopCycle"), QStringLiteral("Ctrl+[")},
+          {QStringLiteral("abLoopClear"), QStringLiteral("Ctrl+]")},
+          {QStringLiteral("toggleFullscreen"), QStringLiteral("f")},
+          {QStringLiteral("screenshot"), QStringLiteral("Shift+S")}}},
+        {QStringLiteral("classic"), QStringLiteral("经典键位"), QStringLiteral("Classic"),
+         QStringLiteral("回车全屏、PageUp/PageDown 跳 60 秒（章节让到 Ctrl+同键），其余保持默认"),
+         {{QStringLiteral("toggleFullscreen"), QStringLiteral("Return")},
+          {QStringLiteral("seekForward60"), QStringLiteral("PageUp")},
+          {QStringLiteral("seekBack60"), QStringLiteral("PageDown")},
+          {QStringLiteral("chapterPrev"), QStringLiteral("Ctrl+PageUp")},
+          {QStringLiteral("chapterNext"), QStringLiteral("Ctrl+PageDown")}}}
+    };
+    return presets;
+}
+
 ActionRegistry::ActionRegistry(QObject *parent)
     : QObject(parent)
 {

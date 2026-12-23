@@ -10,9 +10,9 @@
 
 ---
 
-## 0. 当前状态：2.9.0（2026-12-23）
+## 0. 当前状态：2.10.0（2026-12-23）
 
-**最新版本：`2.9.0`** —— 设置页每一项都不再是「点一下跳到下一档」：2–4 档平铺成芯片（一次点击，27 处），5 档以上或后端给清单的展开成下拉（两次点击，10 处）；设置窗口也进任务栏与任务视图了，主窗挡住时能直接切回来。发版与交付包均已落地（zip 65,433,258 B，哈希见 §11.27）。发版记录见 `docs/RELEASES.md` §11.27，明细见 `docs/release-notes/2.9.0.md`，最新一轮改动看 §3.4be。上一版 `2.8.0`（曲线导出/导入 + 音色页就地删）见 §11.26 与 §3.4bd；发版节奏规则见 §12。
+**最新版本：`2.10.0`** —— 一批四件：调整提示（OSD）落地（左图标 + 中细轨 + 右数值，形状跟主题走、位置与宽度进设置、默认顶部居中）、修掉「双击全屏顺带暂停一次」（单击延后到系统双击间隔之后）、设置页新增「鼠标」页（单击 / 双击 / 滚轮 / 步长 / 侧键 / 右键菜单全部一次点击即生效）、快捷键加四档键位预设（Palune / mpv / VLC / 经典）。明细见 §3.4bh，OSD 规格见 `docs/OSD-SPEC.md`。上一版 `2.9.0`（设置页一次点完 + 设置窗进任务栏）见 §3.4be，发版节奏规则见 §12。
 
 ## 0.1 历史记录（1.9.0，2026-12-22 收口）
 
@@ -995,6 +995,21 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 - **稿侧渲染台**：`tools/qa/osd/AdjustOsd.qml` 重写为一行三段（图标 `fontDisplay` / 轨 `trackThickness` 4 吃剩余宽度 / 数值 `fontOsd` 等宽 DemiBold + 单位 `fontSmall` 基线对齐），`capsule` 开关决定 `radiusL` 还是 `height/2`；`main.qml` 的 shot 表带上 `shape/size/pos` 三个维度，出 12 张（A/C × 明暗、三档宽度、三档位置、seek/倍速/动作型）。实测几何经 `console.log` 落地核对：标准档 `w=320 railW=218 valueX=270 valueW=34`、小 `240/138`、大 `440/338`、seek `440/273`、动作型 `w=122`。
 - **规格文档**：`docs/OSD-SPEC.md` 按新口径整篇重写（§1 一行三段表、§2 位置与尺寸三档 + 顶部落点规则、§9 已拍板/仍待定三条：形状是否跟主题走、宽度档位、是否加左下/右下）。
 - **本轮不动代码**：OSD 仍只有规格与稿，未接播放路径；`VERSION` 仍 `2.9.0`。待用户看稿拍板后，与「双击全屏误暂停」「设置缺鼠标操作项」两条一并实现。
+
+### 3.4bh 2.10.0 一批四件：OSD 落地 + 单击/双击分家 + 鼠标设置页 + 键位预设（2026-12-23）
+
+用户看稿后回「采纳建议」，本批按三条已拍板（形状跟主题走 / 默认宽度标准 320 / 位置不加左下右下）实现，并追加「键位预设方便从别的播放器迁过来」。
+
+1. **OSD 落地**：`qml/components/AdjustOsd.qml` 从稿侧渲染台搬进正式组件（`capsule` 由 `Main.qml` 传 `themeId === "C"`，`size` 读 `prefs.osdSize`），`Main.qml` 新增 `osdLayer`（`objectName: "osdLayer"`、`z:3`、按 `prefs.osdPosition` 取 y，顶档吃 `tokens.osdTopInset`）+ `Connections` 监听 `win.osd`/`win.osdSerial`。停留计时只放 C++：QML 不自行计时，键鼠两条路径才不会各计一套。
+2. **触发点补齐**：seek 全家族（`seekTo/seekBy/seekForward*/seekBack*/seekToStart/seekToEnd`）与字幕延迟（`delayUp/Down`）此前无任何反馈，现全部留 OSD；静音走动作型「已静音」，解除静音回读数型。
+3. **一个真 BUG（探针抓到的）**：seek 是异步的，`seek()` 后立刻读 `position()` 还是旧值——按 Home 会先报「0:13」。改成触发点先算 `target`，`showSeekOsd(icon, target)` 用它；`osdClockText` 分钟补零（`00:13` 不再写成 `0:13`）。
+4. **单击/双击分家**：病根是 Qt 派发顺序 `clicked(#1) → doubleClicked(#2)`，单击先执行，于是「双击全屏顺带暂停一次」。`Main.qml` 的 `MouseArea` 现在单击进闸门（`Timer` = `prefs.doubleClickIntervalMs`，取 `QGuiApplication::styleHints()->mouseDoubleClickInterval()`），双击到来即撤销挂起并只执行双击动作。滚轮（音量/进度两档 + 步长 1/2/5）、侧键（上一集/下一集，前进键自动取反）、右键菜单开关一并读偏好。
+5. **设置页新增两处**：播放页加「调整提示」三行（显示 / 位置 / 宽度），新增「鼠标」页六行（单击 / 双击 / 滚轮 / 步长 / 侧键 / 右键菜单）。全部 `SettingSegments`，**一次点击即生效**，说明收进「?」。
+6. **键位预设**：`ActionRegistry::presetTable()` 四档（Palune 默认 / mpv / VLC / 经典），`Preferences::applyKeyPreset()` 先清全部 `keys.*` 覆盖再按预设写入、一次 `save()`、`rebuildKeyOverrides()`；`activeKeyPreset()` 支持「预设明确解绑」与「未覆盖动作必须无覆盖」两种情形。**档名不带外部播放器品牌**——`check_brand_terms.py` 是仓库长期约束，那一档按键位习惯命名为「经典」（回车全屏 / PageUp·PageDown 跳 60 秒 / Ctrl+同键切章节）。
+7. **刷新机制**：`keyRows()`/`activeKeyPreset()` 是 C++ 普通函数，绑定里读不到属性依赖，改完键位表不会自己刷新。`SettingsPanel` 的快捷键页加 `keyTick`，`Connections { target: prefs; onPreferencesChanged }` 自增，`filteredKeyRows()` 与 `activeKeyPreset` 读一次 tick 建立依赖。
+8. **探针**：`--m0-selftest` 新增 `osd` 段（音量 62% / 倍速 1.25× / 静音开关 / seekToStart / hideOsd 清空 / serial 递增），6 例全 PASS，并入 `verdicts.osd` 与 `overall`。
+9. **验证**：构建通过；`ctest` 26/26；`--qml-check` 36 文件全 ok（含新组件）；八项门禁全 0（i18n 补 35 条英文翻译并重编 `.qm`，969 条）；`audit_contrast` 31 对达标；`--m0-selftest` 本机 `{osd: PASS, chromeZone: PASS, altTab: PASS, snap: PASS, dpi: NOT_VERIFIED, fullscreen: FAIL}`。`fullscreen` 仍只红在 `maxSyncMs` 84.1ms（锁屏环境，20 次采样几何全 0 偏移、luma 稳定 123–125），**不是本批引入**。
+10. **未取证**：机侧截图（本机桌面锁屏，`CopyFromScreen` 取不到）。设置页两处新界面、OSD 实机观感均待解锁后按 DPP §7.7 补「稿侧渲染 + 机侧截图」两张原图。
 
 ---
 

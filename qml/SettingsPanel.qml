@@ -105,11 +105,11 @@ Item {
     // 页签 = 稳定 key + 内部页号。页签索引不等于内部页号：媒体库关掉时整项从
     // 页签里摘掉，但内容页仍按自己的 key 判断，所以每项自带 page。
     // 按 index 直接切页的老写法在「动态少一页」时必然错位（点存储会开媒体库）。
-    readonly property var pageKeys: ["general", "associations", "playback", "subtitle", "audio",
-                                     "shortcuts", "library", "storage", "about"]
-    readonly property var pageTitles: [qsTr("通用"), qsTr("文件关联"), qsTr("播放"), qsTr("字幕"),
-                                       qsTr("音频"), qsTr("快捷键"), qsTr("媒体库"), qsTr("存储"),
-                                       qsTr("关于")]
+    readonly property var pageKeys: ["general", "associations", "playback", "mouse", "subtitle",
+                                     "audio", "shortcuts", "library", "storage", "about"]
+    readonly property var pageTitles: [qsTr("通用"), qsTr("文件关联"), qsTr("播放"), qsTr("鼠标"),
+                                       qsTr("字幕"), qsTr("音频"), qsTr("快捷键"), qsTr("媒体库"),
+                                       qsTr("存储"), qsTr("关于")]
     // 页身份只认 key，不认序号：`page === 3` 这种写法在中间插一页就会整排错位
     // （1.6.0 的「选存储打开媒体库」就是这么来的）。要判某页，用 pageIndex("storage")。
     function pageIndex(key) {
@@ -120,7 +120,7 @@ Item {
     // 左栏分组导航：九页平铺已是列表极限，按「常用 / 内容与文件 / 系统」分区。
     // 分组只决定显示顺序，页身份仍是 pageKeys 的索引（PALUNE_SETTINGS_PAGE 口径不变）。
     readonly property var pageGroups: [
-        { "title": qsTr("常用"), "keys": ["general", "playback", "subtitle", "audio"] },
+        { "title": qsTr("常用"), "keys": ["general", "playback", "mouse", "subtitle", "audio"] },
         { "title": qsTr("内容与文件"), "keys": ["library", "associations"] },
         { "title": qsTr("系统"), "keys": ["shortcuts", "storage", "about"] }
     ]
@@ -1734,10 +1734,154 @@ ColumnLayout {
                             Item { Layout.fillWidth: true }
                         }
 
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
+
+                        // —— 调整提示（OSD）：键鼠调节时的即时读数。三行都是「点一下就定」，不用循环切。
+                        Text { text: qsTr("调整提示"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
+                        SettingRow {
+                            label: qsTr("显示调整提示")
+                            hint: qsTr("音量和倍速变化时在画面上浮出一行读数（图标 + 轨道 + 数值）；关闭后这些操作不再有任何浮层提示")
+                            tech: "[ui] osdEnabled"
+                            SettingSwitch {
+                                checked: prefs.osdEnabled
+                                onToggled: function (v) { prefs.osdEnabled = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("出现位置")
+                            hint: qsTr("默认顶部居中——中心位置最容易压在画面主体上；底部档贴控制条上缘")
+                            tech: "[ui] osdPosition"
+                            SettingSegments {
+                                current: prefs.osdPosition
+                                options: [
+                                    { label: qsTr("顶部居中"), value: "top" },
+                                    { label: qsTr("正中"), value: "center" },
+                                    { label: qsTr("底部居中"), value: "bottom" }
+                                ]
+                                onPicked: function (v) { prefs.osdPosition = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("宽度")
+                            hint: qsTr("小 / 标准 / 大；只影响读数型（带轨道的那种），动作型按文字自适应")
+                            tech: "[ui] osdSize"
+                            SettingSegments {
+                                current: prefs.osdSize
+                                options: [
+                                    { label: qsTr("小"), value: "narrow" },
+                                    { label: qsTr("标准"), value: "standard" },
+                                    { label: qsTr("大"), value: "wide" }
+                                ]
+                                onPicked: function (v) { prefs.osdSize = v }
+                            }
+                        }
+
                         Item { Layout.fillHeight: true }
                     }
 
-                    // 3 字幕
+                    // 4 鼠标
+                    ColumnLayout {
+                        id: mousePage
+                        Layout.fillWidth: true
+                        // 页容器宽上下限钉在内容区（同通用页说明）：不钉的话它会把自己的
+                        // 内容最小宽往上抛，窄窗下整页比卡片宽、hint 不换行。
+                        Layout.minimumWidth: 0
+                        Layout.maximumWidth: contentColumn.width
+                        visible: panelRoot.page === panelRoot.pageIndex("mouse")
+                        spacing: tokens.spaceM
+
+                        Text { text: qsTr("鼠标"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
+                        Text {
+                            text: qsTr("作用在画面上（控制条与面板上的点击不受影响）。每一项都是点一下即生效，不需要确认。")
+                            color: panelRoot.mutedColor
+                            font.pixelSize: tokens.fontSmall
+                            wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
+                            Layout.fillWidth: true
+                        }
+                        SettingRow {
+                            label: qsTr("单击")
+                            hint: qsTr("会等满系统的双击间隔（本机约 %1 ms）再执行，这样双击不会被当成两次单击")
+                                  .arg(prefs.doubleClickIntervalMs)
+                            tech: "[mouse] clickAction"
+                            SettingSegments {
+                                current: prefs.clickAction
+                                options: [
+                                    { label: qsTr("播放 / 暂停"), value: "playPause" },
+                                    { label: qsTr("不响应"), value: "none" }
+                                ]
+                                onPicked: function (v) { prefs.clickAction = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("双击")
+                            hint: qsTr("双击会撤销挂起的单击，只执行这里选的动作")
+                            tech: "[mouse] doubleClickAction"
+                            SettingSegments {
+                                current: prefs.doubleClickAction
+                                options: [
+                                    { label: qsTr("全屏 / 还原"), value: "fullscreen" },
+                                    { label: qsTr("播放 / 暂停"), value: "playPause" },
+                                    { label: qsTr("不响应"), value: "none" }
+                                ]
+                                onPicked: function (v) { prefs.doubleClickAction = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("滚轮")
+                            hint: qsTr("Ctrl + 滚轮始终是前后跳 10 秒，不受本行影响")
+                            tech: "[mouse] wheelAction"
+                            SettingSegments {
+                                current: prefs.wheelAction
+                                options: [
+                                    { label: qsTr("音量"), value: "volume" },
+                                    { label: qsTr("进度"), value: "seek" }
+                                ]
+                                onPicked: function (v) { prefs.wheelAction = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("滚轮音量步长")
+                            visible: prefs.wheelAction === "volume"
+                            hint: qsTr("每一格滚轮改变的音量百分比")
+                            tech: "[mouse] wheelVolumeStep"
+                            SettingSegments {
+                                current: prefs.wheelVolumeStep
+                                options: [
+                                    { label: "1%", value: 1 },
+                                    { label: "2%", value: 2 },
+                                    { label: "5%", value: 5 }
+                                ]
+                                onPicked: function (v) { prefs.wheelVolumeStep = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("鼠标侧键")
+                            hint: qsTr("后退键执行所选动作，前进键执行相反的那个（上一集 / 下一集互换）")
+                            tech: "[mouse] sideButtonAction"
+                            SettingSegments {
+                                current: prefs.sideButtonAction
+                                options: [
+                                    { label: qsTr("上一集 / 下一集"), value: "prevEpisode" },
+                                    { label: qsTr("不响应"), value: "none" }
+                                ]
+                                onPicked: function (v) { prefs.sideButtonAction = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("右键打开菜单")
+                            hint: qsTr("关闭后右键不弹菜单，适合把右键留给系统手势或录制工具")
+                            tech: "[mouse] contextMenuOnRightClick"
+                            SettingSwitch {
+                                checked: prefs.contextMenuOnRightClick
+                                onToggled: function (v) { prefs.contextMenuOnRightClick = v }
+                            }
+                        }
+
+                        Item { Layout.fillHeight: true }
+                    }
+
+                    // 5 字幕
                     ColumnLayout {
                         id: subtitlePage
                         Layout.fillWidth: true
@@ -2713,9 +2857,32 @@ ColumnLayout {
                         // 动作表已经四十多条：一张平铺长表找人靠肉眼扫太慢。
                         // 筛选只作用于展示，不改绑定本身（解绑/改键仍按 id 走）。
                         property string keyFilter: ""
+                        // keyRows()/activeKeyPreset() 都是 C++ 的普通函数，绑定里调用读不到属性依赖，
+                        // 改完键位表不会自己刷新。用一个自增 tick 当依赖，偏好一变就整体重算一次。
+                        property int keyTick: 0
+                        readonly property string activePreset: {
+                            const tick = shortcutsPage.keyTick
+                            return tick >= 0 ? prefs.activeKeyPreset() : "custom"
+                        }
+                        readonly property string activePresetNote: {
+                            const tick = shortcutsPage.keyTick
+                            const rows = tick >= 0 ? prefs.keyPresets() : []
+                            for (let i = 0; i < rows.length; ++i) {
+                                if (rows[i].id === shortcutsPage.activePreset)
+                                    return rows[i].note
+                            }
+                            return qsTr("键位已被手工改动，不再等于任何一个预设")
+                        }
+
+                        Connections {
+                            target: prefs
+                            function onPreferencesChanged() { shortcutsPage.keyTick++ }
+                        }
 
                         function filteredKeyRows() {
-                            const rows = prefs.keyRows()
+                            // 读一下 tick：让所有用到本函数的绑定跟着偏好变化重新求值。
+                            const tick = shortcutsPage.keyTick
+                            const rows = tick >= 0 ? prefs.keyRows() : []
                             const needle = shortcutsPage.keyFilter.trim().toLowerCase()
                             if (needle === "")
                                 return rows
@@ -2736,6 +2903,33 @@ ColumnLayout {
                         }
                         Text {
                             text: qsTr("点击「改键」后直接按下新组合键；「解绑」置为空；「默认」删除自定义项。写入 [keys] <动作ID>，即时生效并重启保持。")
+                            color: panelRoot.mutedColor
+                            font.pixelSize: tokens.fontSmall
+                            wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
+                            Layout.fillWidth: true
+                        }
+
+                        // 换播放器过来的人第一件事就是找键位：四个预设点一下整套换好，不用逐条改。
+                        // 预设只登记「与该播放器习惯不同」的动作，其余沿用 Palune 默认。
+                        SettingRow {
+                            label: qsTr("键位预设")
+                            hint: qsTr("点一下即整套切换，不需要确认；选「Palune」等于清掉所有自定义。当前：") + shortcutsPage.activePresetNote
+                            tech: "[keys] *"
+                            SettingSegments {
+                                current: shortcutsPage.activePreset
+                                options: [
+                                    { label: qsTr("Palune"), value: "palune" },
+                                    { label: qsTr("mpv"), value: "mpv" },
+                                    { label: qsTr("VLC"), value: "vlc" },
+                                    { label: qsTr("经典"), value: "classic" }
+                                ]
+                                onPicked: function (v) { prefs.applyKeyPreset(v) }
+                            }
+                        }
+                        Text {
+                            visible: prefs.keyRows().some(function (row) { return row.custom })
+                            text: shortcutsPage.activePresetNote
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap

@@ -92,7 +92,18 @@ class WindowController : public QObject
     // 那一块由 applyBackdropDim 走 mpv brightness，两处合起来才是「整窗压暗」。
     Q_PROPERTY(bool backdropDimmed READ backdropDimmed NOTIFY backdropDimmedChanged)
 
+    // 调整提示（OSD，2.10）：QML 只读这两个属性画浮层，触发点全在动作分发里（不散落到 QML）。
+    // osd 的键：kind（readout/action）、icon、value、unit、ratio、text。
+    // osdSerial 每来一条 +1：同一个值连发（音量已经 100 再按 +5）也要能重新亮起并重计时。
+    Q_PROPERTY(QVariantMap osd READ osd NOTIFY osdChanged)
+    Q_PROPERTY(int osdSerial READ osdSerial NOTIFY osdChanged)
+
 public:
+    QVariantMap osd() const { return m_osd; }
+    int osdSerial() const { return m_osdSerial; }
+    // 手动收起（停留计时到点，或窗口失焦时调）。
+    Q_INVOKABLE void hideOsd();
+
     WindowController(MpvClient *player,
                      UpdateService *updater,
                      Settings *settings,
@@ -288,8 +299,20 @@ signals:
     void firstFrameReady();
     void resumeNoticeChanged();
     void backdropDimmedChanged();
+    void osdChanged();
 
 private:
+    // holdMs = 0 时按形态取默认停留：读数型 900（连续调节会被下一次调用续期）、动作型 1200。
+    void showOsd(const QString &kind, const QString &icon, const QString &value,
+                 const QString &unit, double ratio, const QString &text = QString(),
+                 int holdMs = 0);
+    // 三个「读当前值」的封装：触发点只写一行，比值口径（音量/倍速/进度）只在这里算一次。
+    void showVolumeOsd();
+    void showSpeedOsd();
+    void showSeekOsd(const QString &icon, double targetPosition = -1.0);
+    QVariantMap m_osd;
+    int m_osdSerial = 0;
+    QTimer *m_osdTimer = nullptr;
     bool loadQml();
     // 设置独立窗开/关时切换「主窗压暗」：QML 那侧跟着 backdropDimmed 画暗幕，
     // 视频那侧改 mpv brightness（原生子窗 QML 压不住）。恢复时回用户设定值，不做增量。

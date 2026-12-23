@@ -557,17 +557,121 @@ QJsonObject SelfTest::run(WindowController *windows, MpvClient *player, const QS
     }
     report.insert(QStringLiteral("chromeZone"), chromeZone);
 
+    // ---------- 6) 调整提示（OSD，2.10.0）----------
+    // 只查「触发点 → 数据」这一层：动作分发里每条连续量都必须留一条 osd，
+    // 且字段（kind/icon/value/unit/ratio）与停留计时对得上。QML 只按这份数据画，
+    // 所以数据错了界面一定错；数据对了界面才有可能对（版式另由稿侧渲染台核）。
+    QJsonObject osd;
+    {
+        QJsonArray cases;
+        const double savedVolume = player->volume();
+        const double savedSpeed = player->speed();
+        const bool savedMuted = player->muted();
+        int expectedSerial = windows->osdSerial();
+        bool allOk = true;
+
+        const auto check = [&](const QString &label, const QString &action, const QVariant &value,
+                               const QString &wantKind, const QString &wantIcon,
+                               const QString &wantValue, const QString &wantUnit,
+                               double wantRatio, bool checkRatio) {
+            windows->action(action, value);
+            const QVariantMap map = windows->osd();
+            ++expectedSerial;
+            const bool serialOk = windows->osdSerial() == expectedSerial;
+            const bool kindOk = map.value(QStringLiteral("kind")).toString() == wantKind;
+            const bool iconOk = wantIcon.isEmpty()
+                || map.value(QStringLiteral("icon")).toString() == wantIcon;
+            const bool valueOk = wantValue.isEmpty()
+                || map.value(QStringLiteral("value")).toString() == wantValue;
+            const bool unitOk = map.value(QStringLiteral("unit")).toString() == wantUnit;
+            const double gotRatio = map.value(QStringLiteral("ratio")).toDouble();
+            const bool ratioOk = !checkRatio || qAbs(gotRatio - wantRatio) < 0.01;
+            const bool ok = serialOk && kindOk && iconOk && valueOk && unitOk && ratioOk;
+            allOk = allOk && ok;
+            QJsonObject o;
+            o.insert(QStringLiteral("case"), label);
+            o.insert(QStringLiteral("kind"), map.value(QStringLiteral("kind")).toString());
+            o.insert(QStringLiteral("icon"), map.value(QStringLiteral("icon")).toString());
+            o.insert(QStringLiteral("value"), map.value(QStringLiteral("value")).toString());
+            o.insert(QStringLiteral("unit"), map.value(QStringLiteral("unit")).toString());
+            o.insert(QStringLiteral("ratio"), gotRatio);
+            o.insert(QStringLiteral("serialAdvanced"), serialOk);
+            o.insert(QStringLiteral("verdict"), ok ? QStringLiteral("PASS") : QStringLiteral("FAIL"));
+            cases.append(o);
+        };
+
+        check(QStringLiteral("volume62"), QStringLiteral("volumeSet"), 62.0,
+              QStringLiteral("readout"), QStringLiteral("volume.svg"), QStringLiteral("62"),
+              QStringLiteral("%"), 0.62, true);
+        check(QStringLiteral("speed125"), QStringLiteral("speedSet"), 1.25,
+              QStringLiteral("readout"), QStringLiteral("speed.svg"), QStringLiteral("1.25"),
+              QStringLiteral("×"), (1.25 - 0.25) / 3.75, true);
+        // 静音是「听不见」而不是「调到多少」：形态必须是动作型，没有轨与数值。
+        windows->action(QStringLiteral("speedSet"), 1.0);
+        // 上面这条复位自己也会发一条 osd，基线要跟着它走，否则后面两例的 serial 判定误报。
+        expectedSerial = windows->osdSerial();
+        if (!player->muted()) {
+            check(QStringLiteral("muteOn"), QStringLiteral("toggleMute"), QVariant(),
+                  QStringLiteral("action"), QStringLiteral("volume-mute.svg"), QString(), QString(),
+                  0.0, false);
+            check(QStringLiteral("muteOff"), QStringLiteral("toggleMute"), QVariant(),
+                  QStringLiteral("readout"), QStringLiteral("volume.svg"), QString(),
+                  QStringLiteral("%"), 0.0, false);
+        }
+        // seek：读数必须是「当前 / 总长」两段，秒换算不能溢出成 60 秒。
+        if (player->duration() > 0.0) {
+            windows->action(QStringLiteral("seekToStart"));
+            const QVariantMap map = windows->osd();
+            const bool ok = map.value(QStringLiteral("kind")).toString() == QStringLiteral("readout")
+                && map.value(QStringLiteral("value")).toString() == QStringLiteral("00:00")
+                && map.value(QStringLiteral("unit")).toString().startsWith(QStringLiteral("/ "));
+            allOk = allOk && ok;
+            QJsonObject o;
+            o.insert(QStringLiteral("case"), QStringLiteral("seekToStart"));
+            o.insert(QStringLiteral("value"), map.value(QStringLiteral("value")).toString());
+            o.insert(QStringLiteral("unit"), map.value(QStringLiteral("unit")).toString());
+            o.insert(QStringLiteral("verdict"), ok ? QStringLiteral("PASS") : QStringLiteral("FAIL"));
+            cases.append(o);
+        } else {
+            QJsonObject o;
+            o.insert(QStringLiteral("case"), QStringLiteral("seekToStart"));
+            o.insert(QStringLiteral("skipped"), QStringLiteral("no media loaded"));
+            cases.append(o);
+        }
+        // 收起后再读：空 map 是 QML 隐藏浮层的唯一依据。
+        windows->hideOsd();
+        const bool cleared = windows->osd().isEmpty();
+        allOk = allOk && cleared;
+        QJsonObject tail;
+        tail.insert(QStringLiteral("case"), QStringLiteral("hideOsd"));
+        tail.insert(QStringLiteral("cleared"), cleared);
+        tail.insert(QStringLiteral("verdict"), cleared ? QStringLiteral("PASS") : QStringLiteral("FAIL"));
+        cases.append(tail);
+
+        player->setVolume(savedVolume);
+        player->setSpeed(savedSpeed);
+        if (player->muted() != savedMuted)
+            player->toggleMute();
+        windows->action(QStringLiteral("hideOsd"));
+
+        osd.insert(QStringLiteral("cases"), cases);
+        osd.insert(QStringLiteral("verdict"), allOk ? QStringLiteral("PASS") : QStringLiteral("FAIL"));
+    }
+    report.insert(QStringLiteral("osd"), osd);
+
     QJsonObject verdicts;
     verdicts.insert(QStringLiteral("fullscreen"), fullscreen.value(QStringLiteral("verdict")));
     verdicts.insert(QStringLiteral("dpi"), dpi.value(QStringLiteral("verdict")));
     verdicts.insert(QStringLiteral("altTab"), altTab.value(QStringLiteral("verdict")));
     verdicts.insert(QStringLiteral("snap"), snap.value(QStringLiteral("verdict")));
     verdicts.insert(QStringLiteral("chromeZone"), chromeZone.value(QStringLiteral("verdict")));
+    verdicts.insert(QStringLiteral("osd"), osd.value(QStringLiteral("verdict")));
     verdicts.insert(QStringLiteral("overall"),
                     (fullscreen.value(QStringLiteral("verdict")) == QStringLiteral("PASS")
                      && altTab.value(QStringLiteral("verdict")) == QStringLiteral("PASS")
                      && snap.value(QStringLiteral("verdict")) == QStringLiteral("PASS")
-                     && chromeZone.value(QStringLiteral("verdict")) == QStringLiteral("PASS"))
+                     && chromeZone.value(QStringLiteral("verdict")) == QStringLiteral("PASS")
+                     && osd.value(QStringLiteral("verdict")) == QStringLiteral("PASS"))
                         ? (dpi.value(QStringLiteral("verdict")) == QStringLiteral("PASS")
                                ? QStringLiteral("PASS")
                                : QStringLiteral("PARTIAL"))

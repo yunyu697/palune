@@ -242,6 +242,36 @@ class Preferences : public QObject
     // 不做画面缩略图——控制条压在原生视频子窗上，拿不到帧像素。
     Q_PROPERTY(bool seekPreview READ seekPreview WRITE setSeekPreview NOTIFY preferencesChanged)
 
+    // ---------- 调整提示（OSD，2.10） ----------
+    // 调节类动作（音量/倍速/跳转/换轨/循环…）的即时反馈。关掉只是不显示，动作照旧生效。
+    Q_PROPERTY(bool osdEnabled READ osdEnabled WRITE setOsdEnabled NOTIFY preferencesChanged)
+    // 位置：top / center / bottom。默认 top——中心是画面主体（人脸、动作、字幕），压在那里必然挡内容。
+    Q_PROPERTY(QString osdPosition READ osdPosition WRITE setOsdPosition NOTIFY preferencesChanged)
+    // 尺寸：narrow / standard / wide（240 / 320 / 440）。只改浮层宽度（细轨能拉多长），
+    // 字号与轨粗不随档位变——同一个读数在三档里忽大忽小会让「调到多少」更难读。
+    Q_PROPERTY(QString osdSize READ osdSize WRITE setOsdSize NOTIFY preferencesChanged)
+
+    // ---------- 鼠标（2.10） ----------
+    // 画面区左键单击：playPause / none。取 none 就不会误触暂停（部分用户只用控制条）。
+    Q_PROPERTY(QString clickAction READ clickAction WRITE setClickAction NOTIFY preferencesChanged)
+    // 画面区左键双击：fullscreen / playPause / none。
+    Q_PROPERTY(QString doubleClickAction READ doubleClickAction WRITE setDoubleClickAction
+                   NOTIFY preferencesChanged)
+    // 滚轮：volume / seek（seek = 滚轮跳转，步长固定 10s，与 Ctrl+滚轮的旧行为一致）。
+    Q_PROPERTY(QString wheelAction READ wheelAction WRITE setWheelAction NOTIFY preferencesChanged)
+    // 滚轮调音量的每次步长（1 / 2 / 5 个百分点）。
+    Q_PROPERTY(int wheelVolumeStep READ wheelVolumeStep WRITE setWheelVolumeStep
+                   NOTIFY preferencesChanged)
+    // 鼠标侧键（后退键）：prevEpisode / none。前进键固定为 nextEpisode，不单独配。
+    Q_PROPERTY(QString sideButtonAction READ sideButtonAction WRITE setSideButtonAction
+                   NOTIFY preferencesChanged)
+    // 画面区右键菜单：开 / 关（关掉后右键不再弹菜单，避免全屏时误触）。
+    Q_PROPERTY(bool contextMenuOnRightClick READ contextMenuOnRightClick
+                   WRITE setContextMenuOnRightClick NOTIFY preferencesChanged)
+    // 系统双击间隔（毫秒）：单击动作要延后这么久才执行，否则双击必然先触发两次单击。
+    // 只读，直接取 QGuiApplication::styleHints()，不在本层写死 400。
+    Q_PROPERTY(int doubleClickIntervalMs READ doubleClickIntervalMs CONSTANT)
+
     // 播放队列「固定」：固定后点面板以外的地方不再自动收起（跨会话记住）。
     Q_PROPERTY(bool queuePinned READ queuePinned WRITE setQueuePinned NOTIFY preferencesChanged)
     // 监控播放文件夹：开启后按 queueWatchFolders 扫描，新文件自动入队、失效条目自动移除。
@@ -466,6 +496,27 @@ public:
     bool seekPreview() const { return m_seekPreview; }
     void setSeekPreview(bool value);
 
+    bool osdEnabled() const { return m_osdEnabled; }
+    void setOsdEnabled(bool value);
+    QString osdPosition() const { return m_osdPosition; }
+    void setOsdPosition(const QString &value);
+    QString osdSize() const { return m_osdSize; }
+    void setOsdSize(const QString &value);
+
+    QString clickAction() const { return m_clickAction; }
+    void setClickAction(const QString &value);
+    QString doubleClickAction() const { return m_doubleClickAction; }
+    void setDoubleClickAction(const QString &value);
+    QString wheelAction() const { return m_wheelAction; }
+    void setWheelAction(const QString &value);
+    int wheelVolumeStep() const { return m_wheelVolumeStep; }
+    void setWheelVolumeStep(int value);
+    QString sideButtonAction() const { return m_sideButtonAction; }
+    void setSideButtonAction(const QString &value);
+    bool contextMenuOnRightClick() const { return m_contextMenuOnRightClick; }
+    void setContextMenuOnRightClick(bool value);
+    int doubleClickIntervalMs() const;
+
     bool queuePinned() const { return m_queuePinned; }
     void setQueuePinned(bool value);
     bool queueWatchEnabled() const { return m_queueWatchEnabled; }
@@ -487,6 +538,14 @@ public:
 
     Q_INVOKABLE QVariantList audioDevices() const;
     Q_INVOKABLE QVariantList keyRows() const;
+    // 键位预设：换播放器过来的用户不必逐条改键。预设只覆盖常用动作（传输/音量/全屏/倍速/
+    // 截图/循环），其余动作保持 Palune 默认——一次点完，不弹确认框。
+    Q_INVOKABLE QVariantList keyPresets() const;
+    // 当前生效的预设 id：与某个预设的覆盖表完全一致才算它，否则 custom。
+    Q_INVOKABLE QString activeKeyPreset() const;
+    Q_INVOKABLE void applyKeyPreset(const QString &id);
+    // 清掉全部 keys.* 覆盖，回到出厂键位（同样一次点击）。
+    Q_INVOKABLE void resetAllKeyBindings();
     Q_INVOKABLE void setKeyBinding(const QString &id, const QString &spec);
     Q_INVOKABLE void clearKeyBinding(const QString &id);
     Q_INVOKABLE void resetKeyBinding(const QString &id);
@@ -645,6 +704,17 @@ private:
     QString m_chromeStyle = QStringLiteral("tinted");
     double m_chromeOpacity = 0.92;
     bool m_seekPreview = true;
+    // 调整提示（2.10）：显示开关 + 位置 + 尺寸。
+    bool m_osdEnabled = true;
+    QString m_osdPosition = QStringLiteral("top");
+    QString m_osdSize = QStringLiteral("standard");
+    // 鼠标（2.10）：单击/双击/滚轮/侧键/右键菜单。
+    QString m_clickAction = QStringLiteral("playPause");
+    QString m_doubleClickAction = QStringLiteral("fullscreen");
+    QString m_wheelAction = QStringLiteral("volume");
+    int m_wheelVolumeStep = 5;
+    QString m_sideButtonAction = QStringLiteral("prevEpisode");
+    bool m_contextMenuOnRightClick = true;
     bool m_queuePinned = false;
     bool m_queueWatchEnabled = false;
     QStringList m_queueWatchFolders;

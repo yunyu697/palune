@@ -184,30 +184,79 @@ Item {
         anchors.fill: parent
     }
 
-    // 视频区鼠标定义（docs/MOUSE-INTERACTION.md）：
-    // 单击 = 播放/暂停；双击 = 全屏；右键 = 上下文菜单；滚轮 = 音量（Ctrl+滚轮 = seek ±10s）。
+    // 视频区鼠标定义（docs/MOUSE-INTERACTION.md，2.10.0 起全部可配，见设置·鼠标）：
+    // 单击 / 双击 / 滚轮 / 侧键 / 右键菜单五项各自读偏好，出厂值保持老行为。
     // 本层位于 layoutSlot **之下**：布局/控制条上的点击优先，不会穿透到视频。
+    //
+    // 单击必须延后：Qt 派发顺序是 clicked(#1) → doubleClicked(#2)，先执行单击再判双击，
+    // 就成了「双击全屏顺带暂停一次」。所以单击先进闸门，等满系统双击间隔没有第二击才生效。
+    property string pendingClickAction: ""
+    property int clickGateMs: typeof prefs !== "undefined" ? prefs.doubleClickIntervalMs : 400
+
+    function fireMouseAction(action) {
+        if (!action || action === "none" || !root.hasFile)
+            return
+        win.action(action)
+    }
+
+    Timer {
+        id: clickGate
+        interval: root.clickGateMs
+        repeat: false
+        onTriggered: {
+            const action = root.pendingClickAction
+            root.pendingClickAction = ""
+            root.fireMouseAction(action)
+        }
+    }
+
     MouseArea {
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.BackButton | Qt.ForwardButton
         enabled: root.overlayPanel === ""
+        onPressed: function (mouse) {
+            if (mouse.button === Qt.BackButton || mouse.button === Qt.ForwardButton) {
+                const side = typeof prefs !== "undefined" ? prefs.sideButtonAction : "prevEpisode"
+                if (mouse.button === Qt.BackButton)
+                    root.fireMouseAction(side)
+                else
+                    root.fireMouseAction(side === "prevEpisode" ? "nextEpisode" : "prevEpisode")
+            }
+        }
         onClicked: function (mouse) {
             if (mouse.button === Qt.RightButton) {
-                if (root.hasFile)
+                const wantsMenu = typeof prefs === "undefined" || prefs.contextMenuOnRightClick
+                if (wantsMenu && root.hasFile)
                     contextMenu.popup()
-            } else if (root.hasFile) {
-                win.action("playPause")
+            } else if (mouse.button === Qt.LeftButton) {
+                const clickAction = typeof prefs !== "undefined" ? prefs.clickAction : "playPause"
+                if (clickAction === "none" || !root.hasFile)
+                    return
+                root.pendingClickAction = clickAction
+                clickGate.restart()
             }
         }
         onDoubleClicked: function (mouse) {
-            if (mouse.button === Qt.LeftButton && root.hasFile)
-                win.action("toggleFullscreen")
+            // 第二击一到就把挂起的单击撤掉——双击不该顺带产生一次单击的后果。
+            clickGate.stop()
+            root.pendingClickAction = ""
+            if (mouse.button !== Qt.LeftButton)
+                return
+            const doubleAction = typeof prefs !== "undefined" ? prefs.doubleClickAction : "fullscreen"
+            root.fireMouseAction(doubleAction === "fullscreen" ? "toggleFullscreen" : doubleAction)
         }
         onWheel: function (wheel) {
-            if (wheel.modifiers & Qt.ControlModifier)
+            if (wheel.modifiers & Qt.ControlModifier) {
                 win.action("seekBy", wheel.angleDelta.y > 0 ? 10 : -10)
-            else
-                win.action("volumeBy", (wheel.angleDelta.y / 120) * 5)
+                return
+            }
+            const wheelAction = typeof prefs !== "undefined" ? prefs.wheelAction : "volume"
+            if (wheelAction === "seek") {
+                win.action("seekBy", (wheel.angleDelta.y / 120) * 10)
+            } else {
+                const step = typeof prefs !== "undefined" ? prefs.wheelVolumeStep : 5
+                win.action("volumeBy", (wheel.angleDelta.y / 120) * step)
+            }
         }
     }
 
@@ -783,6 +832,80 @@ Item {
                 color: tokens.text
                 font.pixelSize: tokens.fontBodyL
             }
+        }
+    }
+
+    // ---------- OSD 调整提示（2.10.0） ----------
+    // 只接连续量：音量 / 静音 / 倍速 / seek / 字幕延迟。离散结果（换轨、循环、全屏）继续走下方 toast，
+    // 一个动作只出一条提示。停留时长与「换一条就重新计时」由 C++ 的 WindowController 管，
+    // QML 只负责显隐、位置与尺寸——这样键鼠两条触发路径不会各计一套时间。
+    property var osdData: ({})
+    property bool osdVisible: false
+
+    function osdAnchorY() {
+        const pos = typeof prefs !== "undefined" ? prefs.osdPosition : "top"
+        if (pos === "center")
+            return Math.round((root.height - osdLayer.height) / 2)
+        if (pos === "bottom")
+            return Math.round(root.height - osdLayer.height - tokens.osdTopInset)
+        return tokens.osdTopInset
+    }
+
+    Item {
+        id: osdLayer
+        z: 3
+        objectName: "osdLayer"
+        visible: root.osdVisible
+        width: osdPlate.implicitWidth
+        height: osdPlate.implicitHeight
+        x: Math.round((parent.width - width) / 2)
+        y: root.osdAnchorY()
+        opacity: root.osdVisible ? 1 : 0
+        Behavior on opacity {
+            enabled: tokens.motionScale > 0
+            NumberAnimation { duration: tokens.durationFast; easing.type: tokens.easingStandard }
+        }
+
+        AdjustOsd {
+            id: osdPlate
+            anchors.fill: parent
+            variant: root.osdData.kind === "action" ? "action" : "readout"
+            capsule: root.themeId === "C"
+            size: typeof prefs !== "undefined" ? prefs.osdSize : "standard"
+            iconSource: root.osdData.icon !== undefined ? root.osdData.icon : ""
+            value: root.osdData.value !== undefined ? root.osdData.value : ""
+            unit: root.osdData.unit !== undefined ? root.osdData.unit : ""
+            actionText: root.osdData.text !== undefined ? root.osdData.text : ""
+            ratio: root.osdData.ratio !== undefined ? root.osdData.ratio : 0
+        }
+
+        SequentialAnimation {
+            id: osdPop
+            NumberAnimation { target: osdLayer; property: "scale"; to: 0.97; duration: 0 }
+            NumberAnimation {
+                target: osdLayer
+                property: "scale"
+                to: 1.0
+                duration: tokens.durationFast
+                easing.type: tokens.easingStandard
+            }
+        }
+    }
+
+    Connections {
+        target: typeof win !== "undefined" ? win : null
+        function onOsdChanged() {
+            const data = win.osd
+            const enabled = typeof prefs === "undefined" || prefs.osdEnabled
+            const valid = enabled && data && data.kind !== undefined && data.kind !== ""
+            root.osdVisible = valid
+            if (valid)
+                root.osdData = data
+        }
+        function onOsdSerialChanged() {
+            // 同一个值再按一次（已 100% 还按 +）也要有反应：重播一次缩放进场。
+            if (root.osdVisible && tokens.motionScale > 0)
+                osdPop.restart()
         }
     }
 

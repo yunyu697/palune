@@ -33,6 +33,18 @@ public:
 
     using Invoker = std::function<void(const QString &id, const QVariant &value)>;
 
+    // 键位预设：给从别的播放器迁过来的用户一条「一次点完」的路。
+    // 只登记与该播放器习惯不同、且在 Palune 里确认不撞键的动作；其余动作保持默认，
+    // 因此预设不追求「全量复刻」，追求「换过来第一小时不用查键位」。
+    struct KeyPreset {
+        QString id;
+        QString zh;
+        QString en;
+        QString note;                        // 设置页一行说明（覆盖了几项、哪些键没跟）
+        QVector<QPair<QString, QString>> keys; // actionId → 键位（Ctrl 写法）
+    };
+    static const QVector<KeyPreset> &presetTable();
+
     explicit ActionRegistry(QObject *parent = nullptr);
 
     void setInvoker(Invoker invoker) { m_invoker = std::move(invoker); }

@@ -2106,6 +2106,101 @@ void WindowController::tryFitToVideo()
                   .arg(videoW).arg(videoH).arg(target.height()));
 }
 
+namespace {
+// 秒 → mm:ss / h:mm:ss。OSD 的「当前 / 总长」与续播提示共用同一套写法。
+QString osdClockText(double seconds)
+{
+    if (!(seconds > 0.0))
+        return QStringLiteral("00:00");
+    const int total = int(seconds + 0.5);
+    const int h = total / 3600;
+    const int m = (total % 3600) / 60;
+    const int s = total % 60;
+    if (h > 0) {
+        return QStringLiteral("%1:%2:%3").arg(h).arg(m, 2, 10, QLatin1Char('0'))
+            .arg(s, 2, 10, QLatin1Char('0'));
+    }
+    return QStringLiteral("%1:%2").arg(m, 2, 10, QLatin1Char('0')).arg(s, 2, 10, QLatin1Char('0'));
+}
+} // namespace
+
+void WindowController::showOsd(const QString &kind, const QString &icon, const QString &value,
+                               const QString &unit, double ratio, const QString &text,
+                               int holdMs)
+{
+    QVariantMap next;
+    next.insert(QStringLiteral("kind"), kind);
+    next.insert(QStringLiteral("icon"), icon);
+    next.insert(QStringLiteral("value"), value);
+    next.insert(QStringLiteral("unit"), unit);
+    next.insert(QStringLiteral("ratio"), qBound(0.0, ratio, 1.0));
+    next.insert(QStringLiteral("text"), text);
+    m_osd = next;
+    // serial 是「这是新的一条」的凭据：同一个值连发（已 100% 再按 +5）也要重新亮起并重计时，
+    // 否则 QML 那边内容没变，就分不清「没响应」还是「已经到底了」。
+    ++m_osdSerial;
+    emit osdChanged();
+
+    if (!m_osdTimer) {
+        m_osdTimer = new QTimer(this);
+        m_osdTimer->setSingleShot(true);
+        connect(m_osdTimer, &QTimer::timeout, this, &WindowController::hideOsd);
+    }
+    m_osdTimer->start(holdMs > 0 ? holdMs
+                                 : (kind == QLatin1String("action") ? 1200 : 900));
+}
+
+void WindowController::hideOsd()
+{
+    if (m_osdTimer)
+        m_osdTimer->stop();
+    if (m_osd.isEmpty())
+        return;
+    m_osd.clear();
+    emit osdChanged();
+}
+
+void WindowController::showVolumeOsd()
+{
+    if (!m_player)
+        return;
+    if (m_player->muted()) {
+        // 静音不是「调到多少」，是「现在听不见」——动作型给一句话，轨与数值都不出现。
+        showOsd(QStringLiteral("action"), QStringLiteral("volume-mute.svg"), QString(),
+                QString(), 0.0, QStringLiteral("已静音"));
+        return;
+    }
+    const double volume = qBound(0.0, m_player->volume(), 100.0);
+    showOsd(QStringLiteral("readout"), QStringLiteral("volume.svg"),
+            QString::number(qRound(volume)), QStringLiteral("%"), volume / 100.0);
+}
+
+void WindowController::showSpeedOsd()
+{
+    if (!m_player)
+        return;
+    const double speed = qBound(0.25, m_player->speed(), 4.0);
+    // 倍速的比值映射到 0.25–4.00 这一段，1.0 落在 20%——轨只是「在档位里的大致位置」，
+    // 真正的读数是右边的数字，别让轨假装自己是线性刻度。
+    showOsd(QStringLiteral("readout"), QStringLiteral("speed.svg"),
+            QString::number(speed, 'g', 3), QStringLiteral("×"), (speed - 0.25) / 3.75);
+}
+
+void WindowController::showSeekOsd(const QString &icon, double targetPosition)
+{
+    if (!m_player)
+        return;
+    const double duration = m_player->duration();
+    // seek 是异步的：seek() 之后立刻读 position() 还是旧值（实测按 Home 会先报「0:13」）。
+    // 触发点已经把目标位置算出来了，这里优先用它，读当前值只作兜底。
+    const double position = targetPosition >= 0.0 ? targetPosition
+                                                  : qMax(0.0, m_player->position());
+    const QString unit = duration > 0.0 ? QStringLiteral("/ ") + osdClockText(duration)
+                                        : QString();
+    showOsd(QStringLiteral("readout"), icon, osdClockText(position), unit,
+            duration > 0.0 ? position / duration : 0.0);
+}
+
 void WindowController::action(const QString &name)
 {
     action(name, QVariant());
@@ -2157,8 +2252,11 @@ void WindowController::action(const QString &name, const QVariant &value)
         if (m_player)
             m_player->stop();
     } else if (name == QLatin1String("seekTo")) {
-        if (m_player)
-            m_player->seek(qMax(0.0, qMin(value.toDouble(), m_player->duration())));
+        if (m_player) {
+            const double target = qMax(0.0, qMin(value.toDouble(), m_player->duration()));
+            m_player->seek(target);
+            showSeekOsd(QStringLiteral("seek-forward.svg"), target);
+        }
     } else if (name == QLatin1String("seekBy") || name == QLatin1String("seekForward")
                || name == QLatin1String("seekBack")) {
         if (m_player) {
@@ -2167,28 +2265,42 @@ void WindowController::action(const QString &name, const QVariant &value)
                 delta = 10;
             else if (name == QLatin1String("seekBack"))
                 delta = -10;
-            m_player->seek(qMax(0.0, m_player->position() + delta));
+            const double target = qMax(0.0, m_player->position() + delta);
+            m_player->seek(target);
+            showSeekOsd(delta >= 0 ? QStringLiteral("seek-forward.svg")
+                                   : QStringLiteral("seek-back.svg"), target);
         }
     } else if (name == QLatin1String("seekForward10") || name == QLatin1String("seekForward60")
                || name == QLatin1String("seekForward1")) {
         const double delta = name == QLatin1String("seekForward1") ? 1
             : (name == QLatin1String("seekForward10") ? 10 : 60);
-        if (m_player)
-            m_player->seek(qMax(0.0, m_player->position() + delta));
+        if (m_player) {
+            const double target = qMax(0.0, m_player->position() + delta);
+            m_player->seek(target);
+            showSeekOsd(QStringLiteral("seek-forward.svg"), target);
+        }
     } else if (name == QLatin1String("seekBack10") || name == QLatin1String("seekBack60")
                || name == QLatin1String("seekBack1")) {
         const double delta = name == QLatin1String("seekBack1") ? 1
             : (name == QLatin1String("seekBack10") ? 10 : 60);
-        if (m_player)
-            m_player->seek(qMax(0.0, m_player->position() - delta));
+        if (m_player) {
+            const double target = qMax(0.0, m_player->position() - delta);
+            m_player->seek(target);
+            showSeekOsd(QStringLiteral("seek-back.svg"), target);
+        }
     } else if (name == QLatin1String("seekToStart")) {
-        if (m_player)
+        if (m_player) {
             m_player->seek(0.0);
+            showSeekOsd(QStringLiteral("seek-back.svg"), 0.0);
+        }
         if (m_resumeNoticePos >= 0.0)
             dismissResumeNotice();
     } else if (name == QLatin1String("seekToEnd")) {
-        if (m_player && m_player->duration() > 0.0)
-            m_player->seek(m_player->duration() - 0.5);
+        if (m_player && m_player->duration() > 0.0) {
+            const double target = qMax(0.0, m_player->duration() - 0.5);
+            m_player->seek(target);
+            showSeekOsd(QStringLiteral("seek-forward.svg"), target);
+        }
     } else if (name == QLatin1String("toggleLoop")) {
         if (!m_preferences)
             return;
@@ -2284,32 +2396,50 @@ void WindowController::action(const QString &name, const QVariant &value)
         }
         playSibling(-1);
     } else if (name == QLatin1String("volumeSet")) {
-        if (m_player)
+        if (m_player) {
             m_player->setVolume(qBound(0.0, value.toDouble(), 100.0));
+            showVolumeOsd();
+        }
     } else if (name == QLatin1String("volumeBy")) {
-        if (m_player)
+        if (m_player) {
             m_player->setVolume(qBound(0.0, m_player->volume() + value.toDouble(), 100.0));
+            showVolumeOsd();
+        }
     } else if (name == QLatin1String("volumeUp")) {
-        if (m_player)
+        if (m_player) {
             m_player->setVolume(qBound(0.0, m_player->volume() + 5.0, 100.0));
+            showVolumeOsd();
+        }
     } else if (name == QLatin1String("volumeDown")) {
-        if (m_player)
+        if (m_player) {
             m_player->setVolume(qBound(0.0, m_player->volume() - 5.0, 100.0));
+            showVolumeOsd();
+        }
     } else if (name == QLatin1String("toggleMute")) {
-        if (m_player)
+        if (m_player) {
             m_player->toggleMute();
+            showVolumeOsd();
+        }
     } else if (name == QLatin1String("speedSet")) {
-        if (m_player)
+        if (m_player) {
             m_player->setSpeed(value.toDouble());
+            showSpeedOsd();
+        }
     } else if (name == QLatin1String("speedUp")) {
-        if (m_player)
+        if (m_player) {
             m_player->setSpeed(qMin(4.0, m_player->speed() * 1.25));
+            showSpeedOsd();
+        }
     } else if (name == QLatin1String("speedDown")) {
-        if (m_player)
+        if (m_player) {
             m_player->setSpeed(qMax(0.25, m_player->speed() / 1.25));
+            showSpeedOsd();
+        }
     } else if (name == QLatin1String("speedReset")) {
-        if (m_player)
+        if (m_player) {
             m_player->setSpeed(1.0);
+            showSpeedOsd();
+        }
     } else if (name == QLatin1String("speedCycle")) {
         if (m_player) {
             static const double speeds[] = {0.5, 1.0, 1.25, 1.5, 2.0, 3.0};
@@ -2321,6 +2451,7 @@ void WindowController::action(const QString &name, const QVariant &value)
                 }
             }
             m_player->setSpeed(speeds[index]);
+            showSpeedOsd();
         }
     } else if (name == QLatin1String("audioSet")) {
         if (m_player)
@@ -2374,11 +2505,18 @@ void WindowController::action(const QString &name, const QVariant &value)
         if (!result.notice.isEmpty())
             emit uiActionRequested(QStringLiteral("notice"), result.notice);
     } else if (name == QLatin1String("subtitleDelayUp")) {
-        if (m_player)
+        if (m_player) {
             m_player->addSubtitleDelay(0.1);
+            // 字幕延迟原先没有任何反馈：按十次也看不出跑了没有。这里只报结果值，不做轨。
+            showOsd(QStringLiteral("action"), QStringLiteral("subtitle.svg"), QString(), QString(),
+                    0.0, QStringLiteral("字幕延迟 +0.1s"));
+        }
     } else if (name == QLatin1String("subtitleDelayDown")) {
-        if (m_player)
+        if (m_player) {
             m_player->addSubtitleDelay(-0.1);
+            showOsd(QStringLiteral("action"), QStringLiteral("subtitle.svg"), QString(), QString(),
+                    0.0, QStringLiteral("字幕延迟 -0.1s"));
+        }
     } else if (name == QLatin1String("cycleAspect")) {
         static const QStringList order = {QStringLiteral("auto"), QStringLiteral("16:9"),
                                           QStringLiteral("4:3"), QStringLiteral("21:9"),

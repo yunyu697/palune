@@ -276,6 +276,48 @@ private slots:
         QCOMPARE(prefs.language(), QStringLiteral("system"));
     }
 
+    // 命名曲线：存 → 应用 → 删，同名覆盖，空名不落盘。
+    void eqCurvesRoundTripThroughDisk()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("settings.toml"));
+        Settings settings(path);
+        Preferences prefs(&settings, nullptr, nullptr, nullptr, nullptr);
+
+        prefs.setAudioEqBands(QStringLiteral("6.0,3.0,0,0,0,0,0,0,0,-3.0"));
+        QVERIFY(prefs.saveAudioEqCurve(QStringLiteral("  低频轻推  ")));
+        QCOMPARE(prefs.audioEqCurves().size(), 1);
+        // 名字首尾空白去掉；同名再存只覆盖、不新增。
+        QCOMPARE(prefs.audioEqCurves().at(0).toMap().value(QStringLiteral("name")).toString(),
+                 QStringLiteral("低频轻推"));
+        QVERIFY(prefs.saveAudioEqCurve(QStringLiteral("低频轻推")));
+        QCOMPARE(prefs.audioEqCurves().size(), 1);
+        // 空名不落盘：没有名字就没法在下次启动找回。
+        QVERIFY(!prefs.saveAudioEqCurve(QStringLiteral("   ")));
+        QCOMPARE(prefs.audioEqCurves().size(), 1);
+
+        // 换一组十段再应用曲线：值回到存的那组，并且预设档被切到 custom（否则听不到）。
+        prefs.setAudioEq(QStringLiteral("vocal"));
+        prefs.setAudioEqBands(QString());
+        QVERIFY(prefs.applyAudioEqCurve(QStringLiteral("低频轻推")));
+        QCOMPARE(prefs.audioEq(), QStringLiteral("custom"));
+        QCOMPARE(prefs.audioEqBands(), QStringLiteral("6.0,3.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,-3.0"));
+        QVERIFY(!prefs.applyAudioEqCurve(QStringLiteral("没有这条")));
+
+        // 重启复核：曲线存在配置里（一个键装 JSON 数组），不是内存态。
+        // Settings 构造不读盘，必须显式 load()，否则这里读到的是空配置（踩过一次）。
+        Settings probe(path);
+        QVERIFY(probe.load());
+        Preferences reloaded(&probe, nullptr, nullptr, nullptr, nullptr);
+        QCOMPARE(reloaded.audioEqCurves().size(), 1);
+        QCOMPARE(reloaded.audioEqCurves().at(0).toMap().value(QStringLiteral("bands")).toString(),
+                 QStringLiteral("6.0,3.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,-3.0"));
+
+        QVERIFY(prefs.removeAudioEqCurve(QStringLiteral("低频轻推")));
+        QCOMPARE(prefs.audioEqCurves().size(), 0);
+        QVERIFY(!prefs.removeAudioEqCurve(QStringLiteral("低频轻推")));
+    }
+
     void settersNoOpWhenUnchanged()
     {
         QTemporaryDir dir;

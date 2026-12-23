@@ -2,6 +2,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QJsonArray>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -164,6 +165,9 @@ class Preferences : public QObject
                    NOTIFY preferencesChanged)
     // 十段中心频率（Hz），QML 标签直接用这份表，不在界面里另抄一遍。
     Q_PROPERTY(QVariantList audioEqBandCenters READ audioEqBandCenters CONSTANT)
+    // 用户自存的命名曲线：[{ name, bands }]，bands 与 audioEqBands 同格式（十段逗号分隔）。
+    // 只是「记下来的十段值」，不参与拼链：应用一条曲线＝把它的 bands 写进 audioEqBands。
+    Q_PROPERTY(QVariantList audioEqCurves READ audioEqCurves NOTIFY preferencesChanged)
     // 系统媒体控制（Windows SMTC）：媒体键与系统音量浮层是否接管本进程。默认开。
     Q_PROPERTY(bool systemMediaControls READ systemMediaControls WRITE setSystemMediaControls
                    NOTIFY preferencesChanged)
@@ -385,6 +389,15 @@ public:
     Q_INVOKABLE void setAudioEqBand(int index, double gain);
     // 十段归零（「重置」）。
     Q_INVOKABLE void resetAudioEqBands();
+    QVariantList audioEqCurves() const;
+    // 把当前十段存成一条命名曲线（同名覆盖，名字首尾空白去掉，超长截断）。
+    Q_INVOKABLE bool saveAudioEqCurve(const QString &name);
+    // 应用一条命名曲线：写 bands 并把 audioEq 切到 custom（否则曲线改了也听不到）。
+    Q_INVOKABLE bool applyAudioEqCurve(const QString &name);
+    Q_INVOKABLE bool removeAudioEqCurve(const QString &name);
+    // 曲线名上限（超出截断）：配置里的一个键要装下所有曲线，名字不该撑爆文件。
+    static constexpr int kMaxEqCurveName = 24;
+    void storeAudioEqCurves();
     bool systemMediaControls() const { return m_systemMediaControls; }
     void setSystemMediaControls(bool value);
     QStringList associationFormats() const { return m_associationFormats; }
@@ -572,6 +585,8 @@ private:
     bool m_audioNightMode = false;
     QString m_audioEq = QStringLiteral("off");
     QString m_audioEqBands = QStringLiteral("0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0");
+    // 命名曲线存成 JSON 字符串（配置里是一个键，不铺成一堆 key）。
+    QJsonArray m_audioEqCurves;
     bool m_systemMediaControls = true;
     QStringList m_associationFormats;
 

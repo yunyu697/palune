@@ -17,6 +17,9 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QGuiApplication>
 #include <QNetworkProxy>
 #include <QRegularExpression>
@@ -100,6 +103,8 @@ const QString kAudioEq = QStringLiteral("audio.eq");
 // 十段增益（dB，逗号分隔，顺序与 MpvClient::eqBandCenters 一致）。只在 audio.eq=custom 下参与拼链。
 const QString kAudioEqBands = QStringLiteral("audio.eqBands");
 constexpr int kEqBandCount = 10;
+// 命名曲线：JSON 数组 [{name,bands}] 存成一个键，不按曲线名铺一堆 key（删改名时不会留下孤儿键）。
+const QString kAudioEqCurves = QStringLiteral("audio.eqCurves");
 const QString kAssociationFormats = QStringLiteral("integration.formats");
 // 系统媒体控制（Windows SMTC）：默认开，关掉后系统浮层与媒体键交还其它播放器。
 const QString kSystemMediaControls = QStringLiteral("integration.mediaControls");
@@ -187,6 +192,32 @@ QString normalizeEqBands(const QString &value)
         out << QString::number(gain, 'f', 1);
     }
     return out.join(QLatin1Char(','));
+}
+
+// 命名曲线读入时也纠一遍：空名丢、bands 走同一套归一（十段/夹 ±12/一位小数）、
+// 同名只留最后一条。配置被手改成两条同名或塞进半截值，界面拿到的仍是干净数据。
+// 上限 16 条：这是"记住几组自己调过的声音"，不是预设市场。
+QJsonArray normalizeEqCurves(const QJsonArray &raw)
+{
+    QJsonArray out;
+    for (const QJsonValue &item : raw) {
+        const QJsonObject obj = item.toObject();
+        const QString name = obj.value(QStringLiteral("name")).toString().trimmed().left(24);
+        if (name.isEmpty())
+            continue;
+        QJsonObject entry;
+        entry.insert(QStringLiteral("name"), name);
+        entry.insert(QStringLiteral("bands"),
+                     normalizeEqBands(obj.value(QStringLiteral("bands")).toString()));
+        for (int i = out.size() - 1; i >= 0; --i) {
+            if (out.at(i).toObject().value(QStringLiteral("name")).toString() == name)
+                out.removeAt(i);
+        }
+        if (out.size() >= 16)
+            continue;
+        out.append(entry);
+    }
+    return out;
 }
 
 // 递归统计目录字节数（只用于展示占用，忽略符号链接与错误）。
@@ -383,6 +414,9 @@ void Preferences::reload()
     m_audioNightMode = boolValue(kAudioNightMode, false);
     m_audioEq = normalizeAudioEq(stringValue(kAudioEq, QStringLiteral("off")));
     m_audioEqBands = normalizeEqBands(stringValue(kAudioEqBands, QString()));
+    // 曲线是本机手写进配置也不会炸的字段：解析失败就当没存过，不拦启动。
+    m_audioEqCurves = normalizeEqCurves(
+        QJsonDocument::fromJson(stringValue(kAudioEqCurves, QString()).toUtf8()).array());
     m_systemMediaControls = boolValue(kSystemMediaControls, true);
     const QVariant rawFormats = m_settings ? m_settings->value(kAssociationFormats) : QVariant();
     m_associationFormats = rawFormats.isValid() ? rawFormats.toStringList() : mediaSuffixes();
@@ -1122,6 +1156,89 @@ QVariantList Preferences::audioEqBandCenters() const
 void Preferences::resetAudioEqBands()
 {
     setAudioEqBands(QString());
+}
+
+// 命名曲线只存「十段值 + 名字」，不改拼链：应用一条曲线就是把它的 bands 写进 audioEqBands。
+// 换布局、换主题都不影响它，因为链始终按当前 audioEq/audioEqBands 现拼。
+QVariantList Preferences::audioEqCurves() const
+{
+    QVariantList out;
+    for (const QJsonValue &item : m_audioEqCurves) {
+        const QJsonObject obj = item.toObject();
+        QVariantMap map;
+        map.insert(QStringLiteral("name"), obj.value(QStringLiteral("name")).toString());
+        map.insert(QStringLiteral("bands"), obj.value(QStringLiteral("bands")).toString());
+        out.append(map);
+    }
+    return out;
+}
+
+void Preferences::storeAudioEqCurves()
+{
+    store(kAudioEqCurves,
+          QString::fromUtf8(QJsonDocument(m_audioEqCurves).toJson(QJsonDocument::Compact)));
+}
+
+bool Preferences::saveAudioEqCurve(const QString &name)
+{
+    const QString trimmed = name.trimmed();
+    if (trimmed.isEmpty())
+        return false;  // 空名字不落盘：没有名字就没法在下一次启动找回它
+    const QString key = trimmed.left(kMaxEqCurveName);
+    QJsonArray next;
+    for (const QJsonValue &item : m_audioEqCurves) {
+        if (item.toObject().value(QStringLiteral("name")).toString() != key)
+            next.append(item);
+    }
+    QJsonObject entry;
+    entry.insert(QStringLiteral("name"), key);
+    entry.insert(QStringLiteral("bands"), m_audioEqBands);
+    next.append(entry);  // 同名覆盖：旧的先剔掉，新的排到最后
+    m_audioEqCurves = next;
+    storeAudioEqCurves();
+    Log::info(QStringLiteral("均衡器曲线已保存：%1 ← %2").arg(key, m_audioEqBands));
+    emit preferencesChanged();
+    return true;
+}
+
+bool Preferences::applyAudioEqCurve(const QString &name)
+{
+    const QString trimmed = name.trimmed();
+    if (trimmed.isEmpty())
+        return false;
+    for (const QJsonValue &item : m_audioEqCurves) {
+        const QJsonObject obj = item.toObject();
+        if (obj.value(QStringLiteral("name")).toString() != trimmed)
+            continue;
+        setAudioEqBands(obj.value(QStringLiteral("bands")).toString());
+        // 只改值是听不到的：预设档不是 custom 时 af 里根本没有 equalizer 条目。
+        setAudioEq(QStringLiteral("custom"));
+        return true;
+    }
+    return false;
+}
+
+bool Preferences::removeAudioEqCurve(const QString &name)
+{
+    const QString trimmed = name.trimmed();
+    if (trimmed.isEmpty())
+        return false;
+    QJsonArray next;
+    bool removed = false;
+    for (const QJsonValue &item : m_audioEqCurves) {
+        if (item.toObject().value(QStringLiteral("name")).toString() == trimmed) {
+            removed = true;
+            continue;
+        }
+        next.append(item);
+    }
+    if (!removed)
+        return false;
+    m_audioEqCurves = next;
+    storeAudioEqCurves();
+    Log::info(QStringLiteral("均衡器曲线已删除：%1").arg(trimmed));
+    emit preferencesChanged();
+    return true;
 }
 
 void Preferences::setSystemMediaControls(bool value)

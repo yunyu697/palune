@@ -2350,6 +2350,7 @@ ColumnLayout {
                             spacing: tokens.spaceXS
 
                             RowLayout {
+                                id: eqHeaderRow
                                 Layout.fillWidth: true
                                 spacing: tokens.spaceM
                                 Text {
@@ -2357,12 +2358,142 @@ ColumnLayout {
                                     color: panelRoot.textColor
                                     font.pixelSize: tokens.fontM
                                 }
+                                Item {
+                                    id: eqHeaderBadge
+                                    Layout.alignment: Qt.AlignVCenter
+                                    implicitWidth: tokens.fontCaption + tokens.spaceS
+                                    implicitHeight: implicitWidth
+                                    width: implicitWidth
+                                    height: implicitHeight
+
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: width / 2
+                                        color: "transparent"
+                                        border.width: tokens.stroke
+                                        border.color: eqHeaderHover.containsMouse ? tokens.accent : tokens.border
+                                    }
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "?"
+                                        color: eqHeaderHover.containsMouse ? tokens.accent : tokens.textFaint
+                                        font.pixelSize: tokens.fontCaption
+                                    }
+                                    MouseArea {
+                                        id: eqHeaderHover
+                                        anchors.fill: parent
+                                        anchors.margins: -Math.max(0, (tokens.minHit - eqHeaderBadge.width) / 2)
+                                        hoverEnabled: true
+                                        cursorShape: Qt.ArrowCursor
+                                    }
+                                    ToolTip {
+                                        visible: eqHeaderHover.containsMouse
+                                        delay: 250
+                                        padding: tokens.spaceL
+                                        contentItem: Text {
+                                            width: Math.max(220, Math.min(380, panelRoot.width - 2 * tokens.spaceXL))
+                                            text: qsTr("拖动调该段增益，步进 0.5 dB；双击某一段直接归零（其余段不动）。「全部归零」清掉十段，「存为曲线」把当前十段记下来，之后可在下面点回来")
+                                            color: panelRoot.textColor
+                                            font.pixelSize: tokens.fontSmall
+                                            wrapMode: Text.WordWrap
+                                        }
+                                    }
+                                }
                                 Item { Layout.fillWidth: true }
                                 PillButton {
                                     height: tokens.ctrlH
                                     Layout.preferredHeight: tokens.ctrlH
                                     label: qsTr("全部归零")
                                     onClicked: prefs.resetAudioEqBands()
+                                }
+                            }
+
+                            // 存曲线：名字输入 + 保存。同名覆盖，最多 16 条（上限在偏好层管）。
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: tokens.ctrlH
+                                spacing: tokens.spaceM
+
+                                TextField {
+                                    id: eqCurveName
+                                    Layout.fillWidth: true
+                                    Layout.maximumWidth: 240
+                                    Layout.preferredHeight: tokens.ctrlH
+                                    placeholderText: qsTr("给这组十段起个名字")
+                                    placeholderTextColor: tokens.textFaint
+                                    color: panelRoot.textColor
+                                    font.pixelSize: tokens.fontBody
+                                    selectByMouse: true
+                                    leftPadding: tokens.spaceM
+                                    rightPadding: tokens.spaceM
+                                    maximumLength: 24
+                                    onAccepted: eqCurveSave.clicked()
+                                    background: Rectangle {
+                                        radius: tokens.radiusS
+                                        color: tokens.stateRest
+                                        border.width: tokens.stroke
+                                        border.color: eqCurveName.activeFocus ? panelRoot.accent : panelRoot.lineColor
+                                    }
+                                }
+                                PillButton {
+                                    id: eqCurveSave
+                                    height: tokens.ctrlH
+                                    Layout.preferredHeight: tokens.ctrlH
+                                    label: qsTr("存为曲线")
+                                    enabled: eqCurveName.text.trim() !== ""
+                                    onClicked: {
+                                        if (prefs.saveAudioEqCurve(eqCurveName.text))
+                                            eqCurveName.text = ""
+                                    }
+                                }
+                                Item { Layout.fillWidth: true }
+                            }
+
+                            // 已存曲线：点名字应用（会顺带把音色预设切到「自定义」），× 删除。
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: tokens.spaceS
+                                visible: prefs.audioEqCurves.length > 0
+
+                                Repeater {
+                                    model: prefs.audioEqCurves
+
+                                    delegate: RowLayout {
+                                        id: eqCurveChip
+                                        required property var modelData
+                                        spacing: tokens.spaceXS
+
+                                        PillButton {
+                                            height: tokens.ctrlH
+                                            Layout.preferredHeight: tokens.ctrlH
+                                            label: eqCurveChip.modelData.name
+                                            highlighted: prefs.audioEq === "custom"
+                                                         && prefs.audioEqBands === eqCurveChip.modelData.bands
+                                            onClicked: prefs.applyAudioEqCurve(eqCurveChip.modelData.name)
+                                        }
+                                        // 删除不做成第二颗胶囊：一排曲线后面挂一列红圈会把这一页最静的地方弄成警告墙。
+                                        // 常态只是一枚淡色「×」，悬停才转红（同窗口控制钮的处理方式）。
+                                        Item {
+                                            Layout.preferredWidth: tokens.ctrlH
+                                            Layout.preferredHeight: tokens.ctrlH
+                                            implicitWidth: tokens.ctrlH
+                                            implicitHeight: tokens.ctrlH
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: qsTr("×")
+                                                color: eqCurveDeleteHover.containsMouse ? tokens.danger : tokens.textFaint
+                                                font.pixelSize: tokens.fontM
+                                            }
+                                            MouseArea {
+                                                id: eqCurveDeleteHover
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: prefs.removeAudioEqCurve(eqCurveChip.modelData.name)
+                                            }
+                                        }
+                                    }
                                 }
                             }
 
@@ -2400,6 +2531,8 @@ ColumnLayout {
                                         // 十段行程 ±12 dB：48 段落点正好 0.5 dB 一档。
                                         steps: 48
                                         value: (eqBandRow.gain + 12) / 24
+                                        // 双击单段归零：调乱了想回到 0 不用先把滑杆拖准。
+                                        onDoublePicked: prefs.setAudioEqBand(eqBandRow.index, 0)
                                         onValuePicked: function (v) {
                                             // 0..1 → −12..+12，步进 0.5 dB（与滑块步数对齐）
                                             const gain = Math.round((v * 24 - 12) * 2) / 2

@@ -4,6 +4,9 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QNetworkProxy>
 #include <QTemporaryDir>
 
@@ -351,8 +354,83 @@ private slots:
         QCOMPARE(reloaded.audioEqCurves().at(2).toMap().value(QStringLiteral("name")).toString(),
                  QStringLiteral("二"));
 
-        // 导出/导入不做单测：两者固定读写 AppPaths::settingsFile()，在测试进程里跑会碰真实用户配置。
-        // 曲线随整份配置文件走这一点由「曲线存在 audio.eqCurves 这个键里」保证，已在上面的重载里验过。
+        // 导出/导入的实做也走显式路径（2.8.0）：曲线文件与整份配置分开，
+// 测试不再需要碰真实用户配置，见下面 eqCurvesExportImport。
+    }
+
+    // 曲线导出/导入（2.8.0）：导出的 JSON 能原样导回来；同名覆盖但保持原位；
+    // 到上限、坏 JSON、名字或段值无效都各有一句话交代，且一条都不落库。
+    void eqCurvesExportImport()
+    {
+        QTemporaryDir dir;
+        Settings settings(dir.filePath(QStringLiteral("settings.toml")));
+        Preferences prefs(&settings, nullptr, nullptr, nullptr, nullptr);
+
+        prefs.setAudioEqBands(QStringLiteral("6.0,3.0,0,0,0,0,0,0,0,-3.0"));
+        QVERIFY(prefs.saveAudioEqCurve(QStringLiteral("对白增强")));
+        prefs.setAudioEqBands(QStringLiteral("-4.0,0,0,0,0,0,0,0,0,4.0"));
+        QVERIFY(prefs.saveAudioEqCurve(QStringLiteral("夜间")));
+
+        // 导出形状：schema + curves，bands 是数值数组（发给别人时比逗号串好读）。
+        const QString json = prefs.audioEqCurvesJson();
+        const QJsonObject root = QJsonDocument::fromJson(json.toUtf8()).object();
+        QCOMPARE(root.value(QStringLiteral("schema")).toString(),
+                 QStringLiteral("palune.eqCurves"));
+        const QJsonArray exported = root.value(QStringLiteral("curves")).toArray();
+        QCOMPARE(exported.size(), 2);
+        QVERIFY(exported.at(0).toObject().value(QStringLiteral("bands")).isArray());
+        QCOMPARE(exported.at(0).toObject().value(QStringLiteral("bands")).toArray().size(), 10);
+
+        // 文件往返：导出到临时路径，另起一份配置导进来，两条都在。
+        const QString file = dir.filePath(QStringLiteral("curves.json"));
+        QString error;
+        QVERIFY(prefs.exportAudioEqCurvesTo(file, &error));
+        QVERIFY(error.isEmpty());
+        QVERIFY(prefs.audioEqNotice().contains(QStringLiteral("已导出 2 条")));
+
+        Settings otherSettings(dir.filePath(QStringLiteral("other.toml")));
+        Preferences fresh(&otherSettings, nullptr, nullptr, nullptr, nullptr);
+        QVERIFY(fresh.importAudioEqCurvesFrom(file, &error));
+        QCOMPARE(fresh.audioEqCurves().size(), 2);
+        QCOMPARE(fresh.audioEqCurves().at(0).toMap().value(QStringLiteral("name")).toString(),
+                 QStringLiteral("对白增强"));
+
+        // 同名覆盖保持原位：只换值，顺序不动（导入不该把列表洗一遍）。
+        const QString patch =
+            QStringLiteral("{\"curves\":[{\"name\":\"对白增强\",\"bands\":[-1,0,0,0,0,0,0,0,0,1]}]}");
+        QVERIFY(fresh.importAudioEqCurves(patch).contains(QStringLiteral("覆盖 1")));
+        QCOMPARE(fresh.audioEqCurves().size(), 2);
+        QCOMPARE(fresh.audioEqCurves().at(0).toMap().value(QStringLiteral("name")).toString(),
+                 QStringLiteral("对白增强"));
+        QCOMPARE(fresh.audioEqCurves().at(0).toMap().value(QStringLiteral("bands")).toString(),
+                 QStringLiteral("-1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,1.0"));
+        QCOMPARE(fresh.audioEqCurves().at(1).toMap().value(QStringLiteral("name")).toString(),
+                 QStringLiteral("夜间"));
+
+        // 上限 16 条：存满之后新名字存不进去（覆盖仍可），导入的新名字也一律跳过。
+        for (int i = 0; i < Preferences::kMaxEqCurves - 2; ++i)
+            QVERIFY(fresh.saveAudioEqCurve(QStringLiteral("补%1").arg(i)));
+        QCOMPARE(fresh.audioEqCurves().size(), Preferences::kMaxEqCurves);
+        QVERIFY(!fresh.saveAudioEqCurve(QStringLiteral("第十七条")));
+        QCOMPARE(fresh.audioEqCurves().size(), Preferences::kMaxEqCurves);
+        QVERIFY(fresh.saveAudioEqCurve(QStringLiteral("夜间")));  // 同名覆盖不受上限挡
+
+        const QString overflow =
+            QStringLiteral("{\"curves\":[{\"name\":\"外来\",\"bands\":[1,2,3,4,5,6,7,8,9,10]}]}");
+        QVERIFY(fresh.importAudioEqCurves(overflow).contains(QStringLiteral("没有导入任何曲线")));
+        QCOMPARE(fresh.audioEqCurves().size(), Preferences::kMaxEqCurves);
+
+        // 坏 JSON：不落库，且说清是哪一步没读通。
+        QVERIFY(fresh.importAudioEqCurves(QStringLiteral("{ 不是 json"))
+                    .contains(QStringLiteral("不是合法 JSON")));
+        QVERIFY(fresh.importAudioEqCurves(QStringLiteral("{}"))
+                    .contains(QStringLiteral("没有曲线")));
+        // 空名字与缺段值：两条都计入跳过，库里仍是 16 条。
+        const QString half =
+            QStringLiteral("{\"curves\":[{\"name\":\"  \",\"bands\":[0,0,0,0,0,0,0,0,0,0]},"
+                           "{\"name\":\"没有段值\"}]}");
+        QVERIFY(fresh.importAudioEqCurves(half).contains(QStringLiteral("跳过 2")));
+        QCOMPARE(fresh.audioEqCurves().size(), Preferences::kMaxEqCurves);
     }
 
     // 旁通：只改听到的链，不改十段值与档位，而且不落盘（重启必须回到用户存下的音色）。

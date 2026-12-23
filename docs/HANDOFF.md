@@ -10,9 +10,9 @@
 
 ---
 
-## 0. 当前状态：2.7.0（2026-12-23 已发布）
+## 0. 当前状态：2.8.0（2026-12-23）
 
-**最新已发布版本：`2.7.0`**（tag `2.7.0` → `6cec9a2`，Release run `51284538948`，17 个资产，`releases/latest` = 2.7.0）。2.2.3–2.7.0 七个版本是**一次性合并发出去的**（此前六版只有源码提交），发版记录见 `docs/RELEASES.md` §11.25，发版节奏规则见 §12。下面各段按时间倒序保留历史，最新一轮改动看 §3.4az–§3.4bc。
+**最新版本：`2.8.0`** —— 已存曲线可以导出成一份 JSON 带走 / 导回来，音色页给每条曲线加了可点的 `×`。发版记录见 `docs/RELEASES.md` §11.26，明细见 `docs/release-notes/2.8.0.md`，最新一轮改动看 §3.4bd。上一版 `2.7.0`（tag → `6cec9a2`，17 个资产，合并发了 2.2.3–2.7.0 七版）见 §11.25；发版节奏规则见 §12。
 
 ## 0.1 历史记录（1.9.0，2026-12-22 收口）
 
@@ -940,6 +940,17 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 5. **修法**：① `macos-backfill.yml` 的等待改成「exe 与 AppImage 同时在页上（40×20s）+ 15s 沉降」，拿不全就放弃补发（宁可不补 dmg，也不拿半份资产覆盖清单），重算完先断言三平台主产物齐全再上传；② 新增 `repair-manifest.yml`（`workflow_dispatch`，入参 tag）：按发布页上真实存在的资产重算 + 重签清单，只写 `latest.json` / `SHA256SUMS` 两项，幂等可重跑，收尾带匿名断言。本次用它修回 2.7.0（run `51287665521` 全绿，`appimage` 125,553,144 B sha256 `03efed4e…a7787e` 回到清单）。
 6. **交付包**：`Palune-2.7.0-windows.zip`（Release exe + `SHA256SUMS` + `latest.json`）65,424,953 B，sha256 `f3933987…6bdbff`；内层 exe sha256 `7d08fe22…9ae738d` 与 Release `SHA256SUMS`、`latest.json` 三处一致。**不交本机包**：本机 NSIS 目标与 CI 不同，字节不同。
 7. **更正**：`VERSION` 里已有 2.7.0 但没 tag 的这段时间，客户端更新提示一直指向 2.2.2；「小版本只提交不打 tag」对桌面客户端等于「用户永远停在旧版」，以后每个版本收口就顺手打 tag、让 CI 发一版。
+
+### 3.4bd 2.8.0：曲线导出/导入 + 音色页就地删（2026-12-23）
+
+1. **导出/导入的入口**：设置 → 音频「十段增益」段里，存曲线那一行下面新增一行「? / 导出曲线… / 导入曲线…」。导出写 `palune-eq-curves.json`（默认落在配置目录），内容是 `{"schema":"palune.eqCurves","version":1,"curves":[{name,bands:[10 个数字]}]}`；导入按同名覆盖、保持原位，新名字追加在后。
+2. **内核拆成可测的两段**：`audioEqCurvesJson()`（库 → JSON）与 `importAudioEqCurves(json)`（JSON → 库）是纯函数；`chooseExport/chooseImport` 只做「弹文件框 + 转调」；另加 `exportAudioEqCurvesFile/importAudioEqCurvesFile` 两个显式路径入口给走查钩子用。这样单测不碰真实用户配置。
+3. **上限收口**：`Preferences::kMaxEqCurves = 16` 一处定死，`normalizeEqCurves`、`saveAudioEqCurve`、导入三处共用；QML 通过 `prefs.audioEqCurveLimit` / `audioEqCurveNameLimit` 读同一份数字（存满时「存为新曲线」置灰，不再靠「点了没反应」表达）。
+4. **结果就地一行**：`Q_PROPERTY audioEqNotice` 只在音频页显示最近一次结果（「已导入 3 条曲线（新增 2、覆盖 1）」「文件读不懂：不是合法 JSON（偏移 N）」「没有导入任何曲线（跳过 1 条：到上限，或名字/段值无效）」），不弹窗、不留历史。
+5. **音色页的 `×`**：`TrackMenu.qml` 的曲线行右端加 26 px 命中区（`z: 2` 压在整行点击区之上，否则点到的会是「应用这条曲线」），常态 `textFaint`、悬停转 `danger`，与设置页曲线的删除口径一致；点掉后 `toast()` 信号 → `Main.showToast` 说一句「已删除曲线「X」」。菜单自己不再养一套提示条。
+6. **对 2.7.0 口径的收窄**：2.7.0 写的是「音色页不提供增删改曲线」。删是「看这条不该留着」的即时动作，给了；改名要打字，仍然只在设置页（改名 = 新名字存一条 + 删旧）。
+7. **构建踩坑**：构建进行中改 `Preferences.h/.cpp`，cl 已读完源码、obj 写入时间却晚于 .cpp，增量构建判定「不需重编」，链接报两个 Q_INVOKABLE 未解析。修法：给源码重新打时间戳再编。**只看「编译过没有」看不出来，要看符号是否缺失**。
+8. **证据**：`D:\palune-shots28\` 五张（音频页 深/浅 1020、导入结果 1020、音色页 1280/560），走查脚本 `D:\palune-qa\shot28.ps1`（`-Mode settings|tone`、`-ImportFile` 走 `importEqCurves` 钩子）。
 
 ### 3.5 本地构建环境
 

@@ -2434,7 +2434,7 @@ ColumnLayout {
                                     selectByMouse: true
                                     leftPadding: tokens.spaceM
                                     rightPadding: tokens.spaceM
-                                    maximumLength: 24
+                                    maximumLength: prefs.audioEqCurveNameLimit
                                     onAccepted: eqCurveSave.clicked()
                                     background: Rectangle {
                                         radius: tokens.radiusS
@@ -2459,13 +2459,90 @@ ColumnLayout {
                                         return false
                                     }
                                     label: overwrites ? qsTr("覆盖") : qsTr("存为新曲线")
+                                    // 存满之后只放过「覆盖」：新名字存不进去，按钮就别亮着。
                                     enabled: trimmedName !== ""
+                                             && (overwrites
+                                                 || prefs.audioEqCurves.length < prefs.audioEqCurveLimit)
                                     onClicked: {
                                         if (prefs.saveAudioEqCurve(eqCurveName.text))
                                             eqCurveName.text = ""
                                     }
                                 }
                                 Item { Layout.fillWidth: true }
+                            }
+
+                            // 导出/导入：只搬曲线（名字 + 十段），一份 JSON 拿去换机器或发给别人。
+                            // 结果就地写成一行，不弹窗——导入最常见的结局是「几条」而不是「成功」。
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: tokens.ctrlH
+                                spacing: tokens.spaceM
+
+                                Item { Layout.fillWidth: true }
+                                // 导出/导入的分寸收进「?」：常态不给这一行加说明文字。
+                                Item {
+                                    id: eqTransferBadge
+                                    Layout.alignment: Qt.AlignVCenter
+                                    implicitWidth: tokens.fontCaption + tokens.spaceS
+                                    implicitHeight: implicitWidth
+                                    width: implicitWidth
+                                    height: implicitHeight
+
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: width / 2
+                                        color: "transparent"
+                                        border.width: tokens.stroke
+                                        border.color: eqTransferHover.containsMouse ? tokens.accent : tokens.border
+                                    }
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "?"
+                                        color: eqTransferHover.containsMouse ? tokens.accent : tokens.textFaint
+                                        font.pixelSize: tokens.fontCaption
+                                    }
+                                    MouseArea {
+                                        id: eqTransferHover
+                                        anchors.fill: parent
+                                        anchors.margins: -Math.max(0, (tokens.minHit - eqTransferBadge.width) / 2)
+                                        hoverEnabled: true
+                                        cursorShape: Qt.ArrowCursor
+                                    }
+                                    ToolTip {
+                                        visible: eqTransferHover.containsMouse
+                                        delay: 250
+                                        padding: tokens.spaceL
+                                        contentItem: Text {
+                                            width: Math.max(220, Math.min(380, panelRoot.width - 2 * tokens.spaceXL))
+                                            text: qsTr("曲线可以存成一份 JSON 带走：导出曲线把已存的全部写成文件，导入曲线读回来（同名覆盖，总数仍最多 16 条）。只搬名字与十段，不带本机路径，也不动其它设置")
+                                            color: panelRoot.textColor
+                                            font.pixelSize: tokens.fontSmall
+                                            wrapMode: Text.WordWrap
+                                        }
+                                    }
+                                }
+                                PillButton {
+                                    height: tokens.ctrlH
+                                    Layout.preferredHeight: tokens.ctrlH
+                                    label: qsTr("导出曲线…")
+                                    enabled: prefs.audioEqCurves.length > 0
+                                    onClicked: prefs.chooseExportAudioEqCurves()
+                                }
+                                PillButton {
+                                    height: tokens.ctrlH
+                                    Layout.preferredHeight: tokens.ctrlH
+                                    label: qsTr("导入曲线…")
+                                    onClicked: prefs.chooseImportAudioEqCurves()
+                                }
+                            }
+                            Text {
+                                visible: prefs.audioEqNotice !== ""
+                                text: prefs.audioEqNotice
+                                color: panelRoot.accent
+                                font.pixelSize: tokens.fontSmall
+                                wrapMode: Text.WordWrap
+                                Layout.minimumWidth: 0
+                                Layout.fillWidth: true
                             }
 
                             // 已存曲线：点名字应用（会顺带把音色预设切到「自定义」），▲▼ 调整顺序，× 删除。

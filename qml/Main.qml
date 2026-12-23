@@ -1086,6 +1086,10 @@ Item {
                 root.openSettingsAt(Number(parts[0] || 0), Number(parts[1] || 0))
             } else if (name === "openQueue") {
                 root.openPanel("queue")
+            } else if (name === "importEqCurves") {
+                // 走查用：按路径导入一份曲线文件并停在音频页，取「已导入 N 条」那行提示。
+                prefs.importAudioEqCurvesFile(String(value))
+                root.openSettingsAt(4, 360)
             } else if (name === "notice") {
                 root.showToast(String(value))
             } else if (name === "openUrlDialog") {
@@ -1285,6 +1289,8 @@ Item {
     // 播放内二级菜单：音轨 / 字幕 / 章节。布局按钮与右键菜单都走 showTrackMenu。
     TrackMenu {
         id: trackMenu
+        // 菜单只发话，怎么显示归主窗：与其它提示共用同一条 toast（位置/时长都不用再对一遍）。
+        onToast: function(text) { root.showToast(text) }
     }
 
     // 画面比例档位弹层：控制条按钮 → win.action("showAspectMenu") → 这里打开。

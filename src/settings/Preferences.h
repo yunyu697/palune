@@ -192,6 +192,12 @@ class Preferences : public QObject
                    NOTIFY preferencesChanged)
     Q_PROPERTY(QString storageNotice READ storageNotice NOTIFY preferencesChanged)
 
+    // 曲线导入/导出的结果一行（2.8.0）：只在音频页就地显示，不弹窗、不留历史。
+    Q_PROPERTY(QString audioEqNotice READ audioEqNotice NOTIFY preferencesChanged)
+    // 曲线的两条上限给界面用（名字截断长度、条数上限）：界面不另抄一份数字。
+    Q_PROPERTY(int audioEqCurveLimit READ audioEqCurveLimit CONSTANT)
+    Q_PROPERTY(int audioEqCurveNameLimit READ audioEqCurveNameLimit CONSTANT)
+
     // 界面语言（P0）：system / zh_CN / en_US，默认跟随系统，重启生效。
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY preferencesChanged)
 
@@ -400,10 +406,27 @@ public:
     Q_INVOKABLE bool removeAudioEqCurve(const QString &name);
     // 只换一位；到头返回 false（界面据此把那一侧的箭头置灰）。
     Q_INVOKABLE bool moveAudioEqCurve(const QString &name, int delta);
+    // 曲线的导出/导入（2.8.0）：只搬「名字 + 十段」，文件里不带本机路径、不改其它配置。
+    // 导入按同名覆盖（保持原位）、新名字追加，总量仍受 kMaxEqCurves 约束；
+    // 返回一行结果文案（也写进 audioEqNotice，供界面就地显示）。
+    Q_INVOKABLE QString audioEqCurvesJson() const;
+    Q_INVOKABLE QString importAudioEqCurves(const QString &json);
+    Q_INVOKABLE void chooseExportAudioEqCurves();
+    Q_INVOKABLE void chooseImportAudioEqCurves();
+    bool exportAudioEqCurvesTo(const QString &path, QString *error = nullptr);
+    bool importAudioEqCurvesFrom(const QString &path, QString *error = nullptr);
+    // 显式路径的两条入口（给自动化与走查用：不弹文件对话框，结果仍写进 audioEqNotice）。
+    Q_INVOKABLE bool exportAudioEqCurvesFile(const QString &path);
+    Q_INVOKABLE bool importAudioEqCurvesFile(const QString &path);
+    QString audioEqNotice() const { return m_audioEqNotice; }
+    int audioEqCurveLimit() const { return kMaxEqCurves; }
+    int audioEqCurveNameLimit() const { return kMaxEqCurveName; }
     bool audioEqBypass() const { return m_audioEqBypass; }
     Q_INVOKABLE void setAudioEqBypass(bool value);
     // 曲线名上限（超出截断）：配置里的一个键要装下所有曲线，名字不该撑爆文件。
     static constexpr int kMaxEqCurveName = 24;
+    // 曲线条数上限：这是「记住几组自己调过的声音」，不是预设市场。导入也守同一条线。
+    static constexpr int kMaxEqCurves = 16;
     void storeAudioEqCurves();
     bool systemMediaControls() const { return m_systemMediaControls; }
     void setSystemMediaControls(bool value);
@@ -514,6 +537,8 @@ private:
     void reload();
     void rebuildKeyOverrides();
     void purgeOldLogs();
+    // 导入的实做（纯 JSON → 内容）：返回 true 表示有曲线落库；message 带回结果文案。
+    bool importAudioEqCurvesJson(const QString &json, QString *message);
 
     Settings *m_settings = nullptr;
     MpvClient *m_player = nullptr;
@@ -607,6 +632,8 @@ private:
     int m_thumbCacheLimitMb = 2000;
     int m_logRetentionDays = 14;
     QString m_storageNotice;
+    // 音频页的导入/导出结果一行（与存储页的 storageNotice 同一种用法：只显示最近一次）。
+    QString m_audioEqNotice;
     QString m_language = QStringLiteral("system");
     QString m_panelDock = QStringLiteral("float");
     QString m_appearance = QStringLiteral("auto");

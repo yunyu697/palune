@@ -3486,6 +3486,16 @@ Log: </translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml"/>
+        <source>导出曲线…</source>
+        <translation>Export curves…</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>导入曲线…</source>
+        <translation>Import curves…</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
         <source>▼</source>
         <translation>▼</translation>
     </message>
@@ -3493,6 +3503,11 @@ Log: </translation>
         <location filename="../qml/SettingsPanel.qml"/>
         <source>拖动调该段增益，步进 0.5 dB；双击某一段直接归零（其余段不动）。「全部归零」清掉十段，「存为曲线」把当前十段记下来，之后可在下面点回来；▲▼ 调整曲线的先后，× 删除。「旁通」只让试听回到原声，十段值与当前档位都不动，关掉立刻恢复</source>
         <translation>Drag to set this band's gain in 0.5 dB steps; double-click a band to zero just that one. Reset all clears all ten bands, and Save curve remembers the current ten so you can click them back in below; use the up and down arrows to reorder curves and the cross to delete one. Bypass only makes the preview play the untouched sound: band values and the current preset stay as they are, and switching it off restores them at once</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>曲线可以存成一份 JSON 带走：导出曲线把已存的全部写成文件，导入曲线读回来（同名覆盖，总数仍最多 16 条）。只搬名字与十段，不带本机路径，也不动其它设置</source>
+        <translation>Curves can travel as a JSON file: Export curves writes every saved curve out, Import curves reads them back (same name overwrites, and the total still stops at 16). Only names and the ten bands move: no local paths, and no other setting is touched</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml"/>
@@ -4440,6 +4455,11 @@ Log: </translation>
         <location filename="../qml/TrackMenu.qml" line="378"/>
         <source>返回音轨</source>
         <translation>Back to tracks</translation>
+    </message>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="369"/>
+        <source>已删除曲线「%1」</source>
+        <translation>Curve deleted: &quot;%1&quot;</translation>
     </message>
     <message>
         <location filename="../qml/TrackMenu.qml" line="371"/>

@@ -22,6 +22,9 @@ Popup {
 
     Tokens { id: tokens }
 
+    // 本层只负责「说一句话」，由 Main 决定怎么显示（toast）：菜单不该自己再养一套提示条。
+    signal toast(string text)
+
     property string menuKind: "audio"
     readonly property var rows: menuKind === "tone"
                                  ? []
@@ -316,21 +319,55 @@ Popup {
                 height: modelData.toneKind === "header" ? 26 : 40
                 radius: tokens.radiusS
                 // 当前生效的一条垫底色：只靠右端一个小勾，扫一眼分不出现在听的是哪条。
+                // 「×」压在整行点击区之上（z: 2），所以悬停它时整行不能掉成没悬停。
                 color: modelData.selected === true
                        ? tokens.accentSoft
-                       : (toneMouse.containsMouse && modelData.toneKind !== "header"
+                       : ((toneMouse.containsMouse || toneCurveDeleteMouse.containsMouse)
+                          && modelData.toneKind !== "header"
                           ? tokens.stateHover : "transparent")
 
                 Text {
                     anchors.left: parent.left
                     anchors.leftMargin: tokens.spaceM
-                    anchors.right: toneCheck.left
+                    anchors.right: modelData.toneKind === "curve" ? toneCurveDelete.left : toneCheck.left
                     anchors.rightMargin: tokens.spaceM
                     anchors.verticalCenter: parent.verticalCenter
                     text: modelData.label
                     color: modelData.toneKind === "header" ? tokens.textFaint : tokens.text
                     font.pixelSize: modelData.toneKind === "header" ? tokens.fontCaption : tokens.fontS
                     elide: Text.ElideRight
+                }
+
+                // 已存曲线多一个「×」：播放中发现这条不该留着就地删掉，不必回设置页。
+                // 常态淡色、悬停转红，与设置页曲线的删除口径一致；勾仍留在最右端。
+                Item {
+                    id: toneCurveDelete
+                    visible: modelData.toneKind === "curve"
+                    // 整行点击区是后声明的，会盖在它上面：抬一层才拿得到悬停与点击。
+                    z: 2
+                    anchors.right: toneCheck.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 26
+                    height: parent.height
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "×"
+                        color: toneCurveDeleteMouse.containsMouse ? tokens.danger : tokens.textFaint
+                        font.pixelSize: tokens.fontM
+                    }
+                    MouseArea {
+                        id: toneCurveDeleteMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            // 先收名字再删：删完 modelData 就随模型更新了，别在失效后再取值。
+                            const curveName = String(modelData.value)
+                            if (prefs.removeAudioEqCurve(curveName))
+                                trackMenu.toast(qsTr("已删除曲线「%1」").arg(curveName))
+                        }
+                    }
                 }
 
                 Text {

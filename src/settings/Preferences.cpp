@@ -202,7 +202,8 @@ QJsonArray normalizeEqCurves(const QJsonArray &raw)
     QJsonArray out;
     for (const QJsonValue &item : raw) {
         const QJsonObject obj = item.toObject();
-        const QString name = obj.value(QStringLiteral("name")).toString().trimmed().left(24);
+        const QString name =
+            obj.value(QStringLiteral("name")).toString().trimmed().left(Preferences::kMaxEqCurveName);
         if (name.isEmpty())
             continue;
         QJsonObject entry;
@@ -213,7 +214,7 @@ QJsonArray normalizeEqCurves(const QJsonArray &raw)
             if (out.at(i).toObject().value(QStringLiteral("name")).toString() == name)
                 out.removeAt(i);
         }
-        if (out.size() >= 16)
+        if (out.size() >= Preferences::kMaxEqCurves)
             continue;
         out.append(entry);
     }
@@ -1186,9 +1187,18 @@ bool Preferences::saveAudioEqCurve(const QString &name)
         return false;  // 空名字不落盘：没有名字就没法在下一次启动找回它
     const QString key = trimmed.left(kMaxEqCurveName);
     QJsonArray next;
+    bool exists = false;
     for (const QJsonValue &item : m_audioEqCurves) {
         if (item.toObject().value(QStringLiteral("name")).toString() != key)
             next.append(item);
+        else
+            exists = true;
+    }
+    // 到上限只挡「新名字」：同名覆盖仍然允许，否则存满之后连修一条都做不到。
+    if (!exists && m_audioEqCurves.size() >= kMaxEqCurves) {
+        m_audioEqNotice = QStringLiteral("已存满 %1 条曲线，先删一条再存").arg(kMaxEqCurves);
+        emit preferencesChanged();
+        return false;
     }
     QJsonObject entry;
     entry.insert(QStringLiteral("name"), key);
@@ -1274,6 +1284,254 @@ bool Preferences::moveAudioEqCurve(const QString &name, int delta)
                   .arg(trimmed, QString::number(from), QString::number(to)));
     emit preferencesChanged();
     return true;
+}
+
+// ── 曲线导出/导入（2.8.0）──────────────────────────────────────────────────
+// 只搬「名字 + 十段」，不带本机路径、不动其它配置：这份文件要能发给别人用。
+// 文件形状：{ "schema": "palune.eqCurves", "version": 1, "curves": [ { name, bands: [10 个数字] } ] }
+// 也接受直接是数组、以及 bands 写成逗号串的老形状（手写与早期配置都长这样）。
+namespace {
+
+// 导入用：数组或逗号串都收；拿不到段值返回空串（＝这条不算曲线）。
+QString eqBandsFromJson(const QJsonValue &value)
+{
+    if (value.isArray()) {
+        QStringList parts;
+        const QJsonArray arr = value.toArray();
+        for (const QJsonValue &item : arr) {
+            if (item.isDouble())
+                parts << QString::number(item.toDouble(), 'f', 1);
+            else if (item.isString())
+                parts << item.toString().trimmed();
+            else
+                parts << QStringLiteral("0");
+        }
+        return parts.isEmpty() ? QString() : parts.join(QLatin1Char(','));
+    }
+    if (value.isString())
+        return value.toString().trimmed();
+    return QString();
+}
+
+struct EqImportCount {
+    int added = 0;
+    int replaced = 0;
+    int skipped = 0;
+    QString error;
+};
+
+// 把一段 JSON 合并进 curves：同名覆盖（保持原位）、新名字追加、总量守 kMaxEqCurves。
+EqImportCount importEqCurvesInto(QJsonArray *curves, const QString &json)
+{
+    EqImportCount count;
+    QJsonParseError parseError;
+    const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8(), &parseError);
+    if (parseError.error != QJsonParseError::NoError) {
+        count.error = QStringLiteral("文件读不懂：不是合法 JSON（偏移 %1）")
+                          .arg(parseError.offset);
+        return count;
+    }
+    QJsonArray incoming;
+    if (doc.isArray())
+        incoming = doc.array();
+    else if (doc.isObject())
+        incoming = doc.object().value(QStringLiteral("curves")).toArray();
+    if (incoming.isEmpty()) {
+        count.error = QStringLiteral("文件里没有曲线");
+        return count;
+    }
+
+    for (const QJsonValue &item : incoming) {
+        const QJsonObject obj = item.toObject();
+        const QString name =
+            obj.value(QStringLiteral("name")).toString().trimmed().left(Preferences::kMaxEqCurveName);
+        const QString bands = eqBandsFromJson(obj.value(QStringLiteral("bands")));
+        if (name.isEmpty() || bands.isEmpty()) {
+            ++count.skipped;  // 没名字或没段值：不是一条曲线，丢并计入跳过
+            continue;
+        }
+        QJsonObject entry;
+        entry.insert(QStringLiteral("name"), name);
+        entry.insert(QStringLiteral("bands"), normalizeEqBands(bands));
+
+        int existing = -1;
+        for (int i = 0; i < curves->size(); ++i) {
+            if (curves->at(i).toObject().value(QStringLiteral("name")).toString() == name) {
+                existing = i;
+                break;
+            }
+        }
+        if (existing >= 0) {
+            curves->replace(existing, entry);  // 覆盖保持原位：导入不该把列表整个洗一遍
+            ++count.replaced;
+        } else if (curves->size() < Preferences::kMaxEqCurves) {
+            curves->append(entry);
+            ++count.added;
+        } else {
+            ++count.skipped;  // 到上限：多的不塞，宁可让用户自己删一条再来
+        }
+    }
+    return count;
+}
+
+}  // namespace
+
+QString Preferences::audioEqCurvesJson() const
+{
+    QJsonArray curves;
+    for (const QJsonValue &item : m_audioEqCurves) {
+        const QJsonObject obj = item.toObject();
+        QJsonArray bands;
+        const QStringList parts = obj.value(QStringLiteral("bands")).toString().split(QLatin1Char(','));
+        for (const QString &part : parts) {
+            bool ok = false;
+            const double gain = part.trimmed().toDouble(&ok);
+            bands.append(ok ? gain : 0.0);
+        }
+        QJsonObject entry;
+        entry.insert(QStringLiteral("name"), obj.value(QStringLiteral("name")).toString());
+        entry.insert(QStringLiteral("bands"), bands);
+        curves.append(entry);
+    }
+    QJsonObject root;
+    root.insert(QStringLiteral("schema"), QStringLiteral("palune.eqCurves"));
+    root.insert(QStringLiteral("version"), 1);
+    root.insert(QStringLiteral("source"), QStringLiteral("Palune"));
+    root.insert(QStringLiteral("curves"), curves);
+    return QString::fromUtf8(QJsonDocument(root).toJson(QJsonDocument::Indented));
+}
+
+bool Preferences::importAudioEqCurvesJson(const QString &json, QString *message)
+{
+    const EqImportCount count = importEqCurvesInto(&m_audioEqCurves, json);
+    const bool changed = count.added + count.replaced > 0;
+    QString text;
+    if (!count.error.isEmpty()) {
+        text = count.error;
+    } else if (!changed) {
+        text = QStringLiteral("没有导入任何曲线（跳过 %1 条：到上限，或名字/段值无效）").arg(count.skipped);
+    } else {
+        text = QStringLiteral("已导入 %1 条曲线（新增 %2、覆盖 %3）")
+                   .arg(count.added + count.replaced)
+                   .arg(count.added)
+                   .arg(count.replaced);
+        if (count.skipped > 0)
+            text += QStringLiteral("，跳过 %1 条（超出 %2 条上限或名字/段值无效）")
+                        .arg(count.skipped)
+                        .arg(kMaxEqCurves);
+    }
+    if (changed) {
+        storeAudioEqCurves();
+        Log::info(QStringLiteral("均衡器曲线已导入：%1").arg(text));
+    }
+    m_audioEqNotice = text;
+    emit preferencesChanged();
+    if (message)
+        *message = text;
+    return changed;
+}
+
+QString Preferences::importAudioEqCurves(const QString &json)
+{
+    QString message;
+    importAudioEqCurvesJson(json, &message);
+    return message;
+}
+
+bool Preferences::exportAudioEqCurvesTo(const QString &path, QString *error)
+{
+    if (m_audioEqCurves.isEmpty()) {
+        if (error)
+            *error = QStringLiteral("还没有已存曲线");
+        return false;
+    }
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        if (error)
+            *error = QStringLiteral("写不进去：%1").arg(file.errorString());
+        return false;
+    }
+    file.write(audioEqCurvesJson().toUtf8());
+    file.close();
+    m_audioEqNotice = QStringLiteral("已导出 %1 条曲线：%2")
+                          .arg(m_audioEqCurves.size())
+                          .arg(QFileInfo(path).fileName());
+    Log::info(QStringLiteral("均衡器曲线已导出：%1（%2 条）")
+                  .arg(path)
+                  .arg(m_audioEqCurves.size()));
+    emit preferencesChanged();
+    return true;
+}
+
+bool Preferences::importAudioEqCurvesFrom(const QString &path, QString *error)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly)) {
+        if (error)
+            *error = QStringLiteral("打不开文件：%1").arg(file.errorString());
+        return false;
+    }
+    const QByteArray raw = file.readAll();
+    file.close();
+    QString message;
+    const bool changed = importAudioEqCurvesJson(QString::fromUtf8(raw), &message);
+    if (!changed && error)
+        *error = message;
+    return changed;
+}
+
+bool Preferences::exportAudioEqCurvesFile(const QString &path)
+{
+    QString error;
+    if (exportAudioEqCurvesTo(path, &error))
+        return true;
+    m_audioEqNotice = QStringLiteral("导出失败：%1").arg(error);
+    emit preferencesChanged();
+    return false;
+}
+
+bool Preferences::importAudioEqCurvesFile(const QString &path)
+{
+    QString error;
+    if (importAudioEqCurvesFrom(path, &error))
+        return true;
+    m_audioEqNotice = QStringLiteral("导入失败：%1").arg(error);
+    emit preferencesChanged();
+    return false;
+}
+
+void Preferences::chooseExportAudioEqCurves()
+{
+    if (m_audioEqCurves.isEmpty()) {
+        m_audioEqNotice = QStringLiteral("还没有已存曲线，先存一条再导出");
+        emit preferencesChanged();
+        return;
+    }
+    const QString defaultPath =
+        AppPaths::configDir() + QStringLiteral("/palune-eq-curves.json");
+    const QString path = QFileDialog::getSaveFileName(
+        nullptr, QStringLiteral("导出曲线"), defaultPath, QStringLiteral("JSON (*.json)"));
+    if (path.isEmpty())
+        return;
+    QString error;
+    if (!exportAudioEqCurvesTo(path, &error)) {
+        m_audioEqNotice = QStringLiteral("导出失败：%1").arg(error);
+        emit preferencesChanged();
+    }
+}
+
+void Preferences::chooseImportAudioEqCurves()
+{
+    const QString path = QFileDialog::getOpenFileName(
+        nullptr, QStringLiteral("导入曲线"), AppPaths::configDir(),
+        QStringLiteral("JSON (*.json)"));
+    if (path.isEmpty())
+        return;
+    QString error;
+    if (!importAudioEqCurvesFrom(path, &error)) {
+        m_audioEqNotice = QStringLiteral("导入失败：%1").arg(error);
+        emit preferencesChanged();
+    }
 }
 
 void Preferences::setAudioEqBypass(bool value)

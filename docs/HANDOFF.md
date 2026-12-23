@@ -2,11 +2,11 @@
 
 > **维护约定**：本文件是项目唯一的交接入口。每个 RC / 里程碑结束必须更新 §2（仓库状态）与 §3（待办），改名或新增文档时同步 §6.1 的索引；**改完先 `git add` 再提交**——它曾因长期未入库，从 RC2 起失同步到 RC4 才补齐。
 
-> 生成时间：2026-12-24（**3.0.0**：快捷键页按词搜 + Ctrl+F/Esc 分级 + 键位预设可撤销，见 §3.4bj；2.10.0 的发版流水见 §3.4bi）
+> 生成时间：2026-12-24（**3.0.0 已发版**：快捷键页按词搜 + Ctrl+F/Esc 分级 + 键位预设可撤销，发版流水见 §3.4bj 与 `docs/RELEASES.md` §11.29；上一版 2.10.0 见 §3.4bi）
 > 仓库：https://github.com/yunyu697/palune （main）
 > 当前版本：`VERSION` = `3.0.0`
-> 最新已发布 tag：`2.10.0`（annotated，tag 对象 `768de05` → `9a7d0fb`；Release run `51389859400` + macOS 补发 `51389859413` + 清单重写 `51393569405` 全绿，`latest.json` 三平台齐全）
-> 上一 tag：`2.9.0`（2026-12-23，指向 `faefb04`）
+> 最新已发布 tag：`3.0.0`（annotated，tag 对象 `428abe21` → `794915e`；Release run `51462700538` + macOS 补发 `51462700482` 同轮全绿，`latest.json` 三平台齐全）
+> 上一 tag：`2.10.0`（2026-12-24，指向 `9a7d0fb`）
 
 ---
 
@@ -1037,6 +1037,8 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 6. **单测**：`tst_preferences` 新增 `keyPresetUndoRestoresOverrides`——不可用时 no-op、手工键位含空串覆盖、应用后快照指向手工键位、撤销整份回写并落盘（换 `Settings` 实例复核）、快照用掉即作废、预设换预设时文案带上一档名、无 `ActionRegistry` 不自造快照；`ctest` 26/26。
 7. **验证**：八项门禁全 0（`check_design_tokens` 先见红 2 条后修绿）、`check_version` OK、`audit_contrast` 31 对达标、`--qml-check` 36 文件 ok、`--m0-selftest` 本机 `{osd: PASS, chromeZone: PASS, altTab: PASS, snap: PASS, dpi: NOT_VERIFIED, fullscreen: FAIL}`（`fullscreen` 仍只红在锁屏环境的 `maxSyncMs`，与 2.10.0 同一条，不是本批引入）。
 8. **未取证**：机侧截图仍缺（桌面锁屏，`CopyFromScreen` 句柄无效，本轮复测两次）。
+9. **发版**：tag `3.0.0`（tag 对象 `428abe21` → `794915e`），Release run `51462700538` + macOS 补发 `51462700482` 同轮全绿；`latest.json` 三平台齐全，win exe 65,891,176 B；交付包 `Palune-3.0.0-windows.zip` 65,457,896 B 已上传核验。流水见 `docs/RELEASES.md` §11.29。
+10. **流程上的两个新坑**：`check_version.py` 会连 docs 一起扫，正文写出被判非法的版本字面量会红在 CI；D: 盘挪走 `index.lock` 后要隔一次调用再 `git add`，同秒内仍判「File exists」。
 
 ---
 

@@ -837,3 +837,24 @@ python tools\release\check_release_lag.py --warn-only # 只提示（收口中途
 - **tag 重指的成本要提前算**：2.10.0 先发过一版才在补发环节抓到 macOS BUG，macOS dmg 根本无法在该 tag 上产出，只能 `git tag -f -a` 重指 + 强推，首轮产物与 Release run 全部作废。**macOS 打包不是「发完补一下」，它必须和 windows/linux 同轮绿**。
 - **两个 workflow 会同时改 `latest.json`**：macOS 补发与主发版 run 各自重写清单，最后一写的版本可能只含它自己那两平台（本次实测缺 macos/dmg 与 `SHA256SUMS` 对应行）。`repair-manifest.yml`（`workflow_dispatch`，入参 `tag`）是幂等的，按 SHA256SUMS 重算一次即可，runbook 第 5 步保留该兜底。
 - **本机 D: 盘下的 git 锁删不掉**：`.git` 下 0 B 的 `index.lock` / `HEAD.lock` 等用 `[IO.File]::Delete` 与 `cmd /c del` 都返回成功但文件仍在（第二次踩），只有 `[IO.File]::Move` 改名有效（`zz2-*` / `zz3-*` / `zz4-*` 前缀累积）。台账见 WT-673 / WT-674。
+
+## 11.29 3.0.0（2026-12-24）
+
+**快捷键页从「扫」改「搜」，预设误点可撤回**：筛选项按词拆、忽略空格与 `+`（`ctrl shift m` 也命中 `Ctrl+Shift+M`），动作名 / 键位 / 分组 / 动作 ID 四条全参与；快捷键页 Ctrl+F 落进筛选框，Esc 先清筛选再关窗；键位预设加「撤销上次应用」——应用前存覆盖快照，一键回到上一整套（含显式解绑）。**版本号跳 3.0.0 的原因**：`check_version.py` 除首段外每段 ≤10，2.x 的 MINOR 已到顶。明细见 `docs/release-notes/3.0.0.md`。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `3.0.0`；tag `3.0.0`（annotated，tag 对象 `428abe21`）→ `794915e` |
+| 上一版 | `2.10.0`（2026-12-24） |
+| 前置 | ①`81e4a7d` 的「版本号校验」红：docs 里写了被规则判为非法的版本字面量，`check_version.py` 扫 docs 时会连文档一起判越界，`794915e` 改写成「2.x 的 MINOR 已到顶」后转绿；②macOS 补发这次与主发版同轮自动触发，未出现 2.10.0 那种清单互相覆盖 |
+| 发版 | Release run `51462700538`（version / windows / linux / manifest / publish / assert 全绿）；`macOS 产物补发` `51462700482`（macOS 打包 / 追加并重写清单）全绿，同轮完成，无 tag 重指 |
+| 资产 | win exe `Palune-3.0.0-win-x64.exe` 65,891,176 B（`296c8daf5db813cc16e91763e83ddaf08ea082ee810262726ffecdbb0fc9f17d`）· msi 88,108,426 B（`27fba610…02cff7f2`）· dmg 70,357,840 B（`18613af12b619eacb2250024cc07b940cf5242e15cc63fbe726b0b29c586a080`）· AppImage 125,606,392 B（`8cb3f71a28135d228bc4146d63832fe76eb4e994053074c46e137c9a057cb9e2`）· deb 109,482,128 B（`bc5b843e…948a51ea0`）· rpm 133,612,849 B（`0c0c4f33…476c45b7`） |
+| 清单 | `latest.json` 三平台齐全（windows/nsis 65,891,176、macos/dmg 70,357,840、linux/appimage 125,606,392），三条 `signature.value` 均 88 字符；`SHA256SUMS` 逐资产有行，win exe 行与本机落盘复核一致 |
+| 交付包 | `Palune-3.0.0-windows.zip` 65,457,896 B（`82c3d2b0d9760e4a293c23c4e6ffa2352728cc20279c954988a3c269aab982ea`，内含 exe 的 sha256 与 `SHA256SUMS` 的 win 行一致）；`https://aka.doubaocdn.com/s/F6S1VlUNJ8`（GET 200 / 65,457,896 B / `application/zip`，下载后哈希复算相同） |
+| 门禁 | 八项 `tools/ci/` + `check_version` + `audit_contrast` 31 对 + `ctest` 26/26 + `--qml-check` 36 文件全绿；CI 覆盖率 76.5%（5434 / 7101） |
+
+流程记录：
+
+- **本地绿≠远端绿：`check_version.py` 会把 docs 一起扫**。`2.11` 这种越界段写进 release-notes 或 HANDOFF 正文，本地跑门禁时文档还没写全，等写完再提交就红在 CI 上。写「为什么跳版本」时不要复述那个非法号，直接说规则与结论。
+- **D: 盘 git 锁需要在命令之间留时间差**：改名挪走 `index.lock` 后立刻 `git add` 仍会报「File exists」（同一秒内目录项未失效），隔一次调用或 `Start-Sleep 2` 以上再执行就正常；`refs/remotes/origin/*.lock` 同理，会在 push 后残留。
+- **macOS 与主发版同轮触发时，清单不再被覆盖**：这次 `macOS 产物补发` 由 tag push 自动同时起跑，两个 workflow 都改 `latest.json` 但最终三平台齐全，`repair-manifest.yml` 这次没用上——若下次清单缺平台，仍按 §12 第 5 步跑一次。

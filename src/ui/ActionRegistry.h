@@ -70,6 +70,8 @@ public:
                                       const QString &platform = currentPlatform()) const;
 
     static QString currentPlatform(); // windows | macos | linux
+    // 默认键位与预设统一用 Ctrl 书写，绑定/写入前按平台换算（macOS 的等价键是 Command）。
+    static QString platformKeySpec(const QString &keys, const QString &platform = currentPlatform());
     static QString keyToken(int key); // 键码 → "A"/"Space"/"F11" 等
     static bool parseKeySpec(const QString &spec, int *key, int *modifiers);
 

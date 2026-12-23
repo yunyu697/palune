@@ -24,15 +24,15 @@ QString modifierPrefix(int modifiers)
     return parts.join(QLatin1Char('+'));
 }
 
-QString platformKeySpec(const QString &keys, const QString &platform)
+} // namespace
+
+QString ActionRegistry::platformKeySpec(const QString &keys, const QString &platform)
 {
     // 默认键位统一用 Ctrl 书写；macOS 的等价修饰键是 Meta（Command）。
     if (platform == QLatin1String("macos"))
         return QString(keys).replace(QLatin1String("Ctrl+"), QLatin1String("Meta+"));
     return keys;
 }
-
-} // namespace
 
 const QVector<ActionRegistry::Action> &ActionRegistry::actionTable()
 {

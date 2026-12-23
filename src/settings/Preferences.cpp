@@ -2260,10 +2260,11 @@ void Preferences::applyKeyPreset(const QString &id)
     for (const ActionRegistry::Action &action : ActionRegistry::actionTable())
         m_settings->removeValue(QStringLiteral("keys.") + action.id);
     for (const auto &pair : chosen->keys) {
-        if (pair.second.isEmpty())
-            m_settings->setValue(QStringLiteral("keys.") + pair.first, QString());
-        else
-            m_settings->setValue(QStringLiteral("keys.") + pair.first, pair.second);
+        // 预设表统一用 Ctrl 书写；写进覆盖前按平台换算，macOS 上落到 Command。
+        // 覆盖是不做换算直接生效的（effectiveKeyFor 原样返回），这里漏掉一步，
+        // macOS 上整套预设就会绑到 Control 上——按下去什么都不发生。
+        const QString spec = ActionRegistry::platformKeySpec(pair.second);
+        m_settings->setValue(QStringLiteral("keys.") + pair.first, spec);
     }
     QString error;
     if (!m_settings->save(&error))

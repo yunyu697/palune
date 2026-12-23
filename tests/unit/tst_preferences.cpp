@@ -794,6 +794,13 @@ private slots:
         // 没有任何 keys.* 覆盖时就是出厂档。
         QCOMPARE(prefs.activeKeyPreset(), QStringLiteral("palune"));
 
+        // 预设表统一用 Ctrl 书写，落进覆盖前按平台换算：macOS 上必须是 Command，
+        // 否则整套预设会绑到 Control 上，按下去什么都不发生（macOS CI 抓到过这一条）。
+        QCOMPARE(ActionRegistry::platformKeySpec(QStringLiteral("Ctrl+["), QStringLiteral("macos")),
+                 QStringLiteral("Meta+["));
+        QCOMPARE(ActionRegistry::platformKeySpec(QStringLiteral("Ctrl+["), QStringLiteral("windows")),
+                 QStringLiteral("Ctrl+["));
+
         // 应用 mpv：方向键改成跳 60 秒，停止键被显式解绑（与截图键同键，留着会吃掉一个）。
         prefs.applyKeyPreset(QStringLiteral("mpv"));
         QCOMPARE(prefs.activeKeyPreset(), QStringLiteral("mpv"));
@@ -803,9 +810,11 @@ private slots:
         QVERIFY(settings.value(QStringLiteral("keys.stop")).isValid());
 
         // 换到 VLC：上一个预设留下的「停止键解绑」不能跟着过来。
+        // 预设表写的是 Ctrl，落进覆盖时按平台换算（macOS 是 Command），所以期望值也走同一条换算。
         prefs.applyKeyPreset(QStringLiteral("vlc"));
         QCOMPARE(prefs.activeKeyPreset(), QStringLiteral("vlc"));
-        QCOMPARE(prefs.keySpec(QStringLiteral("seekForward60")), QStringLiteral("Ctrl+Right"));
+        QCOMPARE(prefs.keySpec(QStringLiteral("seekForward60")),
+                 ActionRegistry::platformKeySpec(QStringLiteral("Ctrl+Right")));
         QVERIFY(!settings.value(QStringLiteral("keys.stop")).isValid());
         QVERIFY(!settings.value(QStringLiteral("keys.volumeUp")).isValid());
 

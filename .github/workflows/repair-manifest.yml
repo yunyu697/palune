@@ -1,0 +1,138 @@
+name: 重写发布清单
+
+# 用途：发布页上的 latest.json / SHA256SUMS 与资产不符时，用「发布页上真实存在的资产」
+# 重算并重签清单，不重建任何产物。
+# 触发场景（2.7.0 实测）：tag 推送时「macOS 产物补发」与发版 run 同时起跑，
+# 补发拿到的资产列表是 gh release create 边传边变的中间态，AppImage 还没传完，
+# 于是重算出来的清单少了 linux/appimage 主产物，并 --clobber 覆盖掉了正确的那份。
+# 本工作流只读资产、只写清单两项，天然幂等，可反复重跑。
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 目标 tag（必须是已存在的发布，例如 2.7.0）
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: repair-manifest-${{ inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  rewrite:
+    name: 按实际资产重写清单
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RELEASE_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装签名依赖
+        run: python -m pip install --quiet cryptography
+
+      - name: 取回发布页上的全部资产
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --repo "$RELEASE_REPO" >/dev/null
+          gh release view "$TAG" --repo "$RELEASE_REPO" --json assets --jq '.assets[].name' | sed '/^$/d' > assets.txt
+          cat assets.txt
+          mkdir -p dist
+          while read -r name; do
+            case "$name" in
+              latest.json|SHA256SUMS) continue ;;   # 清单本身要重算，不搬旧值
+            esac
+            gh release download "$TAG" --repo "$RELEASE_REPO" --pattern "$name" --dir dist --clobber
+          done < assets.txt
+          ls -l dist
+
+      - name: 重写 latest.json 与 SHA256SUMS
+        env:
+          PALUNE_UPDATE_PRIVATE_KEY: ${{ secrets.PALUNE_UPDATE_PRIVATE_KEY }}
+          PALUNE_UPDATE_KEY_ID: ${{ secrets.PALUNE_UPDATE_KEY_ID }}
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '\r\n' < VERSION)"
+          case "$VERSION" in
+            *-alpha*) CHANNEL=alpha ;;
+            *)        CHANNEL=stable ;;
+          esac
+          NOTES_FILE="docs/release-notes/${VERSION}.md"
+          NOTES=""
+          if [ -f "$NOTES_FILE" ]; then
+            NOTES="$(awk 'BEGIN{RS=""} !/^#/ && !/^发布日期/ && length($0)>0 {print; exit}' "$NOTES_FILE" | tr '\n' ' ')"
+          fi
+          [ -n "$NOTES" ] || NOTES="$(git log -1 --pretty=%s)"
+          NOTES="${NOTES:0:280}"
+          python tools/release/gen_manifest.py \
+            --dist dist \
+            --version "$VERSION" \
+            --channel "$CHANNEL" \
+            --base-url "https://github.com/${RELEASE_REPO}/releases/download/${TAG}" \
+            --notes "$NOTES"
+          cat dist/latest.json
+          cat dist/SHA256SUMS
+
+      - name: 断言清单三平台齐全且已签名
+        # 上一版就是在这里没拦住：清单缺 linux/appimage 也照样上传覆盖了正确清单。
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os, sys
+          m = json.load(open("dist/latest.json", encoding="utf-8"))
+          payload = m["payload"]
+          if not ((m.get("signature") or {}).get("value")):
+              sys.exit("[FAIL] latest.json 未签名")
+          got = {}
+          for item in payload.get("artifacts", []):
+              got.setdefault(item["platform"], []).append(item["installer"])
+              if not ((item.get("signature") or {}).get("value")):
+                  sys.exit(f"[FAIL] 产物未签名：{item['platform']}/{item['installer']}")
+          need = {"windows": "nsis", "macos": "dmg", "linux": "appimage"}
+          missing = [f"{p}/{i}" for p, i in need.items() if i not in got.get(p, [])]
+          if missing:
+              sys.exit("[FAIL] 清单缺主产物：" + "、".join(missing) + "（资产没下全，不许覆盖发布页清单）")
+          print(f"[OK] 三平台主产物齐全，签名 keyId={m['signature'].get('keyId')}")
+          PY
+
+      - name: 上传清单
+        run: gh release upload "$TAG" dist/latest.json dist/SHA256SUMS --repo "$RELEASE_REPO" --clobber
+
+      - name: 匿名断言
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '\r\n' < VERSION)"
+          URL="https://github.com/${RELEASE_REPO}/releases/download/${TAG}/latest.json"
+          OK=0
+          for i in $(seq 1 12); do
+            if curl -sSL -H 'Cache-Control: no-cache' "$URL" -o feed.json --retry 6 --retry-delay 10 --retry-all-errors; then
+              VER="$(python -c 'import json;print(json.load(open("feed.json"))["payload"]["version"])' || true)"
+              PLATS="$(python -c 'import json;print(",".join(sorted({a["platform"] for a in json.load(open("feed.json"))["payload"]["artifacts"]})))' || true)"
+              echo "第 $i 次：version=$VER 平台=$PLATS"
+              if [ "$VER" = "$VERSION" ] && [ "$PLATS" = "linux,macos,windows" ]; then OK=1; break; fi
+            fi
+            sleep 20
+          done
+          [ "$OK" = "1" ] || { echo "::error::清单未在预期时间内收敛到 $VERSION 三平台"; exit 1; }
+          python - <<'PY'
+          import json, subprocess, sys
+          feed = json.load(open("feed.json", encoding="utf-8"))
+          for item in feed["payload"]["artifacts"]:
+              code = subprocess.run(["curl", "-sSIL", "-o", "/dev/null", "-w", "%{http_code}",
+                                     "--retry", "6", "--retry-delay", "10", "--retry-all-errors",
+                                     item["url"]], capture_output=True, text=True, check=True).stdout.strip()
+              print(f"     {item['platform']}/{item['installer']} 匿名 HEAD {code}")
+              if code != "200":
+                  sys.exit(f"[FAIL] 资产匿名不可下载：{item['url']}")
+          print("[OK] 清单三平台齐全且资产均可匿名下载")
+          PY

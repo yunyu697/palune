@@ -128,6 +128,22 @@ jobs:
             echo "等发布页就绪…（第 $i 次）"; sleep 30
           done
           [ "$ok" = "1" ] || { echo "::error::20 分钟内没有等到 $TAG 的发布页，放弃追加"; exit 1; }
+          # 发布页存在 ≠ 资产传完：gh release create 是「建页 → 逐个上传」，大文件（AppImage
+          # 125 MB）往往还在传。2.7.0 就是这样拿到半份资产列表，重算出的清单丢掉 linux/appimage，
+          # 再 --clobber 覆盖了发版 run 里那份正确的清单。所以等两件主产物都出现在页上，
+          # 再多等一轮让最后几个小文件落地。
+          VERSION="$(tr -d '\r\n' < VERSION)"
+          ready=0
+          for i in $(seq 1 40); do
+            names="$(gh release view "$TAG" --repo "$RELEASE_REPO" --json assets --jq '.assets[].name')"
+            if printf '%s\n' "$names" | grep -qx "Palune-${VERSION}-win-x64.exe" \
+               && printf '%s\n' "$names" | grep -qx "Palune-${VERSION}-linux-x86_64.AppImage"; then
+              ready=1; break
+            fi
+            echo "等 exe/AppImage 上传完成…（第 $i 次）"; sleep 20
+          done
+          [ "$ready" = "1" ] || { echo "::error::20 分钟内 exe/AppImage 没有同时出现在发布页，放弃追加（宁可不补 dmg，也不能拿半份资产覆盖清单）"; exit 1; }
+          sleep 15
           gh release view "$TAG" --repo "$RELEASE_REPO" --json assets --jq '.assets[].name' | sed '/^$/d' > assets.txt
           cat assets.txt
           mkdir -p dist
@@ -166,6 +182,23 @@ jobs:
             --notes "$NOTES"
           cat dist/latest.json
           cat dist/SHA256SUMS
+
+      - name: 断言清单三平台齐全
+        # 补发只该「补齐 dmg」，不该让任何主产物从清单里消失；缺一条就别覆盖发布页。
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, sys
+          m = json.load(open("dist/latest.json", encoding="utf-8"))
+          got = {}
+          for item in m["payload"].get("artifacts", []):
+              got.setdefault(item["platform"], []).append(item["installer"])
+          need = {"windows": "nsis", "macos": "dmg", "linux": "appimage"}
+          missing = [f"{p}/{i}" for p, i in need.items() if i not in got.get(p, [])]
+          if missing:
+              sys.exit("[FAIL] 清单缺主产物：" + "、".join(missing))
+          print("[OK] 三平台主产物齐全")
+          PY
 
       - name: 追加 dmg 与清单
         run: |

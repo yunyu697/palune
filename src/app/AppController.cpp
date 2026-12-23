@@ -1952,8 +1952,11 @@ void AppController::runSeekPreviewShot()
     QQuickItem *bar = view->rootObject();
     bar->setProperty("duration", 1200.0);
     bar->setProperty("position", 300.0);
-    bar->setProperty("dragRatio", 0.62);
-    bar->setProperty("forcePreview", true);
+    // 2.2.3 起这条取证走「悬停预览」分支（不是拖动，也不靠 forcePreview 硬开）：
+    // hoverRatio 就是鼠标停在轨道上时算出来的比值，气泡与落点线都从它推。
+    bar->setProperty("dragRatio", -1.0);
+    bar->setProperty("hoverRatio", 0.62);
+    bar->setProperty("previewEnabled", true);
     view->show();
     QTimer::singleShot(350, this, [this, view]() {
         const QImage image = view->grabWindow();
@@ -3600,6 +3603,12 @@ void AppController::runPreferencesProbe(const QString &path)
                        prefs->chromeStyle() == QLatin1String("tinted"));
         uiTiers.insert(QStringLiteral("chromeOpacityInvalidFallsBack"),
                        qAbs(prefs->chromeOpacity() - 0.92) < 1e-6);
+        // 进度条悬停预览：写两次、读回一次，探针退出前恢复默认（默认开），
+        // 免得探针目录被后续截图复用时不显示预览。
+        prefs->setSeekPreview(false);
+        uiTiers.insert(QStringLiteral("seekPreviewOff"), !prefs->seekPreview());
+        prefs->setSeekPreview(true);
+        uiTiers.insert(QStringLiteral("seekPreviewDefaultOn"), prefs->seekPreview());
     }
 
     // 存储整组行为验证：真实写文件、真实删除、真实导出/导入，不是只读键值。

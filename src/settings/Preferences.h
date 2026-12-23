@@ -219,6 +219,9 @@ class Preferences : public QObject
     // 控制条底板不透明度（0–1，实际值受令牌层下限约束：深 0.75 / 浅 0.55）。
     Q_PROPERTY(double chromeOpacity READ chromeOpacity WRITE setChromeOpacity
                    NOTIFY preferencesChanged)
+    // 进度条悬停预览：鼠标停在轨道上先浮出目标时间，按下才定位（默认开）。
+    // 不做画面缩略图——控制条压在原生视频子窗上，拿不到帧像素。
+    Q_PROPERTY(bool seekPreview READ seekPreview WRITE setSeekPreview NOTIFY preferencesChanged)
 
     // 播放队列「固定」：固定后点面板以外的地方不再自动收起（跨会话记住）。
     Q_PROPERTY(bool queuePinned READ queuePinned WRITE setQueuePinned NOTIFY preferencesChanged)
@@ -404,6 +407,8 @@ public:
     void setChromeStyle(const QString &value);
     double chromeOpacity() const { return m_chromeOpacity; }
     void setChromeOpacity(double value);
+    bool seekPreview() const { return m_seekPreview; }
+    void setSeekPreview(bool value);
 
     bool queuePinned() const { return m_queuePinned; }
     void setQueuePinned(bool value);
@@ -574,6 +579,7 @@ private:
     QString m_accentSeed;  // 空 = 皮肤默认琥珀（2.2）
     QString m_chromeStyle = QStringLiteral("tinted");
     double m_chromeOpacity = 0.92;
+    bool m_seekPreview = true;
     bool m_queuePinned = false;
     bool m_queueWatchEnabled = false;
     QStringList m_queueWatchFolders;

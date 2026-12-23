@@ -796,7 +796,7 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 3. **收敛算法用混色而不是 `Qt.lighter/darker`**：后者对纯黑无效（`darker(#000000)` 还是黑），浅色主题往深里压到极限会卡死。改成逐档向黑/白 `Qt.rgba` 混 5%，带 `accentToneMargin 0.05` 余量抵 8 位量化。
 4. **D17 与 QML 刻意不共享实现**：`check_design_tokens.py` 里另写一套 `_channel/_luminance/contrast_ratio/mix_hex/tone_for`。共享的话，实现写错判据跟着错，全绿也没意义；现在两边独立收敛到同一个值才算过。负向验证：把 `chromeOpacityFloor` 改成 0.30 立刻报「正文 1.65:1 < 4.5」。
 5. **控制条只能做伪玻璃**：mpv 用 `wid` 嵌的是原生子窗，QML 采不到视频像素，真模糊等于重写渲染路径。玻璃档落地为「半透明底板 + 顶边受光」，并在设置页 hint 里写清，不让用户以为能当模糊玻璃看。
-6. **窗口边界不加轮廓线**：用户明确否掉描边。改成 A 内侧受光（顶部 24px 渐变）+ B 立面色分层（`panelElevated` 与 `bg` L\* 差 5.3/7.0）+ C 主窗压暗（QML 暗幕 + mpv `brightness -22`）。压暗恢复时**回读用户当前亮度**，不是把 -22 加回去：用户中途调过亮度就会叠两次。`MpvClient` 为此加了独立的 `setBrightness(int)`，不走 `setColorAdjust`（那个要四项齐给，调它会抹掉用户调色）。
+6. **窗口边界不加轮廓线**：用户明确否掉描边。2.2.0 落成 A 内侧受光（顶部 24px 渐变）+ B 立面色分层（`panelElevated` 与 `bg` L\* 差 5.3/7.0）+ C 主窗压暗（QML 暗幕 + mpv `brightness -22`）；**2.2.3 起 A 下线**（真机上被读成"窗口里脏了一块阴影"，见 §3.4au 第 3 条），只剩 B + C。压暗恢复时**回读用户当前亮度**，不是把 -22 加回去：用户中途调过亮度就会叠两次。`MpvClient` 为此加了独立的 `setBrightness(int)`，不走 `setColorAdjust`（那个要四项齐给，调它会抹掉用户调色）。
 7. **`tech:` 串必须纯 ASCII**：设置行右侧的 `tech:` 标注是源码字面量，带中文会被 `check_hardcoded_text` 判成未本地化。三行新设置全部只用英文键名（`ui.accentSeed` 之类）。
 8. **取证边界的真相**：`--ui-capture`（`QWindow::grabWindow`）与本机桌面 `CopyFromScreen` 都拿不到 mpv 子窗像素；本机桌面抓图更极端——只有壁纸层，DWM 合成结果不可读（`PrintWindow` 能拿到 QML 壳层，画面区仍是黑）。所以「控制条压白画面」「两窗叠放」这两项**没有截图**，由 D17 数值与 L\* 差证明，写进 release notes 的已知限制。新增 `tools/qa/screencap.ps1`（PrintWindow，`-TitleLike` 选窗）留给后续抓壳层。
 9. **验证口径**：`check_version` `[OK] 2.2.0`；`check_design_tokens` 自测 31/31（D11–D17）、扫 33 个 QML / 232 令牌；`check_i18n` 797 处 `qsTr` / 896 条 / `.qm` 97,358 B；`ctest` 26/26；八项门禁全绿；探针 `uiTiers` 14 字段全对；证据见 `docs/evidence/ui-custom-2.2.0-2026-12-22/`。
@@ -846,6 +846,16 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 5. **左栏分组**：组标题上方 padding `spaceM`(8) → `spaceL`(12)。原来「音频 | 内容与文件」与两个页项的间隙只差 4px，分组看不出来。
 6. **值按钮可点性**：`SettingCycle` 是「点一下跳下一个」不是下拉，界面上只显示当前值（深色 / 标准 / 完整），用户会当静态标签。补 ToolTip「点击切换：跟随系统 · 浅色 · 深色」。
 7. **对比度审计修好了**：`tools/qa/audit_contrast.py` 从 2.2.0 起一直 `SystemExit: 令牌 accentSeedColor 取不到值`——2.2.0 把 accent 一族改成派生令牌（`accentSeedValid ? 收敛值 : *Default`），脚本「解析不到就整条崩」的严格检查直接命中。**尺子坏了却看着像一直通过**。现在派生令牌显式映射到各自 `*Default`（默认种子下的真实观感，等价于出厂配色），`chromePlate/chromePlateEdge` 跳过（表面色，不承担文字对比度）；修好后 31 对 × 深浅两套**全部达标**（最紧的一格 `textFaint / bg` 深 3.91 / 浅 3.57，门槛 3.0）。有种子时的复算仍只在判据 D17，不在这里重写公式（避免两套实现同错，DT-1469 那类）。
+
+### 3.4au 2.2.3 界面收口：? 徽标 / 去内阴影 / 进度条加粗 / 悬停预览 / 圆形高亮（2026-12-23）
+
+1. **说明文字收进「?」**：`SettingRow` 的决策层 hint 不再常驻。标签后跟 16px 圆问号（无 hint 不出现），悬停 250ms 出 `ToolTip`，`contentItem` 自绘 Text 才控得住换行宽度（`Math.max(220, Math.min(380, row.width - 2*spaceXL))`，默认 ToolTip 的 Text 不换行会横着铺满屏）。热区外扩到 32（`anchors.margins: -max(0,(minHit - 宽)/2)`）。
+2. **「参数」收回标签行**：原来技术层入口单占一行、32 高按钮把整行撑到 76px，一屏只放得下四五项。现在 10px 小字链接贴在问号后，`techOpen` 时变成「收起」，技术层正文仍展开在行下方。`check_hardcoded_text` 白名单加「?」（符号标签不翻译）。
+3. **设置窗内阴影下线**：`SettingsPanel` 顶部那段 24px `panelTopLight → 透明` 的「立面受光」删除——真机被读成"窗口里脏了一块"。边界只剩 B（`panelElevated` vs 主窗 `bg` 的 L\* 差）+ C（主窗压暗），**仍然不描线**。令牌 `panelTopLight` 保留，只给控制条「玻璃」档的 `ChromeSheen`。DESIGN-SYSTEM §14.3 同步改写。
+4. **进度条加粗**：`trackThickness` 2 → 4、`knobSize` 9 → 13、`trackHitH` 18 → 22（整行都算数），悬停/拖动时圆点再 +3（`Behavior on width`）。理由：进度条本来就独占一整行，2px 发丝线在白画面上贴不准。
+5. **悬停预览 + 开关**：`SeekBar` 新增 `hoverRatio` / `previewEnabled`，`previewVisible` 由「拖动 / 悬停（开关开）/ forcePreview」三选一决定；气泡位置改由 `previewRatio`（拖动 > 悬停 > 当前）推，另加一根 1px 落点线。新偏好 `[ui] seekPreview`（缺省 true），设置 → 外观 → 界面自定义第四行给开关；四个 `SeekBar`（三布局 + 迷你窗）都接 `prefs.seekPreview`。**只做时间，不做画面缩略图**（原生子窗拿不到帧像素）。
+6. **高亮改正圆**：`IconButton` 的悬停/选中底 `radius: radiusS`(8) → `width / 2`；`PillButton` 同步 `height / 2`（整圆端头），「1x」「关闭」「打开」从圆角矩形变成胶囊，与控制条胶囊、圆图标同一套形状语言。
+7. **取证与探针**：`--seek-preview-shot` 改走悬停分支（`hoverRatio 0.62`，不靠拖动/forcePreview）；实测 480×96 图里落点线在 283px（轨道 60–420，0.62×360=223 + 60）、轨道 4px、圆点 13px，用脚本按像素复核过。偏好探针加 `seekPreviewOff` / `seekPreviewDefaultOn`，写完恢复默认，免得探针配置目录被截图复用时不显示预览。八门禁全绿、i18n 899 条、ctest 26/26。
 
 ### 3.5 本地构建环境
 

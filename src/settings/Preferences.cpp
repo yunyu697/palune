@@ -123,6 +123,7 @@ const QString kQueueDockWidthTier = QStringLiteral("ui.queueDockWidthTier");
 const QString kAccentSeed = QStringLiteral("ui.accentSeed");
 const QString kChromeStyle = QStringLiteral("ui.chromeStyle");
 const QString kChromeOpacity = QStringLiteral("ui.chromeOpacity");
+const QString kSeekPreview = QStringLiteral("ui.seekPreview");
 const QString kQueuePinned = QStringLiteral("queue.pinned");
 const QString kQueueWatchEnabled = QStringLiteral("queue.watchEnabled");
 const QString kQueueWatchFolders = QStringLiteral("queue.watchFolders");
@@ -411,6 +412,8 @@ void Preferences::reload()
     m_chromeOpacity = doubleValue(kChromeOpacity, 0.92);
     if (!(m_chromeOpacity > 0.0 && m_chromeOpacity <= 1.0))
         m_chromeOpacity = 0.92;
+    // 悬停预览默认开：不点不动，只是把目标时间先亮出来，关掉也不丢任何功能。
+    m_seekPreview = boolValue(kSeekPreview, true);
 
     m_queuePinned = boolValue(kQueuePinned, false);
     // 监控默认关：这是"替用户动队列"的自动化，必须由用户显式打开。
@@ -1234,6 +1237,15 @@ void Preferences::setChromeOpacity(double value)
         return;
     m_chromeOpacity = opacity;
     store(kChromeOpacity, opacity);
+    emit preferencesChanged();
+}
+
+void Preferences::setSeekPreview(bool value)
+{
+    if (value == m_seekPreview)
+        return;
+    m_seekPreview = value;
+    store(kSeekPreview, value);
     emit preferencesChanged();
 }
 

@@ -18,6 +18,10 @@ Item {
     property real abB: -1
     // <0 表示当前不在拖动；>=0 时显示拖动中的预览位置。
     property real dragRatio: -1
+    // <0 表示鼠标不在轨道上；>=0 时显示悬停预览（设置里可关）。
+    property real hoverRatio: -1
+    // 悬停预览总开关（[ui] seekPreview）：关掉后只有拖动才出气泡。
+    property bool previewEnabled: true
     // 截图/取证用：不按下鼠标也能强制显示预览气泡。
     property bool forcePreview: false
     signal seekRequested(real value)
@@ -34,6 +38,17 @@ Item {
     readonly property real ratio: seek.duration > 0
         ? Math.min(1, Math.max(0, seek.position / seek.duration)) : 0
     readonly property real shownRatio: seek.dragRatio >= 0 ? seek.dragRatio : seek.ratio
+    // 预览位置：拖动优先，其次悬停；两者都没有时退回当前播放位置（forcePreview 用）。
+    readonly property real previewRatio: seek.dragRatio >= 0
+        ? seek.dragRatio
+        : (seek.hoverRatio >= 0 ? seek.hoverRatio : seek.ratio)
+    readonly property bool previewVisible: !seek.live && seek.duration > 0
+        && (seek.dragRatio >= 0
+            || (seek.previewEnabled && seek.hoverRatio >= 0)
+            || seek.forcePreview)
+    // 悬停/拖动时滑块放大一档：热区和视觉同时"变胖"，抓得住的信号才明确。
+    readonly property bool active: seek.dragRatio >= 0
+        || (seek.previewEnabled && seek.hoverRatio >= 0)
 
     Tokens { id: tokens }
 
@@ -138,19 +153,22 @@ Item {
 
         Rectangle {
             id: knob
-            width: tokens.knobSize
-            height: tokens.knobSize
+            width: seek.active ? tokens.knobSize + 3 : tokens.knobSize
+            height: width
             radius: width / 2
             color: tokens.accent
             anchors.verticalCenter: parent.verticalCenter
             x: Math.min(trackBg.width - width, Math.max(0, trackBg.width * seek.shownRatio - width / 2))
+            Behavior on width {
+                NumberAnimation { duration: tokens.durationFast; easing.type: tokens.easingStandard }
+            }
         }
 
-        // 拖动进度预览：滑块上方浮出目标时间，松手才真正 seek。
-        // 固定在轨道上方（不压住 2px 进度条），x 取整避免文字/描边发虚。
+        // 预览气泡：拖动中显示目标时间；开着悬停预览时，鼠标停在轨道上也显示。
+        // 固定在轨道上方（不压住进度条），x 取整避免文字/描边发虚。
         Rectangle {
             id: previewBubble
-            visible: seek.dragRatio >= 0 || seek.forcePreview
+            visible: seek.previewVisible
             z: 20
             width: previewLabel.implicitWidth + tokens.spaceM * 2
             height: tokens.chipH
@@ -160,15 +178,26 @@ Item {
             border.color: tokens.borderStrong
             y: -height - tokens.spaceXS
             x: Math.round(Math.min(trackBg.width - width,
-                                   Math.max(0, trackBg.width * seek.shownRatio - width / 2)))
+                                   Math.max(0, trackBg.width * seek.previewRatio - width / 2)))
             Text {
                 id: previewLabel
                 anchors.centerIn: parent
-                text: fmtTime((seek.dragRatio >= 0 ? seek.dragRatio : seek.ratio) * seek.duration)
+                text: fmtTime(seek.previewRatio * seek.duration)
                 color: tokens.text
                 font.pixelSize: tokens.fontS
                 font.family: tokens.fontMono
             }
+        }
+
+        // 悬停竖向指示线：气泡只给时间，落点还给一根 1px 的线，读得出"会跳到哪"。
+        Rectangle {
+            visible: seek.previewVisible && seek.dragRatio < 0
+            z: 19
+            width: tokens.stroke
+            height: tokens.trackThickness + 10
+            color: tokens.accentBorder
+            anchors.verticalCenter: parent.verticalCenter
+            x: Math.round(trackBg.width * seek.previewRatio)
         }
 
         // 命中区域比轨道高，方便点击；拖动时只更新预览，松手才 seek。
@@ -179,8 +208,16 @@ Item {
             // 直播源不可定位：留着手型光标会让人以为能拖，干脆连命中一起关掉。
             enabled: !seek.live
             cursorShape: seek.live ? Qt.ArrowCursor : Qt.PointingHandCursor
+            hoverEnabled: true
             property int pressChapter: -1
             property real pressX: 0
+
+            function ratioAt(x) {
+                return Math.max(0, Math.min(1, x / Math.max(1, trackBg.width)))
+            }
+
+            onEntered: function (mouse) { seek.hoverRatio = ratioAt(mouse.x) }
+            onExited: seek.hoverRatio = -1
 
             function chapterAt(x) {
                 if (!seek.chapters || seek.duration <= 0)
@@ -202,17 +239,19 @@ Item {
             onPressed: function (mouse) {
                 pressChapter = chapterAt(mouse.x)
                 pressX = mouse.x
-                seek.dragRatio = Math.max(0, Math.min(1, mouse.x / trackBg.width))
+                seek.dragRatio = ratioAt(mouse.x)
             }
             onPositionChanged: function (mouse) {
+                seek.hoverRatio = ratioAt(mouse.x)
                 if (pressed)
-                    seek.dragRatio = Math.max(0, Math.min(1, mouse.x / trackBg.width))
+                    seek.dragRatio = ratioAt(mouse.x)
             }
             onReleased: function (mouse) {
                 const chapter = pressChapter
                 pressChapter = -1
                 const value = seek.dragRatio * seek.duration
                 seek.dragRatio = -1
+                seek.hoverRatio = ratioAt(mouse.x)
                 if (chapter >= 0 && Math.abs(mouse.x - pressX) <= 5) {
                     if (typeof win !== "undefined")
                         win.action("setChapter", chapter)

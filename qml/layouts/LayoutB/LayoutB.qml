@@ -578,6 +578,7 @@ Item {
                 chapters: player.chapters
                 abA: player.abLoopA
                 abB: player.abLoopB
+                previewEnabled: typeof prefs !== "undefined" ? prefs.seekPreview : true
                 onSeekRequested: function (value) { win.action("seekTo", value) }
             }
             SpeedMenu { visible: layoutB.showSpeed }

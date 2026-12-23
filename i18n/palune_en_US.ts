@@ -4086,6 +4086,16 @@ Log: </translation>
         <translation>Always on</translation>
     </message>
     <message>
+        <location filename="../qml/SettingsPanel.qml" line="838"/>
+        <source>进度条悬停预览</source>
+        <translation>Hover preview on the progress bar</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="839"/>
+        <source>鼠标停在进度条上先浮出目标时间和落点线，按下才真正跳转。关掉后只有拖动时才出气泡。预览只给时间，不给画面缩略图：控制条压在原生视频子窗上，拿不到帧像素</source>
+        <translation>Hovering the progress bar first floats the target time and a landing line; the jump only happens on press. Turned off, the bubble appears only while dragging. The preview gives time only, no frame thumbnail: the control bar sits over the native video child window, so frame pixels are out of reach.</translation>
+    </message>
+    <message>
         <location filename="../qml/SettingsPanel.qml" line="706"/>
         <source>播放队列宽度</source>
         <translation>Queue width</translation>

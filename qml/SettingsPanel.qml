@@ -273,20 +273,6 @@ Item {
         border.width: panelRoot.windowMode ? 0 : tokens.stroke
         border.color: panelRoot.lineColor
 
-        // 立面受光：独立窗顶部一道极淡的光，向下 24px 淡出（深色偏白、浅色偏黑）。
-        // 这一层只给独立窗用；主窗内的设置卡本来就有 scrim 和描边，不需要再加。
-        Rectangle {
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: tokens.space3XL
-            visible: panelRoot.windowMode
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: tokens.panelTopLight }
-                GradientStop { position: 1.0; color: "transparent" }
-            }
-        }
-
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: panelRoot.narrow ? tokens.spaceL : tokens.space3XL
@@ -847,6 +833,15 @@ Item {
                                     { label: qsTr("常显"), value: "never" }
                                 ]
                                 onPicked: function (v) { prefs.chromeAutoHide = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("进度条悬停预览")
+                            hint: qsTr("鼠标停在进度条上先浮出目标时间和落点线，按下才真正跳转。关掉后只有拖动时才出气泡。预览只给时间，不给画面缩略图：控制条压在原生视频子窗上，拿不到帧像素")
+                            tech: "[ui] seekPreview = true / false"
+                            SettingSwitch {
+                                checked: prefs.seekPreview
+                                onToggled: function (v) { prefs.seekPreview = v }
                             }
                         }
                         SettingRow {

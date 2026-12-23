@@ -18,7 +18,9 @@ Rectangle {
 
     implicitWidth: labelText.implicitWidth + (compact ? 18 : 26)
     implicitHeight: compact ? tokens.ctrlH : tokens.ctrlHL
-    radius: tokens.radiusS
+    // 整圆端头（胶囊）：控制条外轮廓是胶囊、图标按钮高亮是正圆，
+    // 中间的「1x」「打开」如果还是 8 圆角的矩形，三种形状挤在一行里互相打架（2.2.3）。
+    radius: height / 2
     opacity: enabled ? 1.0 : 0.55
     color: highlighted && enabled
            ? tokens.chipActiveFill

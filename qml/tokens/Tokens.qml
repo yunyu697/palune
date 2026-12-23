@@ -323,8 +323,11 @@ QtObject {
     readonly property int stepperW: 112
     readonly property int stepperBtnW: 26
     readonly property int stepperMinW: 72
-    readonly property int trackThickness: 2
-    readonly property int knobSize: 9
+    // 进度条：进度条独占控制条一整行，轨道就没必要留成 2px 的"发丝线"。
+    // 2.2.3 起 4px 轨道 + 13px 滑块 + 22px 命中区：整行都是热区，压着鼠标就能抓，
+    // 不用对着一条线去点（设计稿 8.2 的 2px/9px 是"和按钮同高"那套算法下的值，已作废）。
+    readonly property int trackThickness: 4
+    readonly property int knobSize: 13
     readonly property int seekH: 24
     readonly property int seekLabelW: 52
     // 进度条轨道的最小可读长度（除两侧时间标签之外）：低于这个长度就别再挤同行按钮，
@@ -346,7 +349,8 @@ QtObject {
     // 停在控制条上方的弹层底距：控制条 86 + 22 的间隙。
     // 弹层若居中会盖住控制条本身（半透明底会把下排图标透出来），所以贴底上沿排。
     readonly property int menuBottomGap: 112
-    readonly property int trackHitH: 18
+    // 命中区高度：18 时贴着轨道点下去经常差几像素落空，22 等于整行都算数。
+    readonly property int trackHitH: 22
     readonly property int badgeH: 18
     readonly property int chipH: 22
 

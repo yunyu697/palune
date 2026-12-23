@@ -43,7 +43,9 @@ Item {
         anchors.centerIn: parent
         width: Math.round(btn.width / 2) * 2
         height: width
-        radius: tokens.radiusS
+        // 高亮底必须是正圆：控制条胶囊是圆的、图标也是圆的，中间夹一块圆角矩形
+        // 读起来像"贴错了形状"（2.2.3 用户实测口径）。32 的按钮 → 半径 16。
+        radius: width / 2
         color: btn.active
                ? tokens.accentSoft
                : (hoverArea.containsMouse ? tokens.stateHover : "transparent")

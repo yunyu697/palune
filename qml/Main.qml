@@ -620,6 +620,7 @@ Item {
                     position: player.position
                     duration: player.duration
                     live: player.live
+                    previewEnabled: typeof prefs !== "undefined" ? prefs.seekPreview : true
                     onSeekRequested: function (value) { win.action("seekTo", value) }
                 }
 

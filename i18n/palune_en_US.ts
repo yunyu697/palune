@@ -3456,11 +3456,6 @@ Log: </translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml"/>
-        <source>存为曲线</source>
-        <translation>Save curve</translation>
-    </message>
-    <message>
-        <location filename="../qml/SettingsPanel.qml"/>
         <source>×</source>
         <translation>×</translation>
     </message>
@@ -3471,13 +3466,28 @@ Log: </translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml"/>
+        <source>旁通</source>
+        <translation>Bypass</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>覆盖</source>
+        <translation>Overwrite</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>存为新曲线</source>
+        <translation>Save as new curve</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
         <source>▼</source>
         <translation>▼</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml"/>
-        <source>拖动调该段增益，步进 0.5 dB；双击某一段直接归零（其余段不动）。「全部归零」清掉十段，「存为曲线」把当前十段记下来，之后可在下面点回来；▲▼ 调整曲线的先后，× 删除</source>
-        <translation>Drag to set this band's gain in 0.5 dB steps; double-click a band to zero just that one. Reset all clears all ten bands, and Save curve remembers the current ten so you can click them back in below; use the up and down arrows to reorder curves and the cross to delete one</translation>
+        <source>拖动调该段增益，步进 0.5 dB；双击某一段直接归零（其余段不动）。「全部归零」清掉十段，「存为曲线」把当前十段记下来，之后可在下面点回来；▲▼ 调整曲线的先后，× 删除。「旁通」只让试听回到原声，十段值与当前档位都不动，关掉立刻恢复</source>
+        <translation>Drag to set this band's gain in 0.5 dB steps; double-click a band to zero just that one. Reset all clears all ten bands, and Save curve remembers the current ten so you can click them back in below; use the up and down arrows to reorder curves and the cross to delete one. Bypass only makes the preview play the untouched sound: band values and the current preset stay as they are, and switching it off restores them at once</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml"/>

@@ -861,6 +861,9 @@ void AppController::startNormal()
                         // 后面那次 setPage 只是同名赋值、不触发换页，图会被拍成「滚到底的空白尾巴」。
                         // 所以先落到一个与目标不同的页，把「换页」这件事真做出来。
                         const int shotPage = qEnvironmentVariableIntValue("PALUNE_SETTINGS_PAGE");
+                        // 旁通是临时态、不落盘，配置文件里预置不出来；取证时用这个钩子在拍之前打开它。
+                        if (qEnvironmentVariableIsSet("PALUNE_SHOT_EQ_BYPASS") && m_windows->preferences())
+                            m_windows->preferences()->setAudioEqBypass(true);
                         const bool scrollShot = qEnvironmentVariableIsSet("PALUNE_SHOT_SETTINGS_SCROLL");
                         if (scrollShot) {
                             m_windows->settingsWindow()->setPage(shotPage == 0 ? 1 : 0);

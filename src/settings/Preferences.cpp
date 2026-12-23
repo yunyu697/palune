@@ -1276,6 +1276,18 @@ bool Preferences::moveAudioEqCurve(const QString &name, int delta)
     return true;
 }
 
+void Preferences::setAudioEqBypass(bool value)
+{
+    if (value == m_audioEqBypass)
+        return;
+    m_audioEqBypass = value;
+    // 不 store：旁通是试听动作，重启要回到用户存下的音色。
+    applyAudio();
+    Log::info(value ? QStringLiteral("均衡器旁通：开（只改听到的链，不改十段值与预设）")
+                    : QStringLiteral("均衡器旁通：关"));
+    emit preferencesChanged();
+}
+
 void Preferences::setSystemMediaControls(bool value)
 {
     if (value == m_systemMediaControls) return;
@@ -1608,7 +1620,10 @@ void Preferences::applyAudio()
     m_player->setAudioDelay(m_audioDelay);
     m_player->setAudioGain(m_audioGain);
     m_player->setAudioSpdif(m_audioSpdif);
-    m_player->setAudioFilters(m_audioNormalize, m_audioNightMode, m_audioEq, m_audioEqBands);
+    // 旁通：把预设当成「不使用」下发，十段值与当前档位一个都不改——切回关时原样恢复。
+    m_player->setAudioFilters(m_audioNormalize, m_audioNightMode,
+                              m_audioEqBypass ? QStringLiteral("off") : m_audioEq,
+                              m_audioEqBands);
 }
 
 void Preferences::applyUpdates()

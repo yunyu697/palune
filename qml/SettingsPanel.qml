@@ -2392,7 +2392,7 @@ ColumnLayout {
                                         padding: tokens.spaceL
                                         contentItem: Text {
                                             width: Math.max(220, Math.min(380, panelRoot.width - 2 * tokens.spaceXL))
-                                            text: qsTr("拖动调该段增益，步进 0.5 dB；双击某一段直接归零（其余段不动）。「全部归零」清掉十段，「存为曲线」把当前十段记下来，之后可在下面点回来；▲▼ 调整曲线的先后，× 删除")
+                                            text: qsTr("拖动调该段增益，步进 0.5 dB；双击某一段直接归零（其余段不动）。「全部归零」清掉十段，「存为曲线」把当前十段记下来，之后可在下面点回来；▲▼ 调整曲线的先后，× 删除。「旁通」只让试听回到原声，十段值与当前档位都不动，关掉立刻恢复")
                                             color: panelRoot.textColor
                                             font.pixelSize: tokens.fontSmall
                                             wrapMode: Text.WordWrap
@@ -2400,6 +2400,14 @@ ColumnLayout {
                                     }
                                 }
                                 Item { Layout.fillWidth: true }
+                                // 旁通：只听不改。开着的状态只能靠按钮自身的高亮看出来，不加说明行。
+                                PillButton {
+                                    height: tokens.ctrlH
+                                    Layout.preferredHeight: tokens.ctrlH
+                                    label: qsTr("旁通")
+                                    highlighted: prefs.audioEqBypass
+                                    onClicked: prefs.setAudioEqBypass(!prefs.audioEqBypass)
+                                }
                                 PillButton {
                                     height: tokens.ctrlH
                                     Layout.preferredHeight: tokens.ctrlH
@@ -2439,8 +2447,19 @@ ColumnLayout {
                                     id: eqCurveSave
                                     height: tokens.ctrlH
                                     Layout.preferredHeight: tokens.ctrlH
-                                    label: qsTr("存为曲线")
-                                    enabled: eqCurveName.text.trim() !== ""
+                                    // 按钮文案就是这一次点击的后果：同名改叫「覆盖」，新名字才叫「存为新曲线」。
+                                    // 否则用户改个名字再点，会以为改名了，其实多了一条一模一样的曲线。
+                                    readonly property string trimmedName: eqCurveName.text.trim()
+                                    readonly property bool overwrites: {
+                                        const list = prefs.audioEqCurves
+                                        for (let i = 0; i < list.length; ++i) {
+                                            if (list[i].name === trimmedName)
+                                                return true
+                                        }
+                                        return false
+                                    }
+                                    label: overwrites ? qsTr("覆盖") : qsTr("存为新曲线")
+                                    enabled: trimmedName !== ""
                                     onClicked: {
                                         if (prefs.saveAudioEqCurve(eqCurveName.text))
                                             eqCurveName.text = ""

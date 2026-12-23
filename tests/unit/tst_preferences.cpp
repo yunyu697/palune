@@ -355,6 +355,36 @@ private slots:
         // 曲线随整份配置文件走这一点由「曲线存在 audio.eqCurves 这个键里」保证，已在上面的重载里验过。
     }
 
+    // 旁通：只改听到的链，不改十段值与档位，而且不落盘（重启必须回到用户存下的音色）。
+    void eqBypassKeepsValuesAndIsNotPersisted()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("settings.toml"));
+        Settings settings(path);
+        Preferences prefs(&settings, nullptr, nullptr, nullptr, nullptr);
+        QSignalSpy spy(&prefs, &Preferences::preferencesChanged);
+
+        prefs.setAudioEq(QStringLiteral("custom"));
+        prefs.setAudioEqBands(QStringLiteral("6.0,3.0,0,0,0,0,0,0,0,-3.0"));
+        QVERIFY(!prefs.audioEqBypass());
+
+        prefs.setAudioEqBypass(true);
+        QVERIFY(prefs.audioEqBypass());
+        // 关键：旁通期间十段与档位一个都不许动，否则关掉旁通就找不回来了。
+        QCOMPARE(prefs.audioEq(), QStringLiteral("custom"));
+        QCOMPARE(prefs.audioEqBands(), QStringLiteral("6.0,3.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,-3.0"));
+
+        const int after = spy.count();
+        prefs.setAudioEqBypass(true);   // 同值不重复广播
+        QCOMPARE(spy.count(), after);
+
+        Settings probe(path);
+        QVERIFY(probe.load());
+        Preferences reloaded(&probe, nullptr, nullptr, nullptr, nullptr);
+        QVERIFY(!reloaded.audioEqBypass());
+        QCOMPARE(reloaded.audioEqBands(), QStringLiteral("6.0,3.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,-3.0"));
+    }
+
     void settersNoOpWhenUnchanged()
     {
         QTemporaryDir dir;

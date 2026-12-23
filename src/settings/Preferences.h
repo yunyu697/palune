@@ -168,6 +168,9 @@ class Preferences : public QObject
     // 用户自存的命名曲线：[{ name, bands }]，bands 与 audioEqBands 同格式（十段逗号分隔）。
     // 只是「记下来的十段值」，不参与拼链：应用一条曲线＝把它的 bands 写进 audioEqBands。
     Q_PROPERTY(QVariantList audioEqCurves READ audioEqCurves NOTIFY preferencesChanged)
+    // 旁通试听：拼链时按「不使用」处理，十段值与当前档位一个都不动。属临时态，**不落盘**——
+    // 旁通是「听一下原声」的动作，不是一种配置；重启后必须回到用户存下的音色。
+    Q_PROPERTY(bool audioEqBypass READ audioEqBypass NOTIFY preferencesChanged)
     // 系统媒体控制（Windows SMTC）：媒体键与系统音量浮层是否接管本进程。默认开。
     Q_PROPERTY(bool systemMediaControls READ systemMediaControls WRITE setSystemMediaControls
                    NOTIFY preferencesChanged)
@@ -397,6 +400,8 @@ public:
     Q_INVOKABLE bool removeAudioEqCurve(const QString &name);
     // 只换一位；到头返回 false（界面据此把那一侧的箭头置灰）。
     Q_INVOKABLE bool moveAudioEqCurve(const QString &name, int delta);
+    bool audioEqBypass() const { return m_audioEqBypass; }
+    Q_INVOKABLE void setAudioEqBypass(bool value);
     // 曲线名上限（超出截断）：配置里的一个键要装下所有曲线，名字不该撑爆文件。
     static constexpr int kMaxEqCurveName = 24;
     void storeAudioEqCurves();
@@ -589,6 +594,8 @@ private:
     QString m_audioEqBands = QStringLiteral("0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0");
     // 命名曲线存成 JSON 字符串（配置里是一个键，不铺成一堆 key）。
     QJsonArray m_audioEqCurves;
+    // 旁通试听：临时态，故意不落盘（见 Q_PROPERTY 注释）。
+    bool m_audioEqBypass = false;
     bool m_systemMediaControls = true;
     QStringList m_associationFormats;
 

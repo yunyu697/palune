@@ -421,7 +421,9 @@ Item {
                             Text {
                                 width: navColumn.tabWidth
                                 leftPadding: tokens.spaceL
-                                topPadding: tabGroup.index === 0 ? 0 : tokens.spaceM
+                                // 组标题上方留 spaceL（项间距只有 spaceXS）：原来用 spaceM 时
+                                // 「音频 | 内容与文件」和两个页项之间的间隙只差 4px，分组看不出来。
+                                topPadding: tabGroup.index === 0 ? 0 : tokens.spaceL
                                 text: modelData.title
                                 color: panelRoot.mutedColor
                                 font.pixelSize: tokens.fontCaption
@@ -531,19 +533,23 @@ Item {
                             font.pixelSize: tokens.fontBody
                         }
                         Item {
-                            // 三张布局卡片按设计尺寸 108 排；可用宽度不足时等比收窄，
-                            // 早先写死 364 px，窄内容区（小屏把设置窗压到 560 左右）时右侧
-                            // 卡片会溢出到滚动条下面并被裁掉。
+                            // 三张布局卡按内容区等分（上限 300）：早先钉死 108×66，1080 宽的
+                            // 设置窗里三张窄卡挤在左边、右侧空出大半行，示意图里的控制条与
+                            // 检查器条只有几像素高，A/B/C 的差别根本看不出来。
+                            // 窄内容区（560 窗）仍留 72 下限，再窄就整体不缩、交给后面的滚动。
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 88
+                            Layout.preferredHeight: themeRow.height
                             Row {
                             id: themeRow
-                            readonly property int cardW: Math.min(108,
-                                                                 Math.max(72, (parent.width - 2 * tokens.spaceM - 2 * spacing) / 3))
+                            readonly property real cardW: Math.min(300,
+                                Math.max(72, (parent.width - 2 * tokens.spaceM - 2 * spacing) / 3))
+                            // 示意图按设计尺寸 108×66 画，再按卡宽等比放大（不拉扁：
+                            // 高宽比固定 66:108，卡变宽时高度一起长，才是真实窗口的形状）。
+                            readonly property real previewH: Math.round(cardW * 66 / 108)
                             x: tokens.spaceM
                             spacing: tokens.spaceL
                             width: 3 * cardW + 2 * spacing
-                            height: 88
+                            height: previewH + tokens.spaceXS + Math.round(tokens.fontBody * 1.6)
                             Repeater {
                                 model: typeof themeRegistry !== "undefined" ? themeRegistry.themes : []
                                 // 用 Item 包住「示意图 + 名称」，再让 MouseArea 铺满整块。
@@ -554,7 +560,7 @@ Item {
                                     id: themeCardItem
                                     required property string modelData
                                     width: themeRow.cardW
-                                    height: 88
+                                    height: themeRow.height
                                     readonly property bool selected: typeof themeRegistry !== "undefined"
                                                                   && themeRegistry.currentTheme === modelData
                                     Column {
@@ -562,72 +568,95 @@ Item {
                                         spacing: tokens.spaceXS
                                     // 布局示意图：必须与实际布局一致（控制条位置、侧栏形态、信息密度）。
                                     Rectangle {
+                                        id: themePreview
                                         width: parent.width
-                                        height: 66
+                                        height: themeRow.previewH
                                         radius: tokens.radiusS
                                         color: tokens.bg
-                                        border.width: tokens.stroke
+                                        // 选中态用 strokeFocus（2px）：108 宽的时候 1px 描边换个色
+                                        // 还不够显眼，卡一放大更容易被当成普通卡片边框。
+                                        border.width: selected ? tokens.strokeFocus : tokens.stroke
                                         border.color: selected ? panelRoot.accent : panelRoot.lineColor
+                                        // 示意图按设计稿 108×66 的比例画，再按卡宽等比放大：
+                                        // 尺寸常量都过一遍 k，否则卡变宽后控制条只剩几像素高。
+                                        readonly property real k: width / 108
+                                        readonly property real pad: Math.max(3, Math.round(4 * k))
 
                                         // A：悬浮标题条 + 底部双行控制栏，无侧栏，信息密度低
                                         Rectangle {
                                             visible: modelData === "A"
-                                            anchors { top: parent.top; left: parent.left; right: parent.right; margins: tokens.spaceXS }
-                                            height: 7; radius: tokens.radiusXS; color: tokens.border
+                                            anchors { top: parent.top; left: parent.left; right: parent.right; margins: themePreview.pad }
+                                            height: Math.round(7 * themePreview.k); radius: tokens.radiusXS; color: tokens.border
                                         }
                                         Rectangle {
                                             visible: modelData === "A"
-                                            anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: tokens.spaceXS }
-                                            height: 15; radius: tokens.radiusXS; color: tokens.statePressed
-                                            Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top; margins: tokens.spaceXS } height: tokens.trackThickness; radius: tokens.radiusXS; color: panelRoot.accent }
+                                            anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: themePreview.pad }
+                                            height: Math.round(15 * themePreview.k); radius: tokens.radiusXS; color: tokens.stateRest
+                                            Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top; margins: themePreview.pad } height: tokens.trackThickness; radius: tokens.radiusXS; color: panelRoot.accent }
                                         }
 
                                         // B：顶部扁平栏 + 右侧常驻检查器 + 底部技术条/控制条，信息密度高
+                                        // 面板一律用 bgElevated 而不是 border/borderStrong：这两个灰
+                                        // 在 66px 高的缩略图里是「细条」，放大到 165 就成了三块亮灰板，
+                                        // 看着不像界面反而像占位块。真实 B 的检查器是比画面浅一档的板。
                                         Rectangle {
                                             visible: modelData === "B"
                                             anchors { top: parent.top; left: parent.left; right: parent.right }
-                                            height: 9; color: tokens.border
+                                            height: Math.round(9 * themePreview.k); color: tokens.stateRest
                                         }
                                         Rectangle {
                                             visible: modelData === "B"
                                             anchors { top: parent.top; right: parent.right; bottom: parent.bottom }
-                                            width: 28; color: tokens.borderStrong
+                                            width: Math.round(28 * themePreview.k); color: tokens.stateRest
+                                            // 左缘补一条 hairline，否则同色的顶栏与检查器会连成一块。
+                                            Rectangle {
+                                                anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+                                                width: tokens.stroke; color: tokens.border
+                                            }
                                         }
                                         Rectangle {
                                             visible: modelData === "B"
                                             anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
-                                            height: 13; color: tokens.statePressed
+                                            height: Math.round(13 * themePreview.k); color: tokens.stateRest
                                         }
 
                                         // C：左上标题胶囊 + 右上窗口按钮 + 底部悬浮胶囊，无侧栏，信息密度最低
                                         Rectangle {
                                             visible: modelData === "C"
-                                            anchors { top: parent.top; left: parent.left; margins: tokens.spaceXS }
-                                            width: 30; height: 7; radius: height / 2; color: tokens.border
+                                            anchors { top: parent.top; left: parent.left; margins: themePreview.pad }
+                                            width: Math.round(30 * themePreview.k); height: Math.round(7 * themePreview.k); radius: height / 2; color: tokens.border
                                         }
                                         Row {
                                             visible: modelData === "C"
-                                            anchors { top: parent.top; right: parent.right; margins: tokens.spaceXS }
-                                            spacing: tokens.spaceHair
+                                            anchors { top: parent.top; right: parent.right; margins: themePreview.pad }
+                                            spacing: Math.max(2, Math.round(tokens.spaceHair * themePreview.k))
                                             Repeater {
                                                 model: 3
-                                                Rectangle { width: 5; height: 5; radius: width / 2; color: tokens.border }
+                                                Rectangle {
+                                                    width: Math.round(5 * themePreview.k); height: width
+                                                    radius: width / 2; color: tokens.border
+                                                }
                                             }
                                         }
                                         Rectangle {
                                             visible: modelData === "C"
-                                            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: tokens.spaceS }
-                                            width: 68; height: 9; radius: height / 2; color: tokens.statePressed
+                                            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: themePreview.pad }
+                                            width: Math.round(68 * themePreview.k); height: Math.round(9 * themePreview.k); radius: height / 2; color: tokens.stateRest
                                         }
                                     }
                                     Text {
+                                        id: themeLabel
                                         anchors.horizontalCenter: parent.horizontalCenter
-                                        // 只写「布局 A/B/C」用户不知道差别，补上设计稿里的真实名称。
-                                        text: modelData + " · " + (modelData === "A" ? qsTr("经典")
-                                                              : modelData === "B" ? qsTr("工作台")
-                                                              : qsTr("沉浸"))
+                                        // 名称就是唯一标识。A/B/C 只是内部枚举（ThemeRegistry、
+                                        // ui.theme、currentTheme 仍是 A/B/C），不该出现在界面上——
+                                        // 用户要选的是「经典/工作台/沉浸」，那个字母对他们没有信息量。
+                                        text: modelData === "A" ? qsTr("经典")
+                                              : modelData === "B" ? qsTr("工作台")
+                                              : qsTr("沉浸")
                                         color: selected ? panelRoot.accent : panelRoot.textColor
-                                        font.pixelSize: tokens.fontSmall
+                                        // 卡放大后名称也跟着长一档（11 → 12），否则标签比卡小得太多。
+                                        font.pixelSize: tokens.fontBody
+                                        font.weight: selected ? Font.DemiBold : Font.Normal
                                     }
                                     } // Column
                                     MouseArea {
@@ -662,13 +691,17 @@ Item {
                             Layout.fillWidth: true
                         }
                         Text {
-                            text: qsTr("配色只有深色 / 浅色两套，与布局无关；布局只有 A / B / C 三套，不设皮肤或主题包入口。")
+                            text: qsTr("配色只有深色 / 浅色两套，与布局无关；布局只有经典 / 工作台 / 沉浸三套，不设皮肤或主题包入口。")
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
                             Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
+
+                        // 其余页每个分区前都有一条 hairline；这一页原来只在「媒体库」前有，
+                        // 于是「外观 → 界面自定义」这一刀切得比别处浅，看着像同一段的副标题。
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
 
                         Text {
                             text: qsTr("界面自定义")
@@ -3251,7 +3284,7 @@ ColumnLayout {
 
                         SettingRow {
                             label: qsTr("侧栏打开方式")
-                            hint: qsTr("悬浮＝面板浮在画面上，视频不动；挤压＝面板贴右缘成一列，视频与控制条一起收窄。媒体库的挤压仅 A 主题生效（B 是居中面板、C 是抽屉）；窗口宽度不足 %1 时自动回到悬浮（列要 %2、画面还得剩 %3）")
+                            hint: qsTr("悬浮＝面板浮在画面上，视频不动；挤压＝面板贴右缘成一列，视频与控制条一起收窄。媒体库的挤压仅经典布局生效（工作台是居中面板、沉浸是抽屉）；窗口宽度不足 %1 时自动回到悬浮（列要 %2、画面还得剩 %3）")
                                       .arg(Dock.libraryMinColumn + Dock.libraryGap + Dock.libraryMinVideo)
                                       .arg(Dock.libraryMinColumn)
                                       .arg(Dock.libraryMinVideo)

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.Basic
 import "../tokens"
 
 // 选项循环器：点击在 options 里循环切换。
@@ -21,6 +22,18 @@ Item {
     implicitWidth: Math.max(72, labelText.implicitWidth + 24)
     implicitHeight: tokens.ctrlH
     activeFocusOnTab: true
+
+    // 这个控件是「点一下跳到下一个选项」而不是下拉菜单：界面上只有一个当前值，
+    // 不给提示的话，一行里出现「深色」「标准」「完整」这种词，用户只会当成静态标签
+    // （本轮就是照着实机截图问「这些能不能点」）。悬停把全部选项和切换方式一次说清。
+    readonly property string optionHint: {
+        var names = []
+        for (var i = 0; i < options.length; ++i)
+            names.push(options[i].label)
+        return names.length > 0
+                ? qsTr("点击切换：") + names.join(" · ")
+                : ""
+    }
 
     Tokens { id: tokens }
 
@@ -48,6 +61,9 @@ Item {
                 cycle.forceActiveFocus()
                 cycle.next()
             }
+            ToolTip.visible: hoverArea.containsMouse && cycle.optionHint !== ""
+            ToolTip.delay: 600
+            ToolTip.text: cycle.optionHint
         }
     }
 

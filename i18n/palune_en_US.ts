@@ -1692,6 +1692,14 @@
     </message>
 </context>
 <context>
+    <name>SettingCycle</name>
+    <message>
+        <location filename="../qml/components/SettingCycle.qml" line="26"/>
+        <source>点击切换：</source>
+        <translation>Click to switch: </translation>
+    </message>
+</context>
+<context>
     <name>SettingRow</name>
     <message>
         <location filename="../qml/components/SettingRow.qml" line="63"/>
@@ -2149,8 +2157,8 @@ Log: </translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="619"/>
-        <source>配色只有深色 / 浅色两套，与布局无关；布局只有 A / B / C 三套，不设皮肤或主题包入口。</source>
-        <translation>Two palettes, dark and light, independent of layout; layouts are only A / B / C, with no skin or theme package entry points.</translation>
+        <source>配色只有深色 / 浅色两套，与布局无关；布局只有经典 / 工作台 / 沉浸三套，不设皮肤或主题包入口。</source>
+        <translation>Two palettes, dark and light, independent of layout; there are only three layouts — Classic, Workbench, Immersive — with no skin or theme package entry points.</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="2017"/>
@@ -3704,8 +3712,8 @@ Log: </translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="2531"/>
-        <source>悬浮＝面板浮在画面上，视频不动；挤压＝面板贴右缘成一列，视频与控制条一起收窄。媒体库的挤压仅 A 主题生效（B 是居中面板、C 是抽屉）；窗口宽度不足 %1 时自动回到悬浮（列要 %2、画面还得剩 %3）</source>
-        <translation>Float = the panel hovers over the picture and the video stays put; Squeeze = the panel docks to the right edge as a column and the video and control bar narrow together. For the library, squeeze applies to theme A only (B uses a centered panel, C a drawer); below %1 px of width it falls back to float (the column needs %2 px and the picture still %3 px)</translation>
+        <source>悬浮＝面板浮在画面上，视频不动；挤压＝面板贴右缘成一列，视频与控制条一起收窄。媒体库的挤压仅经典布局生效（工作台是居中面板、沉浸是抽屉）；窗口宽度不足 %1 时自动回到悬浮（列要 %2、画面还得剩 %3）</source>
+        <translation>Float = the panel hovers over the picture and the video stays put; Squeeze = the panel docks to the right edge as a column and the video and control bar narrow together. For the library, squeeze applies to the Classic layout only (Workbench uses a centered panel, Immersive a drawer); below %1 px of width it falls back to float (the column needs %2 px and the picture still %3 px)</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="2536"/>

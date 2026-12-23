@@ -77,6 +77,33 @@ VIA = {
 }
 
 
+# 派生令牌（种子色有效时由 _accentTone 收敛算出）在**默认配置**下逐字等于同名 *Default
+# 字面量，所以审计按那组默认值算即等价于「出厂观感」。自定义种子色后的实际对比度由
+# check_design_tokens 的 D17 复算（它会按种子重跑收敛），这里不重复实现那套公式。
+# 2026-12-23：2.2 起 accent 一族变成派生令牌，本脚本原来「解析不到就 SystemExit」，
+# 于是它从 2.2.0 起一直报「令牌 accentSeedColor 取不到值」——尺子坏了三个月而没人发现，
+# 看上去却像「对比度审计一直通过」。现在显式映射，解析不到仍然是硬错。
+DERIVED_TO_DEFAULT = {
+    "accent": "accentDefault",
+    "accentSoft": "accentSoftDefault",
+    "accentFaint": "accentFaintDefault",
+    "accentOn": "accentOnDefault",
+    "accentFill": "accentFillDefault",
+    "accentFillInk": "accentFillInkDefault",
+    "accentHover": "accentHoverDefault",
+    "accentBorder": "accentBorderDefault",
+    "accentSeedColor": "accentDefault",
+    "switchOnTrack": "switchOnTrackDefault",
+    "switchOnKnob": "switchOnKnobDefault",
+    "chipActiveFill": "chipActiveFillDefault",
+    "chipActiveInk": "chipActiveInkDefault",
+    "chipActiveBorder": "chipActiveBorderDefault",
+    "floatAccent": "floatAccentDefault",
+}
+# 控制条表面色由「样式 × 不透明度」算出，不承担文字对比度（那由 chromeStyle 档位判据管）。
+CHROME_DERIVED = {"chromePlate", "chromePlateEdge"}
+
+
 def parse_tokens() -> tuple[dict[str, str], dict[str, str], set[str]]:
     source = TOKENS_FILE.read_text(encoding="utf-8")
     dark: dict[str, str] = {}
@@ -89,10 +116,14 @@ def parse_tokens() -> tuple[dict[str, str], dict[str, str], set[str]]:
         dark[name] = value
         light[name] = value
         fixed.add(name)
-    # 没在 FIXED_RE 命中又不双值的，多半是写法变了：直接报出来，别静默当固定色。
+    for name, base in DERIVED_TO_DEFAULT.items():
+        if base in dark:
+            dark.setdefault(name, dark[base])
+            light.setdefault(name, light[base])
+    # 没在 FIXED_RE 命中又不双值、也不在派生表里的，多半是写法变了：直接报出来，别静默当固定色。
     for m in re.finditer(r"readonly\s+property\s+color\s+(\w+)\s*:", source):
         name = m.group(1)
-        if name not in dark:
+        if name not in dark and name not in CHROME_DERIVED:
             raise SystemExit(f"令牌 {name} 取不到值（Tokens.qml 颜色写法变了？）")
     return dark, light, fixed
 

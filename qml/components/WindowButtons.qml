@@ -15,6 +15,8 @@ import "../tokens"
 //   「三个黑点飘在白页上」，是浅色看着怪的直接来源之一。
 Row {
     id: row
+    // 探针用（2.10.0）：顶部热区要保证「三键整块落在热区里」，自检靠这个名字取几何。
+    objectName: "windowButtons"
     spacing: tokens.spaceM
 
     property bool compact: typeof compactMode !== "undefined" && compactMode.compact

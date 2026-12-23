@@ -979,6 +979,15 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 | NSIS | 本机无 WiX/MSI 工具链，MSI 由 CI 产出；NSIS 脚本 `packaging/windows/` 可用，但本地没验证过 |
 | 依赖 | `third_party/libmpv/libmpv-2.dll`、`third_party/libsodium/libsodium.dll`（源码树里需放置，否则构建时跳过部署） |
 
+### 3.4bf 2.10.0 第一件：顶部热区（光标直奔右上角也能唤出三键），OSD 只出规格（2026-12-23）
+
+- **病根**：`uiState.chromeVisible` 全工程只有一个点亮入口——底部 `controlZone` 的 `HoverHandler`。标题条与右上三键都只绑 `visible: uiState.chromeVisible`，所以「鼠标移到底部才出现、直奔右上角想关窗却看不见三键」是**热区覆盖缺口**，不是按钮不可点。
+- **修法**：`qml/Main.qml` 加 `topZone`（`objectName: chromeTopZone`，高度 `chromeTopZoneHeight`：A 92 / B 76 / C 56，`z: 2`，`blocking: false`，`enabled: !win.miniMode`），与底部共用同一个 `chromeVisible` 和同一个 `chromeHideTimer`；计时器的 `running` 同时排除两个热区。没有给三键单开常显或第二套状态——两处各养一份必然出现「一处钉得住、另一处照旧」。
+- **判据**：`--m0-selftest` 新增 `chromeZone` 段，逐主题 `LayoutHost::switchTo` 后量「热区贴 y=0 且铺满宽」+「每个 `windowButtons`（`WindowButtons.qml` 根 Row 新加了 `objectName`）整块落在热区内」。反证：按钮上沿最小 2px，热区高度一旦退化为 0 必红。本机读数 A `{16→48}`/`{34→66}`、B `{2→34}`、C `{16→48}`，三主题全 PASS。
+- **取证限制**：本机桌面处于锁屏态（`CopyFromScreen` 报句柄无效、`GetCursorPos` 恒 0,0），「鼠标停右上角→三键出现」的机侧截图拍不到；`D:\palune-qa\topzone210.ps1` 已写好，**解锁后可一键补拍**。当前以运行中 QML 的几何实测作证。
+- **OSD**：本轮只出规格 `docs/OSD-SPEC.md`（两种形态、位置、令牌、动效、与 toast 分工、12 个触发点、设置两行、四条判据、三项待定），未动代码；批准后才升 `VERSION` 到 2.10.0。
+- **本机 selftest 现状**：`{altTab: PASS, chromeZone: PASS, snap: PASS, dpi: NOT_VERIFIED, fullscreen: FAIL(overall FAIL)}`。`fullscreen` 只红在 `maxSyncMs`（271/249ms，预算 16.67ms），`maxGeometryDeltaPx=0`、`minLuma=123.5`（几何零偏移、画面非黑），判定为锁屏/负载环境异常，本轮未触碰全屏与窗口路径。`subtitle_autoselect` 整包偶发红一次、单跑与复跑均 Passed，属长期 flaky。
+
 ---
 
 ## 4. 未完成 / 待办 / 已知问题

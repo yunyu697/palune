@@ -2,6 +2,7 @@
 
 #include "diag/Log.h"
 #include "mpv/MpvClient.h"
+#include "theme/LayoutHost.h"
 #include "window/SettingsWindow.h"
 #include "window/WindowController.h"
 
@@ -14,6 +15,8 @@
 #include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QQuickItem>
+#include <QQuickWindow>
 #include <QScreen>
 #include <QTimer>
 
@@ -453,15 +456,118 @@ QJsonObject SelfTest::run(WindowController *windows, MpvClient *player, const QS
 #endif
     report.insert(QStringLiteral("hitTest"), hit);
 
+    // ---------- 5) 顶部热区：三键必须整块落在热区里（2.10.0）----------
+    // 背景：chrome 原本只由底部那一条热区点亮，鼠标直奔右上角关窗时三键根本没出现。
+    // 这里量运行中的 QML，三个主题逐个切：顶部热区从 y=0 起、横向铺满，且每个
+    // WindowButtons 的整体（三键圆钮）都落在热区的纵向范围里——热区改小、主题换位、
+    // 或某个主题漏配，这条会直接红。悬停点亮本身只是 QML 三行绑定，几何不覆盖等于没修。
+    // 放在最后：切主题会重建布局子树，不能让前面的 snap/全屏判据吃到换主题的中间态。
+    QJsonObject chromeZone;
+    {
+        LayoutHost *layoutHost = windows->layoutHost();
+        QQuickWindow *overlayWin = windows->overlay();
+        const QQuickItem *shell = overlayWin
+            ? overlayWin->contentItem()->findChild<QQuickItem *>(QStringLiteral("shellRoot"))
+            : nullptr;
+        const QString originalTheme = shell ? shell->property("themeId").toString() : QString();
+        QJsonArray perTheme;
+        bool allOk = true;
+        // 注意：QObject::findChildren 到不了布局子树里的 Item（这些 Item 的 QObject 父链
+        // 挂在组件实例上），必须按 childItems 自己走一遍；2.9.0 之前的探针只有窗口句柄，
+        // 这条差异是这次实测才暴露的。
+        const auto collectButtons = [](QQuickItem *rootItem) {
+            QList<QQuickItem *> found;
+            QList<QQuickItem *> stack{rootItem};
+            while (!stack.isEmpty()) {
+                QQuickItem *it = stack.takeFirst();
+                if (it->objectName() == QLatin1String("windowButtons"))
+                    found.append(it);
+                for (QQuickItem *c : it->childItems())
+                    stack.append(c);
+            }
+            return found;
+        };
+        for (const QString &theme : {QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C")}) {
+            if (layoutHost && !layoutHost->switchTo(theme)) {
+                QJsonObject o;
+                o.insert(QStringLiteral("theme"), theme);
+                o.insert(QStringLiteral("layoutError"), layoutHost->lastError());
+                o.insert(QStringLiteral("verdict"), QStringLiteral("FAIL"));
+                perTheme.append(o);
+                allOk = false;
+                continue;
+            }
+            waitMs(320);
+            QQuickItem *zone = overlayWin
+                ? overlayWin->contentItem()->findChild<QQuickItem *>(QStringLiteral("chromeTopZone"))
+                : nullptr;
+            const QList<QQuickItem *> buttons = layoutHost && layoutHost->currentLayout()
+                ? collectButtons(layoutHost->currentLayout())
+                : QList<QQuickItem *>();
+            int zoneH = 0;
+            bool spans = false;
+            QJsonArray buttonJson;
+            bool allInside = !buttons.isEmpty();
+            if (zone && overlayWin) {
+                const QPointF topLeft = zone->mapToScene(QPointF(0, 0));
+                zoneH = int(zone->height());
+                spans = qAbs(topLeft.y()) < 1.0 && zone->width() >= overlayWin->width() - 0.5;
+                for (QQuickItem *b : buttons) {
+                    const QPointF p0 = b->mapToScene(QPointF(0, 0));
+                    const QPointF p1 = b->mapToScene(QPointF(b->width(), b->height()));
+                    const bool inside = p0.y() >= -0.5 && p1.y() <= zoneH + 0.5;
+                    allInside = allInside && inside;
+                    QJsonObject o;
+                    o.insert(QStringLiteral("top"), int(p0.y()));
+                    o.insert(QStringLiteral("bottom"), int(p1.y()));
+                    o.insert(QStringLiteral("insideZone"), inside);
+                    buttonJson.append(o);
+                }
+            }
+            const bool ok = zone && spans && allInside;
+            allOk = allOk && ok;
+            QJsonObject o;
+            o.insert(QStringLiteral("theme"), theme);
+            o.insert(QStringLiteral("zoneFound"), zone != nullptr);
+            o.insert(QStringLiteral("zoneHeight"), zoneH);
+            o.insert(QStringLiteral("zoneSpansTopFullWidth"), spans);
+            o.insert(QStringLiteral("buttons"), buttonJson);
+            o.insert(QStringLiteral("buttonsAllInsideZone"), allInside);
+            o.insert(QStringLiteral("verdict"), ok ? QStringLiteral("PASS") : QStringLiteral("FAIL"));
+            perTheme.append(o);
+        }
+        if (layoutHost && !originalTheme.isEmpty())
+            layoutHost->switchTo(originalTheme);
+        // 诊断：布局子树里到底有哪些带名字的 Item（三键找不到时靠这段定位）。
+        QJsonArray names;
+        if (layoutHost && layoutHost->currentLayout()) {
+            QList<QQuickItem *> stack{layoutHost->currentLayout()};
+            while (!stack.isEmpty() && names.size() < 60) {
+                QQuickItem *it = stack.takeFirst();
+                if (!it->objectName().isEmpty())
+                    names.append(it->objectName());
+                for (QQuickItem *c : it->childItems())
+                    stack.append(c);
+            }
+        }
+        chromeZone.insert(QStringLiteral("layoutItemNames"), names);
+        chromeZone.insert(QStringLiteral("themes"), perTheme);
+        chromeZone.insert(QStringLiteral("verdict"),
+                          allOk ? QStringLiteral("PASS") : QStringLiteral("FAIL"));
+    }
+    report.insert(QStringLiteral("chromeZone"), chromeZone);
+
     QJsonObject verdicts;
     verdicts.insert(QStringLiteral("fullscreen"), fullscreen.value(QStringLiteral("verdict")));
     verdicts.insert(QStringLiteral("dpi"), dpi.value(QStringLiteral("verdict")));
     verdicts.insert(QStringLiteral("altTab"), altTab.value(QStringLiteral("verdict")));
     verdicts.insert(QStringLiteral("snap"), snap.value(QStringLiteral("verdict")));
+    verdicts.insert(QStringLiteral("chromeZone"), chromeZone.value(QStringLiteral("verdict")));
     verdicts.insert(QStringLiteral("overall"),
                     (fullscreen.value(QStringLiteral("verdict")) == QStringLiteral("PASS")
                      && altTab.value(QStringLiteral("verdict")) == QStringLiteral("PASS")
-                     && snap.value(QStringLiteral("verdict")) == QStringLiteral("PASS"))
+                     && snap.value(QStringLiteral("verdict")) == QStringLiteral("PASS")
+                     && chromeZone.value(QStringLiteral("verdict")) == QStringLiteral("PASS"))
                         ? (dpi.value(QStringLiteral("verdict")) == QStringLiteral("PASS")
                                ? QStringLiteral("PASS")
                                : QStringLiteral("PARTIAL"))

@@ -60,6 +60,12 @@ Item {
                                                : (root.compactUi ? tokens.compactCapsuleH : tokens.capsuleHeight)
     readonly property int controlZoneMargin: root.themeId === "A" ? tokens.spaceM
                                              : (root.themeId === "C" ? (root.compactUi ? tokens.spaceL : tokens.space3XL) : 0)
+    // 顶部热区高度：三主题的标题条与三键不在同一个位置，取各自的真实几何，不写一个通用值。
+    // A 的浮动标题条自带外边距（8 + 84）；B 的顶栏 36 之后三键再下一格（8 + 32）；
+    // C 的三键在 16 边距里、圆钮 32（= spaceXL + ctrlH + spaceXL 的一半余量）。
+    readonly property int chromeTopZoneHeight: root.themeId === "A" ? (tokens.topBarHeight + tokens.spaceM)
+                                              : root.themeId === "B" ? (tokens.topBarB + tokens.spaceM + tokens.ctrlHL)
+                                              : (tokens.spaceXL + tokens.ctrlH + tokens.spaceM)
 
     // ---------- 右侧侧栏：悬浮 / 挤压（设置项 ui.panelDock） ----------
     // float   = 悬浮：面板是浮在画面上的卡片，纵向让开顶栏与控制条，视频与控制条尺寸不变。
@@ -370,6 +376,36 @@ Item {
         }
     }
 
+    // 顶部热区（2.10.0）：标题条与右上三键只看 chromeVisible，而 chrome 原本只由底部那条
+    // 热区点亮——鼠标直奔右上角关窗时三个键根本没出现，用户看到的是「想关窗得先绕到底部」。
+    // 这里把窗口顶部那一条也算作亮相区，与底部共用同一个 uiState.chromeVisible 与同一个
+    // 隐藏计时器，不新增第二套状态（两处各养一份就会「一处钉得住、另一处照旧」）。
+    Item {
+        id: topZone
+        // 探针用（2.10.0）：--m0-selftest 的 chromeZone 段按这个名字量热区几何。
+        objectName: "chromeTopZone"
+        anchors { left: parent.left; right: parent.right; top: parent.top }
+        // 高度按主题取「标题条/三键所在那一条」的真实几何，见 root.chromeTopZoneHeight。
+        height: root.chromeTopZoneHeight
+        // 压在拖拽条与布局之上：只收悬停不消费点击，press 仍会落到下面的拖拽条/按钮。
+        z: 2
+        // 迷你模式没有标题条与三键，这条热区在 420px 的小窗里只会误点亮相。
+        enabled: !win.miniMode
+        // 与 controlZone 同形：截图时由 PALUNE_SHOT_PIN=chrome-hover 钉住。
+        readonly property bool hoverLocked: typeof win !== "undefined" && win.shotPin("chrome-hover")
+        property bool hoveredRaw: false
+        readonly property bool hovered: hoverLocked || hoveredRaw
+        HoverHandler {
+            // 不消费点击：这一条压在画面顶部，单击/双击仍要落到视频层。
+            blocking: false
+            onHoveredChanged: {
+                topZone.hoveredRaw = hovered
+                if (hovered)
+                    uiState.chromeVisible = true
+            }
+        }
+    }
+
     // 声明式驱动自动隐藏：只要「有文件 + 正在播放 + 控制栏可见 + 鼠标不在热区 + 无面板」
     // 条件成立就开始 2500ms 倒计时，任一条件变化自动重置。
     // 之前用 hoveredChanged 手动 restart，启动后从未进入热区时计时器根本不跑，
@@ -380,7 +416,7 @@ Item {
         interval: tokens.chromeHideDelay
         repeat: false
         running: tokens.chromeHideDelay > 0 && root.hasFile && !player.paused && uiState.chromeVisible
-                 && !controlZone.hovered && root.overlayPanel === ""
+                 && !controlZone.hovered && !topZone.hovered && root.overlayPanel === ""
         onTriggered: uiState.chromeVisible = false
     }
 

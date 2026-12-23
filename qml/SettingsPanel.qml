@@ -2392,7 +2392,7 @@ ColumnLayout {
                                         padding: tokens.spaceL
                                         contentItem: Text {
                                             width: Math.max(220, Math.min(380, panelRoot.width - 2 * tokens.spaceXL))
-                                            text: qsTr("拖动调该段增益，步进 0.5 dB；双击某一段直接归零（其余段不动）。「全部归零」清掉十段，「存为曲线」把当前十段记下来，之后可在下面点回来")
+                                            text: qsTr("拖动调该段增益，步进 0.5 dB；双击某一段直接归零（其余段不动）。「全部归零」清掉十段，「存为曲线」把当前十段记下来，之后可在下面点回来；▲▼ 调整曲线的先后，× 删除")
                                             color: panelRoot.textColor
                                             font.pixelSize: tokens.fontSmall
                                             wrapMode: Text.WordWrap
@@ -2449,10 +2449,10 @@ ColumnLayout {
                                 Item { Layout.fillWidth: true }
                             }
 
-                            // 已存曲线：点名字应用（会顺带把音色预设切到「自定义」），× 删除。
+                            // 已存曲线：点名字应用（会顺带把音色预设切到「自定义」），▲▼ 调整顺序，× 删除。
                             Flow {
                                 Layout.fillWidth: true
-                                spacing: tokens.spaceS
+                                spacing: tokens.spaceXS
                                 visible: prefs.audioEqCurves.length > 0
 
                                 Repeater {
@@ -2461,7 +2461,13 @@ ColumnLayout {
                                     delegate: RowLayout {
                                         id: eqCurveChip
                                         required property var modelData
+                                        required property int index
                                         spacing: tokens.spaceXS
+
+                                        // 一组曲线内部的间距用 spaceXS，组与组之间靠行尾这段留白拉开：
+                                        // Flow 的 spacing 是均一的，只能这样区分「同一组的按钮」与「下一条曲线」。
+                                        readonly property bool canMoveUp: eqCurveChip.index > 0
+                                        readonly property bool canMoveDown: eqCurveChip.index < prefs.audioEqCurves.length - 1
 
                                         PillButton {
                                             height: tokens.ctrlH
@@ -2471,13 +2477,51 @@ ColumnLayout {
                                                          && prefs.audioEqBands === eqCurveChip.modelData.bands
                                             onClicked: prefs.applyAudioEqCurve(eqCurveChip.modelData.name)
                                         }
-                                        // 删除不做成第二颗胶囊：一排曲线后面挂一列红圈会把这一页最静的地方弄成警告墙。
-                                        // 常态只是一枚淡色「×」，悬停才转红（同窗口控制钮的处理方式）。
+                                        // 排序与删除都不做成胶囊：一排曲线后面挂两三个红圈会把这一页最静的地方弄成警告墙。
+                                        // 常态只是淡色字形，悬停才提亮（删除转红，同窗口控制钮的处理方式）。
                                         Item {
                                             Layout.preferredWidth: tokens.ctrlH
                                             Layout.preferredHeight: tokens.ctrlH
-                                            implicitWidth: tokens.ctrlH
-                                            implicitHeight: tokens.ctrlH
+                                            opacity: eqCurveChip.canMoveUp ? 1.0 : 0.3
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: qsTr("▲")
+                                                color: eqCurveArrowUp.containsMouse ? tokens.text : tokens.textFaint
+                                                font.pixelSize: tokens.fontSmall
+                                            }
+                                            MouseArea {
+                                                id: eqCurveArrowUp
+                                                anchors.fill: parent
+                                                enabled: eqCurveChip.canMoveUp
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: prefs.moveAudioEqCurve(eqCurveChip.modelData.name, -1)
+                                            }
+                                        }
+                                        Item {
+                                            Layout.preferredWidth: tokens.ctrlH
+                                            Layout.preferredHeight: tokens.ctrlH
+                                            opacity: eqCurveChip.canMoveDown ? 1.0 : 0.3
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: qsTr("▼")
+                                                color: eqCurveArrowDown.containsMouse ? tokens.text : tokens.textFaint
+                                                font.pixelSize: tokens.fontSmall
+                                            }
+                                            MouseArea {
+                                                id: eqCurveArrowDown
+                                                anchors.fill: parent
+                                                enabled: eqCurveChip.canMoveDown
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: prefs.moveAudioEqCurve(eqCurveChip.modelData.name, 1)
+                                            }
+                                        }
+                                        Item {
+                                            Layout.preferredWidth: tokens.ctrlH
+                                            Layout.preferredHeight: tokens.ctrlH
 
                                             Text {
                                                 anchors.centerIn: parent
@@ -2492,6 +2536,10 @@ ColumnLayout {
                                                 cursorShape: Qt.PointingHandCursor
                                                 onClicked: prefs.removeAudioEqCurve(eqCurveChip.modelData.name)
                                             }
+                                        }
+                                        Item {
+                                            Layout.preferredWidth: tokens.spaceM
+                                            Layout.preferredHeight: 1
                                         }
                                     }
                                 }

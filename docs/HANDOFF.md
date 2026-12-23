@@ -895,6 +895,16 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 6. **取证**：音频页两条曲线并存态深/浅 1020 + 560 窄窗各一张，三张均目视确认胶囊/名字行/十段滑杆不挤不裁。`ctest` 26/26（新增 `eqCurvesRoundTripThroughDisk`：存 → 同名覆盖 → 空名拒写 → 应用切 custom → 重载复核 → 删）、八门禁全绿、`audit_contrast` 31 对 × 双套、i18n 912 条 0 缺失。
 7. **踩坑**：新用例第一次红在 `reloaded.audioEqCurves().size()` 期望 1 实得 0——不是产品 bug，`Settings` 构造不读盘，必须显式 `probe.load()`（同文件其它用例都写了，新用例漏了）。另：构建进程未结束时并发跑 `ctest`，`subtitle_autoselect` 假失败（单跑 12/12 通过），构建完成后再跑全量即绿。
 
+### 3.4az 2.5.0 曲线排序 + 曲线随配置导出（2026-12-23）
+
+1. **`moveAudioEqCurve(name, delta)`**：只换一位（`delta` 正负取方向），到头/找不到/`delta == 0` 一律返回 false，界面据此把那一侧箭头置灰。不做「一次到底」，也不静默夹到另一端——一次点击跳完整排会让人找不着刚才那条。`QJsonArray` 没有 `swapItemsAt`（那是 `QList` 的），交换靠重建数组实现。
+2. **QML**：每条曲线从「名字 + ×」扩成「名字 + ▲ + ▼ + ×」，字形常态 `tokens.textFaint`、悬停 `tokens.text`、不可用 `opacity 0.3`，热区各自 `tokens.ctrlH`。组间距离靠 delegate 尾部一段 `tokens.spaceM` 留白 + `Flow.spacing = tokens.spaceXS` 拉开——`Flow` 的 spacing 均一，只能这样区分「同组按钮」与「下一条曲线」。
+3. **? 说明补一句**：`▲▼ 调整曲线的先后，× 删除`。
+4. **曲线随配置导出/导入（结论，不新增入口）**：存储页导出/导入是整份配置文件的拷贝与替换，曲线存在 `audio.eqCurves` 一个键里，本来就一起走。这条写进了 `tst_preferences` 的注释，没有加新按钮。
+5. **单测**：新增 `eqCurvesReorderAndExport`（存三条 → 上移核对 → 四种越界必须 false → 重载复核顺序落盘）。导出/导入不在单测里跑：两者固定读写 `AppPaths::settingsFile()`，会把真实用户配置写坏。
+6. **取证**：音频页排序行深/浅 1020 + 560 窄窗各一张，三张确认置灰箭头与组间距成立（560 下两组合计仍在一行内不挤）。`ctest` 26/26、八门禁全绿、`audit_contrast` 31 对 × 双套、i18n 914 条 0 缺失。
+7. **踩坑**：`check_hardcoded_text` 把 `▲`/`▼` 这类非 ASCII 字形判为「未本地化」，必须走 `qsTr()` 并在 `.ts` 补 identity 翻译（2.4.0 的 `×` 早有先例，这轮新加字形时忘了）。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |

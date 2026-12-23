@@ -318,6 +318,43 @@ private slots:
         QVERIFY(!prefs.removeAudioEqCurve(QStringLiteral("低频轻推")));
     }
 
+    void eqCurvesReorderAndExport()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("settings.toml"));
+        Settings settings(path);
+        Preferences prefs(&settings, nullptr, nullptr, nullptr, nullptr);
+
+        for (const QString &name : {QStringLiteral("一"), QStringLiteral("二"), QStringLiteral("三")}) {
+            prefs.saveAudioEqCurve(name);
+        }
+        QCOMPARE(prefs.audioEqCurves().size(), 3);
+
+        // 只换一位；两端再往外交换必须被拒，不能静默夹到另一端。
+        QVERIFY(prefs.moveAudioEqCurve(QStringLiteral("三"), -1));
+        QCOMPARE(prefs.audioEqCurves().at(1).toMap().value(QStringLiteral("name")).toString(),
+                 QStringLiteral("三"));
+        QVERIFY(!prefs.moveAudioEqCurve(QStringLiteral("一"), -1));   // 已在首位
+        QVERIFY(!prefs.moveAudioEqCurve(QStringLiteral("二"), 1));    // 已在末位
+        QVERIFY(!prefs.moveAudioEqCurve(QStringLiteral("没有这条"), 1));
+        QVERIFY(!prefs.moveAudioEqCurve(QStringLiteral("一"), 0));
+
+        // 顺序要落到盘上，不只是内存里换了一下。
+        Settings probe(path);
+        QVERIFY(probe.load());
+        Preferences reloaded(&probe, nullptr, nullptr, nullptr, nullptr);
+        QCOMPARE(reloaded.audioEqCurves().size(), 3);
+        QCOMPARE(reloaded.audioEqCurves().at(0).toMap().value(QStringLiteral("name")).toString(),
+                 QStringLiteral("一"));
+        QCOMPARE(reloaded.audioEqCurves().at(1).toMap().value(QStringLiteral("name")).toString(),
+                 QStringLiteral("三"));
+        QCOMPARE(reloaded.audioEqCurves().at(2).toMap().value(QStringLiteral("name")).toString(),
+                 QStringLiteral("二"));
+
+        // 导出/导入不做单测：两者固定读写 AppPaths::settingsFile()，在测试进程里跑会碰真实用户配置。
+        // 曲线随整份配置文件走这一点由「曲线存在 audio.eqCurves 这个键里」保证，已在上面的重载里验过。
+    }
+
     void settersNoOpWhenUnchanged()
     {
         QTemporaryDir dir;

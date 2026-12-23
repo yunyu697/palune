@@ -1241,6 +1241,41 @@ bool Preferences::removeAudioEqCurve(const QString &name)
     return true;
 }
 
+bool Preferences::moveAudioEqCurve(const QString &name, int delta)
+{
+    const QString trimmed = name.trimmed();
+    if (trimmed.isEmpty() || delta == 0)
+        return false;
+    int from = -1;
+    for (int i = 0; i < m_audioEqCurves.size(); ++i) {
+        if (m_audioEqCurves.at(i).toObject().value(QStringLiteral("name")).toString() == trimmed) {
+            from = i;
+            break;
+        }
+    }
+    if (from < 0)
+        return false;
+    // 只换一位：越界当作到头，不静默夹到另一端（一次点击跳完整排会让人找不着刚才那条）。
+    const int to = from + (delta > 0 ? 1 : -1);
+    if (to < 0 || to >= m_audioEqCurves.size())
+        return false;
+    QJsonArray next;
+    for (int i = 0; i < m_audioEqCurves.size(); ++i) {
+        if (i == from)
+            next.append(m_audioEqCurves.at(to));
+        else if (i == to)
+            next.append(m_audioEqCurves.at(from));
+        else
+            next.append(m_audioEqCurves.at(i));
+    }
+    m_audioEqCurves = next;
+    storeAudioEqCurves();
+    Log::info(QStringLiteral("均衡器曲线已调整顺序：%1 %2 → %3")
+                  .arg(trimmed, QString::number(from), QString::number(to)));
+    emit preferencesChanged();
+    return true;
+}
+
 void Preferences::setSystemMediaControls(bool value)
 {
     if (value == m_systemMediaControls) return;

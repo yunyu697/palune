@@ -3466,8 +3466,18 @@ Log: </translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml"/>
-        <source>拖动调该段增益，步进 0.5 dB；双击某一段直接归零（其余段不动）。「全部归零」清掉十段，「存为曲线」把当前十段记下来，之后可在下面点回来</source>
-        <translation>Drag to set this band's gain in 0.5 dB steps; double-click a band to zero just that one. Reset all clears all ten bands, and Save curve remembers the current ten so you can click them back in below</translation>
+        <source>▲</source>
+        <translation>▲</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>▼</source>
+        <translation>▼</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>拖动调该段增益，步进 0.5 dB；双击某一段直接归零（其余段不动）。「全部归零」清掉十段，「存为曲线」把当前十段记下来，之后可在下面点回来；▲▼ 调整曲线的先后，× 删除</source>
+        <translation>Drag to set this band's gain in 0.5 dB steps; double-click a band to zero just that one. Reset all clears all ten bands, and Save curve remembers the current ten so you can click them back in below; use the up and down arrows to reorder curves and the cross to delete one</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml"/>

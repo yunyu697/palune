@@ -395,6 +395,8 @@ public:
     // 应用一条命名曲线：写 bands 并把 audioEq 切到 custom（否则曲线改了也听不到）。
     Q_INVOKABLE bool applyAudioEqCurve(const QString &name);
     Q_INVOKABLE bool removeAudioEqCurve(const QString &name);
+    // 只换一位；到头返回 false（界面据此把那一侧的箭头置灰）。
+    Q_INVOKABLE bool moveAudioEqCurve(const QString &name, int delta);
     // 曲线名上限（超出截断）：配置里的一个键要装下所有曲线，名字不该撑爆文件。
     static constexpr int kMaxEqCurveName = 24;
     void storeAudioEqCurves();

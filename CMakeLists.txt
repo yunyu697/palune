@@ -245,7 +245,8 @@ qt_add_resources(Palune "app_resources"
         qml/components/SettingSlider.qml
         qml/components/ChromeSheen.qml
         qml/components/SettingSwitch.qml
-        qml/components/SettingCycle.qml
+        qml/components/SettingSegments.qml
+        qml/components/SettingSelect.qml
         qml/components/SettingStepper.qml
         qml/components/OutlinedText.qml
         qml/shell/VideoHost.qml

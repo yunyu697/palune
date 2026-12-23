@@ -2,6 +2,7 @@
 
 #include "diag/Log.h"
 #include "mpv/MpvClient.h"
+#include "window/SettingsWindow.h"
 #include "window/WindowController.h"
 
 #include <QCoreApplication>
@@ -322,10 +323,20 @@ QJsonObject SelfTest::run(WindowController *windows, MpvClient *player, const QS
     QJsonObject altTab;
 #if defined(Q_OS_WIN)
     {
+        // 设置窗（2.9.0）：无主顶层 + APPWINDOW + 不带 TOOLWINDOW ⇒ 任务栏与 Alt-Tab 里各有一条。
+        // 必须开着窗量：样式是在 SettingsWindow::showEvent 里改的，不显示时量到的是创建时的默认值。
+        windows->openSettingsWindow();
+        waitMs(400);
+        SettingsWindow *settingsWin = windows->settingsWindow();
+        const HWND settingsHwnd = settingsWin ? reinterpret_cast<HWND>(settingsWin->winId()) : nullptr;
+
         const QList<WindowInfo> list = processWindows();
         int appWindows = 0;
         bool videoTool = false;
         bool overlayApp = false;
+        bool settingsSeen = false;
+        bool settingsApp = false;
+        bool settingsOwnerless = false;
         QJsonArray windowsJson;
         const HWND videoHwnd = reinterpret_cast<HWND>(windows->videoHandle());
         const HWND overlayHwnd = reinterpret_cast<HWND>(windows->overlayHandle());
@@ -342,6 +353,11 @@ QJsonObject SelfTest::run(WindowController *windows, MpvClient *player, const QS
                 videoTool = info.toolWindow;
             if (info.handle == overlayHwnd)
                 overlayApp = info.appWindow && !info.toolWindow;
+            if (settingsHwnd && info.handle == settingsHwnd) {
+                settingsSeen = true;
+                settingsApp = info.appWindow && !info.toolWindow;
+                settingsOwnerless = info.ownerless;
+            }
             if (info.appWindow && !info.toolWindow)
                 ++appWindows;
         }
@@ -349,8 +365,15 @@ QJsonObject SelfTest::run(WindowController *windows, MpvClient *player, const QS
         altTab.insert(QStringLiteral("appWindowCount"), appWindows);
         altTab.insert(QStringLiteral("videoIsToolWindow"), videoTool);
         altTab.insert(QStringLiteral("overlayIsAppWindow"), overlayApp);
-        const bool ok = appWindows == 1 && videoTool && overlayApp;
+        altTab.insert(QStringLiteral("settingsSeen"), settingsSeen);
+        altTab.insert(QStringLiteral("settingsIsAppWindow"), settingsApp);
+        altTab.insert(QStringLiteral("settingsOwnerless"), settingsOwnerless);
+        // 主窗 + 设置窗 = 2；视频窗仍是 TOOLWINDOW，不进这两个列表。
+        const bool ok = settingsSeen && settingsApp && settingsOwnerless
+                        && appWindows == 2 && videoTool && overlayApp;
         altTab.insert(QStringLiteral("verdict"), ok ? QStringLiteral("PASS") : QStringLiteral("FAIL"));
+        windows->closeSettingsWindow();
+        waitMs(150);
     }
 #else
     altTab.insert(QStringLiteral("verdict"), QStringLiteral("NOT_VERIFIED"));

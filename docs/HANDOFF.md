@@ -10,9 +10,9 @@
 
 ---
 
-## 0. 当前状态：2.8.0（2026-12-23）
+## 0. 当前状态：2.9.0（2026-12-23）
 
-**最新版本：`2.8.0`** —— 已存曲线可以导出成一份 JSON 带走 / 导回来，音色页给每条曲线加了可点的 `×`。**已发版**：tag `2.8.0` → `b26f35b`，Release run `51312397061`（macOS 补发 `51312397041`），17 个资产、三平台清单匿名 GET 200；交付包 `Palune-2.8.0-windows.zip`（`48db8522…335608f`）。发版记录见 `docs/RELEASES.md` §11.26，明细见 `docs/release-notes/2.8.0.md`，最新一轮改动看 §3.4bd。上一版 `2.7.0`（tag → `6cec9a2`，17 个资产，合并发了 2.2.3–2.7.0 七版）见 §11.25；发版节奏规则见 §12。
+**最新版本：`2.9.0`** —— 设置页每一项都不再是「点一下跳到下一档」：2–4 档平铺成芯片（一次点击，27 处），5 档以上或后端给清单的展开成下拉（两次点击，10 处）；设置窗口也进任务栏与任务视图了，主窗挡住时能直接切回来。发版记录见 `docs/RELEASES.md` §11.27，明细见 `docs/release-notes/2.9.0.md`，最新一轮改动看 §3.4be。上一版 `2.8.0`（曲线导出/导入 + 音色页就地删）见 §11.26 与 §3.4bd；发版节奏规则见 §12。
 
 ## 0.1 历史记录（1.9.0，2026-12-22 收口）
 
@@ -953,6 +953,18 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 8. **证据**：`D:\palune-shots28\` 六张（音频页 深/浅 1020、导入结果 1020、音色页 1280/560/浅色），走查脚本 `D:\palune-qa\shot28.ps1`（`-Mode settings|tone`、`-ImportFile` 走 `importEqCurves` 钩子）。
 9. **发版**：`b26f35b` 的 main CI 五项全绿后推 tag `2.8.0`（annotated）→ Release run `51312397061` 六作业全绿，`macOS 产物补发` run `51312397041` 一次补上 dmg；发布页 17 个资产，`latest.json` 三平台齐全 + 签名，匿名 GET 200，`SHA256SUMS` 逐资产有行。上一版的清单竞态修法（§3.4bc 第 5 条）这次没再发作：补发 run 等「exe + AppImage 同时在页」后才重算。
 10. **交付包**：`Palune-2.8.0-windows.zip` 65,429,159 B，sha256 `48db8522…335608f`；内层 exe 65,862,421 B、sha256 `7cb78830…662584a`，与 `SHA256SUMS`、`latest.json` 三处一致。**包是从 Release 下载的 exe 压的**，不是本机 `build-693` 产物（CI 与本机 NSIS 目标不同，字节不同）。
+
+### 3.4be 2.9.0：设置页一次点完 + 设置窗进任务栏（2026-12-23）
+
+1. **`SettingCycle` 退场**：旧的「点一下跳到下一档」是三档两次、五档四次的数字游戏，屏上还看不到有哪几档。按档数拆成两个组件、API 不变（`options/current/picked(value)`），37 处调用只换组件名：`SettingSegments` 27 处（≤4 档且标签短，芯片平铺，**一次点击**）、`SettingSelect` 10 处（>4 档或条目由后端给出，按钮 + 下拉清单，**两次点击**）。
+2. **Select 的 10 处**：缩放算法、画面比例、HDR 目标原色、HDR 传输曲线、字幕字体、输出设备、声道、均衡器预设、服务器类型、服务器库。判据是「一行放不下」而不是口味：声道 14 档、媒体库按后端返回，铺平会把整行撑破。
+3. **自绘清单，不用 `Menu`**：`QtQuick.Controls` 的 `Menu` 默认 Basic 样式与本项目令牌对不上（圆角、行高、悬停色都要重写一遍）。清单是 `Popup{parent: select}` + `Flickable` + `Column` + `Repeater`，最多 7 行再滚、下方放不下就翻到上方，当前值左侧加 accent 短竖条。
+4. **`layerFloating` 令牌**：清单首版用 `layerPopover`（深色 `#10141a`）压在面板 `#15171d` 上，边界消失、下一行文字从 6% 透明里透出来。新增 `layerFloating`（深色 `#1c2128`，不透明）；`layerPopover` 继续只用于压在视频上的菜单。这条已写进 `docs/DESIGN-SYSTEM.md` §「阴影/层次」。
+5. **`Row.implicitHeight` 只读**：`SettingSegments` 首版写 `implicitHeight: tokens.ctrlH`，`--qml-check` 报 `SettingSegments unavailable` 并连带 `SettingsPanel` / `SettingsWindow` 两个文件红；Positioner 的 implicit 尺寸由子项算出，只能给 `height`。**八门禁与 26 个 ctest 全绿也抓不到这一条**。
+6. **设置窗进任务栏 / 任务视图**：`SettingsWindow::showEvent` 原来挂 `WS_EX_TOOLWINDOW`，shell 因此不给任务栏条目、Alt-Tab 里也没有。改为先摘 `TOOLWINDOW` 再挂 `WS_EX_APPWINDOW`（两者同在当时按 TOOLWINDOW 处理，只挂 APPWINDOW 不够）；视频窗保持 `TOOLWINDOW` 不变。
+7. **探针**：`--m0-selftest` 的 altTab 段改成「先 `openSettingsWindow()` 再枚举」——样式在 `showEvent` 里改，不显示时量到的是默认值。断言 `appWindowCount == 2 && settingsIsAppWindow && settingsOwnerless && videoIsToolWindow`。实测 `PASS`：设置窗 `exStyle=0x000c0000`（APPWINDOW|LAYERED，无 TOOLWINDOW）、owner `0x0`。
+8. **证据**：`docs/evidence/taskbar-2026-12-23/README.md`（样式枚举表 + 自检 JSON）。**本机取证时桌面锁屏，Alt+Tab 实拍只能拍到锁屏壁纸，未采用**。
+9. **截图**：`D:\palune-shots29\`（通用页 深/浅 1020、播放页 深 1020、缩放算法下拉展开 深/浅、声道 14 档清单展开、560 窄窗 通用页/播放页），走查脚本 `D:\palune-qa\shot29.ps1`（`-Page 0..8`、`-OpenSelect scale|channels`、`-SettingsSize`）。
 
 ### 3.5 本地构建环境
 

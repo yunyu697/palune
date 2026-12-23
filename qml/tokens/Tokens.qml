@@ -207,6 +207,10 @@ QtObject {
     readonly property color layerCard: dark ? "#f20d0e11" : "#f2ffffff"
     readonly property color layerSolid: dark ? "#ff0d0e11" : "#ffffffff"
     readonly property color layerPopover: dark ? "#f210141a" : "#ffffffff"
+    // 浮在「面板」上的浮层（设置页里的下拉清单）：必须比 panelElevated 亮一档且不透明。
+    // layerPopover 是给压在视频上的菜单用的，深色 #10141a 比面板 #15171d 还暗，放到设置页里
+    // 边界直接消失、下一行的文字还会从 5% 的透明里透出来（2.9.0 走查实测）。
+    readonly property color layerFloating: dark ? "#1c2128" : "#ffffff"
     readonly property color layerSunken: dark ? "#0b0c10" : "#e6e9ee"
     readonly property color layerOverlay: dark ? "#cc0d0f14" : "#f2f4f5f8"
 

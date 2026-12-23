@@ -503,7 +503,7 @@ Item {
                             label: qsTr("明暗")
                             hint: qsTr("跟随系统＝随系统的深色/浅色自动切换。浅色只换界面配色：压在画面上的控制条、窗口三键与封面徽标保持深色底板，白底素材上也看得清")
                             tech: "[ui] appearance = auto / light / dark"
-                            SettingCycle {
+                            SettingSegments {
                                 options: [
                                     { label: qsTr("跟随系统"), value: "auto" },
                                     { label: qsTr("浅色"), value: "light" },
@@ -699,7 +699,7 @@ Item {
                             label: qsTr("界面字号")
                             hint: qsTr("小＝0.92 倍、大＝1.10 倍，只缩字号与配套行高，间距与控件高度不动；大档在 560 窄窗里也不换行")
                             tech: "[ui] fontTier = small / standard / large"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.fontTier
                                 options: [
                                     { label: qsTr("小"), value: "small" },
@@ -713,7 +713,7 @@ Item {
                             label: qsTr("界面动效")
                             hint: qsTr("精简＝过渡压到 55%，无动效＝状态切换零时长；骨架脉冲与进度横扫保留最慢一档，压到 0 会变成满核空转")
                             tech: "[ui] motionTier = full / reduced / off"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.motionTier
                                 options: [
                                     { label: qsTr("完整"), value: "full" },
@@ -789,7 +789,7 @@ Item {
                             label: qsTr("控制条样式")
                             hint: qsTr("实色＝不透明底板；着色＝单色半透明；玻璃＝半透明加顶边受光。玻璃是伪玻璃：控制条压在原生视频子窗上，拿不到视频像素，真模糊要换整条渲染路径")
                             tech: "[ui] chromeStyle = solid / tinted / glass"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.chromeStyle
                                 options: [
                                     { label: qsTr("实色"), value: "solid" },
@@ -824,7 +824,7 @@ Item {
                             label: qsTr("控制条自动隐藏")
                             hint: qsTr("播放中鼠标离开底部热区后多久收起控制条；常显＝一直留着（暂停时本来就常显）")
                             tech: "[ui] chromeAutoHide = 2.5s / 5s / 10s / never"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.chromeAutoHide
                                 options: [
                                     { label: qsTr("2.5 秒"), value: "2.5s" },
@@ -850,7 +850,7 @@ Item {
                                       .arg(Math.round(tokens.queueDockMaxRatio * 100) + "%")
                                       .arg(tokens.queueDockMinVideo)
                             tech: "[ui] queueDockWidthTier = narrow / standard / wide"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.queueDockWidthTier
                                 options: [
                                     { label: qsTr("窄"), value: "narrow" },
@@ -1039,7 +1039,7 @@ Item {
                             label: qsTr("日志级别")
                             hint: qsTr("即时生效；debug 仅用于排查，会产生大量日志")
                             tech: "[diag] logLevel"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.logLevel
                                 options: [
                                     { label: qsTr("调试"), value: "debug" },
@@ -1054,7 +1054,7 @@ Item {
                             label: qsTr("界面语言")
                             hint: qsTr("可选 system / zh_CN / en_US，默认跟随系统，重启后生效")
                             tech: "[ui] language"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.language
                                 options: [
                                     { label: qsTr("跟随系统"), value: "system" },
@@ -1281,7 +1281,7 @@ ColumnLayout {
                             label: qsTr("硬件解码")
                             hint: qsTr("可选 auto / hardware / off，即时生效（切文件后重新初始化解码器）")
                             tech: "[playback] hwdec"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.hwdecMode
                                 options: [
                                     { label: qsTr("自动"), value: "auto" },
@@ -1295,7 +1295,7 @@ ColumnLayout {
                             label: qsTr("缓存时长")
                             hint: qsTr("可选 0 / 30 / 60 秒；0 表示 mpv 默认，下次打开文件生效")
                             tech: "[playback] cacheSeconds"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.cacheSeconds
                                 options: [
                                     { label: qsTr("默认"), value: 0 },
@@ -1318,7 +1318,7 @@ ColumnLayout {
                             label: qsTr("映射目标峰值")
                             hint: qsTr("默认 1000 nits，即时生效；开了下面的「自动计算峰值」时本行不参与")
                             tech: "[playback] targetPeakNits"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.targetPeakNits
                                 options: [
                                     { label: "600 nits", value: 600 },
@@ -1350,7 +1350,7 @@ ColumnLayout {
                             label: qsTr("去隔行")
                             hint: qsTr("可选 auto / on / off，即时生效")
                             tech: "[playback] deinterlace"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.deinterlace
                                 options: [
                                     { label: qsTr("自动"), value: "auto" },
@@ -1365,7 +1365,8 @@ ColumnLayout {
                             label: qsTr("缩放算法")
                             hint: qsTr("可选 auto / bilinear / spline36 / lanczos / ewa_lanczos，即时生效")
                             tech: "[playback] scale"
-                            SettingCycle {
+                            SettingSelect {
+                                shotKey: "scale"
                                 current: prefs.scaleAlgorithm
                                 options: [
                                     { label: qsTr("自动"), value: "auto" },
@@ -1382,7 +1383,7 @@ ColumnLayout {
                             label: qsTr("画面比例")
                             hint: qsTr("「填充」会同时开启 panscan，即时生效")
                             tech: "[playback] video-aspect-override, panscan"
-                            SettingCycle {
+                            SettingSelect {
                                 current: player.aspectRatio
                                 options: [
                                     { label: qsTr("自动"), value: "auto" },
@@ -1459,7 +1460,7 @@ ColumnLayout {
                             label: qsTr("去色带")
                             hint: qsTr("默认关。渐变天空、暗场里出现一圈圈色阶时开；强度越高去得越狠，代价是细节略糊、耗一点显卡。")
                             tech: "[playback] deband / deband-iterations / deband-threshold / deband-grain"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.debandStrength
                                 options: [
                                     { label: qsTr("关闭"), value: 0 },
@@ -1526,7 +1527,7 @@ ColumnLayout {
                             label: qsTr("目标色域")
                             hint: qsTr("默认自动（按显示器和片源判断）。广色域屏上觉得红色过艳/偏橙时才手动指定，选错会整体偏色。")
                             tech: "[picture] targetPrim → mpv target-prim"
-                            SettingCycle {
+                            SettingSelect {
                                 current: prefs.targetPrim
                                 options: [
                                     { label: qsTr("自动"), value: "auto" },
@@ -1542,7 +1543,7 @@ ColumnLayout {
                             label: qsTr("传输曲线")
                             hint: qsTr("默认自动。显示器做 HDR 但画面发灰时试 PQ / HLG，也只在这几种屏上才有意义。")
                             tech: "[picture] targetTrc → mpv target-trc"
-                            SettingCycle {
+                            SettingSelect {
                                 current: prefs.targetTrc
                                 options: [
                                     { label: qsTr("自动"), value: "auto" },
@@ -1558,7 +1559,7 @@ ColumnLayout {
                             label: qsTr("锐化")
                             hint: qsTr("默认关。低码率片、上采样到 4K 时开一档找回边缘；强档在白字边缘会有白边，字幕多的片源别用。")
                             tech: "[picture] sharpenLevel → mpv sharpen（0 / 0.3 / 0.6 / 1.0）"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.sharpenLevel
                                 options: [
                                     { label: qsTr("关闭"), value: 0 },
@@ -1627,7 +1628,7 @@ ColumnLayout {
                             label: qsTr("循环播放")
                             hint: qsTr("关 / 单个文件 / 整个队列；整个队列在只有一项时等同单文件循环。快捷键 L")
                             tech: "[playback] loop"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.loopMode
                                 options: [
                                     { label: qsTr("关"), value: "off" },
@@ -1821,7 +1822,7 @@ ColumnLayout {
                             label: qsTr("颜色")
                             hint: qsTr("默认白，即时生效")
                             tech: "[sub] color"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.subtitleColor
                                 options: [
                                     { label: qsTr("白色"), value: "#ffffff" },
@@ -1836,7 +1837,7 @@ ColumnLayout {
                             label: qsTr("字体")
                             hint: qsTr("默认跟随系统；纯文本字幕生效，ASS 看下一条")
                             tech: "[sub] fontFamily"
-                            SettingCycle {
+                            SettingSelect {
                                 current: prefs.subtitleFontFamily
                                 options: [
                                     { label: qsTr("默认"), value: "" },
@@ -1856,7 +1857,7 @@ ColumnLayout {
                             label: qsTr("ASS 样式")
                             hint: qsTr("默认跟随文件（字幕组的排版与特效原样保留）；「统一我的样式」用上面的字号/颜色/描边盖掉文件样式表，但位置仍按文件；「只要文字」连位置一并丢")
                             tech: "[sub] assOverride → sub-ass-override"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.subtitleAssOverride
                                 options: [
                                     { label: qsTr("跟随文件"), value: "no" },
@@ -1872,7 +1873,7 @@ ColumnLayout {
                             label: qsTr("ASS 颜色换算")
                             hint: qsTr("默认 1080p（按 1080p 矩阵换算）；ASS 的 \\c 颜色与画面明显不符时试「完整」，仍偏色可关掉")
                             tech: "[sub] assColorCompat → sub-ass-vsfilter-color-compat"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.subtitleAssColorCompat
                                 options: [
                                     { label: qsTr("不做换算"), value: "no" },
@@ -1887,7 +1888,7 @@ ColumnLayout {
                             label: qsTr("字重")
                             hint: qsTr("默认常规")
                             tech: "[sub] weight, sub-bold=yes"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.subtitleWeight
                                 options: [
                                     { label: qsTr("常规"), value: "normal" },
@@ -1900,7 +1901,7 @@ ColumnLayout {
                             label: qsTr("背景")
                             hint: qsTr("默认透明")
                             tech: "[sub] background, #RRGGBBAA"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.subtitleBackground
                                 options: [
                                     { label: qsTr("透明"), value: "#00000000" },
@@ -2018,7 +2019,7 @@ ColumnLayout {
                             label: qsTr("字幕编码")
                             hint: qsTr("默认自动检测；乱码时手动指定")
                             tech: "[sub] encoding"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.subtitleEncoding
                                 options: [
                                     { label: qsTr("自动"), value: "auto" },
@@ -2213,7 +2214,7 @@ ColumnLayout {
                             label: qsTr("输出设备")
                             hint: qsTr("默认跟随系统，即时生效；列表由 mpv 提供")
                             tech: "[audio] device, audio-device-list"
-                            SettingCycle {
+                            SettingSelect {
                                 current: prefs.audioDevice
                                 options: {
                                     var list = [{ label: qsTr("自动（系统默认）"), value: "auto" }]
@@ -2229,7 +2230,8 @@ ColumnLayout {
                             label: qsTr("声道")
                             hint: qsTr("默认原样输出。耳机用「立体声」，接功放或回音壁按实际摆位选；把 5.1 压成立体声会丢环绕信息，反过来把立体声拆成 5.1 只是把声音分到更多喇叭。列表只含本机 mpv 认的布局，全景声高度声道（5.1.2 / 7.1.4）这一版不支持。")
                             tech: "[audio] channels → mpv audio-channels"
-                            SettingCycle {
+                            SettingSelect {
+                                shotKey: "channels"
                                 current: prefs.audioChannels
                                 options: [
                                     { label: qsTr("自动（原样）"), value: "auto" },
@@ -2326,7 +2328,7 @@ ColumnLayout {
                             label: qsTr("音色预设")
                             hint: qsTr("默认不使用。前四条是固定曲线，一键换音色：「人声清晰」削低频抬齿音区，对白听不清时用；「低音增强」抬下潜；「影院」低频厚、高频亮；「清亮」收低频染色。选「自定义」后下面出现十段滑杆，逐段 ±12 dB，从 31 Hz 到 16 kHz")
                             tech: "[audio] eq = off / vocal / bass / cinema / bright / custom"
-                            SettingCycle {
+                            SettingSelect {
                                 current: prefs.audioEq
                                 options: [
                                     // 「关闭」读起来像关闭按钮（同一屏右上角就有个「关闭」），
@@ -3192,7 +3194,7 @@ ColumnLayout {
                         RowLayout {
                             spacing: tokens.spaceM
                             Text { text: qsTr("类型"); color: panelRoot.textColor; font.pixelSize: tokens.fontM; Layout.preferredWidth: 64 }
-                            SettingCycle {
+                            SettingSelect {
                                 id: serverKindCycle
                                 current: serverForm.serverKindValue
                                 options: [
@@ -3217,7 +3219,7 @@ ColumnLayout {
                             spacing: tokens.spaceM
                             visible: serverForm.serverKindValue !== "plex"
                             Text { text: qsTr("登录方式"); color: panelRoot.textColor; font.pixelSize: tokens.fontM; Layout.preferredWidth: 64 }
-                            SettingCycle {
+                            SettingSegments {
                                 id: serverAuthCycle
                                 visible: serverForm.serverKindValue !== "plex"
                                 current: serverForm.serverAuthValue
@@ -3514,7 +3516,7 @@ ColumnLayout {
                                 font.pixelSize: tokens.fontM
                                 Layout.preferredWidth: 64
                             }
-                            SettingCycle {
+                            SettingSelect {
                                 current: library.serverLibraryId
                                 options: {
                                     let out = [{ label: qsTr("全部库"), value: "" }]
@@ -3538,7 +3540,7 @@ ColumnLayout {
                                 font.pixelSize: tokens.fontM
                                 Layout.preferredWidth: 64
                             }
-                            SettingCycle {
+                            SettingSegments {
                                 current: library.serverPlaybackMode
                                 // Plex 只走直连 Play：置灰并禁用点击，避免用户以为能转码。
                                 enabled: !panelRoot.plexPrimary
@@ -3717,7 +3719,7 @@ ColumnLayout {
                             label: qsTr("默认视图")
                             hint: qsTr("可选 poster / list，即时生效，重启后保持")
                             tech: "[library] viewMode"
-                            SettingCycle {
+                            SettingSegments {
                                 current: library.viewMode
                                 options: [
                                     { label: qsTr("海报墙"), value: "poster" },
@@ -3734,7 +3736,7 @@ ColumnLayout {
                                       .arg(Dock.libraryMinColumn)
                                       .arg(Dock.libraryMinVideo)
                             tech: "[ui] panelDock"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.panelDock
                                 options: [
                                     { label: qsTr("悬浮"), value: "float" },
@@ -4030,7 +4032,7 @@ ColumnLayout {
                             label: qsTr("更新通道")
                             hint: qsTr("可选 stable / beta；beta 通道需仓库先发布测试清单后才有内容")
                             tech: "[update] channel, latest-beta.json"
-                            SettingCycle {
+                            SettingSegments {
                                 current: prefs.updateChannel
                                 options: [
                                     { label: qsTr("正式版"), value: "stable" },
@@ -4052,7 +4054,7 @@ ColumnLayout {
                             label: qsTr("网络代理")
                             hint: qsTr("默认跟随系统；手动时填 host:port，仅作用于更新检查与下载")
                             tech: "[update] proxy, system / manual"
-                            SettingCycle {
+                            SettingSegments {
                                 current: aboutPage.proxyMode
                                 options: [
                                     { label: qsTr("跟随系统"), value: "system" },

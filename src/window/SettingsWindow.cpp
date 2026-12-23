@@ -27,7 +27,13 @@
 namespace palune {
 
 namespace {
-constexpr int kToolWindowExStyle = 0x00000080; // WS_EX_TOOLWINDOW
+// 2.9.0 起设置窗要能在任务栏 / 任务视图（Alt-Tab、Win+Tab）里被点到：那正是「主窗被盖住、
+// 想直接切回设置」的唯一入口。以前这里挂 WS_EX_TOOLWINDOW 把任务栏条目藏掉，结果是
+// 主窗一挡、任务栏里只剩主窗，设置窗只能靠鼠标去点露出来的那一角。
+// 无主顶层窗口只要不带 TOOLWINDOW 就会进任务栏；APPWINDOW 是保险丝——某些外壳
+// （远程桌面、部分多桌面工具）会按「弹出式」处理 WS_POPUP 窗口，显式声明应用窗口才稳。
+constexpr LONG_PTR kAppWindowExStyle = 0x00040000; // WS_EX_APPWINDOW
+constexpr LONG_PTR kToolWindowExStyle = 0x00000080; // WS_EX_TOOLWINDOW
 // 设置窗与可用区之间留出的最小边距：贴边会让人以为窗口卡在屏幕外，
 // 也让 DWM 圆角紧贴任务栏/屏幕边缘，看起来像被切掉一块。
 constexpr int kScreenMargin = 24;
@@ -63,8 +69,8 @@ SettingsWindow::SettingsWindow(WindowController *controller,
 
     // 真正的独立顶层窗口：不设瞬态父窗、不使用 Qt::Tool。
     // 早期用 Tool + setTransientParent 会让设置窗在系统层面从属于主窗：主窗最小化/切走时
-    // 设置窗跟着被盖住，用户没法“只开设置窗调参数”。现在它是普通顶层窗口，
-    // 仅通过原生 WS_EX_TOOLWINDOW 隐藏任务栏条目，位置不再跟随主窗。
+    // 设置窗跟着被盖住，用户没法“只开设置窗调参数”。现在它是普通顶层窗口，位置不再跟随主窗，
+    // 并且**在任务栏与任务视图里各有自己的条目**（2.9.0，见 showEvent 的窗口样式）。
     setFlags(Qt::Window | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
     setColor(Qt::transparent);
     setResizeMode(QQuickView::SizeRootObjectToView);
@@ -77,6 +83,9 @@ SettingsWindow::SettingsWindow(WindowController *controller,
     ctx->setContextProperty(QStringLiteral("updater"), updater);
     ctx->setContextProperty(QStringLiteral("compactMode"), compact);
     ctx->setContextProperty(QStringLiteral("settingsWindow"), this);
+    // 走查：PALUNE_SHOT_OPEN_SELECT=<键> 让对应的 SettingSelect 自动展开，拍「下拉清单展开」态。
+    ctx->setContextProperty(QStringLiteral("settingsShotOpenSelect"),
+                            qEnvironmentVariable("PALUNE_SHOT_OPEN_SELECT"));
     ctx->setContextProperty(QStringLiteral("prefs"), controller ? controller->preferences() : nullptr);
     // 实机截图/Plex 登录态取证：用桩数据替换真实媒体库，避免触网与写入凭据。
     if (const QString shotLibraryMode = qEnvironmentVariable("PALUNE_SHOT_LIBRARY");
@@ -231,7 +240,11 @@ void SettingsWindow::showEvent(QShowEvent *event)
 #ifdef Q_OS_WIN
     HWND hwnd = reinterpret_cast<HWND>(winId());
     LONG_PTR exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-    SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle | kToolWindowExStyle);
+    // 先摘掉 TOOLWINDOW 再挂 APPWINDOW：两者同时在时 Windows 按 TOOLWINDOW 处理
+    // （不进任务栏、不进 Alt-Tab），只挂 APPWINDOW 不够。
+    exStyle &= ~kToolWindowExStyle;
+    exStyle |= kAppWindowExStyle;
+    SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle);
     LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
     style &= ~WS_THICKFRAME; // 设置窗固定尺寸，不保留系统缩放边框。
     SetWindowLongPtrW(hwnd, GWL_STYLE, style);

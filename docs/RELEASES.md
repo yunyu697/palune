@@ -768,6 +768,27 @@ stable 之前的轮转步骤（未开始）：
 - **上限必须收口到一处**：`normalizeEqCurves`、`saveAudioEqCurve`、导入三处原本各写一个 `16`，这一版统一成 `Preferences::kMaxEqCurves`，并加 `Q_PROPERTY` 让 QML 也读同一个数（存满时按钮置灰，不再靠「点了没反应」表达）。
 - **构建中途改源码会造出「时间戳更新的旧 obj」**：第一次构建时我改了 `Preferences.h/.cpp`，cl 已经读完源码、obj 写入时间却晚于 .cpp，增量构建据此判定「不需要重编」，链接直接报两个 Q_INVOKABLE 未解析。修法是给 `.cpp` / `.h` 重新打时间戳再编——**判定依据是符号缺失而不是 obj 不存在**，这种假绿/假红只看「编译过没有」看不出来。
 
+## 11.27 2.9.0（2026-12-23）
+
+**一页之内改完**：设置页 37 处「点一下跳到下一档」的循环器退场，换成两种控件——2–4 档短的平铺成芯片（**一次点击**，27 处），5 档以上或条目由后端给出的展开成清单（**两次点击**，10 处）；设置窗口摘掉 `WS_EX_TOOLWINDOW`、挂上 `WS_EX_APPWINDOW`，主窗挡住时可以直接从任务栏或 Alt-Tab 切回来。明细见 `docs/release-notes/2.9.0.md`。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `2.9.0`；tag `2.9.0`（annotated）→ `TBD` |
+| 上一版 | `2.8.0`（2026-12-23） |
+| 发版 | `TBD` |
+| 资产 | `TBD` |
+| 清单 | `TBD` |
+| 交付包 | `TBD` |
+| 门禁 | 八项 `tools/ci/` + `check_version` + `audit_contrast`（31 对）+ `ctest` 26/26 + `--qml-check` 35 文件全绿；`--m0-selftest` altTab 段新增设置窗断言（`appWindowCount=2`、`settingsIsAppWindow=true`、`settingsOwnerless=true`） |
+
+流程记录：
+
+- **Positioner 的 `implicitHeight` 只读**：`SettingSegments` 是 `Row`，首版写了 `implicitHeight: tokens.ctrlH`，`--qml-check` 直接判 `SettingSegments unavailable`（连带 `SettingsPanel` / `SettingsWindow` 两个文件红）。`Row` / `Column` 的 implicit 尺寸由子项算出，只能给 `height`。**这一条单测与八门禁都抓不到，只有 qml-check 会红**。
+- **压在面板上的浮层不能用「压在视频上」的那层色**：清单首版用 `layerPopover`（深色 `#10141a`，比面板 `#15171d` 还暗且带 6% 透明），展开后边界消失、下一行的「0%」从透明里透出来，看着像渲染坏了。新增 `layerFloating`（深色 `#1c2128`，不透明），并给当前项加左侧 accent 短竖条（声道 14 行只靠文字变色认不出当前值）。
+- **清单取 7 行不取 8 行**：8 行时高度正好等于 `ctrlH × 8 + padding`，最后一行被圆角下沿切掉半截；7 行落在整行边界上。
+- **任务栏条目只能按窗口样式判**：shell 的规则是「可见 + 无主 + 不带 `WS_EX_TOOLWINDOW`」，`WS_EX_APPWINDOW` 只是保险丝（两者同在当时按 TOOLWINDOW 处理）。取证以 `--m0-selftest` 的 altTab 段为准（开窗后枚举），见 `docs/evidence/taskbar-2026-12-23/`。
+
 ## 12. 发版节奏：每版收口即发一版
 
 **规则（2026-12-23 定）**：一个版本的门禁跑完之后就打 tag 发一版，不要攒。桌面客户端的更新提示只认 `releases/latest` ——「本地改了 `VERSION`、提交了、推了」对用户等于什么都没发生。反例就是 2.2.3–2.7.0：七个版本连续提交了三天，线上一直停在 `2.2.2`，最后只能合并发一版（见 §11.25）。

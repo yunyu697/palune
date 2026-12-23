@@ -120,7 +120,10 @@ Item { anchors.margins: tokens.space3XL }
   强调分隔用 `tokens.borderStrong`。
 - 阴影/层次：不引入 DropShadow，用「半透明层 + 1px 亮边」模拟。
   `layerCard`(0xf2) 卡片底、`layerSolid`(0xff) 独立窗口底、`layerPopover`(0xf2) 菜单/提示条、
-  `layerOverlay` 覆盖层底、`layerDanger` 错误卡底。
+  `layerFloating`(0xff) 压在面板上的浮层（设置页下拉清单）、`layerOverlay` 覆盖层底、`layerDanger` 错误卡底。
+- **浮层压的不是画面而是面板时，用 `layerFloating`**（2026-12-23 起）。`layerPopover` 是给「压在视频上」
+  的菜单用的（深色 `#10141a`），放到设置页里比面板 `#15171d` 还暗，边界直接消失；它那 6% 透明
+  还会让下一行的文字透出来，看着像渲染坏了。`layerFloating` 比面板亮一档且完全不透明。
 - **例外：承载正文的浮窗面板必须不透明**（2026-12-19 起）。队列浮窗、媒体库面板这类
   「里面要读字、外面是亮画面」的面板走 `layerPopover`（抽屉态走 `layerSolid`），
   `layerCard` 只用于底下没有亮画面、也不承载长列表的卡片。理由：95% 透明在视频亮部与启动遮罩
@@ -547,11 +550,15 @@ mac/Linux 上这行还不可见，等于空标题）。并段时改段名对齐�
 | `qml/components/VolumeBar.qml` | 8 |
 | `qml/components/SettingStepper.qml` | 7 |
 | `qml/components/EmptyState.qml` | 5 |
-| `qml/components/SettingCycle.qml` | 5 |
+| `qml/components/SettingSegments.qml` | 27 |
+| `qml/components/SettingSelect.qml` | 10 |
 | `qml/components/SettingSwitch.qml` | 5 |
 | `qml/components/SettingRow.qml` | 4 |
 | `qml/SettingsWindow.qml` | 1 |
 | `qml/library/MediaLibraryEmpty.qml` | 1 |
+
+2.9.0 起 `SettingCycle.qml` 已删除：37 处调用按档数改挂 `SettingSegments`（27 处，一次点击）与
+`SettingSelect`（10 处，两次点击）。判据是档数 > 4 或条目由运行时给出（声卡、媒体库），不是口味。
 
 ### 11.3 行为不变的证据
 

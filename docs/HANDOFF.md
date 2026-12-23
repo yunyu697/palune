@@ -2,17 +2,17 @@
 
 > **维护约定**：本文件是项目唯一的交接入口。每个 RC / 里程碑结束必须更新 §2（仓库状态）与 §3（待办），改名或新增文档时同步 §6.1 的索引；**改完先 `git add` 再提交**——它曾因长期未入库，从 RC2 起失同步到 RC4 才补齐。
 
-> 生成时间：2026-12-22（**1.9.0 已收口**：HDR 直通 + 自动计算峰值，设置 → 播放页 HDR 段两行扩四行；另含 1.8.0 之后的走查器 U 链 10 格、等图两段式与 `P-02`/`P-03` 两条定论）
+> 生成时间：2026-12-24（**2.10.0 已发版**：OSD 落地 + 单击/双击分家 + 鼠标设置页 + 键位预设；发版途中的覆盖率补测与 macOS 键位换算 BUG 见 §3.4bi）
 > 仓库：https://github.com/yunyu697/palune （main）
-> 当前版本：`VERSION` = `1.9.0`
-> 最新 tag：`1.8.0`（界面版，annotated 指向 `7a1d70d`；Release run `50844877454` 七作业全绿，17 个资产，`latest.json` 的 `payload.version` 已核）；`1.9.0` 的 tag 与资产见 §3.4ai
-> 上一 tag：`1.7.1`（补丁版，2026-12-21，指向 `345e9e2`）
+> 当前版本：`VERSION` = `2.10.0`
+> 最新 tag：`2.10.0`（annotated，tag 对象 `768de05` → `9a7d0fb`；Release run `51389859400` + macOS 补发 `51389859413` + 清单重写 `51393569405` 全绿，`latest.json` 三平台齐全）
+> 上一 tag：`2.9.0`（2026-12-23，指向 `faefb04`）
 
 ---
 
-## 0. 当前状态：2.10.0（2026-12-23）
+## 0. 当前状态：2.10.0（2026-12-24，已发版）
 
-**最新版本：`2.10.0`** —— 一批四件：调整提示（OSD）落地（左图标 + 中细轨 + 右数值，形状跟主题走、位置与宽度进设置、默认顶部居中）、修掉「双击全屏顺带暂停一次」（单击延后到系统双击间隔之后）、设置页新增「鼠标」页（单击 / 双击 / 滚轮 / 步长 / 侧键 / 右键菜单全部一次点击即生效）、快捷键加四档键位预设（Palune / mpv / VLC / 经典）。明细见 §3.4bh，OSD 规格见 `docs/OSD-SPEC.md`。上一版 `2.9.0`（设置页一次点完 + 设置窗进任务栏）见 §3.4be，发版节奏规则见 §12。
+**最新版本：`2.10.0`** —— 一批四件：调整提示（OSD）落地（左图标 + 中细轨 + 右数值，形状跟主题走、位置与宽度进设置、默认顶部居中）、修掉「双击全屏顺带暂停一次」（单击延后到系统双击间隔之后）、设置页新增「鼠标」页（单击 / 双击 / 滚轮 / 步长 / 侧键 / 右键菜单全部一次点击即生效）、快捷键加四档键位预设（Palune / mpv / VLC / 经典）。功能明细见 §3.4bh，发版过程（覆盖率补测、macOS 键位换算 BUG、tag 重指、清单竞态）见 §3.4bi 与 `docs/RELEASES.md` §11.28，OSD 规格见 `docs/OSD-SPEC.md`。上一版 `2.9.0`（设置页一次点完 + 设置窗进任务栏）见 §3.4be，发版节奏规则见 §12。**仍欠**：2.10.0 的机侧截图（桌面锁屏，`CopyFromScreen` 取不到），OSD 实机观感与设置页两处新界面待解锁后按 DPP §7.7 补两张原图。
 
 ## 0.1 历史记录（1.9.0，2026-12-22 收口）
 
@@ -1010,6 +1010,20 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 8. **探针**：`--m0-selftest` 新增 `osd` 段（音量 62% / 倍速 1.25× / 静音开关 / seekToStart / hideOsd 清空 / serial 递增），6 例全 PASS，并入 `verdicts.osd` 与 `overall`。
 9. **验证**：构建通过；`ctest` 26/26；`--qml-check` 36 文件全 ok（含新组件）；八项门禁全 0（i18n 补 35 条英文翻译并重编 `.qm`，969 条）；`audit_contrast` 31 对达标；`--m0-selftest` 本机 `{osd: PASS, chromeZone: PASS, altTab: PASS, snap: PASS, dpi: NOT_VERIFIED, fullscreen: FAIL}`。`fullscreen` 仍只红在 `maxSyncMs` 84.1ms（锁屏环境，20 次采样几何全 0 偏移、luma 稳定 123–125），**不是本批引入**。
 10. **未取证**：机侧截图（本机桌面锁屏，`CopyFromScreen` 取不到）。设置页两处新界面、OSD 实机观感均待解锁后按 DPP §7.7 补「稿侧渲染 + 机侧截图」两张原图。
+
+### 3.4bi 2.10.0 发版：覆盖率补测 → macOS 键位 BUG → tag 重指 → 清单竞态（2026-12-24）
+
+按 §12 发版清单走完，中途两处红都不是「重跑就好」。条目体详见 `docs/RELEASES.md` §11.28。
+
+1. **发版前置缺件**：`docs/release-notes/2.10.0.md` 此前没有（`release.yml` 的 manifest job 取它第一段当更新说明），按 2.9.0 体例新写并随 `f442eb0` 提交。`CHANGELOG.md` 自 1.10.0 停更，沿用现状不动。
+2. **覆盖率红 73.6% < 75%**：新增的 `Preferences.cpp`(+243) / `Preferences.h`(+70) / `ActionRegistry.cpp`(+50) 都落在 `gcovr --filter` 统计范围内却无单测（`src/window/*` 不在 filter 内，不受影响）。`f442eb0` 补 `tst_preferences` 两例（`osdAndMousePreferences` 9 键默认值/白名单/脏值回落/setter 夹取/落盘/同值不发信号；`keyPresetsApplyAndDetect` 四档表/应用后反推/换档不残留/手改退出/custom 不自造）→ 76.4%（5402/7067）。
+3. **`QTEST_GUILESS_MAIN` 崩**：`doubleClickIntervalMs()` 直接取 `QGuiApplication::styleHints()`，无 GUI 测试里空指针；改 `qobject_cast<QGuiApplication*>(QCoreApplication::instance())` 守卫 + 400ms 兜底。
+4. **macOS 打包红＝真 BUG**：`macOS 产物补发` 在 `ctest` 的 `keyPresetsApplyAndDetect` 上红（期望 `mpv` 实际 `custom`）。根因是预设表按 `Ctrl+…` 书写，而 `ActionRegistry::effectiveKeyFor` 对 `keys.*` 覆盖**原样返回不换算**（`platformKeySpec` 原先只服务默认表），macOS 上整套绑到 Control → 按键无反应。`9a7d0fb` 把 `platformKeySpec` 提为 `ActionRegistry` 公开静态方法，`Preferences::applyKeyPreset` 写入前统一换算，测试期望值同走该函数（另补 macos→`Meta+[`、windows→`Ctrl+[` 两条断言）；`docs/MOUSE-INTERACTION.md` §4 记口径。
+5. **Linux job exit 124**：日志红在 `sudo timeout 300 apt-get update`，基础设施抖动，`rerun-failed-jobs` 后转绿。
+6. **tag 重指**：首轮 run `51381474559`（tag→`f442eb0`）带键位 BUG 且 macOS 产物产不出，按 2.2.2 先例 `git tag -f -a 2.10.0 … 9a7d0fb` + `push --force`（`1447b37…768de05 forced update`），重跑 `51389859400` 六 job 全绿，`macOS 产物补发` `51389859413` 全绿。
+7. **清单竞态**：两 run 都重写 `latest.json`，补发完成后线上清单只剩 linux+windows、`SHA256SUMS` 缺 dmg。触发 `repair-manifest.yml`（`workflow_dispatch`，`tag=2.10.0`）run `51393569405` 全绿后复检：`latest.json` 3955 B、`payload.version=2.10.0`、三平台齐全且三条签名 88 字符，`SHA256SUMS` 六行齐全。
+8. **交付包**：只用 Release 资产——`Palune-2.10.0-win-x64.exe` 65,889,266 B（`ccc302c4…bb7c53d`，与 `SHA256SUMS` 一致）压成 `Palune-2.10.0-windows.zip` 65,455,994 B（`1c77562b…eb359113`），上传后 GET 200 / 字节一致 / `application/zip`。
+9. **本机 git 锁（第二次踩 WT-673）**：`.git` 下 12 个 0 B 锁，`[IO.File]::Delete` 与 `cmd /c del` 都报成功但文件仍在，只有 `[IO.File]::Move` 改名可行（`zz2-*`/`zz3-*`/`zz4-*` 累积残留待清）。
 
 ---
 

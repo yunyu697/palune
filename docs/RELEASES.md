@@ -814,3 +814,26 @@ python tools\release\check_release_lag.py --warn-only # 只提示（收口中途
 7. 交付：只用 Release 资产压 zip 交付（内层 exe sha256 必须与 `SHA256SUMS` 一致），本机包不对外。
 
 **什么时候可以不发版**：只改文档、只改 CI、只改门禁脚本且不动 `VERSION` 的提交；以及预发布迭代（`-alphaN` / `-betaN` / `-RCn` 走 tag 定点清单，不接管 `releases/latest`，见 §11）。**只要 `VERSION` 动了，就必须发出去。**
+## 11.28 2.10.0（2026-12-24）
+
+**调的时候看得见**：调整提示（OSD）落地成一行三段——左图标 + 中细轨 + 右数值，形状跟主题走（A/B 圆角矩形、C 胶囊），位置与宽度进设置、默认顶部居中 320；顺带修掉「双击全屏顺手暂停一次」（单击延后到系统双击间隔之后再执行）、设置页新增「鼠标」页（单击 / 双击 / 滚轮 / 步长 / 侧键 / 右键菜单一次点击生效）、快捷键四档键位预设（Palune / mpv / VLC / 经典）。明细见 `docs/release-notes/2.10.0.md`。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `2.10.0`；tag `2.10.0`（annotated，tag 对象 `768de05`）→ `9a7d0fb` |
+| 上一版 | `2.9.0`（2026-12-23） |
+| 前置 | ①`f70daf3` 的「单测覆盖率」红 73.6% < 75%：`f442eb0` 补 `tst_preferences` 两例（偏好九键 + 键位预设）并给 `doubleClickIntervalMs()` 加 `QGuiApplication` 守卫；②macOS 补发抓到真 BUG——预设表写 `Ctrl` 而覆盖层不换算，整套绑到 Control，`9a7d0fb` 把 `platformKeySpec` 提为公开静态并在写覆盖前换算；③`9a7d0fb` 的 Linux job 报 exit 124（`apt-get update` 超时）属基础设施抖动，`rerun-failed-jobs` 后转绿 |
+| 发版 | 首轮 Release run `51381474559`（tag 指 `f442eb0`，带 macOS 键位 BUG）作废；tag 从 `1447b37` 重指到 `9a7d0fb` 后重跑 `51389859400`（version / windows / linux / manifest / publish / assert 全绿）；`macOS 产物补发` `51389859413` 全绿；清单被并发补发覆盖成只余两平台，用「重写发布清单」`51393569405` 重算后三平台齐全 |
+| 资产 | win exe `Palune-2.10.0-win-x64.exe` 65,889,266 B（`ccc302c40d83b1978b2f1451df64cd6610f526e694b317ba38b6cf744bb7c53d`）· msi 88,104,331 B（`3a464ab6…cf4dfbab8`）· dmg 70,338,560 B（`73a8cd5dfe90bd348fbade58eb157fec07af60ccad3c7830d1fda89567e2582a`）· AppImage 125,602,296 B（`7852c255…bdb1ab`）· deb 109,458,172 B（`be378620…dc26fb`）· rpm 133,620,124 B（`7387ccbb…38654a0e`） |
+| 清单 | `latest.json` 三平台齐全（windows/nsis 65,889,266、macos/dmg 70,338,560、linux/appimage 125,602,296），三条 `signature.value` 均 88 字符，匿名 GET 200；`SHA256SUMS` 六条逐资产有行 |
+| 交付包 | `Palune-2.10.0-windows.zip` 65,455,994 B（`1c77562b40e1d08e314aa66c609f20273031b247395908f39aa7330feb359113`，内含 exe 的 sha256 同上）；`https://aka.doubaocdn.com/s/W2IOHGEZUh`（GET 200 / 65,455,994 B / `application/zip`） |
+| 门禁 | 八项 `tools/ci/` + `check_version` + `audit_contrast` + `ctest` 26/26 + `--qml-check` 36 文件 + `--m0-selftest`（新增 osd 段 6 例）全绿；CI 覆盖率 76.4%（5402 / 7067） |
+
+流程记录：
+
+- **覆盖率门槛会吃掉「只写 C++ 的新功能」**：`gcovr --filter` 只统计 `src/settings|ui|media|core|diag`（外加 `ThemeRegistry`、`UpdateManifest/Version/UpdateCrypto`），QML 不进统计。本批新增的 `Preferences.cpp`(+243) / `Preferences.h`(+70) / `ActionRegistry.cpp`(+50) 全在 filter 内却无单测，375 行一进来就把 75% 压到 73.6%。补两例（默认值 / 白名单读回 / 脏值回落 / setter 夹取 / 落盘复核 / 同值不发信号、四档表 / 应用后反推 / 换档不残留 / 手改退出预设 / 未知 id 不动键位）后回到 76.4%。**新功能落在 filter 目录里就必须同时带单测，等 CI 红再补等于多一轮**。
+- **`QTEST_GUILESS_MAIN` 下不能碰 `styleHints`**：`doubleClickIntervalMs()` 直接解引用 `QGuiApplication::styleHints()` 在无 GUI 测试里空指针崩，改成 `qobject_cast<QGuiApplication*>(QCoreApplication::instance())` 守卫 + 400ms 兜底。
+- **覆盖层不做平台换算＝macOS 静默失效**：整套键位预设按 `Ctrl+…` 书写，`effectiveKeyFor` 对 `keys.*` 覆盖是**原样返回**（`platformKeySpec` 原本只在 `defaultKeyFor` 用于默认表），所以 macOS 上整套绑到 Control，按下去什么都不发生，且只有单测能抓到。已把 `platformKeySpec` 提为 `ActionRegistry` 公开静态方法，`applyKeyPreset` 写入前统一换算；`docs/MOUSE-INTERACTION.md` §4 补了口径。
+- **tag 重指的成本要提前算**：2.10.0 先发过一版才在补发环节抓到 macOS BUG，macOS dmg 根本无法在该 tag 上产出，只能 `git tag -f -a` 重指 + 强推，首轮产物与 Release run 全部作废。**macOS 打包不是「发完补一下」，它必须和 windows/linux 同轮绿**。
+- **两个 workflow 会同时改 `latest.json`**：macOS 补发与主发版 run 各自重写清单，最后一写的版本可能只含它自己那两平台（本次实测缺 macos/dmg 与 `SHA256SUMS` 对应行）。`repair-manifest.yml`（`workflow_dispatch`，入参 `tag`）是幂等的，按 SHA256SUMS 重算一次即可，runbook 第 5 步保留该兜底。
+- **本机 D: 盘下的 git 锁删不掉**：`.git` 下 0 B 的 `index.lock` / `HEAD.lock` 等用 `[IO.File]::Delete` 与 `cmd /c del` 都返回成功但文件仍在（第二次踩），只有 `[IO.File]::Move` 改名有效（`zz2-*` / `zz3-*` / `zz4-*` 前缀累积）。台账见 WT-673 / WT-674。

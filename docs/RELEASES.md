@@ -725,3 +725,25 @@ stable 之前的轮转步骤（未开始）：
 - **抓图超时被杀会残留 Palune 进程**，残留实例占住单实例锁后，后续启动 0.3 秒就退出且不出图，而 `&` 调用的退出码仍是 0——看「有没有图」而不是看退出码。A 主题 660×560 冷启动实测 17s（settings 预热 5.8s + mpv GLSL→SPIR-V 3.7s），walker 预算 `15 + delay/1000`，`delay` 从 3000 提到 5000 后 8/8 拿齐。
 - **`subtitle_autoselect` 的等待预算按「负载下最坏耗时」定**：机器同时跑门禁扫描（`check_version.py` 会 rglob 整个构建树）时 mpv 枚举内嵌字幕轨跨过 5s，于是「全量 `ctest` 稳定红、单跑稳定绿」。改成 15s/15s/10s 后 25/25 绿；仍是有界等待，自动选中真失灵照样红。
 - **上一提交 `7c31706` 的 CI 是 macOS 作业被取消（cancelled）而非断言失败**：1.8.0 的 main CI 六作业全绿，无需回滚或重跑历史提交。
+
+## 11.25 2.7.0（2026-12-23，已发布）
+
+**七个版本一起发**：2.2.3–2.6.0 六版只有源码提交（无 tag、无资产），线上 `releases/latest` 停在 `2.2.2`。本轮只在 `6cec9a2` 打一个 `2.7.0`，一次发布 2.2.3–2.7.0 的全部内容；历史版本不补 tag。明细见 `docs/release-notes/2.7.0.md`（含「合并交付：2.2.3–2.6.0」一节）。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `2.7.0`；tag `2.7.0`（annotated，tag 对象 `289f14d`）→ `6cec9a2` |
+| 上一版 | `2.2.2`（2026-12-22 23:49，`releases/latest` 在此停了七版） |
+| 前置 | `6cec9a2` 的 main CI 五项全绿（Linux / Windows / 覆盖率 / 版本号 / 分层） |
+| 发版 | Release run `51284538948` 六作业全绿；macOS 补发 run `51284538877` 全绿；发布页 17 个资产；发布时刻 2026-12-23T08:28:14Z |
+| 资产 | win exe 65,855,717 B（`7d08fe22…9ae738d`）· msi 88,055,178 B · macOS dmg 70,291,850 B · AppImage 125,553,144 B · deb 109,424,386 B · rpm 133,571,443 B |
+| 清单 | 首轮清单缺 `linux/appimage`（竞态，见下）；修复 run `51287665521` 重算重签后三平台齐全、`keyId=palune-test`，匿名 GET `releases/latest/download/latest.json` 200 |
+| 交付包 | Release exe + `SHA256SUMS` + `latest.json` 压 zip：65,424,953 B，sha256 `f3933987…6bdbff`；内层 exe sha256 `7d08fe22…9ae738d`（与 Release `SHA256SUMS` 一致）；`https://aka.doubaocdn.com/s/7sDMkoi8mY`（GET 200 / 字节一致 / `application/zip`） |
+| 门禁 | 发版链自带：`check_version`（tag 与 VERSION 一致、非裸后缀）+ ctest 26/26 + qmllint + 设计令牌 + 动作一致性 + QML 导入 + 许可 RTF + 安装/启动/卸载验证 + 双主题起窗 + 匿名断言，全绿 |
+
+流程记录：
+
+- **「发布页存在」不等于「资产传完」**：`gh release create` 先建页再逐个上传。`macos-backfill.yml` 原来只等发布页存在就取全量资产重算清单，2.7.0 拿到的是 15 个资产的中间态（125 MB AppImage 还在传），重算出的 `latest.json` 丢了 `linux/appimage` 并 `--clobber` 覆盖了发版 run 里正确的那份，`SHA256SUMS` 同时缺 AppImage——客户端后果是 Linux 用户收不到这次更新。现在补发流程等「exe 与 AppImage 同时在页上 + 15s 沉降」，重算后先断言三平台齐全再上传，拿不全就放弃补发。
+- **重算清单要带完整性断言**：`gen_manifest.py` 只保证「识别到的产物」格式正确，不保证三平台都在。`release.yml` 的 `manifest` 断言只有签名，所以缺平台照样能发出去；`repair-manifest.yml` 与补发流程都补了「windows/nsis + macos/dmg + linux/appimage 缺一即失败」。
+- **清单可以重算，产物不要重建**：修清单不能顺手重跑打包——新构建的 sha256 与发布页上已有的字节对不上，写进清单就是假校验。`repair-manifest.yml` 只从发布页下载资产、只覆盖 `latest.json` / `SHA256SUMS` 两项，幂等。
+- **不给历史版本补 tag**：补 tag 会在「今天这棵树」上出包，版本号与内容对不上，还会让 `releases/latest` 来回跳。七个版本合并发一版，发布说明里逐版写清。

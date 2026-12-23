@@ -927,6 +927,16 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 7. **踩坑（界面）**：列表封顶高度按「行数 × 行高」算，漏了「已存曲线」那行 26px 的小标——240px 上限下 5 预设 200 + 小标 26 就把两条曲线整段裁掉，截图里只剩一个孤零零的组标题。改成 320（5 预设 + 小标 + 2 曲线刚好）并在注释里写清这 8 行的构成。
 8. **取证**：`D:\palune-qa\shot27tone.ps1`（`-Menu tone|audio`，走 `--ui-actions showTrackMenu:tone`，配置预置两条曲线让「对白增强」命中打勾）；拍深色 1020 / 浅色 1020 / 560 窄窗 / 音轨页入口四张。`ctest` 26/26、八门禁全绿、`audit_contrast` 31 对 × 双套、i18n 930 条 102,348 B 0 缺失。
 
+### 3.4bc 2.7.0 发版：补上 2.2.3 以来的七个版本 + 补发清单竞态（2026-12-23）
+
+1. **发版口径**：2.2.3–2.7.0 七版只有源码提交、没有 tag，线上 `releases/latest` 停在 `2.2.2`（12-22 23:49）。这次只在 `6cec9a2` 打一个 `2.7.0`（annotated，tag 对象 `289f14d`），一次把七版内容发出去；不给历史版本补 tag——补了也发不出「当时那棵树的安装包」，只会做出七个时间对不上的包。
+2. **前置**：`6cec9a2` 的 main CI 五个检查（Linux / Windows / 覆盖率 / 版本号 / 分层）全绿才推 tag；release.yml 的 `version` job 按 tag 判定 `prerelease=false`，删了裸后缀的坑不用碰。
+3. **结果**：Release run `51284538948` 六作业全绿（版本校验 → Windows 打包 → Linux 打包 → 清单 → 发布 → 匿名断言），macOS 补发 run `51284538877` 也一次成功，`2.7.0` 发布页 17 个资产齐全，`latest.json` 三平台 + 签名（keyId `palune-test`）。
+4. **踩坑（发版链，本次新发现）**：`gh release create` 是「先建发布页、再逐个上传资产」，而 `macos-backfill.yml` 只等「发布页存在」就开始 `gh release view --json assets` 取全量资产重算清单。2.7.0 实测：12:27:40 建页，12:28:12 读到 15 个资产，125 MB 的 `AppImage` 还在传——重算出的 `latest.json` 丢掉 `linux/appimage` 主产物，并 `--clobber` 覆盖了发版 run 里那份正确清单，`SHA256SUMS` 同时缺 AppImage。客户端侧后果是 Linux 用户看不到这次更新。
+5. **修法**：① `macos-backfill.yml` 的等待改成「exe 与 AppImage 同时在页上（40×20s）+ 15s 沉降」，拿不全就放弃补发（宁可不补 dmg，也不拿半份资产覆盖清单），重算完先断言三平台主产物齐全再上传；② 新增 `repair-manifest.yml`（`workflow_dispatch`，入参 tag）：按发布页上真实存在的资产重算 + 重签清单，只写 `latest.json` / `SHA256SUMS` 两项，幂等可重跑，收尾带匿名断言。本次用它修回 2.7.0（run `51287665521` 全绿，`appimage` 125,553,144 B sha256 `03efed4e…a7787e` 回到清单）。
+6. **交付包**：`Palune-2.7.0-windows.zip`（Release exe + `SHA256SUMS` + `latest.json`）65,424,953 B，sha256 `f3933987…6bdbff`；内层 exe sha256 `7d08fe22…9ae738d` 与 Release `SHA256SUMS`、`latest.json` 三处一致。**不交本机包**：本机 NSIS 目标与 CI 不同，字节不同。
+7. **更正**：`VERSION` 里已有 2.7.0 但没 tag 的这段时间，客户端更新提示一直指向 2.2.2；「小版本只提交不打 tag」对桌面客户端等于「用户永远停在旧版」，以后每个版本收口就顺手打 tag、让 CI 发一版。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |

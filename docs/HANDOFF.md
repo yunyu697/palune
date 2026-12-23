@@ -2,17 +2,17 @@
 
 > **维护约定**：本文件是项目唯一的交接入口。每个 RC / 里程碑结束必须更新 §2（仓库状态）与 §3（待办），改名或新增文档时同步 §6.1 的索引；**改完先 `git add` 再提交**——它曾因长期未入库，从 RC2 起失同步到 RC4 才补齐。
 
-> 生成时间：2026-12-24（**2.10.0 已发版**：OSD 落地 + 单击/双击分家 + 鼠标设置页 + 键位预设；发版途中的覆盖率补测与 macOS 键位换算 BUG 见 §3.4bi）
+> 生成时间：2026-12-24（**3.0.0**：快捷键页按词搜 + Ctrl+F/Esc 分级 + 键位预设可撤销，见 §3.4bj；2.10.0 的发版流水见 §3.4bi）
 > 仓库：https://github.com/yunyu697/palune （main）
-> 当前版本：`VERSION` = `2.10.0`
-> 最新 tag：`2.10.0`（annotated，tag 对象 `768de05` → `9a7d0fb`；Release run `51389859400` + macOS 补发 `51389859413` + 清单重写 `51393569405` 全绿，`latest.json` 三平台齐全）
+> 当前版本：`VERSION` = `3.0.0`
+> 最新已发布 tag：`2.10.0`（annotated，tag 对象 `768de05` → `9a7d0fb`；Release run `51389859400` + macOS 补发 `51389859413` + 清单重写 `51393569405` 全绿，`latest.json` 三平台齐全）
 > 上一 tag：`2.9.0`（2026-12-23，指向 `faefb04`）
 
 ---
 
-## 0. 当前状态：2.10.0（2026-12-24，已发版）
+## 0. 当前状态：3.0.0（2026-12-24）
 
-**最新版本：`2.10.0`** —— 一批四件：调整提示（OSD）落地（左图标 + 中细轨 + 右数值，形状跟主题走、位置与宽度进设置、默认顶部居中）、修掉「双击全屏顺带暂停一次」（单击延后到系统双击间隔之后）、设置页新增「鼠标」页（单击 / 双击 / 滚轮 / 步长 / 侧键 / 右键菜单全部一次点击即生效）、快捷键加四档键位预设（Palune / mpv / VLC / 经典）。功能明细见 §3.4bh，发版过程（覆盖率补测、macOS 键位换算 BUG、tag 重指、清单竞态）见 §3.4bi 与 `docs/RELEASES.md` §11.28，OSD 规格见 `docs/OSD-SPEC.md`。上一版 `2.9.0`（设置页一次点完 + 设置窗进任务栏）见 §3.4be，发版节奏规则见 §12。**仍欠**：2.10.0 的机侧截图（桌面锁屏，`CopyFromScreen` 取不到），OSD 实机观感与设置页两处新界面待解锁后按 DPP §7.7 补两张原图。
+**最新版本：`3.0.0`** —— 快捷键页从「扫长表」改成「搜」：筛选项按词拆、忽略空格与 `+`（`ctrl shift m` 也命中 `Ctrl+Shift+M`），动作名 / 键位 / 分组 / 动作 ID 四条都参与；快捷键页 Ctrl+F 直接落进筛选框，Esc 先清筛选再关窗；键位预设加「撤销上次应用」——应用前存覆盖快照，误点一键回上一整套（含显式解绑）。明细见 §3.4bj，口径见 `docs/MOUSE-INTERACTION.md` §4b，发版说明 `docs/release-notes/3.0.0.md`。**版本号为什么跳 3.0.0**：版本规则除首段外每段 ≤10，`2.11.0` 不合规，2.x 封顶在 2.10.0。上一版 `2.10.0`（OSD / 单双击分家 / 鼠标页 / 键位预设）见 §3.4bi。**仍欠**：机侧截图（桌面锁屏，`CopyFromScreen` 取不到），2.10.0 与 3.0.0 两批的新界面都只有稿侧渲染与代码侧验证。
 
 ## 0.1 历史记录（1.9.0，2026-12-22 收口）
 
@@ -1024,6 +1024,19 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 7. **清单竞态**：两 run 都重写 `latest.json`，补发完成后线上清单只剩 linux+windows、`SHA256SUMS` 缺 dmg。触发 `repair-manifest.yml`（`workflow_dispatch`，`tag=2.10.0`）run `51393569405` 全绿后复检：`latest.json` 3955 B、`payload.version=2.10.0`、三平台齐全且三条签名 88 字符，`SHA256SUMS` 六行齐全。
 8. **交付包**：只用 Release 资产——`Palune-2.10.0-win-x64.exe` 65,889,266 B（`ccc302c4…bb7c53d`，与 `SHA256SUMS` 一致）压成 `Palune-2.10.0-windows.zip` 65,455,994 B（`1c77562b…eb359113`），上传后 GET 200 / 字节一致 / `application/zip`。
 9. **本机 git 锁（第二次踩 WT-673）**：`.git` 下 12 个 0 B 锁，`[IO.File]::Delete` 与 `cmd /c del` 都报成功但文件仍在，只有 `[IO.File]::Move` 改名可行（`zz2-*`/`zz3-*`/`zz4-*` 累积残留待清）。
+
+### 3.4bj 3.0.0：快捷键页按词搜 + Ctrl+F/Esc 分级 + 预设可撤销（2026-12-24）
+
+用户点名的两件「自动化能证」的小批，一次做完。**版本号从 2.10.0 跳到 3.0.0**：`tools/version/check_version.py` 规定除首段外每段 ≤10，`2.11.0` 直接被判不合规，2.x 到 2.10.0 封顶，下一个功能批只能开 3.0.0。
+
+1. **筛选按词、忽略分隔符**（`qml/SettingsPanel.qml` 的 `filteredKeyRows`）：把「动作名 + 当前键位 + 分组 + 动作 ID」拼成一条去分隔符的干草堆，筛选词按空格 / `+` 拆成多词，全部命中才算匹配（「与」不是「或」）。敲 `ctrl shift m`、`ctrl+m`、`ctrlshiftm` 同结果；只敲 `+` 等于没筛。变量名不能叫 `tokens`——那是设计令牌对象的名字，`check_design_tokens.py` 的 D5 会判成「未声明的令牌」（本轮先踩后改）。
+2. **Ctrl+F / Esc 分级**：设置窗的 `Keys.onPressed` 里加两条——Ctrl+F（macOS 是 Command，Qt 映射为 `ControlModifier`）调 `panel.focusKeyFilter()`，只在快捷键页且不在改键捕获时生效；Esc 先调 `panel.clearKeyFilter()`，筛选框没内容才关窗。两个函数挂在 `SettingsPanel` 根上，窗根只管转调，判定只有一份。
+3. **预设可撤销**（`Preferences`）：`applyKeyPreset` 写覆盖前先存 `m_presetUndoOverrides`（含空串「显式解绑」）+ `m_presetUndoFrom`（应用前等于哪一档，用 `activeKeyPreset()` 在改动前算）；新增 `canUndoKeyPreset()` / `keyPresetUndoLabel()` / `undoKeyPreset()`。撤销＝清空全部 `keys.*` 再按快照回写、`save()`、`rebuildKeyOverrides()`、发 `preferencesChanged`，然后快照作废（只撤一次）。快照只在内存，重启不留。
+4. **界面**：撤销按钮放在预设行与说明行之间，`visible` 走 `shortcutsPage.canUndoPreset`（同样靠 `keyTick` 建依赖，C++ 普通函数在绑定里读不到属性依赖）；文案两种——回到有名档「回到「VLC」」、回到手工键位「回到手工键位」。
+5. **i18n**：新增 4 条（含 `「` `」` 两个拼接片段），补英文后 `build_qm.py` 重编，`.ts ↔ .qm` 同步戳一致（973 条 / 109776 B）。
+6. **单测**：`tst_preferences` 新增 `keyPresetUndoRestoresOverrides`——不可用时 no-op、手工键位含空串覆盖、应用后快照指向手工键位、撤销整份回写并落盘（换 `Settings` 实例复核）、快照用掉即作废、预设换预设时文案带上一档名、无 `ActionRegistry` 不自造快照；`ctest` 26/26。
+7. **验证**：八项门禁全 0（`check_design_tokens` 先见红 2 条后修绿）、`check_version` OK、`audit_contrast` 31 对达标、`--qml-check` 36 文件 ok、`--m0-selftest` 本机 `{osd: PASS, chromeZone: PASS, altTab: PASS, snap: PASS, dpi: NOT_VERIFIED, fullscreen: FAIL}`（`fullscreen` 仍只红在锁屏环境的 `maxSyncMs`，与 2.10.0 同一条，不是本批引入）。
+8. **未取证**：机侧截图仍缺（桌面锁屏，`CopyFromScreen` 句柄无效，本轮复测两次）。
 
 ---
 

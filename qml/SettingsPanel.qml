@@ -30,6 +30,24 @@ Item {
     // 换页即回顶：各页共用同一个 Flickable，contentY 不复位就会把新页首标题裁在视口外。
     onPageChanged: contentScrollY = 0
 
+    // 快捷键页筛选框的键盘入口（设置窗 Keys.onPressed 调这两个）：
+    // Ctrl+F 落到筛选框并全选，Esc 先清筛选、再按一次才关窗——长表里翻的时候不该把窗关掉。
+    readonly property bool keyFilterHasText: shortcutsPage.keyFilter !== ""
+    function focusKeyFilter() {
+        if (page !== pageIndex("shortcuts") || captureActionId !== "")
+            return false
+        keyFilterField.forceActiveFocus()
+        keyFilterField.selectAll()
+        return true
+    }
+    function clearKeyFilter() {
+        if (!keyFilterHasText)
+            return false
+        keyFilterField.text = ""
+        shortcutsPage.keyFilter = ""
+        return true
+    }
+
     readonly property bool hasWindow: typeof win !== "undefined"
     readonly property string appVersion: hasWindow ? win.version
                                                     : (typeof updater !== "undefined" ? updater.currentVersion : "")
@@ -2873,6 +2891,15 @@ ColumnLayout {
                             }
                             return qsTr("键位已被手工改动，不再等于任何一个预设")
                         }
+                        // canUndoKeyPreset()/keyPresetUndoLabel() 同样是普通函数，靠 tick 建立依赖。
+                        readonly property bool canUndoPreset: {
+                            const tick = shortcutsPage.keyTick
+                            return tick >= 0 && prefs.canUndoKeyPreset()
+                        }
+                        readonly property string undoPresetLabel: {
+                            const tick = shortcutsPage.keyTick
+                            return tick >= 0 ? prefs.keyPresetUndoLabel() : ""
+                        }
 
                         Connections {
                             target: prefs
@@ -2886,10 +2913,23 @@ ColumnLayout {
                             const needle = shortcutsPage.keyFilter.trim().toLowerCase()
                             if (needle === "")
                                 return rows
+                            // 按词拆：分隔符（空格 / +）在搜索里一律忽略，敲「ctrl shift m」也要
+                            // 命中 Ctrl+Shift+M；一个词都没剩（只敲了 +）就当没筛。
+                            // 变量名不能叫 tokens：那是设计令牌对象的名字，门禁 D5 会判成「未声明的令牌」。
+                            const words = needle.split(/[\s+]+/).filter(function (t) { return t !== "" })
+                            if (words.length === 0)
+                                return rows
                             return rows.filter(function (row) {
-                                return String(row.label).toLowerCase().indexOf(needle) >= 0
-                                       || String(row.key).toLowerCase().indexOf(needle) >= 0
-                                       || String(row.group).toLowerCase().indexOf(needle) >= 0
+                                // 把动作名、键位、分组、动作 ID 拼成一条无分隔符的干草堆，
+                                // 所有词都命中才算匹配（多词是「与」不是「或」）。
+                                const hay = (String(row.label) + " " + String(row.key) + " "
+                                             + String(row.group) + " " + String(row.id))
+                                            .toLowerCase().replace(/[\s+、·]/g, "")
+                                for (let i = 0; i < words.length; ++i) {
+                                    if (hay.indexOf(words[i]) < 0)
+                                        return false
+                                }
+                                return true
                             })
                         }
 
@@ -2936,6 +2976,17 @@ ColumnLayout {
                             Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
+                        // 应用预设是整份重写：误点一次不该只能逐条改回来。
+                        // 这一枚是「回到应用之前那一整套」的唯一出口，撤过一次就消失。
+                        PillButton {
+                            height: tokens.ctrlH
+                            Layout.preferredHeight: tokens.ctrlH
+                            visible: shortcutsPage.canUndoPreset
+                            label: shortcutsPage.undoPresetLabel === ""
+                                   ? qsTr("撤销上次应用（回到手工键位）")
+                                   : qsTr("撤销上次应用（回到「") + shortcutsPage.undoPresetLabel + qsTr("」）")
+                            onClicked: prefs.undoKeyPreset()
+                        }
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: tokens.spaceS
@@ -2943,7 +2994,7 @@ ColumnLayout {
                                 id: keyFilterField
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: tokens.ctrlH
-                                placeholderText: qsTr("筛选动作名或键位，例如「字幕」「Ctrl+Shift」")
+                                placeholderText: qsTr("筛选动作名或键位，例如「字幕」「ctrl shift」（Ctrl+F 定位）")
                                 placeholderTextColor: tokens.textFaint
                                 color: panelRoot.textColor
                                 font.pixelSize: tokens.fontBody

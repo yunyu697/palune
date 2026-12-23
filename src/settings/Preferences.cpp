@@ -2255,6 +2255,17 @@ void Preferences::applyKeyPreset(const QString &id)
     if (!chosen)
         return;
 
+    // 先存快照再动键位：应用是「整份重写」，误点一次就没有回头路，撤销要靠这一份。
+    // 快照取「应用之前的全部 keys.* 覆盖」，空串（显式解绑）也是覆盖，必须一起记住。
+    m_presetUndoOverrides.clear();
+    for (const ActionRegistry::Action &action : ActionRegistry::actionTable()) {
+        const QVariant raw = m_settings->value(QStringLiteral("keys.") + action.id);
+        if (raw.isValid())
+            m_presetUndoOverrides.insert(action.id, raw.toString());
+    }
+    m_presetUndoFrom = activeKeyPreset();
+    m_presetUndoValid = true;
+
     // 先清掉全部 keys.* 覆盖，再按预设写一遍：切换预设不能留下上一个预设的残留
     // （mpv 的「停止键解绑」这类空串覆盖留在 VLC 上，用户会以为键坏了）。
     for (const ActionRegistry::Action &action : ActionRegistry::actionTable())
@@ -2276,6 +2287,40 @@ void Preferences::applyKeyPreset(const QString &id)
 void Preferences::resetAllKeyBindings()
 {
     applyKeyPreset(QStringLiteral("palune"));
+}
+
+QString Preferences::keyPresetUndoLabel() const
+{
+    if (!m_presetUndoValid)
+        return QString();
+    // 手工键位（custom）没有名字，交给界面按本地化文案兜底。
+    if (m_presetUndoFrom == QLatin1String("custom"))
+        return QString();
+    for (const ActionRegistry::KeyPreset &preset : ActionRegistry::presetTable()) {
+        if (preset.id == m_presetUndoFrom)
+            return preset.zh;
+    }
+    return QString();
+}
+
+void Preferences::undoKeyPreset()
+{
+    if (!m_presetUndoValid || !m_settings)
+        return;
+    // 与 applyKeyPreset 对称：先清空再按快照回写，快照里没有的动作就是「无覆盖」。
+    for (const ActionRegistry::Action &action : ActionRegistry::actionTable())
+        m_settings->removeValue(QStringLiteral("keys.") + action.id);
+    for (auto it = m_presetUndoOverrides.constBegin(); it != m_presetUndoOverrides.constEnd(); ++it)
+        m_settings->setValue(QStringLiteral("keys.") + it.key(), it.value());
+    QString error;
+    if (!m_settings->save(&error))
+        Log::warn(QStringLiteral("键位撤销写入失败：%1").arg(error));
+    rebuildKeyOverrides();
+    // 撤销只能撤一次：再按一次没有意义（快照已经用掉了）。
+    m_presetUndoOverrides.clear();
+    m_presetUndoFrom = QStringLiteral("custom");
+    m_presetUndoValid = false;
+    emit preferencesChanged();
 }
 
 QString Preferences::downloadDirEffective() const

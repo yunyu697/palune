@@ -47,8 +47,20 @@ Item {
     Keys.onPressed: function (event) {
         if (panel.captureActionId === "") {
             if (event.key === Qt.Key_Escape) {
+                // 快捷键页筛选框有内容时，Esc 先清筛选；再按一次才关窗。
+                if (panel.clearKeyFilter()) {
+                    event.accepted = true
+                    return
+                }
                 settingsWindow.requestClose()
                 event.accepted = true
+                return
+            }
+            // Ctrl+F（macOS 上是 Command+F，Qt 映射为 ControlModifier）落到筛选框。
+            if (event.key === Qt.Key_F && (event.modifiers & Qt.ControlModifier)) {
+                if (panel.focusKeyFilter())
+                    event.accepted = true
+                return
             }
             return
         }

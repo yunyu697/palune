@@ -838,6 +838,66 @@ private slots:
         QVERIFY(!settings.value(QStringLiteral("keys.toggleFullscreen")).isValid());
     }
 
+    // 撤销上次应用：应用预设会整份重写 keys.*，误点一次不该只能逐条改回来。
+    // 快照要连「显式解绑」（空串覆盖）一起记住，否则撤销后那一项会回到出厂键位。
+    void keyPresetUndoRestoresOverrides()
+    {
+        QTemporaryDir dir;
+        Settings settings(dir.filePath(QStringLiteral("settings.toml")));
+        ActionRegistry actions;
+        Preferences prefs(&settings, nullptr, nullptr, nullptr, &actions);
+
+        // 还没应用过：按钮不该出现，硬调是 no-op。
+        QVERIFY(!prefs.canUndoKeyPreset());
+        QVERIFY(prefs.keyPresetUndoLabel().isEmpty());
+        prefs.undoKeyPreset();
+        QCOMPARE(prefs.activeKeyPreset(), QStringLiteral("palune"));
+
+        // 先造一套手工键位：一项改成 F5，一项显式解绑（空串也是覆盖）。
+        prefs.setKeyBinding(QStringLiteral("seekForward10"), QStringLiteral("F5"));
+        prefs.setKeyBinding(QStringLiteral("volumeUp"), QString());
+        QCOMPARE(prefs.activeKeyPreset(), QStringLiteral("custom"));
+
+        // 应用 VLC：整套被改写，快照记的是「应用之前那套手工键位」，所以文案没有预设名。
+        prefs.applyKeyPreset(QStringLiteral("vlc"));
+        QCOMPARE(prefs.activeKeyPreset(), QStringLiteral("vlc"));
+        QVERIFY(prefs.canUndoKeyPreset());
+        QVERIFY(prefs.keyPresetUndoLabel().isEmpty());
+        QCOMPARE(prefs.keySpec(QStringLiteral("seekForward10")), QStringLiteral("Right"));
+
+        // 撤销：两份覆盖都回到应用之前，连空串那一项也在。
+        QSignalSpy spy(&prefs, &Preferences::preferencesChanged);
+        prefs.undoKeyPreset();
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(prefs.keySpec(QStringLiteral("seekForward10")), QStringLiteral("F5"));
+        QVERIFY(settings.value(QStringLiteral("keys.volumeUp")).isValid());
+        QCOMPARE(settings.value(QStringLiteral("keys.volumeUp")).toString(), QString());
+        QCOMPARE(prefs.activeKeyPreset(), QStringLiteral("custom"));
+        // 快照用掉即作废，再撤一次不动任何键位。
+        QVERIFY(!prefs.canUndoKeyPreset());
+        prefs.undoKeyPreset();
+        QCOMPARE(prefs.keySpec(QStringLiteral("seekForward10")), QStringLiteral("F5"));
+
+        // 落盘也要是撤销后的那一套（换个 Settings 实例读文件复核）。
+        Settings probe(dir.filePath(QStringLiteral("settings.toml")));
+        QVERIFY(probe.load());
+        QCOMPARE(probe.value(QStringLiteral("keys.seekForward10")).toString(), QStringLiteral("F5"));
+        QCOMPARE(probe.value(QStringLiteral("keys.volumeUp")).toString(), QString());
+
+        // 从预设换到预设：快照记的是上一档，撤销等于回上一档，按钮文案带上档名。
+        prefs.applyKeyPreset(QStringLiteral("mpv"));
+        prefs.applyKeyPreset(QStringLiteral("classic"));
+        QVERIFY(prefs.canUndoKeyPreset());
+        QCOMPARE(prefs.keyPresetUndoLabel(), QStringLiteral("mpv"));
+        prefs.undoKeyPreset();
+        QCOMPARE(prefs.activeKeyPreset(), QStringLiteral("mpv"));
+
+        // 没有 ActionRegistry 时不自造快照（设置页在无键位表的环境里也能画）。
+        Preferences bare(&settings, nullptr, nullptr, nullptr, nullptr);
+        bare.applyKeyPreset(QStringLiteral("vlc"));
+        QVERIFY(!bare.canUndoKeyPreset());
+    }
+
     void exportAndImportConfig()
     {
         QTemporaryDir dir;

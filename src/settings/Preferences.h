@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QHash>
 #include <QString>
 #include <QJsonArray>
 #include <QVariantList>
@@ -546,6 +547,14 @@ public:
     Q_INVOKABLE void applyKeyPreset(const QString &id);
     // 清掉全部 keys.* 覆盖，回到出厂键位（同样一次点击）。
     Q_INVOKABLE void resetAllKeyBindings();
+    // 撤销上一次「应用预设」：应用会把整套 keys.* 覆盖重写一遍，误点一次就没有回头路，
+    // 所以应用前先存一份覆盖快照，撤销即按快照整份回写（含「解绑」那种空串覆盖）。
+    // 快照只保一份、只到下次应用为止；手工改键不清快照——按钮文案写明「回到 X」，
+    // 撤销就是回到应用之前那一整套，不做半还原。
+    Q_INVOKABLE bool canUndoKeyPreset() const { return m_presetUndoValid; }
+    // 快照里那一套等于哪个预设（中文名，如「VLC」）；手工改过的存「手工键位」。
+    Q_INVOKABLE QString keyPresetUndoLabel() const;
+    Q_INVOKABLE void undoKeyPreset();
     Q_INVOKABLE void setKeyBinding(const QString &id, const QString &spec);
     Q_INVOKABLE void clearKeyBinding(const QString &id);
     Q_INVOKABLE void resetKeyBinding(const QString &id);
@@ -604,6 +613,13 @@ private:
     UpdateService *m_updater = nullptr;
     CompactController *m_compact = nullptr;
     ActionRegistry *m_actions = nullptr;
+
+    // 应用预设前的键位覆盖快照（动作 id → 键位，空串表示显式解绑）。
+    // 只保留最近一次，撤销后作废；下一次应用预设时被覆盖。
+    QHash<QString, QString> m_presetUndoOverrides;
+    bool m_presetUndoValid = false;
+    // 快照当时等于哪个预设 id（"custom" 表示是手工键位），用于按钮文案。
+    QString m_presetUndoFrom = QStringLiteral("custom");
 
     int m_compactBreakpoint = 560;
     bool m_restoreLastSession = false;

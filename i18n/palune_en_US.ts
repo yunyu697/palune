@@ -4365,6 +4365,22 @@ Log: </translation>
         <source>鼠标侧键</source>
         <translation>Mouse side buttons</translation>
     </message>
+    <message>
+        <source>撤销上次应用（回到手工键位）</source>
+        <translation>Undo last preset (back to hand-picked keys)</translation>
+    </message>
+    <message>
+        <source>撤销上次应用（回到「</source>
+        <translation>Undo last preset (back to “</translation>
+    </message>
+    <message>
+        <source>」）</source>
+        <translation>”)</translation>
+    </message>
+    <message>
+        <source>筛选动作名或键位，例如「字幕」「ctrl shift」（Ctrl+F 定位）</source>
+        <translation>Filter by action or keys, e.g. “subtitles” or “ctrl shift” (Ctrl+F to focus)</translation>
+    </message>
 </context>
 <context>
     <name>SubtitleSearch</name>

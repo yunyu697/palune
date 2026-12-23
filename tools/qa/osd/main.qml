@@ -4,7 +4,7 @@ import "../../../qml/tokens"
 
 // OSD 设计稿的稿侧渲染台：把 AdjustOsd 摆在一块「测试画面」上，逐张 grabToImage 存 PNG。
 // 走 qml.exe 跑，不进正式构建（tools/ 不被门禁扫、也不进 qrc）。
-// 用法：qml.exe tools/qa/osd/main.qml --out=D:\palune-osd\shots
+// 用法：qml.exe tools/qa/osd/main.qml
 Window {
     id: win
     width: 1280
@@ -28,23 +28,32 @@ Window {
 
     Tokens { id: tokens }
 
+    // theme：A/B 圆角矩形，C 胶囊。size：narrow/standard/wide。pos：top/center/bottom。
     readonly property var shots: [
-        { file: "osd-dark-rail-volume.png",  dark: true,  variant: "readout", gauge: "rail",
-          icon: "volume.svg",      value: "62",  unit: "%",  ratio: 0.62 },
-        { file: "osd-light-rail-volume.png", dark: false, variant: "readout", gauge: "rail",
-          icon: "volume.svg",      value: "62",  unit: "%",  ratio: 0.62 },
-        { file: "osd-dark-ring-volume.png",  dark: true,  variant: "readout", gauge: "ring",
-          icon: "",                value: "62",  unit: "%",  ratio: 0.62, caption: "音量" },
-        { file: "osd-light-ring-volume.png", dark: false, variant: "readout", gauge: "ring",
-          icon: "",                value: "62",  unit: "%",  ratio: 0.62, caption: "音量" },
-        { file: "osd-dark-rail-seek.png",    dark: true,  variant: "readout", gauge: "rail",
-          icon: "",                value: "01:23", unit: "", secondary: "/ 1:58:00", ratio: 0.35 },
-        { file: "osd-dark-action-subtitle.png", dark: true, variant: "action",
-          icon: "subtitle.svg",    action: "字幕  2 / 5" },
-        { file: "osd-light-action-subtitle.png", dark: false, variant: "action",
-          icon: "subtitle.svg",    action: "字幕  2 / 5" },
-        { file: "osd-dark-action-loop.png",  dark: true,  variant: "action",
-          icon: "repeat.svg",      action: "循环：整个队列" }
+        { file: "osd-a-dark-top.png", dark: true,  shape: "A", size: "standard", pos: "top",
+          variant: "readout", icon: "volume.svg", value: "62", unit: "%", ratio: 0.62 },
+        { file: "osd-a-light-top.png", dark: false, shape: "A", size: "standard", pos: "top",
+          variant: "readout", icon: "volume.svg", value: "62", unit: "%", ratio: 0.62 },
+        { file: "osd-c-dark-top.png", dark: true,  shape: "C", size: "standard", pos: "top",
+          variant: "readout", icon: "volume.svg", value: "62", unit: "%", ratio: 0.62 },
+        { file: "osd-c-light-top.png", dark: false, shape: "C", size: "standard", pos: "top",
+          variant: "readout", icon: "volume.svg", value: "62", unit: "%", ratio: 0.62 },
+        { file: "osd-a-dark-narrow.png", dark: true, shape: "A", size: "narrow", pos: "top",
+          variant: "readout", icon: "volume.svg", value: "62", unit: "%", ratio: 0.62 },
+        { file: "osd-a-dark-wide.png", dark: true, shape: "A", size: "wide", pos: "top",
+          variant: "readout", icon: "volume.svg", value: "62", unit: "%", ratio: 0.62 },
+        { file: "osd-a-dark-center.png", dark: true, shape: "A", size: "standard", pos: "center",
+          variant: "readout", icon: "volume.svg", value: "62", unit: "%", ratio: 0.62 },
+        { file: "osd-a-dark-bottom.png", dark: true, shape: "A", size: "standard", pos: "bottom",
+          variant: "readout", icon: "volume.svg", value: "62", unit: "%", ratio: 0.62 },
+        { file: "osd-a-dark-seek.png", dark: true, shape: "A", size: "wide", pos: "top",
+          variant: "readout", icon: "seek-forward.svg", value: "01:23", unit: "/ 1:58:00", ratio: 0.35 },
+        { file: "osd-a-dark-speed.png", dark: true, shape: "A", size: "standard", pos: "top",
+          variant: "readout", icon: "speed.svg", value: "1.25", unit: "×", ratio: 0.55 },
+        { file: "osd-c-dark-action.png", dark: true, shape: "C", size: "standard", pos: "top",
+          variant: "action", icon: "subtitle.svg", action: "字幕  2 / 5" },
+        { file: "osd-c-light-action.png", dark: false, shape: "C", size: "standard", pos: "top",
+          variant: "action", icon: "subtitle.svg", action: "字幕  2 / 5" }
     ]
 
     property int shotIndex: 0
@@ -53,35 +62,52 @@ Window {
 
     Component.onCompleted: applyShot()
 
+    function widthFor(size) {
+        return size === "narrow" ? tokens.osdWidthNarrow
+             : size === "wide" ? tokens.osdWidthWide : tokens.osdWidthStandard
+    }
+
     function applyShot() {
         const s = shots[shotIndex]
         prefs.darkAppearance = s.dark
         osd.variant = s.variant
-        osd.gauge = s.gauge || "rail"
+        osd.capsule = s.shape === "C"
+        osd.plateWidth = widthFor(s.size)
         osd.iconSource = s.icon ? "file:///D:/Users/Tyler%20Zhang/Documents/Trae-CN/temp_20261106_08/palune/resources/icons/" + s.icon : ""
         osd.value = s.value || ""
         osd.unit = s.unit || ""
-        osd.secondary = s.secondary || ""
-        osd.caption = s.caption || ""
         osd.actionText = s.action || ""
         osd.ratio = s.ratio !== undefined ? s.ratio : 0
+        osd.anchors.verticalCenter = undefined
+        osd.anchors.top = undefined
+        osd.anchors.bottom = undefined
+        osd.y = s.pos === "center" ? Math.round((scene.height - osd.height) / 2)
+             : s.pos === "bottom" ? scene.height - osd.height - tokens.toastInset
+                                  : tokens.osdTopInset
         settle.restart()
     }
 
     Timer {
         id: settle
         interval: 220
-        onTriggered: scene.grabToImage(function (res) {
-            const path = win.outDir + "/" + win.shots[win.shotIndex].file
-            const ok = res.saveToFile(path)
-            console.log("OSD shot " + (ok ? "OK " : "FAIL ") + path)
-            if (win.shotIndex + 1 < win.shots.length) {
-                win.shotIndex += 1
-                win.applyShot()
-            } else {
-                Qt.quit()
-            }
-        })
+        onTriggered: {
+            console.log("geom " + win.shots[win.shotIndex].file
+                        + " osd w=" + Math.round(osd.width) + " h=" + Math.round(osd.height)
+                        + " x=" + Math.round(osd.x) + " y=" + Math.round(osd.y)
+                        + " valueX=" + Math.round(osd.valueColumnX) + " valueW=" + Math.round(osd.valueColumnW)
+                        + " railW=" + Math.round(osd.railWidth))
+            scene.grabToImage(function (res) {
+                const path = win.outDir + "/" + win.shots[win.shotIndex].file
+                const ok = res.saveToFile(path)
+                console.log("OSD shot " + (ok ? "OK " : "FAIL ") + path)
+                if (win.shotIndex + 1 < win.shots.length) {
+                    win.shotIndex += 1
+                    win.applyShot()
+                } else {
+                    Qt.quit()
+                }
+            })
+        }
     }
 
     // ---------- 测试画面：合成的「影片帧」，只为给浮层一个明暗参照 ----------
@@ -131,8 +157,7 @@ Window {
         AdjustOsd {
             id: osd
             anchors.horizontalCenter: parent.horizontalCenter
-            // 中心偏上：中心线上移画面高度的 8%（800 高的窗口上就是 64）
-            y: Math.round(scene.height / 2 - scene.height * 0.08 - height / 2)
+            y: tokens.osdTopInset
         }
     }
 }

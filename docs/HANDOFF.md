@@ -988,6 +988,14 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 - **OSD**：本轮只出规格 `docs/OSD-SPEC.md`（两种形态、位置、令牌、动效、与 toast 分工、12 个触发点、设置两行、四条判据、三项待定），未动代码；批准后才升 `VERSION` 到 2.10.0。
 - **本机 selftest 现状**：`{altTab: PASS, chromeZone: PASS, snap: PASS, dpi: NOT_VERIFIED, fullscreen: FAIL(overall FAIL)}`。`fullscreen` 只红在 `maxSyncMs`（271/249ms，预算 16.67ms），`maxGeometryDeltaPx=0`、`minLuma=123.5`（几何零偏移、画面非黑），判定为锁屏/负载环境异常，本轮未触碰全屏与窗口路径。`subtitle_autoselect` 整包偶发红一次、单跑与复跑均 Passed，属长期 flaky。
 
+### 3.4bg OSD 按新口径重画：一行三段 + 形状跟主题 + 位置尺寸进设置（2026-12-23）
+
+- **口径变更**：第一版（竖排细轨 / 环两版）被否，用户定为**唯一样式**——胶囊或圆角矩形（跟主题匹配）+ 左图标 + 中细轨 + 右数值，横排单行；位置与尺寸做成设置项，**默认顶部居中**（原「中心偏上」会挡画面主体）；仍要求图形与数值同时在场。
+- **令牌层**：`Tokens.qml` 的 OSD 块整块换掉——`fontOsd` 30→18（一行式不需要大号读数）、新增 `osdH=44`、`osdWidthNarrow/Standard/Wide` = 240/320/440、`osdRailMin=96`、`osdTopInset=56`；删掉 `osdPlateW/H`、`osdRailW`、`osdRing`、`osdRingPlateW/H`、`osdActionH`（环与竖排的令牌不留死值）。
+- **稿侧渲染台**：`tools/qa/osd/AdjustOsd.qml` 重写为一行三段（图标 `fontDisplay` / 轨 `trackThickness` 4 吃剩余宽度 / 数值 `fontOsd` 等宽 DemiBold + 单位 `fontSmall` 基线对齐），`capsule` 开关决定 `radiusL` 还是 `height/2`；`main.qml` 的 shot 表带上 `shape/size/pos` 三个维度，出 12 张（A/C × 明暗、三档宽度、三档位置、seek/倍速/动作型）。实测几何经 `console.log` 落地核对：标准档 `w=320 railW=218 valueX=270 valueW=34`、小 `240/138`、大 `440/338`、seek `440/273`、动作型 `w=122`。
+- **规格文档**：`docs/OSD-SPEC.md` 按新口径整篇重写（§1 一行三段表、§2 位置与尺寸三档 + 顶部落点规则、§9 已拍板/仍待定三条：形状是否跟主题走、宽度档位、是否加左下/右下）。
+- **本轮不动代码**：OSD 仍只有规格与稿，未接播放路径；`VERSION` 仍 `2.9.0`。待用户看稿拍板后，与「双击全屏误暂停」「设置缺鼠标操作项」两条一并实现。
+
 ---
 
 ## 4. 未完成 / 待办 / 已知问题

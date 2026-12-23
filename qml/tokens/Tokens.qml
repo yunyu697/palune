@@ -309,17 +309,19 @@ QtObject {
                                       : "Consolas"
 
     // ---------- OSD 调整提示（2.10.0） ----------
-    // 压在画面中心偏上的一张浮层，只报「正在调什么、调到多少」。
-    // 尺寸只在这里写一次：读数型细轨 240×90，环 88（外框 148×156），动作型是高度 36 的胶囊。
-    // fontOsd 是阶梯里唯一一档「画面读数」字号（30），界面里没有别处用它。
-    readonly property int fontOsd: Math.round(30 * fontScale)
-    readonly property int osdPlateW: 240
-    readonly property int osdPlateH: 90
-    readonly property int osdRailW: 200
-    readonly property int osdRing: 96
-    readonly property int osdRingPlateW: 156
-    readonly property int osdRingPlateH: 164
-    readonly property int osdActionH: 40
+    // 一行式浮层：左侧图标 + 中间细轨 + 右侧数值，默认贴窗口顶部居中（不压画面中心）。
+    // 形状跟主题走：A/B 圆角矩形（radiusL），C 胶囊（height/2）；高度统一 osdH。
+    // 尺寸三档在设置里选（宽 x 只影响浮层，不影响字号与轨粗）：小 240 / 标准 320 / 大 440。
+    // fontOsd 是阶梯里唯一一档「画面读数」字号（18），界面里没有别处用它。
+    readonly property int fontOsd: Math.round(18 * fontScale)
+    readonly property int osdH: 44
+    readonly property int osdWidthNarrow: 240
+    readonly property int osdWidthStandard: 320
+    readonly property int osdWidthWide: 440
+    // 轨最短可读长度：再窄就别挤图标与数值，该让浮层变宽。
+    readonly property int osdRailMin: 96
+    // 距窗口顶部的默认留白（标题条被隐藏时也落在这条线上，不跟着 chrome 上下跳）。
+    readonly property int osdTopInset: 56
 
     // ---------- 控件高度与命中区 ----------
     // 桌面命中区下限 32（DPP §7.4 SP5）。ctrlH/ctrlHL 直接取 32，视觉与热区同尺寸；

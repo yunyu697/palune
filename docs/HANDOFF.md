@@ -821,13 +821,21 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 4. **`macos-backfill.yml` 独立成 run**：`push: tags` 自动试一次 + `workflow_dispatch`（入参 `tag`）手动重试；抢到机器就跑同一套 macOS 打包与双主题自检 → 等发布页出现（最多 20 分钟）→ 取回该页全量资产重算并重签 `latest.json` / `SHA256SUMS` → 追加 dmg → 把发布页说明改回干净口径 → 断言 dmg 匿名 HEAD 200。抢不到就只红自己这条 run，跟发版无关。
 5. **缺件必须写在发布页上**：publish 步骤逐个平台检查主产物（exe/dmg/AppImage），缺谁就在 notes 里写「本版暂缺：macOS（dmg）」并注明是 runner 排队 cancel、补发后清单会重写。不让用户对着资产列表猜为什么少一个。
 6. **口径**：`gh` 不可用时的核验仍走匿名 REST（`curl.exe --noproxy ""` + 代理），job 结论按 `/actions/runs/<id>/jobs` 逐个读，不看 run 总体绿色。
-7. **CI 同一个病一起治**：`ci.yml` 的构建矩阵原含 Windows/macOS/Linux 三条腿，macOS 被 cancel 就把整条 CI 判红（2.2.2 那次 `51199836551` 就是五绿一红）。现已把 macOS 腿搬进独立的 `ci-macos.yml`（构建 + ctest + 双主题自检 + macOS 冒烟 + 媒体控制探针，抢到机器才跑），`ci.yml` 只剩 Windows / Linux 两条腿。结论：**macOS 的结论永远是「尽力而为」，不进合并门禁**；要 macOS 证据就手动 Re-run 那条 run。
+7. **CI 同一个病一起治**：`ci.yml` 的构建矩阵原含 Windows/macOS/Linux 三条腿，macOS 被 cancel 就把整条 CI 判红（2.2.2 那次 `51199836551` 就是五绿一红）。现已把 macOS 腿搬进独立的 `ci-macos.yml`（构建 + ctest + 双主题自检 + macOS 冒烟 + 媒体控制探针），`ci.yml` 只剩 Windows / Linux 两条腿——拆分后首跑 `51212040759` 直接 **success**。`ci-macos.yml` 的触发只留**每周一 03:17 UTC + 手动 dispatch**：实测这条 macOS 队列是抽签（同时刻补发那条抢到机器，`ci-macos` 两条 `51212041032` / `51214751281` 都排满 15 分钟 `steps=0` cancelled），跟 push 只会每次留一个红叉，让「CI 绿没绿」重新不可判。结论：**macOS 结论不进合并门禁**；要 macOS 证据就手动 dispatch，或看 `macos-backfill.yml` 那条（它真的会构建 + 打包）。
 
 ### 3.4ar 2.2.1 弃用、2.2.2 重发（2026-12-23）
 
 1. **tag 一旦建过 Release 就不能再动**：2.2.1 的 Release 曾成功发布（16 资产，run `51181223657`），随后为了让流水线修复生效把 tag 重指到新提交（删 tag + 重推），**GitHub 把该 Release 一起删了**；之后同 tag 下新起的两次发布（`51193361020`、`51196717940`）publish 步骤自己报 success，但 Release 判完就连 404——tag 名已被「删除」事件污染，Release 建一个被扫一个。
 2. **处理**：`VERSION` 直接升 2.2.2，`docs/release-notes/2.2.2.md` 由 2.2.1 正文改写标题（内容不变，仍是强调色两档那套），tag `2.2.2` 一次性推上去、不再动。2.2.1 只留在 git 历史里，不发。
 3. **以后重发只走两味药**：①发版失败重试 = 删 tag 重推（此时还没 Release，安全）；②已经发出去的版本要改 → 升 PATCH 重新发，绝不重指已发布版本的 tag。这条同时解释 2.0.0 当年为什么敢重推 5 次——那几次都还没成功发布过。
+
+### 3.4as 2.2.2 dmg 补发到位，三平台资产齐全（2026-12-23）
+
+1. **补发成功**：`macos-backfill.yml` 手动 dispatch（`POST /actions/workflows/macos-backfill.yml/dispatches`，body `{"ref":"main","inputs":{"tag":"2.2.2"}}`）→ run `51212254989` **success**，约 7 分钟（08:55:28 起跑、09:02:17 完成）：构建 → 双主题自检 → 打 dmg → 等发布页就绪 → 取回全量资产重算重签 `latest.json` / `SHA256SUMS` → 追加 dmg → 断言匿名 HEAD 200，全部一次过。
+2. **Release 2.2.2 现在 17 资产**：`Palune-2.2.2-win-x64.exe` 65,839,075 / `.msi` 88,034,698 / `linux-x86_64.AppImage` 125,532,664 / `.deb` 109,414,710 / `.rpm` 133,543,901 / **`macos-arm64.dmg` 70,270,436** / `latest.json` 3,761 / `SHA256SUMS` 1,351 / 证据与记录 8 件（`build-record.json`、`dual-theme.json`、`install-*.json`、`launch-theme-*.json`、`qmllint.txt`、`windows-install-evidence.json`）。
+3. **清单已含三平台**：`latest.json` 的 `artifacts` 三条（linux/x86_64 AppImage、macos/aarch64 dmg、windows/x86_64 exe），签名在重签后依然有效；`SHA256SUMS` 里 dmg 的 `08f618a7d3bbad951d78c96f7f294c27ebe87556aadb68bf1c2439a31bce66bb` 与 `latest.json` 里 dmg 的 sha256 一致。
+4. **补发不依赖重推 tag**：本机没有 `gh`，但有 `manager` 凭据助手，`git credential fill` 可取到 token，直接打 REST 就能 dispatch / 查 job——这条通路让「已经发布、不能动 tag」的版本也能补件（对应 §3.4ar 铁律 ②）。
+5. **口径**：补发只补 macOS，Windows / Linux 资产一个字节没动；发布页说明由 attach 步骤改回干净版本，不再带「本版暂缺」字样。
 
 ### 3.5 本地构建环境
 

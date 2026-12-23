@@ -857,6 +857,17 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 6. **高亮改正圆**：`IconButton` 的悬停/选中底 `radius: radiusS`(8) → `width / 2`；`PillButton` 同步 `height / 2`（整圆端头），「1x」「关闭」「打开」从圆角矩形变成胶囊，与控制条胶囊、圆图标同一套形状语言。
 7. **取证与探针**：`--seek-preview-shot` 改走悬停分支（`hoverRatio 0.62`，不靠拖动/forcePreview）；实测 480×96 图里落点线在 283px（轨道 60–420，0.62×360=223 + 60）、轨道 4px、圆点 13px，用脚本按像素复核过。偏好探针加 `seekPreviewOff` / `seekPreviewDefaultOn`，写完恢复默认，免得探针配置目录被截图复用时不显示预览。八门禁全绿、i18n 899 条、ctest 26/26。
 
+### 3.4av 2.2.4 设置页行制度：行高 32 / 一条动作列 / danger 变体（2026-12-23）
+
+没有新功能与新配置项，只把「一行一项」在七个设置页做成同一套尺寸。**其中 5 项（行高、danger、结构两处、状态行）用户此前只说过"继续优化界面"，属自查后自主判定，改动已按机侧截图逐页确认。**
+1. **行高从控件隐式高收回 32**：`SettingRow` 的外层 `ColumnLayout` 里，内层 `RowLayout` 原来没有高度约束，行高等于右控件隐式高——`SettingCycle`/`SettingStepper` 32、`SettingSwitch` 20、`PillButton` 40（`compactMode` 在设置窗不生效）。同页行距因此在 28/40/48 之间跳。现在内层 `Layout.preferredHeight: tokens.ctrlH`，`labelGroup` 与 `contentRow` 都 `Layout.alignment: Qt.AlignVCenter`。
+2. **52 个 `PillButton` 收成 32**：正则批量插入 `height` + `Layout.preferredHeight` 两条（RowLayout 里只写 `height` 会被布局覆盖）；表单里的 6 个 `TextField` 也由 30 → `tokens.ctrlH`，与胶囊齐平。
+3. **动作按钮全部贴右缘**：文件关联、字幕、媒体库服务器三连、媒体库目录四连、存储两组、关于许可组都加前置 `Item { Layout.fillWidth: true }`。理由是同页「清除」「检查更新」在右边，动作按钮在左边＝两条动作列。
+4. **`PillButton.danger`**：「删除连接」「清除」（观看历史）改红边红字（`tokens.danger` / `dangerHover`）。这两颗原来与「保存并连接」同形，误点代价不可逆。
+5. **两处结构不再混搭**：音频页「音量」段原本是跨宽滑块 + 另起一行「静音」+ 常驻说明，改成两行 SettingRow；媒体库「类型」与「登录方式」原来挤一行（一行两个标签），拆成两行，表单标签统一 `textColor` + `fontM` + 64 宽。
+6. **关于页更新状态并进按钮行**：`UpdateSection` 的 `statusText` 从独占一行（在按钮左下方）改为「当前版本 / 上次检查」那列的第二行，`fontSmall`，错误态取 `danger`。
+7. **取证**：七页改前（`a-p1..a-p8`）/ 改后（`b-p*`、`c-p*`）两套 2x 机侧图逐张比对；行距实测 78–80 物理 px（≈40 逻辑）；标签列与控件左缘用 PIL 逐行扫描确认同为 x=494（先目测"差 9px"，扫描后是 0，属肉眼误判）。八门禁全绿、`audit_contrast` 31 对 × 双套（新增 danger/stateRest 深 8.27 浅 4.86）、i18n 901 条、ctest 26/26。
+
 ### 3.5 本地构建环境
 
 | 项 | 状态 |

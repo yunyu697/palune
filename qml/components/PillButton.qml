@@ -8,6 +8,9 @@ Rectangle {
 
     property string label: ""
     property bool highlighted: false
+    // 破坏性动作（删连接、清历史）：同尺寸、不抢位，只靠色相 + 描边分辨。
+    // 以前「删除连接」和「保存并连接」长得一模一样，误点代价不可逆（2.2.4）。
+    property bool danger: false
     property string actionId: ""
     // 禁用态：文案转次级色、不响应点击。对话框里的「打开」在输入为空时要能表达「还没到那一步」。
     property bool enabled: true
@@ -22,12 +25,15 @@ Rectangle {
     // 中间的「1x」「打开」如果还是 8 圆角的矩形，三种形状挤在一行里互相打架（2.2.3）。
     radius: height / 2
     opacity: enabled ? 1.0 : 0.55
-    color: highlighted && enabled
-           ? tokens.chipActiveFill
-           : (hoverArea.containsMouse && enabled ? tokens.stateHover : tokens.stateRest)
+    color: danger && enabled
+           ? (hoverArea.containsMouse ? tokens.dangerHover : tokens.stateRest)
+           : (highlighted && enabled
+              ? tokens.chipActiveFill
+              : (hoverArea.containsMouse && enabled ? tokens.stateHover : tokens.stateRest))
     border.width: activeFocus ? tokens.strokeFocus : tokens.stroke
     border.color: activeFocus ? tokens.accent
-                              : (highlighted && enabled ? tokens.chipActiveBorder : tokens.border)
+                              : (danger && enabled ? tokens.danger
+                                 : (highlighted && enabled ? tokens.chipActiveBorder : tokens.border))
     activeFocusOnTab: restorable && enabled
 
     Tokens { id: tokens }
@@ -36,7 +42,9 @@ Rectangle {
         id: labelText
         anchors.centerIn: parent
         text: btn.label
-        color: btn.highlighted && btn.enabled ? tokens.chipActiveInk : tokens.text
+        color: btn.danger && btn.enabled
+               ? (hoverArea.containsMouse ? tokens.dangerHoverText : tokens.danger)
+               : (btn.highlighted && btn.enabled ? tokens.chipActiveInk : tokens.text)
         font.pixelSize: tokens.fontM
     }
 

@@ -1104,9 +1104,17 @@ Item {
                             Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
-                        PillButton {
-                            label: qsTr("设为默认播放器…")
-                            onClicked: win.useAsDefaultPlayer()
+                        // 动作按钮一律贴右：整页的「值/动作」都在同一条右缘上，
+                        // 左对齐的单颗按钮会像漏排了一项（2.2.4）。
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Item { Layout.fillWidth: true }
+                            PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
+                                label: qsTr("设为默认播放器…")
+                                onClicked: win.useAsDefaultPlayer()
+                            }
                         }
 
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
@@ -1159,6 +1167,8 @@ ColumnLayout {
                                             }
                                         }
                                         PillButton {
+                                            height: tokens.ctrlH
+                                            Layout.preferredHeight: tokens.ctrlH
                                             // 固定宽度：二十来个格式在「关联/已关联」两种字数之间切换，
                                             // 不定宽会让右缘参差成一排锯齿。
                                             width: 84
@@ -1218,6 +1228,8 @@ ColumnLayout {
                                             }
                                         }
                                         PillButton {
+                                            height: tokens.ctrlH
+                                            Layout.preferredHeight: tokens.ctrlH
                                             width: 84
                                             label: prefs.associationFormats.indexOf(modelData.suffix) >= 0
                                                    ? qsTr("已关联") : qsTr("关联")
@@ -1575,10 +1587,14 @@ ColumnLayout {
                             RowLayout {
                                 spacing: tokens.spaceS
                                 PillButton {
+                                    height: tokens.ctrlH
+                                    Layout.preferredHeight: tokens.ctrlH
                                     label: qsTr("选择…")
                                     onClicked: prefs.chooseIccProfile()
                                 }
                                 PillButton {
+                                    height: tokens.ctrlH
+                                    Layout.preferredHeight: tokens.ctrlH
                                     label: qsTr("清除")
                                     enabled: prefs.iccProfile !== ""
                                     opacity: enabled ? 1 : 0.5
@@ -1690,6 +1706,8 @@ ColumnLayout {
                                         elide: Text.ElideMiddle
                                     }
                                     PillButton {
+                                        height: tokens.ctrlH
+                                        Layout.preferredHeight: tokens.ctrlH
                                         label: qsTr("移除")
                                         onClicked: prefs.removeQueueWatchFolder(modelData)
                                     }
@@ -1700,10 +1718,14 @@ ColumnLayout {
                             Layout.fillWidth: true
                             spacing: tokens.spaceS
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("添加文件夹…")
                                 onClicked: win.pickQueueWatchFolder()
                             }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("立即同步")
                                 visible: prefs.queueWatchEnabled && prefs.queueWatchFolders.length > 0
                                 onClicked: win.syncQueueFolders()
@@ -1773,6 +1795,8 @@ ColumnLayout {
                             font.pixelSize: tokens.fontBody
                         }
                         PillButton {
+                            height: tokens.ctrlH
+                            Layout.preferredHeight: tokens.ctrlH
                             visible: player.subtitleTracks.length > 0
                             label: qsTr("关闭字幕")
                             onClicked: win.action("subtitleSet", -1)
@@ -2004,9 +2028,15 @@ ColumnLayout {
                                 onPicked: function (v) { prefs.subtitleEncoding = v }
                             }
                         }
-                        PillButton {
-                            label: qsTr("加载外挂字幕…")
-                            onClicked: prefs.chooseSubtitleFile()
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Item { Layout.fillWidth: true }
+                            PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
+                                label: qsTr("加载外挂字幕…")
+                                onClicked: prefs.chooseSubtitleFile()
+                            }
                         }
 
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
@@ -2020,7 +2050,7 @@ ColumnLayout {
                             TextField {
                                 id: subKeyField
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 30
+                                Layout.preferredHeight: tokens.ctrlH
                                 placeholderText: qsTr("OpenSubtitles API Key（留空则只用本地字幕）")
                                 placeholderTextColor: tokens.textFaint
                                 color: panelRoot.textColor
@@ -2039,6 +2069,8 @@ ColumnLayout {
                                 }
                             }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("保存")
                                 enabled: subtitlePage.keyDraft.trim() !== prefs.openSubtitleApiKey
                                 opacity: enabled ? 1 : 0.5
@@ -2103,31 +2135,36 @@ ColumnLayout {
                         visible: panelRoot.page === panelRoot.pageIndex("audio")
                         spacing: tokens.spaceL
 
-                        Text { text: qsTr("音量"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
-                        RowLayout {
-                            spacing: tokens.spaceL
+                        // 音量段以前是「跨宽滑块 + 另起一行的静音按钮 + 常驻说明」，
+                        // 与全站「标签在左、值在右」的两列制度不是一套：滑块顶到左缘、
+                        // 按钮单独一行、说明又占一行，进这页要重新学一遍排版（2.2.4）。
+                        Text { text: qsTr("音量与静音"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
+                        SettingRow {
+                            label: qsTr("音量")
+                            hint: qsTr("退出时写入 [audio] volume，下次启动恢复；静音状态下拖动只改音量、不自动取消静音")
+                            tech: "[audio] volume, 0–100"
                             VolumeBar {
                                 value: player.muted ? 0 : player.volume
                                 onVolumeSet: function (v) { win.action("volumeSet", v) }
                             }
                             Text {
+                                anchors.verticalCenter: parent.verticalCenter
                                 text: Math.round(player.volume) + "%" + (player.muted ? qsTr("（静音）") : "")
                                 color: panelRoot.mutedColor
-                                font.pixelSize: tokens.fontBody
+                                font.pixelSize: tokens.fontM
                             }
                         }
-                        PillButton {
-                            label: player.muted ? qsTr("取消静音") : qsTr("静音")
-                            actionId: "toggleMute"
-                            onClicked: win.action("toggleMute")
-                        }
-                        Text {
-                            text: qsTr("音量与静音状态在退出时写入 [audio] volume / muted，下次启动恢复。")
-                            color: panelRoot.mutedColor
-                            font.pixelSize: tokens.fontSmall
-                            wrapMode: Text.WordWrap
-                            Layout.minimumWidth: 0
-                            Layout.fillWidth: true
+                        SettingRow {
+                            label: qsTr("静音")
+                            hint: qsTr("等同于按 M；与音量一起写入 [audio] muted，下次启动恢复")
+                            tech: "[audio] muted"
+                            SettingSwitch {
+                                checked: player.muted
+                                onToggled: function (v) {
+                                    if (v !== player.muted)
+                                        win.action("toggleMute")
+                                }
+                            }
                         }
 
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
@@ -2354,7 +2391,7 @@ ColumnLayout {
                             TextField {
                                 id: keyFilterField
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 30
+                                Layout.preferredHeight: tokens.ctrlH
                                 placeholderText: qsTr("筛选动作名或键位，例如「字幕」「Ctrl+Shift」")
                                 placeholderTextColor: tokens.textFaint
                                 color: panelRoot.textColor
@@ -2387,6 +2424,8 @@ ColumnLayout {
                             font.pixelSize: tokens.fontBody
                         }
                         PillButton {
+                            height: tokens.ctrlH
+                            Layout.preferredHeight: tokens.ctrlH
                             visible: panelRoot.captureActionId !== ""
                             label: qsTr("取消改键")
                             onClicked: panelRoot.captureActionId = ""
@@ -2408,6 +2447,8 @@ ColumnLayout {
                             }
                         }
                         PillButton {
+                            height: tokens.ctrlH
+                            Layout.preferredHeight: tokens.ctrlH
                             visible: prefs.keyRows().some(function (row) { return row.custom })
                             label: qsTr("全部恢复默认")
                             onClicked: {
@@ -2444,10 +2485,14 @@ ColumnLayout {
                                     elide: Text.ElideRight
                                 }
                                 PillButton {
+                                    height: tokens.ctrlH
+                                    Layout.preferredHeight: tokens.ctrlH
                                     label: panelRoot.captureActionId === modelData.id ? qsTr("按键中…") : qsTr("改键")
                                     onClicked: panelRoot.captureActionId = modelData.id
                                 }
                                 PillButton {
+                                    height: tokens.ctrlH
+                                    Layout.preferredHeight: tokens.ctrlH
                                     label: qsTr("解绑")
                                     onClicked: {
                                         panelRoot.captureActionId = ""
@@ -2455,6 +2500,8 @@ ColumnLayout {
                                     }
                                 }
                                 PillButton {
+                                    height: tokens.ctrlH
+                                    Layout.preferredHeight: tokens.ctrlH
                                     visible: modelData.custom
                                     label: qsTr("默认")
                                     onClicked: prefs.resetKeyBinding(modelData.id)
@@ -2632,6 +2679,8 @@ ColumnLayout {
                                                 font.pixelSize: tokens.fontCaption
                                             }
                                             PillButton {
+                                                height: tokens.ctrlH
+                                                Layout.preferredHeight: tokens.ctrlH
                                                 label: qsTr("编辑")
                                                 onClicked: {
                                                     library.selectServerProfile(
@@ -2640,16 +2689,22 @@ ColumnLayout {
                                                 }
                                             }
                                             PillButton {
+                                                height: tokens.ctrlH
+                                                Layout.preferredHeight: tokens.ctrlH
                                                 visible: !profileCard.confirmDelete
                                                 label: qsTr("删除")
                                                 onClicked: profileCard.confirmDelete = true
                                             }
                                             PillButton {
+                                                height: tokens.ctrlH
+                                                Layout.preferredHeight: tokens.ctrlH
                                                 visible: profileCard.confirmDelete
                                                 label: qsTr("取消")
                                                 onClicked: profileCard.confirmDelete = false
                                             }
                                             PillButton {
+                                                height: tokens.ctrlH
+                                                Layout.preferredHeight: tokens.ctrlH
                                                 visible: profileCard.confirmDelete
                                                 label: qsTr("确认删除")
                                                 highlighted: true
@@ -2699,6 +2754,8 @@ ColumnLayout {
                                                 elide: profileCard.failureOpen ? Text.ElideNone : Text.ElideRight
                                             }
                                             PillButton {
+                                                height: tokens.ctrlH
+                                                Layout.preferredHeight: tokens.ctrlH
                                                 label: profileCard.failureOpen ? qsTr("收起") : qsTr("详情")
                                                 onClicked: profileCard.failureOpen = !profileCard.failureOpen
                                             }
@@ -2708,6 +2765,8 @@ ColumnLayout {
                                         // 现在只重连这一台——原来点一下会把所有服务器一起重拉，
                                         // 已经连着的那几台跟着抖一次，用户看不出来是谁在查。
                                         PillButton {
+                                            height: tokens.ctrlH
+                                            Layout.preferredHeight: tokens.ctrlH
                                             visible: String(profileCard.modelData.failure || "") !== ""
                                                      && !profileCard.confirmDelete
                                             label: qsTr("重试这台")
@@ -2765,6 +2824,8 @@ ColumnLayout {
                             // 表单已经在新建态时这个按钮点了没有任何可见变化，只会清空用户刚输入的内容；
                             // 只有当前表单指向一台已保存的服务器时才需要「新建服务器」这个出口。
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 visible: serverForm.editingExisting
                                 label: qsTr("新建服务器")
                                 highlighted: true
@@ -2775,7 +2836,7 @@ ColumnLayout {
 
                         RowLayout {
                             spacing: tokens.spaceM
-                            Text { text: qsTr("类型"); color: panelRoot.mutedColor; font.pixelSize: tokens.fontBody; Layout.preferredWidth: 56 }
+                            Text { text: qsTr("类型"); color: panelRoot.textColor; font.pixelSize: tokens.fontM; Layout.preferredWidth: 64 }
                             SettingCycle {
                                 id: serverKindCycle
                                 current: serverForm.serverKindValue
@@ -2792,15 +2853,15 @@ ColumnLayout {
                                         serverForm.serverAuthValue = "apikey"
                                 }
                             }
-                            Text {
-                                visible: serverForm.serverKindValue !== "plex"
-                                text: qsTr("登录方式")
-                                // 两组「标签 + 控件」自己成组：以前中间塞了 fillWidth 的 Item，
-                                // 两个下拉被撑到行两端（1440 下相隔 900px），和全页单列节奏断开。
-                                Layout.leftMargin: tokens.spaceXL
-                                color: panelRoot.mutedColor
-                                font.pixelSize: tokens.fontBody
-                            }
+                            Item { Layout.fillWidth: true }
+                        }
+
+                        // 登录方式单独一行：以前和「类型」挤在同一行，一行里出现两个标签、
+                        // 两个下拉，读起来像两行被压扁了（2.2.4）。
+                        RowLayout {
+                            spacing: tokens.spaceM
+                            visible: serverForm.serverKindValue !== "plex"
+                            Text { text: qsTr("登录方式"); color: panelRoot.textColor; font.pixelSize: tokens.fontM; Layout.preferredWidth: 64 }
                             SettingCycle {
                                 id: serverAuthCycle
                                 visible: serverForm.serverKindValue !== "plex"
@@ -2816,11 +2877,11 @@ ColumnLayout {
 
                         RowLayout {
                             spacing: tokens.spaceM
-                            Text { text: qsTr("服务器地址"); color: panelRoot.mutedColor; font.pixelSize: tokens.fontBody; Layout.preferredWidth: 56 }
+                            Text { text: qsTr("服务器地址"); color: panelRoot.textColor; font.pixelSize: tokens.fontM; Layout.preferredWidth: 64 }
                             TextField {
                                 id: serverUrlField
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 30
+                                Layout.preferredHeight: tokens.ctrlH
                                 placeholderText: "http://jellyfin.local:8096"
                                 placeholderTextColor: tokens.textFaint
                                 color: panelRoot.textColor
@@ -2840,11 +2901,11 @@ ColumnLayout {
                         RowLayout {
                             spacing: tokens.spaceM
                             visible: serverForm.serverAuthValue !== "apikey"
-                            Text { text: qsTr("用户名"); color: panelRoot.mutedColor; font.pixelSize: tokens.fontBody; Layout.preferredWidth: 56 }
+                            Text { text: qsTr("用户名"); color: panelRoot.textColor; font.pixelSize: tokens.fontM; Layout.preferredWidth: 64 }
                             TextField {
                                 id: serverUserField
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 30
+                                Layout.preferredHeight: tokens.ctrlH
                                 placeholderText: qsTr("Jellyfin 用户名")
                                 placeholderTextColor: tokens.textFaint
                                 color: panelRoot.textColor
@@ -2867,14 +2928,14 @@ ColumnLayout {
                                 text: serverForm.serverKindValue === "plex"
                                       ? qsTr("令牌")
                                       : (serverForm.apiKeyMode ? qsTr("API Key") : qsTr("密码"))
-                                color: panelRoot.mutedColor
-                                font.pixelSize: tokens.fontBody
-                                Layout.preferredWidth: 56
+                                color: panelRoot.textColor
+                                font.pixelSize: tokens.fontM
+                                Layout.preferredWidth: 64
                             }
                             TextField {
                                 id: serverSecretField
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 30
+                                Layout.preferredHeight: tokens.ctrlH
                                 placeholderText: serverForm.serverKindValue === "plex"
                                                  ? qsTr("可留空，改用下方「Plex 登录」授权")
                                                  : (serverForm.apiKeyMode
@@ -2907,6 +2968,8 @@ ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: tokens.spaceM
                                 PillButton {
+                                    height: tokens.ctrlH
+                                    Layout.preferredHeight: tokens.ctrlH
                                     label: library.plexAuthBusy ? qsTr("等待授权…")
                                                                 : qsTr("Plex 登录")
                                     highlighted: true
@@ -2915,11 +2978,15 @@ ColumnLayout {
                                     onClicked: library.startPlexPinLogin()
                                 }
                                 PillButton {
+                                    height: tokens.ctrlH
+                                    Layout.preferredHeight: tokens.ctrlH
                                     visible: library.plexAuthBusy
                                     label: qsTr("重新打开授权页")
                                     onClicked: library.reopenPlexAuthPage()
                                 }
                                 PillButton {
+                                    height: tokens.ctrlH
+                                    Layout.preferredHeight: tokens.ctrlH
                                     visible: library.plexAuthBusy
                                     label: qsTr("取消")
                                     onClicked: library.cancelPlexPinLogin()
@@ -2955,6 +3022,8 @@ ColumnLayout {
                                         elide: Text.ElideRight
                                     }
                                     PillButton {
+                                        height: tokens.ctrlH
+                                        Layout.preferredHeight: tokens.ctrlH
                                         // 与表单底部的「保存并连接」区分：这颗只负责「用这一台发现的服务器」。
                                         label: qsTr("连接这台")
                                         highlighted: true
@@ -2987,7 +3056,10 @@ ColumnLayout {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: tokens.spaceM
+                            Item { Layout.fillWidth: true }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("测试连接")
                                 enabled: !library.serverBusy
                                 opacity: enabled ? 1 : 0.5
@@ -3001,6 +3073,8 @@ ColumnLayout {
                                 }
                             }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("保存并连接")
                                 enabled: !library.serverBusy
                                 opacity: enabled ? 1 : 0.5
@@ -3013,13 +3087,16 @@ ColumnLayout {
                                                                       serverForm.serverAuthValue)
                                 }
                             }
+                            // 破坏性动作放最右并单独上色：三个同形按钮里点错一个就删了配置与凭据。
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("删除连接")
+                                danger: true
                                 enabled: !library.serverBusy
                                 opacity: enabled ? 1 : 0.5
                                 onClicked: serverForm.confirmRemove = true
                             }
-                            Item { Layout.fillWidth: true }
                         }
 
                         // 删除会连同系统凭据一起清掉，必须二次确认。
@@ -3036,10 +3113,14 @@ ColumnLayout {
                                 Layout.fillWidth: true
                             }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("取消")
                                 onClicked: serverForm.confirmRemove = false
                             }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("删除")
                                 highlighted: true
                                 onClicked: {
@@ -3074,9 +3155,9 @@ ColumnLayout {
                             spacing: tokens.spaceM
                             Text {
                                 text: qsTr("媒体库")
-                                color: panelRoot.mutedColor
-                                font.pixelSize: tokens.fontBody
-                                Layout.preferredWidth: 56
+                                color: panelRoot.textColor
+                                font.pixelSize: tokens.fontM
+                                Layout.preferredWidth: 64
                             }
                             SettingCycle {
                                 current: library.serverLibraryId
@@ -3098,9 +3179,9 @@ ColumnLayout {
                             spacing: tokens.spaceM
                             Text {
                                 text: qsTr("播放方式")
-                                color: panelRoot.plexPrimary ? tokens.textFaint : panelRoot.mutedColor
-                                font.pixelSize: tokens.fontBody
-                                Layout.preferredWidth: 56
+                                color: panelRoot.plexPrimary ? tokens.textFaint : panelRoot.textColor
+                                font.pixelSize: tokens.fontM
+                                Layout.preferredWidth: 64
                             }
                             SettingCycle {
                                 current: library.serverPlaybackMode
@@ -3229,6 +3310,8 @@ ColumnLayout {
                                     elide: Text.ElideRight
                                 }
                                 PillButton {
+                                    height: tokens.ctrlH
+                                    Layout.preferredHeight: tokens.ctrlH
                                     label: qsTr("取消扫描")
                                     onClicked: library.cancelScan()
                                 }
@@ -3245,20 +3328,32 @@ ColumnLayout {
                             Layout.fillWidth: true
                         }
                         RowLayout {
+                            // 本页其余动作组（存储 / 关于）都贴右缘：一组工具栏留在左边，
+                            // 同一页就出现两条动作列，眼睛要来回找。
+                            Layout.fillWidth: true
                             spacing: tokens.spaceM
+                            Item { Layout.fillWidth: true }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("添加目录…")
                                 onClicked: library.addRoot()
                             }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("重新扫描")
                                 onClicked: library.rescan()
                             }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("打开媒体库")
                                 onClicked: { if (panelRoot.hasWindow) win.action("openLibrary") }
                             }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("打开索引目录")
                                 onClicked: library.openLibraryDir()
                             }
@@ -3320,6 +3415,8 @@ ColumnLayout {
                                         elide: Text.ElideMiddle
                                     }
                                     PillButton {
+                                        height: tokens.ctrlH
+                                        Layout.preferredHeight: tokens.ctrlH
                                         label: qsTr("移除")
                                         onClicked: library.removeRoot(modelData)
                                     }
@@ -3403,16 +3500,24 @@ ColumnLayout {
                         }
 
                         RowLayout {
+                            Layout.fillWidth: true
                             spacing: tokens.spaceM
+                            Item { Layout.fillWidth: true }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("清理缩略图缓存")
                                 onClicked: { library.clearThumbCache(); storagePage.refreshUsage() }
                             }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("按上限立即清理")
                                 onClicked: { library.trimThumbCache(); storagePage.refreshUsage() }
                             }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 // 索引是媒体库的东西：库关着时这个按钮点了只会重建一份用不到的索引。
                                 visible: panelRoot.libraryEnabled
                                 label: qsTr("重建媒体库索引")
@@ -3429,7 +3534,10 @@ ColumnLayout {
                                   : qsTr("还没有记录；播放时会记下看到哪儿、是否看完")
                             tech: "[playback] watchHistory"
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("清除")
+                                danger: true
                                 enabled: library.watchHistoryCount > 0
                                 onClicked: {
                                     const removed = library.clearWatchHistory()
@@ -3449,16 +3557,24 @@ ColumnLayout {
                             Layout.fillWidth: true
                         }
                         RowLayout {
+                            Layout.fillWidth: true
                             spacing: tokens.spaceM
+                            Item { Layout.fillWidth: true }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("导出配置…")
                                 onClicked: { prefs.chooseExportConfig(); storagePage.refreshUsage() }
                             }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("导入配置（重启生效）…")
                                 onClicked: { prefs.chooseImportConfig(); storagePage.refreshUsage() }
                             }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("打开配置目录")
                                 onClicked: prefs.openStorageDir()
                             }
@@ -3605,14 +3721,14 @@ ColumnLayout {
                             spacing: tokens.spaceM
                             Text {
                                 text: qsTr("代理地址")
-                                color: panelRoot.mutedColor
-                                font.pixelSize: tokens.fontBody
-                                Layout.preferredWidth: 56
+                                color: panelRoot.textColor
+                                font.pixelSize: tokens.fontM
+                                Layout.preferredWidth: 64
                             }
                             TextField {
                                 id: proxyManualField
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 30
+                                Layout.preferredHeight: tokens.ctrlH
                                 placeholderText: "127.0.0.1:7890"
                                 placeholderTextColor: tokens.textFaint
                                 color: panelRoot.textColor
@@ -3635,6 +3751,8 @@ ColumnLayout {
                                 }
                             }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("应用")
                                 onClicked: aboutPage.applyManualProxy()
                             }
@@ -3652,6 +3770,8 @@ ColumnLayout {
                             label: qsTr("下载目录")
                             hint: prefs.downloadDirEffective()
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("选择…")
                                 onClicked: prefs.chooseDownloadDir()
                             }
@@ -3660,10 +3780,14 @@ ColumnLayout {
                             label: qsTr("截图目录")
                             hint: prefs.screenshotDirEffective()
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("选择…")
                                 onClicked: prefs.chooseScreenshotDir()
                             }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("打开")
                                 actionId: "openScreenshotFolder"
                                 onClicked: win.action("openScreenshotFolder")
@@ -3678,16 +3802,24 @@ ColumnLayout {
 
                         Text { text: qsTr("许可与诊断"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
                         RowLayout {
+                            Layout.fillWidth: true
                             spacing: tokens.spaceM
+                            Item { Layout.fillWidth: true }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("查看许可与开源声明")
                                 onClicked: prefs.openLicense()
                             }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("打开配置目录")
                                 onClicked: prefs.openConfigDir()
                             }
                             PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("打开崩溃目录")
                                 onClicked: prefs.openCrashDir()
                             }

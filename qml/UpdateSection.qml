@@ -20,49 +20,64 @@ ColumnLayout {
     // 截图/自检用：把下载通道下拉打开（正常由点胶囊触发）。
     function openChannelMenu() { channelPopup.open() }
 
-    // 常驻：当前版本 + 检查更新 + 打开主页
+    // 常驻：左列「当前版本 / 上次检查」+ 状态，右侧两个按钮。
+    // 状态以前独占一行挂在按钮下方：它描述的是「检查更新」的结果，却被甩到
+    // 页面最左边、与按钮隔了半个屏幕，读起来像另一段的说明。
     RowLayout {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
         spacing: tokens.spaceM
 
-        Text {
+        ColumnLayout {
+            Layout.fillWidth: true
             Layout.minimumWidth: 0
-            text: qsTr("当前版本 ") + updater.currentVersion
-            color: root.textColor
-            font.pixelSize: tokens.fontBody
-            elide: Text.ElideRight
-        }
+            spacing: tokens.spaceHair
 
-        Text {
-            Layout.minimumWidth: 0
-            text: qsTr("上次检查：") + updater.lastCheckedText
-            color: root.mutedColor
-            font.pixelSize: tokens.fontSmall
-            elide: Text.ElideRight
-        }
+            RowLayout {
+                Layout.minimumWidth: 0
+                spacing: tokens.spaceM
 
-        Item { Layout.fillWidth: true }
+                Text {
+                    Layout.minimumWidth: 0
+                    text: qsTr("当前版本 ") + updater.currentVersion
+                    color: root.textColor
+                    font.pixelSize: tokens.fontBody
+                    elide: Text.ElideRight
+                }
+
+                Text {
+                    Layout.minimumWidth: 0
+                    text: qsTr("上次检查：") + updater.lastCheckedText
+                    color: root.mutedColor
+                    font.pixelSize: tokens.fontSmall
+                    elide: Text.ElideRight
+                }
+
+                Item { Layout.fillWidth: true }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                text: updater.statusText
+                color: (updater.state === "error" || updater.state === "nomanifest") ? tokens.danger : root.mutedColor
+                font.pixelSize: tokens.fontSmall
+                wrapMode: Text.WordWrap
+            }
+        }
 
         UButton {
+            Layout.alignment: Qt.AlignVCenter
             label: updater.busy ? qsTr("检查中…") : qsTr("检查更新")
             enabled: !updater.busy
             onClicked: updater.checkForUpdates()
         }
 
         UButton {
+            Layout.alignment: Qt.AlignVCenter
             label: qsTr("打开主页")
             onClicked: updater.openHomePage()
         }
-    }
-
-    Text {
-        Layout.fillWidth: true
-        text: updater.statusText
-        color: (updater.state === "error" || updater.state === "nomanifest") ? tokens.danger : root.mutedColor
-        font.pixelSize: tokens.fontBody
-        wrapMode: Text.WordWrap
-        Layout.minimumWidth: 0
     }
 
     // 发现新版本的详细信息

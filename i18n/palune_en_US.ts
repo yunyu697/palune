@@ -3335,10 +3335,20 @@ Log: </translation>
         <source>音量</source>
         <translation>Volume</translation>
     </message>
+        <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>音量与静音</source>
+        <translation>Volume and mute</translation>
+    </message>
     <message>
-        <location filename="../qml/SettingsPanel.qml" line="1400"/>
-        <source>音量与静音状态在退出时写入 [audio] volume / muted，下次启动恢复。</source>
-        <translation>Volume and mute state are written to [audio] volume / muted on exit and restored on next launch.</translation>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>退出时写入 [audio] volume，下次启动恢复；静音状态下拖动只改音量、不自动取消静音</source>
+        <translation>Written to [audio] volume on exit and restored on next launch; dragging while muted changes the level only and does not unmute.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>等同于按 M；与音量一起写入 [audio] muted，下次启动恢复</source>
+        <translation>Same as pressing M; stored in [audio] muted with the volume and restored on next launch.</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="108"/>

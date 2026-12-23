@@ -35,6 +35,9 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         Layout.minimumWidth: 0
+        // 行高钉在 ctrlH（32）：以前行高由右侧控件隐式高决定，开关（20）行比按钮行（40）
+        // 矮 20，整页行距在 28/40/48 之间跳，扫一列标签时视线总要重新对焦（2.2.4）。
+        Layout.preferredHeight: tokens.ctrlH
         spacing: tokens.spaceM
 
         // 标签 + 问号 + 参数成组贴左：标签不 fillWidth，否则长标签会把问号顶到控件旁边，
@@ -42,6 +45,7 @@ ColumnLayout {
         RowLayout {
             id: labelGroup
             Layout.minimumWidth: 0
+            Layout.alignment: Qt.AlignVCenter
             spacing: tokens.spaceS
 
             Text {
@@ -129,6 +133,8 @@ ColumnLayout {
 
         Row {
             id: contentRow
+            // 控件槽垂直居中：行高已固定 32，开关（20 高）不走顶端对齐。
+            Layout.alignment: Qt.AlignVCenter
             spacing: tokens.spaceS
         }
     }

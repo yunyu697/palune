@@ -1892,7 +1892,10 @@ void Preferences::setContextMenuOnRightClick(bool value)
 int Preferences::doubleClickIntervalMs() const
 {
     // 系统设置里的双击速度，不在本层写死：Windows 默认 500ms，用户调过快/慢都要跟。
-    const int interval = QGuiApplication::styleHints()->mouseDoubleClickInterval();
+    // 单测与纯控制台探针里只有 QCoreApplication，styleHints() 会拿到空指针，这里按 400ms 兜底。
+    int interval = 0;
+    if (auto *gui = qobject_cast<QGuiApplication *>(QCoreApplication::instance()))
+        interval = gui->styleHints()->mouseDoubleClickInterval();
     return interval > 0 ? interval : 400;
 }
 

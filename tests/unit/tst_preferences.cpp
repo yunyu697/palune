@@ -651,6 +651,184 @@ private slots:
         QCOMPARE(spy.count(), 1);
     }
 
+    // 2.10 新增两组偏好：调整提示（开关 / 位置 / 尺寸）与鼠标（单击 / 双击 / 滚轮 / 侧键 / 右键菜单）。
+    // 位置与尺寸是白名单三档，脏值必须回默认——它们直接换算成像素与锚点，写坏会画到画外。
+    void osdAndMousePreferences()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("settings.toml"));
+        Settings settings(path);
+        Preferences prefs(&settings, nullptr, nullptr, nullptr, nullptr);
+
+        // 出厂：提示开、顶部居中、标准宽度；鼠标沿用 2.9 及以前的实际行为。
+        QVERIFY(prefs.osdEnabled());
+        QCOMPARE(prefs.osdPosition(), QStringLiteral("top"));
+        QCOMPARE(prefs.osdSize(), QStringLiteral("standard"));
+        QCOMPARE(prefs.clickAction(), QStringLiteral("playPause"));
+        QCOMPARE(prefs.doubleClickAction(), QStringLiteral("fullscreen"));
+        QCOMPARE(prefs.wheelAction(), QStringLiteral("volume"));
+        QCOMPARE(prefs.wheelVolumeStep(), 5);
+        QCOMPARE(prefs.sideButtonAction(), QStringLiteral("prevEpisode"));
+        QVERIFY(prefs.contextMenuOnRightClick());
+        // 双击间隔取系统值：单测只有 QCoreApplication，必须走 400ms 兜底而不是崩在空 styleHints 上。
+        QVERIFY(prefs.doubleClickIntervalMs() > 0);
+
+        // 脏值：未知档位一律回默认，不保留写坏的值。
+        settings.setValue(QStringLiteral("ui.osdPosition"), QStringLiteral("left"));
+        settings.setValue(QStringLiteral("ui.osdSize"), QStringLiteral("huge"));
+        settings.setValue(QStringLiteral("mouse.clickAction"), QStringLiteral("seek"));
+        settings.setValue(QStringLiteral("mouse.doubleClickAction"), QStringLiteral("stop"));
+        settings.setValue(QStringLiteral("mouse.wheelAction"), QStringLiteral("zoom"));
+        settings.setValue(QStringLiteral("mouse.wheelVolumeStep"), 9);
+        settings.setValue(QStringLiteral("mouse.sideButtonAction"), QStringLiteral("pause"));
+        Preferences dirty(&settings, nullptr, nullptr, nullptr, nullptr);
+        QCOMPARE(dirty.osdPosition(), QStringLiteral("top"));
+        QCOMPARE(dirty.osdSize(), QStringLiteral("standard"));
+        QCOMPARE(dirty.clickAction(), QStringLiteral("playPause"));
+        QCOMPARE(dirty.doubleClickAction(), QStringLiteral("fullscreen"));
+        QCOMPARE(dirty.wheelAction(), QStringLiteral("volume"));
+        QCOMPARE(dirty.wheelVolumeStep(), 5);
+        QCOMPARE(dirty.sideButtonAction(), QStringLiteral("prevEpisode"));
+
+        // 白名单里的值要原样读回（三档位置、三档宽度、三档步长都得能选到）。
+        QTemporaryDir storedDir;
+        Settings stored(storedDir.filePath(QStringLiteral("settings.toml")));
+        stored.setValue(QStringLiteral("ui.osdEnabled"), false);
+        stored.setValue(QStringLiteral("ui.osdPosition"), QStringLiteral("bottom"));
+        stored.setValue(QStringLiteral("ui.osdSize"), QStringLiteral("wide"));
+        stored.setValue(QStringLiteral("mouse.clickAction"), QStringLiteral("none"));
+        stored.setValue(QStringLiteral("mouse.doubleClickAction"), QStringLiteral("playPause"));
+        stored.setValue(QStringLiteral("mouse.wheelAction"), QStringLiteral("seek"));
+        stored.setValue(QStringLiteral("mouse.wheelVolumeStep"), 1);
+        stored.setValue(QStringLiteral("mouse.sideButtonAction"), QStringLiteral("nextEpisode"));
+        stored.setValue(QStringLiteral("mouse.contextMenuOnRightClick"), false);
+        Preferences readBack(&stored, nullptr, nullptr, nullptr, nullptr);
+        QVERIFY(!readBack.osdEnabled());
+        QCOMPARE(readBack.osdPosition(), QStringLiteral("bottom"));
+        QCOMPARE(readBack.osdSize(), QStringLiteral("wide"));
+        QCOMPARE(readBack.clickAction(), QStringLiteral("none"));
+        QCOMPARE(readBack.doubleClickAction(), QStringLiteral("playPause"));
+        QCOMPARE(readBack.wheelAction(), QStringLiteral("seek"));
+        QCOMPARE(readBack.wheelVolumeStep(), 1);
+        QCOMPARE(readBack.sideButtonAction(), QStringLiteral("nextEpisode"));
+        QVERIFY(!readBack.contextMenuOnRightClick());
+
+        // 写入即落盘：换一个 Settings 实例读文件即可复核。
+        prefs.setOsdPosition(QStringLiteral("center"));
+        prefs.setOsdSize(QStringLiteral("narrow"));
+        prefs.setOsdEnabled(false);
+        prefs.setClickAction(QStringLiteral("none"));
+        prefs.setDoubleClickAction(QStringLiteral("playPause"));
+        prefs.setWheelAction(QStringLiteral("seek"));
+        prefs.setWheelVolumeStep(2);
+        prefs.setSideButtonAction(QStringLiteral("nextEpisode"));
+        prefs.setContextMenuOnRightClick(false);
+        QCOMPARE(prefs.osdPosition(), QStringLiteral("center"));
+        QCOMPARE(prefs.osdSize(), QStringLiteral("narrow"));
+        QCOMPARE(prefs.wheelVolumeStep(), 2);
+
+        Settings probe(path);
+        QVERIFY(probe.load());
+        QCOMPARE(probe.value(QStringLiteral("ui.osdEnabled")).toBool(), false);
+        QCOMPARE(probe.value(QStringLiteral("ui.osdPosition")).toString(), QStringLiteral("center"));
+        QCOMPARE(probe.value(QStringLiteral("ui.osdSize")).toString(), QStringLiteral("narrow"));
+        QCOMPARE(probe.value(QStringLiteral("mouse.clickAction")).toString(), QStringLiteral("none"));
+        QCOMPARE(probe.value(QStringLiteral("mouse.doubleClickAction")).toString(),
+                 QStringLiteral("playPause"));
+        QCOMPARE(probe.value(QStringLiteral("mouse.wheelAction")).toString(), QStringLiteral("seek"));
+        QCOMPARE(probe.value(QStringLiteral("mouse.wheelVolumeStep")).toInt(), 2);
+        QCOMPARE(probe.value(QStringLiteral("mouse.sideButtonAction")).toString(),
+                 QStringLiteral("nextEpisode"));
+        QCOMPARE(probe.value(QStringLiteral("mouse.contextMenuOnRightClick")).toBool(), false);
+
+        // setter 也要夹：越界值与非法字符串落到默认档，不留第四种形态。
+        prefs.setOsdPosition(QStringLiteral("left"));
+        prefs.setOsdSize(QStringLiteral("huge"));
+        prefs.setClickAction(QStringLiteral("seek"));
+        prefs.setDoubleClickAction(QStringLiteral("stop"));
+        prefs.setWheelAction(QStringLiteral("zoom"));
+        prefs.setWheelVolumeStep(9);
+        prefs.setSideButtonAction(QStringLiteral("pause"));
+        QCOMPARE(prefs.osdPosition(), QStringLiteral("top"));
+        QCOMPARE(prefs.osdSize(), QStringLiteral("standard"));
+        QCOMPARE(prefs.clickAction(), QStringLiteral("playPause"));
+        QCOMPARE(prefs.doubleClickAction(), QStringLiteral("fullscreen"));
+        QCOMPARE(prefs.wheelAction(), QStringLiteral("volume"));
+        QCOMPARE(prefs.wheelVolumeStep(), 5);
+        QCOMPARE(prefs.sideButtonAction(), QStringLiteral("prevEpisode"));
+
+        // 同值再设不发信号（设置页每点一次都会回写一遍）。
+        QSignalSpy spy(&prefs, &Preferences::preferencesChanged);
+        prefs.setOsdPosition(prefs.osdPosition());
+        prefs.setOsdSize(prefs.osdSize());
+        prefs.setWheelVolumeStep(prefs.wheelVolumeStep());
+        prefs.setContextMenuOnRightClick(prefs.contextMenuOnRightClick());
+        prefs.setOsdEnabled(prefs.osdEnabled());
+        QCOMPARE(spy.count(), 0);
+
+        // 没有 ActionRegistry 时（纯设置页、无键位表）：不自造档位，也不往配置里写 keys.*。
+        QCOMPARE(prefs.activeKeyPreset(), QStringLiteral("custom"));
+        prefs.applyKeyPreset(QStringLiteral("mpv"));
+        QVERIFY(!settings.value(QStringLiteral("keys.seekForward60")).isValid());
+    }
+
+    // 键位预设：四档登记成表，应用即覆盖整套 keys.*，并且能从当前覆盖反推「现在用的是哪一档」。
+    void keyPresetsApplyAndDetect()
+    {
+        QTemporaryDir dir;
+        Settings settings(dir.filePath(QStringLiteral("settings.toml")));
+        ActionRegistry actions;
+        Preferences prefs(&settings, nullptr, nullptr, nullptr, &actions);
+
+        const QVariantList presets = prefs.keyPresets();
+        QCOMPARE(presets.size(), 4);
+        QCOMPARE(presets.at(0).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("palune"));
+        QCOMPARE(presets.at(1).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("mpv"));
+        QCOMPARE(presets.at(2).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("vlc"));
+        QCOMPARE(presets.at(3).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("classic"));
+        // 出厂档不登记任何覆盖，count = 0；其余档都得登记过键，否则等于「点了没反应」。
+        QCOMPARE(presets.at(0).toMap().value(QStringLiteral("count")).toInt(), 0);
+        QVERIFY(presets.at(1).toMap().value(QStringLiteral("count")).toInt() > 0);
+        QVERIFY(!presets.at(2).toMap().value(QStringLiteral("label")).toString().isEmpty());
+
+        // 没有任何 keys.* 覆盖时就是出厂档。
+        QCOMPARE(prefs.activeKeyPreset(), QStringLiteral("palune"));
+
+        // 应用 mpv：方向键改成跳 60 秒，停止键被显式解绑（与截图键同键，留着会吃掉一个）。
+        prefs.applyKeyPreset(QStringLiteral("mpv"));
+        QCOMPARE(prefs.activeKeyPreset(), QStringLiteral("mpv"));
+        QCOMPARE(prefs.keySpec(QStringLiteral("seekForward60")), QStringLiteral("Up"));
+        QCOMPARE(prefs.keySpec(QStringLiteral("volumeUp")), QStringLiteral("0"));
+        QCOMPARE(prefs.keySpec(QStringLiteral("stop")), QString());
+        QVERIFY(settings.value(QStringLiteral("keys.stop")).isValid());
+
+        // 换到 VLC：上一个预设留下的「停止键解绑」不能跟着过来。
+        prefs.applyKeyPreset(QStringLiteral("vlc"));
+        QCOMPARE(prefs.activeKeyPreset(), QStringLiteral("vlc"));
+        QCOMPARE(prefs.keySpec(QStringLiteral("seekForward60")), QStringLiteral("Ctrl+Right"));
+        QVERIFY(!settings.value(QStringLiteral("keys.stop")).isValid());
+        QVERIFY(!settings.value(QStringLiteral("keys.volumeUp")).isValid());
+
+        prefs.applyKeyPreset(QStringLiteral("classic"));
+        QCOMPARE(prefs.activeKeyPreset(), QStringLiteral("classic"));
+        QCOMPARE(prefs.keySpec(QStringLiteral("toggleFullscreen")), QStringLiteral("Return"));
+
+        // 手改一项就退出预设判定：设置页据此显示「键位已被手工改动」。
+        prefs.setKeyBinding(QStringLiteral("seekForward10"), QStringLiteral("F5"));
+        QCOMPARE(prefs.activeKeyPreset(), QStringLiteral("custom"));
+
+        // 未知 id 不动任何键位。
+        prefs.applyKeyPreset(QStringLiteral("nope"));
+        QCOMPARE(prefs.activeKeyPreset(), QStringLiteral("custom"));
+        QCOMPARE(prefs.keySpec(QStringLiteral("seekForward10")), QStringLiteral("F5"));
+
+        // 回到出厂：所有覆盖清空，包括刚才手改的那一项。
+        prefs.resetAllKeyBindings();
+        QCOMPARE(prefs.activeKeyPreset(), QStringLiteral("palune"));
+        QVERIFY(!settings.value(QStringLiteral("keys.seekForward10")).isValid());
+        QVERIFY(!settings.value(QStringLiteral("keys.toggleFullscreen")).isValid());
+    }
+
     void exportAndImportConfig()
     {
         QTemporaryDir dir;

@@ -747,18 +747,18 @@ stable 之前的轮转步骤（未开始）：
 - **重算清单要带完整性断言**：`gen_manifest.py` 只保证「识别到的产物」格式正确，不保证三平台都在。`release.yml` 的 `manifest` 断言只有签名，所以缺平台照样能发出去；`repair-manifest.yml` 与补发流程都补了「windows/nsis + macos/dmg + linux/appimage 缺一即失败」。
 - **清单可以重算，产物不要重建**：修清单不能顺手重跑打包——新构建的 sha256 与发布页上已有的字节对不上，写进清单就是假校验。`repair-manifest.yml` 只从发布页下载资产、只覆盖 `latest.json` / `SHA256SUMS` 两项，幂等。
 - **不给历史版本补 tag**：补 tag 会在「今天这棵树」上出包，版本号与内容对不上，还会让 `releases/latest` 来回跳。七个版本合并发一版，发布说明里逐版写清。
-## 12. 发版节奏：每版收口即发一版
+## 11.26 2.8.0（2026-12-23）
 
 **曲线的出口**：设置 → 音频新增「导出曲线… / 导入曲线…」，一份只含 `name` + `bands` 的 JSON 就能把已存曲线搬到另一台机器或发给别人；音轨菜单的音色页给每条已存曲线加了 `×`，播放中发现某条不该留着就地删掉。导入同名覆盖、保持原位、总量仍守 16 条上限。明细见 `docs/release-notes/2.8.0.md`。
 
 | 项 | 值 |
 |---|---|
-| 版本 | `VERSION` = `2.8.0`；tag `2.8.0`（annotated）→ `TAG_COMMIT` |
+| 版本 | `VERSION` = `2.8.0`；tag `2.8.0`（annotated）→ `b26f35b` |
 | 上一版 | `2.7.0`（2026-12-23） |
-| 发版 | Release run `RUN_ID` |
-| 资产 | win exe `WIN_BYTES` B（`WIN_SHA`） |
-| 清单 | `latest.json` 三平台齐全（windows/nsis、macos/dmg、linux/appimage），匿名 GET 200 |
-| 交付包 | `DELIVERY_ZIP`（`ZIP_SHA`）；`DELIVERY_URL` |
+| 发版 | Release run `51312397061`（`version` → `linux`/`windows` → `manifest` → `publish` → `assert-public-feed` 全绿）；`macOS 产物补发` run `51312397041` 补上 dmg |
+| 资产 | win exe `Palune-2.8.0-win-x64.exe` 65,862,421 B（`7cb7883018b55d175fc94c905b6b58241271ebe4310a100343d336175662584a`）· msi 88,059,274 B · dmg 70,292,780 B（`f8b57a1a…a4ffa6`）· AppImage 125,561,336 B · deb 109,441,932 B · rpm 133,566,995 B |
+| 清单 | `latest.json` 三平台齐全（windows/nsis、macos/dmg、linux/appimage），这三条 `signature.value` 均有值，匿名 GET 200；`SHA256SUMS` 逐资产有行 |
+| 交付包 | `Palune-2.8.0-windows.zip` 65,429,159 B（`48db852284f92fe353cb69c3d1c1ae69dfff29c9ac43d488fdca9822e335608f`，内含 exe 的 sha256 同上）；`https://aka.doubaocdn.com/s/K4QZrT4EIG`（GET 200 / 65,429,159 B / `application/zip`） |
 | 门禁 | 八项 `tools/ci/` + `check_version` + `audit_contrast`（31 对）+ `ctest` 26/26 全绿；新增 `eqCurvesExportImport` 一例 |
 
 流程记录：
@@ -767,6 +767,7 @@ stable 之前的轮转步骤（未开始）：
 - **同名覆盖保持原位，不追加到末尾**：`saveAudioEqCurve` 的口径是「剔掉旧的、新的排最后」（它是新存一条，追加合理）；导入是「把别处的存档搬进来」，把用户排好的顺序洗一遍没有道理，于是导入走 `replace(index)`。
 - **上限必须收口到一处**：`normalizeEqCurves`、`saveAudioEqCurve`、导入三处原本各写一个 `16`，这一版统一成 `Preferences::kMaxEqCurves`，并加 `Q_PROPERTY` 让 QML 也读同一个数（存满时按钮置灰，不再靠「点了没反应」表达）。
 - **构建中途改源码会造出「时间戳更新的旧 obj」**：第一次构建时我改了 `Preferences.h/.cpp`，cl 已经读完源码、obj 写入时间却晚于 .cpp，增量构建据此判定「不需要重编」，链接直接报两个 Q_INVOKABLE 未解析。修法是给 `.cpp` / `.h` 重新打时间戳再编——**判定依据是符号缺失而不是 obj 不存在**，这种假绿/假红只看「编译过没有」看不出来。
+
 ## 12. 发版节奏：每版收口即发一版
 
 **规则（2026-12-23 定）**：一个版本的门禁跑完之后就打 tag 发一版，不要攒。桌面客户端的更新提示只认 `releases/latest` ——「本地改了 `VERSION`、提交了、推了」对用户等于什么都没发生。反例就是 2.2.3–2.7.0：七个版本连续提交了三天，线上一直停在 `2.2.2`，最后只能合并发一版（见 §11.25）。

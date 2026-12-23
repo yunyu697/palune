@@ -1140,7 +1140,12 @@
     <message>
         <source>暂停</source>
         <translation>Pause</translation>
-    </message></context>
+    </message>    <message>
+        <location filename="../qml/Main.qml" line="278"/>
+        <source>音色…</source>
+        <translation>Tone…</translation>
+    </message>
+</context>
 <context>
     <name>MediaLibraryEmpty</name>
     <message>
@@ -4385,6 +4390,71 @@ Log: </translation>
         <location filename="../qml/TrackMenu.qml" line="146"/>
         <source>默认</source>
         <translation>Default</translation>
+    </message>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="109"/>
+        <source>音色</source>
+        <translation>Tone</translation>
+    </message>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="289"/>
+        <source>音色…</source>
+        <translation>Tone…</translation>
+    </message>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="55"/>
+        <source>已存曲线</source>
+        <translation>Saved curves</translation>
+    </message>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="39"/>
+        <source>不使用</source>
+        <translation>No preset</translation>
+    </message>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="40"/>
+        <source>人声清晰</source>
+        <translation>Vocal clarity</translation>
+    </message>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="41"/>
+        <source>低音增强</source>
+        <translation>Bass boost</translation>
+    </message>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="42"/>
+        <source>影院</source>
+        <translation>Cinema</translation>
+    </message>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="43"/>
+        <source>清亮</source>
+        <translation>Bright</translation>
+    </message>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="366"/>
+        <source>旁通</source>
+        <translation>Bypass</translation>
+    </message>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="378"/>
+        <source>返回音轨</source>
+        <translation>Back to tracks</translation>
+    </message>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="371"/>
+        <source>临时关掉均衡，退出即恢复</source>
+        <translation>Equalizer off for now — restored on exit</translation>
+    </message>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="121"/>
+        <source>旁通中：%1</source>
+        <translation>Bypassed: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/TrackMenu.qml" line="138"/>
+        <source>自定义</source>
+        <translation>Custom</translation>
     </message>
 </context>
 <context>

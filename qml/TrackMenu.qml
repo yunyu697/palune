@@ -23,13 +23,43 @@ Popup {
     Tokens { id: tokens }
 
     property string menuKind: "audio"
-    readonly property var rows: menuKind === "audio"
+    readonly property var rows: menuKind === "tone"
+                                 ? []
+                                 : menuKind === "audio"
                                  ? (typeof player !== "undefined" ? player.audioTracks : [])
                                  : menuKind === "subtitle"
                                    ? (typeof player !== "undefined" ? player.subtitleTracks : [])
                                    : menuKind === "bookmarks"
                                      ? win.bookmarks
                                      : (typeof player !== "undefined" ? player.chapters : [])
+
+    // 音色：与设置页读的是同一份 prefs（不另存一份当前值）。
+    // 播放中换音色不必开设置窗——字幕那一格的「就地调样式」同理。
+    readonly property var tonePresets: [
+        { label: qsTr("不使用"), value: "off" },
+        { label: qsTr("人声清晰"), value: "vocal" },
+        { label: qsTr("低音增强"), value: "bass" },
+        { label: qsTr("影院"), value: "cinema" },
+        { label: qsTr("清亮"), value: "bright" }
+    ]
+
+    readonly property var toneRows: {
+        const list = []
+        for (let i = 0; i < tonePresets.length; ++i) {
+            const p = tonePresets[i]
+            list.push({ toneKind: "preset", label: p.label, value: p.value,
+                        selected: prefs.audioEq === p.value })
+        }
+        const curves = prefs.audioEqCurves
+        if (curves.length > 0)
+            list.push({ toneKind: "header", label: qsTr("已存曲线") })
+        for (let j = 0; j < curves.length; ++j) {
+            const c = curves[j]
+            list.push({ toneKind: "curve", label: c.name, value: c.name,
+                        selected: prefs.audioEq === "custom" && prefs.audioEqBands === c.bands })
+        }
+        return list
+    }
     // 当前章节由播放位置推导：后端章节表本身不带 selected 标记。
     // 归属阈值由播放器统一计算，避免与「上一章/下一章」判断不一致。
     readonly property int currentChapter: {
@@ -67,6 +97,7 @@ Popup {
 
     function openFor(kind) {
         menuKind = kind === "subtitle" || kind === "chapters" || kind === "bookmarks"
+                          || kind === "tone"
                   ? kind : "audio"
         open()
     }
@@ -75,12 +106,36 @@ Popup {
         return kind === "audio" ? qsTr("音轨")
              : kind === "subtitle" ? qsTr("字幕")
              : kind === "bookmarks" ? qsTr("书签")
+             : kind === "tone" ? qsTr("音色")
              : qsTr("章节")
     }
 
     function timeText(seconds) {
         // 换算规则收在 components/TimeText.js（与媒体库、队列共用一份）。
         return TimeText.clock(seconds)
+    }
+
+    // 摘要行只回答一个问题：现在耳朵里是哪条曲线（旁通时另说）。
+    function currentToneLabel() {
+        if (prefs.audioEqBypass)
+            return qsTr("旁通中：%1").arg(currentToneName())
+        return currentToneName()
+    }
+
+    function currentToneName() {
+        if (prefs.audioEq !== "custom") {
+            for (let i = 0; i < tonePresets.length; ++i) {
+                if (tonePresets[i].value === prefs.audioEq)
+                    return tonePresets[i].label
+            }
+            return prefs.audioEq
+        }
+        const curves = prefs.audioEqCurves
+        for (let j = 0; j < curves.length; ++j) {
+            if (curves[j].bands === prefs.audioEqBands)
+                return curves[j].name
+        }
+        return qsTr("自定义")
     }
 
     background: Rectangle {
@@ -104,7 +159,7 @@ Popup {
 
         Text {
             Layout.fillWidth: true
-            visible: trackMenu.rows.length === 0
+            visible: trackMenu.menuKind !== "tone" && trackMenu.rows.length === 0
             text: trackMenu.menuKind === "chapters"
                   ? qsTr("当前文件没有章节")
                   : trackMenu.menuKind === "bookmarks"
@@ -117,6 +172,7 @@ Popup {
         ListView {
             id: rowList
             Layout.fillWidth: true
+            visible: trackMenu.menuKind !== "tone"
             // ColumnLayout 会按 implicitHeight 布局子项；这里必须用
             // Layout.preferredHeight，直接写 height 会被压成 0（章节列表整段消失）。
             Layout.preferredHeight: Math.min(trackMenu.rows.length * 42, 320)
@@ -220,6 +276,112 @@ Popup {
                         trackMenu.close()
                     }
                 }
+            }
+        }
+
+        // 音轨页底部给出音色入口 + 当前音色摘要：不用先想「我现在是什么音色」再点进去。
+        RowLayout {
+            Layout.fillWidth: true
+            visible: trackMenu.menuKind === "audio"
+            spacing: tokens.spaceS
+
+            PillButton {
+                label: qsTr("音色…")
+                onClicked: trackMenu.menuKind = "tone"
+            }
+            Text {
+                Layout.fillWidth: true
+                text: trackMenu.currentToneLabel()
+                color: prefs.audioEqBypass ? tokens.accent : tokens.textFaint
+                font.pixelSize: tokens.fontCaption
+                elide: Text.ElideRight
+            }
+        }
+
+        // 音色：预设与已存曲线同一张表，当前生效的一条打勾。
+        // 行高 40、最多 6 行可见，曲线多了列表内部滚动——菜单不会顶到窗口外面。
+        ListView {
+            id: toneList
+            Layout.fillWidth: true
+            visible: trackMenu.menuKind === "tone"
+            // 行高 40、最多 8 行（5 个预设 + 「已存曲线」小标 + 2 条曲线）可见，
+            // 再多就在列表内部滚动——菜单不会顶到窗口外面。
+            Layout.preferredHeight: Math.min(trackMenu.toneRows.length * 40, 320)
+            clip: true
+            model: trackMenu.toneRows
+            boundsBehavior: Flickable.StopAtBounds
+
+            delegate: Rectangle {
+                width: toneList.width
+                height: modelData.toneKind === "header" ? 26 : 40
+                radius: tokens.radiusS
+                // 当前生效的一条垫底色：只靠右端一个小勾，扫一眼分不出现在听的是哪条。
+                color: modelData.selected === true
+                       ? tokens.accentSoft
+                       : (toneMouse.containsMouse && modelData.toneKind !== "header"
+                          ? tokens.stateHover : "transparent")
+
+                Text {
+                    anchors.left: parent.left
+                    anchors.leftMargin: tokens.spaceM
+                    anchors.right: toneCheck.left
+                    anchors.rightMargin: tokens.spaceM
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: modelData.label
+                    color: modelData.toneKind === "header" ? tokens.textFaint : tokens.text
+                    font.pixelSize: modelData.toneKind === "header" ? tokens.fontCaption : tokens.fontS
+                    elide: Text.ElideRight
+                }
+
+                Text {
+                    id: toneCheck
+                    anchors.right: parent.right
+                    anchors.rightMargin: tokens.spaceM
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 18
+                    text: modelData.selected === true ? "✓" : ""
+                    color: tokens.accent
+                    font.pixelSize: tokens.fontS
+                }
+
+                MouseArea {
+                    id: toneMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    enabled: modelData.toneKind !== "header"
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        // 直接写同一份 prefs：设置页读到的就是这个值，不需要第二套状态。
+                        if (modelData.toneKind === "curve")
+                            prefs.applyAudioEqCurve(modelData.value)
+                        else if (modelData.toneKind === "preset")
+                            prefs.audioEq = modelData.value
+                    }
+                }
+            }
+        }
+
+        // 旁通：只在音色页，切了立刻听差别；退出菜单不落盘（试听动作）。
+        RowLayout {
+            Layout.fillWidth: true
+            visible: trackMenu.menuKind === "tone"
+            spacing: tokens.spaceS
+
+            PillButton {
+                label: qsTr("旁通")
+                highlighted: prefs.audioEqBypass
+                onClicked: prefs.audioEqBypass = !prefs.audioEqBypass
+            }
+            Text {
+                text: qsTr("临时关掉均衡，退出即恢复")
+                color: tokens.textFaint
+                font.pixelSize: tokens.fontCaption
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+            }
+            PillButton {
+                label: qsTr("返回音轨")
+                onClicked: trackMenu.menuKind = "audio"
             }
         }
 

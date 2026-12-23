@@ -274,6 +274,8 @@ Item {
         }
         MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
         MenuItem { text: qsTr("音轨…"); onTriggered: win.action("showTrackMenu", "audio") }
+        // 音色紧跟音轨：换轨和换音色是同一件事的两半，不该一跳跳去设置页。
+        MenuItem { text: qsTr("音色…"); onTriggered: win.action("showToneMenu") }
         MenuItem { text: qsTr("字幕…"); onTriggered: win.action("showTrackMenu", "subtitle") }
         MenuItem { text: qsTr("章节…"); onTriggered: win.action("showTrackMenu", "chapters") }
         // 书签紧跟在章节之后：都属于「按时间点定位」，放在一起比藏进设置页好找。

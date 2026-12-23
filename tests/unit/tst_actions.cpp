@@ -210,6 +210,35 @@ private slots:
         QVERIFY(!registry.has(QString()));
     }
 
+    void toneEntryAndBypassShortcut()
+    {
+        // 音色两个动作是「一套数据两个入口」的那两个入口：菜单入口与旁通键。
+        // 键位写成断言，是因为它们和已占用的键（Ctrl+E / E）一旦撞车，
+        // 表本身仍然自洽、门禁也不会红，只有按下去没反应。
+        ActionRegistry registry;
+        QVERIFY(registry.has(QStringLiteral("showToneMenu")));
+        QVERIFY(registry.has(QStringLiteral("toggleEqBypass")));
+
+        QVariantMap entry;
+        for (const QVariant &item : registry.actions()) {
+            const QVariantMap map = item.toMap();
+            const QString id = map.value(QStringLiteral("id")).toString();
+            if (id == QLatin1String("showToneMenu") || id == QLatin1String("toggleEqBypass")) {
+                QCOMPARE(map.value(QStringLiteral("group")).toString(), QStringLiteral("audio"));
+                entry.insert(id, map);
+            }
+        }
+        QCOMPARE(entry.size(), 2);
+        const QVariantMap toneKeys =
+            entry.value(QStringLiteral("showToneMenu")).toMap().value(QStringLiteral("keys")).toMap();
+        const QVariantMap bypassKeys =
+            entry.value(QStringLiteral("toggleEqBypass")).toMap().value(QStringLiteral("keys")).toMap();
+        QCOMPARE(toneKeys.value(QStringLiteral("windows")).toString(), QStringLiteral("Ctrl+E"));
+        QCOMPARE(bypassKeys.value(QStringLiteral("windows")).toString(), QStringLiteral("E"));
+        // macOS 把 Ctrl 换成 Meta，键位不能两条都留 Ctrl。
+        QCOMPARE(toneKeys.value(QStringLiteral("macos")).toString(), QStringLiteral("Meta+E"));
+    }
+
     void dispatchEmitsSignalAndInvokesCallback()
     {
         ActionRegistry registry;

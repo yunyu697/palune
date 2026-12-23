@@ -2202,6 +2202,19 @@ void WindowController::action(const QString &name, const QVariant &value)
             : (next == QLatin1String("all") ? QStringLiteral("循环：整个队列")
                                             : QStringLiteral("循环：关"));
         emit uiActionRequested(QStringLiteral("notice"), text);
+    } else if (name == QLatin1String("showToneMenu")) {
+        // 与音轨/字幕/章节共用一个弹层，只换页：一套数据两个入口。
+        emit uiActionRequested(QStringLiteral("showTrackMenu"), QStringLiteral("tone"));
+    } else if (name == QLatin1String("toggleEqBypass")) {
+        if (!m_preferences)
+            return;
+        // 旁通不落盘（Preferences 里写明理由）：按键只改这一次会话的听感，
+        // 所以每次切换都给一句反馈，否则用户分不清「关了」还是「按键没生效」。
+        const bool next = !m_preferences->audioEqBypass();
+        m_preferences->setAudioEqBypass(next);
+        emit uiActionRequested(QStringLiteral("notice"),
+                               next ? QStringLiteral("均衡旁通：开（试听原声）")
+                                    : QStringLiteral("均衡旁通：关"));
     } else if (name == QLatin1String("skipIntro")) {
         skipTo(SkipKind::Intro);
     } else if (name == QLatin1String("skipOutro")) {

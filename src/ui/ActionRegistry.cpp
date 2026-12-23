@@ -124,6 +124,10 @@ const QVector<ActionRegistry::Action> &ActionRegistry::actionTable()
         // 与章节那一组 PageUp/PageDown/Ctrl+Shift+C。
         {QStringLiteral("addBookmark"), QStringLiteral("在当前位置加书签"), QStringLiteral("Add bookmark here"), QStringLiteral("chapter"), QStringLiteral("global"), QStringLiteral("B")},
         {QStringLiteral("showBookmarks"), QStringLiteral("打开书签菜单"), QStringLiteral("Open bookmark menu"), QStringLiteral("chapter"), QStringLiteral("global"), QStringLiteral("Ctrl+B")},
+        // 音色：一个入口开菜单，一个键当场 A/B 旁通。旁通是试听动作、不落盘，
+        // 所以它给独立快捷键——比对「均衡开」与「原声」只差一次按键。
+        {QStringLiteral("showToneMenu"), QStringLiteral("打开音色菜单"), QStringLiteral("Open tone menu"), QStringLiteral("audio"), QStringLiteral("global"), QStringLiteral("Ctrl+E")},
+        {QStringLiteral("toggleEqBypass"), QStringLiteral("均衡旁通（试听原声）"), QStringLiteral("Bypass equalizer"), QStringLiteral("audio"), QStringLiteral("global"), QStringLiteral("E")},
     };
     return table;
 }

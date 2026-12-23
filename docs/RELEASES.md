@@ -774,12 +774,13 @@ stable 之前的轮转步骤（未开始）：
 
 | 项 | 值 |
 |---|---|
-| 版本 | `VERSION` = `2.9.0`；tag `2.9.0`（annotated）→ `TBD` |
+| 版本 | `VERSION` = `2.9.0`；tag `2.9.0`（annotated，tag 对象 `6493e28`）→ `faefb04` |
 | 上一版 | `2.8.0`（2026-12-23） |
-| 发版 | `TBD` |
-| 资产 | `TBD` |
-| 清单 | `TBD` |
-| 交付包 | `TBD` |
+| 前置 | `21b8b0f` 首次 CI 挂了 Linux 构建与覆盖率（`LONG_PTR` 未加 `Q_OS_WIN` 守卫），`faefb04` 修完后 main CI 五项全绿 |
+| 发版 | Release run `51332060230`（`version` → `linux`/`windows` → `manifest` → `publish` → `assert-public-feed` 全绿）；`macOS 产物补发` run `51332059976` 全绿；发布页 17 个资产 |
+| 资产 | win exe `Palune-2.9.0-win-x64.exe` 65,864,036 B（`c839c4ade8abb796b9b8751fced6b0b018219bc7b95d1bf98b6782ad8f342a7c`）· msi 88,063,370 B · dmg 70,295,452 B（`2d4aaeef…e57ebf732`）· AppImage 125,561,336 B · deb 109,442,946 B · rpm 133,569,906 B |
+| 清单 | `latest.json` 三平台齐全（windows/nsis、macos/dmg、linux/appimage），三条 `signature.value` 均有值，匿名 GET 200；`SHA256SUMS` 六条逐资产有行 |
+| 交付包 | `Palune-2.9.0-windows.zip` 65,433,258 B（`ab0e9394ff78fbb66eba015681fda620b845ce0fe38e5ad965cdbc79dc36135f`，内含 exe 的 sha256 同上）；`https://aka.doubaocdn.com/s/dpyDpzHdVP`（GET 200 / 65,433,258 B / `application/zip`） |
 | 门禁 | 八项 `tools/ci/` + `check_version` + `audit_contrast`（31 对）+ `ctest` 26/26 + `--qml-check` 35 文件全绿；`--m0-selftest` altTab 段新增设置窗断言（`appWindowCount=2`、`settingsIsAppWindow=true`、`settingsOwnerless=true`） |
 
 流程记录：

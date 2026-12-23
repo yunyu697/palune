@@ -2324,8 +2324,8 @@ ColumnLayout {
                         Text { text: qsTr("均衡器"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
                         SettingRow {
                             label: qsTr("音色预设")
-                            hint: qsTr("默认关。固定曲线，一键换音色：「人声清晰」削低频抬齿音区，对白听不清时用；「低音增强」抬下潜；「影院」低频厚、高频亮；「清亮」收低频染色。要逐段自己调（十段滑杆）属于另一件事，这里不做假滑杆。")
-                            tech: "[audio] eq → mpv af lavfi equalizer"
+                            hint: qsTr("默认不使用。前四条是固定曲线，一键换音色：「人声清晰」削低频抬齿音区，对白听不清时用；「低音增强」抬下潜；「影院」低频厚、高频亮；「清亮」收低频染色。选「自定义」后下面出现十段滑杆，逐段 ±12 dB，从 31 Hz 到 16 kHz")
+                            tech: "[audio] eq = off / vocal / bass / cinema / bright / custom"
                             SettingCycle {
                                 current: prefs.audioEq
                                 options: [
@@ -2335,9 +2335,85 @@ ColumnLayout {
                                     { label: qsTr("人声清晰"), value: "vocal" },
                                     { label: qsTr("低音增强"), value: "bass" },
                                     { label: qsTr("影院"), value: "cinema" },
-                                    { label: qsTr("清亮"), value: "bright" }
+                                    { label: qsTr("清亮"), value: "bright" },
+                                    { label: qsTr("自定义"), value: "custom" }
                                 ]
                                 onPicked: function (v) { prefs.audioEq = v }
+                            }
+                        }
+
+                        // 十段滑杆：只在「自定义」出现。频段表来自 prefs.audioEqBandCenters()
+                        // （与拼链同一份），界面不另抄频率；值域 ±12 dB、步进 0.5。
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            visible: prefs.audioEq === "custom"
+                            spacing: tokens.spaceXS
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: tokens.spaceM
+                                Text {
+                                    text: qsTr("十段增益")
+                                    color: panelRoot.textColor
+                                    font.pixelSize: tokens.fontM
+                                }
+                                Item { Layout.fillWidth: true }
+                                PillButton {
+                                    height: tokens.ctrlH
+                                    Layout.preferredHeight: tokens.ctrlH
+                                    label: qsTr("全部归零")
+                                    onClicked: prefs.resetAudioEqBands()
+                                }
+                            }
+
+                            Repeater {
+                                model: prefs.audioEqBandCenters
+
+                                delegate: RowLayout {
+                                    id: eqBandRow
+                                    required property int index
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    Layout.preferredHeight: tokens.ctrlH
+                                    spacing: tokens.spaceM
+
+                                    // 读数从同一个字符串里取，避免"滑杆一个值、右侧数字另一个值"。
+                                    readonly property real gain: {
+                                        const parts = (prefs.audioEqBands || "").split(",")
+                                        const raw = parts.length > eqBandRow.index ? Number(parts[eqBandRow.index]) : 0
+                                        return isNaN(raw) ? 0 : raw
+                                    }
+
+                                    Text {
+                                        text: eqBandRow.modelData >= 1000
+                                              ? (eqBandRow.modelData / 1000) + qsTr(" kHz")
+                                              : eqBandRow.modelData + qsTr(" Hz")
+                                        color: tokens.textMuted
+                                        font.pixelSize: tokens.fontCaption
+                                        Layout.preferredWidth: 56
+                                    }
+                                    SettingSlider {
+                                        Layout.fillWidth: true
+                                        Layout.minimumWidth: 80
+                                        Layout.alignment: Qt.AlignVCenter
+                                        // 十段行程 ±12 dB：48 段落点正好 0.5 dB 一档。
+                                        steps: 48
+                                        value: (eqBandRow.gain + 12) / 24
+                                        onValuePicked: function (v) {
+                                            // 0..1 → −12..+12，步进 0.5 dB（与滑块步数对齐）
+                                            const gain = Math.round((v * 24 - 12) * 2) / 2
+                                            prefs.setAudioEqBand(eqBandRow.index, gain)
+                                        }
+                                    }
+                                    Text {
+                                        text: (eqBandRow.gain > 0 ? "+" : "") + eqBandRow.gain.toFixed(1) + qsTr(" dB")
+                                        color: eqBandRow.gain === 0 ? tokens.textFaint : tokens.text
+                                        font.pixelSize: tokens.fontCaption
+                                        horizontalAlignment: Text.AlignRight
+                                        Layout.preferredWidth: 56
+                                    }
+                                }
                             }
                         }
 

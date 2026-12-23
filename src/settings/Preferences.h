@@ -156,8 +156,14 @@ class Preferences : public QObject
                    NOTIFY preferencesChanged)
     Q_PROPERTY(bool audioNightMode READ audioNightMode WRITE setAudioNightMode
                    NOTIFY preferencesChanged)
-    // 均衡器预设：off / vocal / bass / cinema / bright（固定曲线，见 MpvClient::equalizerChain）。
+    // 均衡器：off / vocal / bass / cinema / bright / custom（固定曲线，见 MpvClient::equalizerChain）。
     Q_PROPERTY(QString audioEq READ audioEq WRITE setAudioEq NOTIFY preferencesChanged)
+    // 十段增益（custom 用）：十个逗号分隔的 dB 值，顺序 = 31/62/125/250/500/1k/2k/4k/8k/16k。
+    // 归一化在 setter 做（补段、夹 ±12、一位小数），配置里不会出现脏值。
+    Q_PROPERTY(QString audioEqBands READ audioEqBands WRITE setAudioEqBands
+                   NOTIFY preferencesChanged)
+    // 十段中心频率（Hz），QML 标签直接用这份表，不在界面里另抄一遍。
+    Q_PROPERTY(QVariantList audioEqBandCenters READ audioEqBandCenters CONSTANT)
     // 系统媒体控制（Windows SMTC）：媒体键与系统音量浮层是否接管本进程。默认开。
     Q_PROPERTY(bool systemMediaControls READ systemMediaControls WRITE setSystemMediaControls
                    NOTIFY preferencesChanged)
@@ -372,6 +378,13 @@ public:
     void setAudioNightMode(bool value);
     QString audioEq() const { return m_audioEq; }
     void setAudioEq(const QString &value);
+    QString audioEqBands() const { return m_audioEqBands; }
+    void setAudioEqBands(const QString &value);
+    QVariantList audioEqBandCenters() const;
+    // 只改第 index 段（0–9），其余段保留。滑杆拖动时逐段调用。
+    Q_INVOKABLE void setAudioEqBand(int index, double gain);
+    // 十段归零（「重置」）。
+    Q_INVOKABLE void resetAudioEqBands();
     bool systemMediaControls() const { return m_systemMediaControls; }
     void setSystemMediaControls(bool value);
     QStringList associationFormats() const { return m_associationFormats; }
@@ -558,6 +571,7 @@ private:
     bool m_audioNormalize = false;
     bool m_audioNightMode = false;
     QString m_audioEq = QStringLiteral("off");
+    QString m_audioEqBands = QStringLiteral("0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0");
     bool m_systemMediaControls = true;
     QStringList m_associationFormats;
 

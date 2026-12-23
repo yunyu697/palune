@@ -97,6 +97,9 @@ const QString kAudioNormalizeDownmix = QStringLiteral("audio.normalizeDownmix");
 const QString kAudioNormalize = QStringLiteral("audio.normalize");
 const QString kAudioNightMode = QStringLiteral("audio.nightMode");
 const QString kAudioEq = QStringLiteral("audio.eq");
+// 十段增益（dB，逗号分隔，顺序与 MpvClient::eqBandCenters 一致）。只在 audio.eq=custom 下参与拼链。
+const QString kAudioEqBands = QStringLiteral("audio.eqBands");
+constexpr int kEqBandCount = 10;
 const QString kAssociationFormats = QStringLiteral("integration.formats");
 // 系统媒体控制（Windows SMTC）：默认开，关掉后系统浮层与媒体键交还其它播放器。
 const QString kSystemMediaControls = QStringLiteral("integration.mediaControls");
@@ -152,15 +155,38 @@ const QString normalizeAssColorCompat(const QString &value)
     return QStringLiteral("basic");
 }
 
-// 均衡预设只认这五个值；写坏的（旧配置、手改 toml、未来删掉的档）一律按 off，
+// 均衡预设只认这几档；写坏的（旧配置、手改 toml、未来删掉的档）一律按 off，
 // 免得拿着一个不存在的 id 去拼滤镜链、最后 af 整条写失败。
+// custom = 十段自定义，配 audio.eqBands 使用（2.3.0）。
 const QString normalizeAudioEq(const QString &value)
 {
     const QString lowered = value.trimmed().toLower();
     if (lowered == QLatin1String("vocal") || lowered == QLatin1String("bass")
-        || lowered == QLatin1String("cinema") || lowered == QLatin1String("bright"))
+        || lowered == QLatin1String("cinema") || lowered == QLatin1String("bright")
+        || lowered == QLatin1String("custom"))
         return lowered;
     return QStringLiteral("off");
+}
+
+// 十段增益一律归一成「10 个逗号分隔的数字、单位 dB、夹在 ±12」：
+//   - 少写/多写/写坏 → 缺的补 0，多的丢，坏的那段按 0；
+//   - 统一一位小数输出，配置里不会出现 "3.0000000001" 这种脏值。
+// 归一的结果同时充当"是否写过"的判据（全 0 与原值相等时 setter 不落盘）。
+QString normalizeEqBands(const QString &value)
+{
+    QStringList parts = value.split(QLatin1Char(','), Qt::SkipEmptyParts);
+    QStringList out;
+    for (int i = 0; i < kEqBandCount; ++i) {
+        double gain = 0.0;
+        if (i < parts.size()) {
+            bool ok = false;
+            const double parsed = parts.at(i).trimmed().toDouble(&ok);
+            if (ok && qIsFinite(parsed))
+                gain = qBound(-12.0, parsed, 12.0);
+        }
+        out << QString::number(gain, 'f', 1);
+    }
+    return out.join(QLatin1Char(','));
 }
 
 // 递归统计目录字节数（只用于展示占用，忽略符号链接与错误）。
@@ -356,6 +382,7 @@ void Preferences::reload()
     m_audioNormalize = boolValue(kAudioNormalize, false);
     m_audioNightMode = boolValue(kAudioNightMode, false);
     m_audioEq = normalizeAudioEq(stringValue(kAudioEq, QStringLiteral("off")));
+    m_audioEqBands = normalizeEqBands(stringValue(kAudioEqBands, QString()));
     m_systemMediaControls = boolValue(kSystemMediaControls, true);
     const QVariant rawFormats = m_settings ? m_settings->value(kAssociationFormats) : QVariant();
     m_associationFormats = rawFormats.isValid() ? rawFormats.toStringList() : mediaSuffixes();
@@ -1060,6 +1087,43 @@ void Preferences::setAudioEq(const QString &value)
     emit preferencesChanged();
 }
 
+void Preferences::setAudioEqBands(const QString &value)
+{
+    const QString normalized = normalizeEqBands(value);
+    if (normalized == m_audioEqBands) return;
+    m_audioEqBands = normalized;
+    store(kAudioEqBands, normalized);
+    applyAudio();
+    emit preferencesChanged();
+}
+
+void Preferences::setAudioEqBand(int index, double gain)
+{
+    // 滑杆一次只改一段：读回当前十段、替换第 index 段、整串写回。
+    // 走 setAudioEqBands 才不会漏掉归一化与 af 重写。
+    if (index < 0 || index >= kEqBandCount)
+        return;
+    QStringList parts = m_audioEqBands.split(QLatin1Char(','));
+    while (parts.size() < kEqBandCount)
+        parts << QStringLiteral("0.0");
+    parts[index] = QString::number(qBound(-12.0, gain, 12.0), 'f', 1);
+    setAudioEqBands(parts.join(QLatin1Char(',')));
+}
+
+QVariantList Preferences::audioEqBandCenters() const
+{
+    // 单一来源：频段表在 MpvClient 里（拼链要用同一份），界面只负责显示。
+    QVariantList out;
+    for (int hz : MpvClient::eqBandCenters())
+        out.append(hz);
+    return out;
+}
+
+void Preferences::resetAudioEqBands()
+{
+    setAudioEqBands(QString());
+}
+
 void Preferences::setSystemMediaControls(bool value)
 {
     if (value == m_systemMediaControls) return;
@@ -1392,7 +1456,7 @@ void Preferences::applyAudio()
     m_player->setAudioDelay(m_audioDelay);
     m_player->setAudioGain(m_audioGain);
     m_player->setAudioSpdif(m_audioSpdif);
-    m_player->setAudioFilters(m_audioNormalize, m_audioNightMode, m_audioEq);
+    m_player->setAudioFilters(m_audioNormalize, m_audioNightMode, m_audioEq, m_audioEqBands);
 }
 
 void Preferences::applyUpdates()

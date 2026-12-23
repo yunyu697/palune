@@ -6,6 +6,9 @@ import "../tokens"
 Item {
     id: slider
     property real value: 0.92
+    // 拖动步数：默认 20 段（0.05）。十段均衡这类要量化到 0.5 dB 的档位自己传更大值，
+    // 不然一个 24 dB 的行程只有 20 个落点，听感上等于只能大步跳。
+    property int steps: 20
     signal valuePicked(real value)
 
     implicitWidth: tokens.sliderW
@@ -45,7 +48,7 @@ Item {
         onPositionChanged: function (mouse) { if (pressed) emitFrom(mouse.x) }
         function emitFrom(x) {
             const raw = Math.max(0, Math.min(1, x / track.width))
-            slider.valuePicked(Math.round(raw * 20) / 20)
+            slider.valuePicked(Math.round(raw * slider.steps) / slider.steps)
         }
     }
 }

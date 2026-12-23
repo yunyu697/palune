@@ -998,15 +998,34 @@ void MpvClient::setAudioSpdif(bool enabled)
                       enabled ? "ac3,eac3,dts,dts-hd,truehd" : "no");
 }
 
-QString MpvClient::equalizerChain(const QString &preset)
+const QVector<int> &MpvClient::eqBandCenters()
 {
-    // 五档固定曲线。都写成 libavfilter 的 equalizer（Q=1 ≈ 1.4 个八度），
-    // 不给逐段滑杆：十段滑杆要先有「当前曲线可见 + 重置」的交互，属于另一件事，
-    // 先把「一键换音色」这条主路径做实。
+    // ISO 倍频程十段。滑杆顺序与之一一对应，设置页标签直接读这份表，不另抄一遍。
+    static const QVector<int> centers = {31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
+    return centers;
+}
+
+QString MpvClient::equalizerChain(const QString &preset, const QString &eqBands)
+{
+    // 五档固定曲线 + 一条自定义曲线。
+    //   - 预设：每条只写真正要动的频段（3–5 条），链短、好读日志；
+    //   - 自定义：十段逐段写，|g| < 0.05 的段跳过——十段全 0 时链为空，等价于关，
+    //     不会因为「选了自定义但都是 0」而留一条空转的 equalizer。
+    // 都写成 libavfilter 的 equalizer（t=q, w=1 ≈ 1 个倍频程宽，正好盖住相邻段）。
     // 单位：f 为 Hz，g 为 dB（正增益）。
-    struct Band { int hz; double gain; };
+    struct Band { double hz; double gain; };
     QVector<Band> bands;
-    if (preset == QLatin1String("vocal")) {
+    if (preset == QLatin1String("custom")) {
+        const QStringList parts = eqBands.split(QLatin1Char(','), Qt::SkipEmptyParts);
+        const QVector<int> &centers = eqBandCenters();
+        for (int i = 0; i < centers.size() && i < parts.size(); ++i) {
+            bool ok = false;
+            const double gain = parts.at(i).trimmed().toDouble(&ok);
+            if (!ok || qAbs(gain) < 0.05)
+                continue;
+            bands.append({double(centers.at(i)), qBound(-12.0, gain, 12.0)});
+        }
+    } else if (preset == QLatin1String("vocal")) {
         // 人声：削掉掩盖对白的低频，抬 3k 附近的齿音区。
         bands = {{100, -3.0}, {300, -2.0}, {3000, 3.5}, {6000, 2.0}};
     } else if (preset == QLatin1String("bass")) {
@@ -1026,12 +1045,15 @@ QString MpvClient::equalizerChain(const QString &preset)
     for (const Band &band : bands) {
         filters << QStringLiteral("equalizer=f=%1:t=q:w=1:g=%2")
                        .arg(band.hz)
-                       .arg(band.gain, 0, 'g', 1);
+                       // 固定一位小数：'g' 精度是有效位数，1 位量级会把 6.0 写成 "6"，
+                       // 日志与单测都得跟着猜格式；'f' 一位小数读起来稳定。
+                       .arg(band.gain, 0, 'f', 1);
     }
     return filters.join(QLatin1Char(','));
 }
 
-QString MpvClient::audioFilterChain(bool normalize, bool nightMode, const QString &eqPreset)
+QString MpvClient::audioFilterChain(bool normalize, bool nightMode, const QString &eqPreset,
+                                    const QString &eqBands)
 {
     // 全部是 libavfilter 的滤波器，mpv 侧必须经 lavfi 桥接（直接写 dynaudnorm
     // 会被 af 解析器当成未知的 mpv 内建滤波器）。
@@ -1041,7 +1063,7 @@ QString MpvClient::audioFilterChain(bool normalize, bool nightMode, const QStrin
     //     频段压回去，等于自己抵消自己。
     //   - 归一化在压缩之前：先拉平整体响度、再削峰，夜间模式才真的在「削爆炸声、抬对白」。
     QStringList filters;
-    const QString eq = equalizerChain(eqPreset);
+    const QString eq = equalizerChain(eqPreset, eqBands);
     if (!eq.isEmpty())
         filters << eq;
     if (normalize)
@@ -1051,13 +1073,15 @@ QString MpvClient::audioFilterChain(bool normalize, bool nightMode, const QStrin
     return filters.join(QLatin1Char(','));
 }
 
-void MpvClient::setAudioFilters(bool normalize, bool nightMode, const QString &eqPreset)
+void MpvClient::setAudioFilters(bool normalize, bool nightMode, const QString &eqPreset,
+                                const QString &eqBands)
 {
     if (!m_initialized)
         return;
     m_audioNormalize = normalize;
     m_audioNightMode = nightMode;
     m_audioEq = eqPreset;
+    m_audioEqBands = eqBands;
     m_afWritten.clear();
     writeAudioFilterChain();
 }
@@ -1066,7 +1090,8 @@ void MpvClient::writeAudioFilterChain()
 {
     if (!m_initialized)
         return;
-    const QString chain = audioFilterChain(m_audioNormalize, m_audioNightMode, m_audioEq);
+    const QString chain = audioFilterChain(m_audioNormalize, m_audioNightMode, m_audioEq,
+                                           m_audioEqBands);
     // 关闭同样写空串而不是 `af clr` 命令：与画面镜像那条链一样，属性写入是稳的，
     // 命令形式在这台 libmpv 上会回「required argument value not set」。
     // 方括号是 mpv 选项列表的引号语法，链里的逗号不会被当成分隔符。

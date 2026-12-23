@@ -3421,8 +3421,8 @@ Log: </translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="1573"/>
-        <source>默认关。固定曲线，一键换音色：「人声清晰」削低频抬齿音区，对白听不清时用；「低音增强」抬下潜；「影院」低频厚、高频亮；「清亮」收低频染色。要逐段自己调（十段滑杆）属于另一件事，这里不做假滑杆。</source>
-        <translation>Off by default. Fixed curves, one click per tone: Vocal clarity cuts the low end and lifts the presence range when dialogue is hard to follow; Bass boost lifts the sub-bass; Cinema gives thicker lows with brighter highs; Bright trims low-end colour. Adjusting individual bands (a ten-band EQ) is a separate job; no fake sliders here.</translation>
+        <source>默认不使用。前四条是固定曲线，一键换音色：「人声清晰」削低频抬齿音区，对白听不清时用；「低音增强」抬下潜；「影院」低频厚、高频亮；「清亮」收低频染色。选「自定义」后下面出现十段滑杆，逐段 ±12 dB，从 31 Hz 到 16 kHz</source>
+        <translation>Not used by default. The first four are fixed curves, one click per tone: Vocal clarity cuts the low end and lifts the presence range when dialogue is hard to follow; Bass boost lifts the sub-bass; Cinema gives thicker lows with brighter highs; Bright trims low-end colour. Picking Custom reveals ten band sliders below, +-12 dB each, from 31 Hz to 16 kHz</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="1575"/>
@@ -3448,6 +3448,36 @@ Log: </translation>
         <location filename="../qml/SettingsPanel.qml" line="1579"/>
         <source>清亮</source>
         <translation>Bright</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>自定义</source>
+        <translation>Custom</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>十段增益</source>
+        <translation>Band gain</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source>全部归零</source>
+        <translation>Reset all</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source> kHz</source>
+        <translation> kHz</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source> Hz</source>
+        <translation> Hz</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml"/>
+        <source> dB</source>
+        <translation> dB</translation>
     </message>    <message>
         <location filename="../qml/SettingsPanel.qml" line="1409"/>
         <source>音频轨道</source>

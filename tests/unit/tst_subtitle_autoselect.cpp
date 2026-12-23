@@ -223,6 +223,30 @@ void TestSubtitleAutoSelect::audioFilterChainIsStable()
     // 未知预设按关处理，链里不能留半条 equalizer。
     QVERIFY(!MpvClient::audioFilterChain(false, false, QStringLiteral("nope"))
                  .contains(QStringLiteral("equalizer")));
+
+    // 自定义十段（2.3.0）：只有非零段进链，频率取自固定表，顺序按低频到高频。
+    const QString custom = MpvClient::equalizerChain(
+        QStringLiteral("custom"),
+        QStringLiteral("6,-6,0,0,0,0,0,0,3,0"));
+    QVERIFY(custom.contains(QStringLiteral("equalizer=f=31:t=q:w=1:g=6.0")));
+    QVERIFY(custom.contains(QStringLiteral("equalizer=f=62:t=q:w=1:g=-6.0")));
+    QVERIFY(custom.contains(QStringLiteral("equalizer=f=8000:t=q:w=1:g=3.0")));
+    QCOMPARE(custom.count(QStringLiteral("equalizer=")), 3);
+    QVERIFY(custom.indexOf(QStringLiteral("f=31")) < custom.indexOf(QStringLiteral("f=62")));
+    // 十段全 0 等价于关：不留空转的 equalizer。
+    QCOMPARE(MpvClient::equalizerChain(QStringLiteral("custom"),
+                                       QStringLiteral("0,0,0,0,0,0,0,0,0,0")),
+             QString());
+    // 段数不足 / 写坏都按 0 处理，不抛、不拼半条（"abc" 落在 31 Hz、5 落在 62 Hz）。
+    QCOMPARE(MpvClient::equalizerChain(QStringLiteral("custom"), QStringLiteral("abc,,5")),
+             QStringLiteral("equalizer=f=62:t=q:w=1:g=5.0"));
+    // 超出 ±12 的段夹回边界（配置被手改也不会把功放推爆）。
+    QVERIFY(MpvClient::equalizerChain(QStringLiteral("custom"),
+                                      QStringLiteral("99,0,0,0,0,0,0,0,0,-99"))
+                .contains(QStringLiteral("g=12.0")));
+    QVERIFY(MpvClient::equalizerChain(QStringLiteral("custom"),
+                                      QStringLiteral("99,0,0,0,0,0,0,0,0,-99"))
+                .contains(QStringLiteral("g=-12.0")));
 }
 
 // 真机：样本 13 的内嵌 subrip 轨 disposition default=0，mpv 本来不选；

@@ -150,14 +150,20 @@ Q_INVOKABLE void frameStep(bool forward);
     // 音频直通（SPDIF/HDMI）：开启后 AC3/E-AC3/DTS/DTS-HD/TrueHD 比特流原样交给
     // 功放/回音壁解码；关闭写 "no"，由 mpv 自己解。对模拟输出无效果。
     void setAudioSpdif(bool enabled);
-    // 均衡器预设：off / vocal / bass / cinema / bright，固定曲线，不做逐段滑杆。
-    // 取值为预设 id；未知 id 等同 off。
-    void setAudioFilters(bool normalize, bool nightMode, const QString &eqPreset = QString());
+    // 均衡器：off / vocal / bass / cinema / bright / custom。
+    //   - 五档预设是固定曲线（一键换音色）；
+    //   - custom 读 eqBands（十段增益，见 kEqBandCenters），逐段滑杆调。
+    // 未知 id 等同 off。eqBands 只在 custom 下参与拼链，其余档忽略。
+    void setAudioFilters(bool normalize, bool nightMode, const QString &eqPreset = QString(),
+                         const QString &eqBands = QString());
     // 纯函数形式，便于回归测试断言链内容（不含 lavfi 包装）。
     // 顺序固定：均衡（音色）→ 归一化（拉平响度）→ 压缩（削峰）。
-    static QString audioFilterChain(bool normalize, bool nightMode, const QString &eqPreset = QString());
-    // 均衡预设对应的 libavfilter 条目串（逗号分隔，不含 lavfi 包装）；off 返回空。
-    static QString equalizerChain(const QString &preset);
+    static QString audioFilterChain(bool normalize, bool nightMode, const QString &eqPreset = QString(),
+                                    const QString &eqBands = QString());
+    // 均衡对应的 libavfilter 条目串（逗号分隔，不含 lavfi 包装）；off 返回空。
+    static QString equalizerChain(const QString &preset, const QString &eqBands = QString());
+    // 十段中心频率（Hz），与设置页滑杆一一对应：31 62 125 250 500 1k 2k 4k 8k 16k。
+    static const QVector<int> &eqBandCenters();
     void setAudioDevice(const QString &device);
     QVariantList audioDevices() const;
     void setHwdecMode(const QString &mode);
@@ -414,6 +420,7 @@ private:
     bool m_audioNormalize = false;
     bool m_audioNightMode = false;
     QString m_audioEq;          // 均衡预设 id，空 = 关
+    QString m_audioEqBands;     // 十段增益（custom 用），"0,0,..." 形如 10 个数
     QString m_afWritten;
     QTimer *m_uiEmitTimer = nullptr;
 };

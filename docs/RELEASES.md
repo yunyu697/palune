@@ -747,3 +747,27 @@ stable 之前的轮转步骤（未开始）：
 - **重算清单要带完整性断言**：`gen_manifest.py` 只保证「识别到的产物」格式正确，不保证三平台都在。`release.yml` 的 `manifest` 断言只有签名，所以缺平台照样能发出去；`repair-manifest.yml` 与补发流程都补了「windows/nsis + macos/dmg + linux/appimage 缺一即失败」。
 - **清单可以重算，产物不要重建**：修清单不能顺手重跑打包——新构建的 sha256 与发布页上已有的字节对不上，写进清单就是假校验。`repair-manifest.yml` 只从发布页下载资产、只覆盖 `latest.json` / `SHA256SUMS` 两项，幂等。
 - **不给历史版本补 tag**：补 tag 会在「今天这棵树」上出包，版本号与内容对不上，还会让 `releases/latest` 来回跳。七个版本合并发一版，发布说明里逐版写清。
+## 12. 发版节奏：每版收口即发一版
+
+**规则（2026-12-23 定）**：一个版本的门禁跑完之后就打 tag 发一版，不要攒。桌面客户端的更新提示只认 `releases/latest` ——「本地改了 `VERSION`、提交了、推了」对用户等于什么都没发生。反例就是 2.2.3–2.7.0：七个版本连续提交了三天，线上一直停在 `2.2.2`，最后只能合并发一版（见 §11.25）。
+
+**判别工具**：
+
+```powershell
+python tools\release\check_release_lag.py             # 严格：本地版本没发出去就 exit 1
+python tools\release\check_release_lag.py --warn-only # 只提示（收口中途用）
+```
+
+判据只有一条：线上 `latest.json` 的 `payload.version` 必须等于本地 `VERSION`。取不到清单报 `SKIP`（网络问题既不能证明发了、也不能证明没发），不误判成失败。
+
+**一版发版清单**（按顺序，前一步不绿不进下一步）：
+
+1. 收口：门禁八项 + `ctest` + 对比度审计全绿，`VERSION` 改成新版本号，`docs/release-notes/<版本>.md` 写好（`manifest` job 取它第一段做更新说明，别写成空壳）。
+2. 提交并推 main，等该提交的 CI 全绿（`git push` 后别急着打 tag）。
+3. 打 annotated tag：`git tag -a <版本> -F <消息文件>` → `git -c http.sslBackend=openssl push origin refs/tags/<版本>`（先设 `HTTPS_PROXY`）。**不要**给历史版本补 tag（见 §11.25）。
+4. 等 Release run：`version` → `windows` / `linux` → `manifest` → `publish` → `assert-public-feed` 全绿；`macOS 产物补发` 通常同时起跑，抢到 runner 就补上 dmg。
+5. 复核：匿名 GET `releases/latest/download/latest.json`，`payload.version` 等于本版、`artifacts` 里 windows/nsis、macos/dmg、linux/appimage 三条都在、`signature` 有值；`SHA256SUMS` 里每个资产都有行。缺任何一条先跑 `repair-manifest.yml`（`workflow_dispatch`，入参 tag），不要重跑打包。
+6. 回填：`RELEASES.md` 加 `§11.NN` 记录（tag / run / 资产字节 / 交付包哈希），`HANDOFF.md` 加一条 §3.4xx，`CHANGELOG`/发布页说明同步。
+7. 交付：只用 Release 资产压 zip 交付（内层 exe sha256 必须与 `SHA256SUMS` 一致），本机包不对外。
+
+**什么时候可以不发版**：只改文档、只改 CI、只改门禁脚本且不动 `VERSION` 的提交；以及预发布迭代（`-alphaN` / `-betaN` / `-RCn` 走 tag 定点清单，不接管 `releases/latest`，见 §11）。**只要 `VERSION` 动了，就必须发出去。**

@@ -2329,7 +2329,9 @@ ColumnLayout {
                             SettingCycle {
                                 current: prefs.audioEq
                                 options: [
-                                    { label: qsTr("关闭"), value: "off" },
+                                    // 「关闭」读起来像关闭按钮（同一屏右上角就有个「关闭」），
+                                    // 而这里是「不用任何预设曲线」，不是关掉这一页（2.2.5）。
+                                    { label: qsTr("不使用"), value: "off" },
                                     { label: qsTr("人声清晰"), value: "vocal" },
                                     { label: qsTr("低音增强"), value: "bass" },
                                     { label: qsTr("影院"), value: "cinema" },

@@ -3425,6 +3425,11 @@ Log: </translation>
         <translation>Off by default. Fixed curves, one click per tone: Vocal clarity cuts the low end and lifts the presence range when dialogue is hard to follow; Bass boost lifts the sub-bass; Cinema gives thicker lows with brighter highs; Bright trims low-end colour. Adjusting individual bands (a ten-band EQ) is a separate job; no fake sliders here.</translation>
     </message>
     <message>
+        <location filename="../qml/SettingsPanel.qml" line="1575"/>
+        <source>不使用</source>
+        <translation>No preset</translation>
+    </message>
+    <message>
         <location filename="../qml/SettingsPanel.qml" line="1576"/>
         <source>人声清晰</source>
         <translation>Vocal clarity</translation>

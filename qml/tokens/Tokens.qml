@@ -308,6 +308,19 @@ QtObject {
                                       : Qt.platform.os === "linux" ? "DejaVu Sans Mono"
                                       : "Consolas"
 
+    // ---------- OSD 调整提示（2.10.0） ----------
+    // 压在画面中心偏上的一张浮层，只报「正在调什么、调到多少」。
+    // 尺寸只在这里写一次：读数型细轨 240×90，环 88（外框 148×156），动作型是高度 36 的胶囊。
+    // fontOsd 是阶梯里唯一一档「画面读数」字号（30），界面里没有别处用它。
+    readonly property int fontOsd: Math.round(30 * fontScale)
+    readonly property int osdPlateW: 240
+    readonly property int osdPlateH: 90
+    readonly property int osdRailW: 200
+    readonly property int osdRing: 96
+    readonly property int osdRingPlateW: 156
+    readonly property int osdRingPlateH: 164
+    readonly property int osdActionH: 40
+
     // ---------- 控件高度与命中区 ----------
     // 桌面命中区下限 32（DPP §7.4 SP5）。ctrlH/ctrlHL 直接取 32，视觉与热区同尺寸；
     // 更小的徽标（ctrlHS 22、开关 20）靠 hitPad 向外补到 32，不允许靠缩热区换空间。

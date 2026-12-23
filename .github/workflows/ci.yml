@@ -114,9 +114,9 @@ jobs:
           - name: Windows
             os: windows-latest
             qt_arch: win64_msvc2022_64
-          - name: macOS
-            os: macos-latest
-            qt_arch: clang_64
+          # macOS 不在这条矩阵里：免费 macOS runner 排队满 15 分钟即 cancel，
+          # canceled 的那条腿会把「Windows / Linux 全绿」的 CI 判成 failure。
+          # macOS 的构建、单测、双主题自检、冒烟与媒体控制探针见 ci-macos.yml。
           - name: Linux
             os: ubuntu-latest
             qt_arch: linux_gcc_64

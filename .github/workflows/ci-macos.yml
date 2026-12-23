@@ -1,0 +1,183 @@
+name: CI（macOS）
+
+# macOS 从 ci.yml 的矩阵里拆出来单独成 run。
+# 理由：GitHub 免费 macOS runner 排队满 15 分钟即 cancel（2026-12-22 实测四连，
+# 每次都在 started+15:0x 被 cancel，runner 名为空），而 cancelled 会把矩阵那条腿判红，
+# 让 Windows / Linux 全绿的 CI 永远带一个红叉。拆开之后：
+#   · ci.yml 只跑 Windows / Linux，绿就是真绿；
+#   · 本工作流抢到 macOS 机器就照原样跑构建、单测、双主题自检、macOS 冒烟与媒体控制探针，
+#     抢不到只红自己这条 run，不影响合并判断。
+# 需要 macOS 结论但没抢到机器时，手动点一次 Re-run 即可。
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-macos:
+    name: 构建与常规检查（macOS）
+    runs-on: macos-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装 Qt 6.9.3
+        # macOS 26 SDK 移除了 AGL.framework，Qt 6.8.3 仍带 -framework AGL，
+        # 在 macos-26-arm64 上运行时链接必然失败；6.9 起已移除该依赖。
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.9.3"
+          arch: clang_64
+          cache: true
+
+      - name: 安装系统依赖（macOS）
+        run: |
+          brew install ffmpeg mpv libsodium
+          # UpdateCrypto 通过 QLibrary 动态加载 libsodium；Homebrew 的 lib 目录
+          # 不在 dyld 默认搜索路径，测试与冒烟进程需要显式传入。libmpv 同理。
+          # 注意不要加 $(brew --prefix)/lib：那里有 Homebrew 自带的 libpng/libjpeg，
+          # 会把系统 ImageIO 的 PNG 解码插件绑定到不兼容的副本（建窗时 SIGBUS）。
+          echo "DYLD_LIBRARY_PATH=$(brew --prefix libsodium)/lib:$(brew --prefix mpv)/lib" >> "$GITHUB_ENV"
+
+      - name: 配置
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: 构建
+        run: cmake --build build --config Release --parallel 4
+
+      - name: 全部单元测试
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: 上传单测明细（失败时）
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ctest-last-log-macOS
+          path: |
+            build/Testing/Temporary/LastTest.log
+            build/Testing/Temporary/LastTestsFailed.log
+          if-no-files-found: warn
+
+      - name: 双主题起窗自检（macOS）
+        # 报告是在收尾之前写出的：进程在析构阶段崩掉时报告照样 PASS，只看报告的门禁
+        # 抓不到这类崩溃（B 布局的关窗崩溃 DT-1037 就这么漏了三个版本）。这里按主题
+        # 各起一次窗，退出码、报告 verdict/theme、崩溃记录三者都要过。
+        env:
+          QT_QPA_PLATFORM: offscreen
+        shell: bash
+        run: |
+          BIN=$(find build -type f -name Palune -path '*MacOS*' | head -1)
+          TIMEOUT=180 bash tools/release/verify_dual_theme.sh "$BIN" qa/runtime
+
+      - name: 上传双主题自检证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dual-theme-macOS
+          path: |
+            qa/runtime/dual-theme.json
+            qa/runtime/launch-theme-*.json
+          if-no-files-found: warn
+
+      - name: 生成 20 个冒烟样本
+        shell: bash
+        run: python tools/qa/gen_samples.py --out qa/runtime/samples
+
+      - name: headless 冒烟（macOS）
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PALUNE_CONFIG_DIR: ${{ github.workspace }}/qa/runtime/config-ci
+          PALUNE_MPV_TRACE: "1"
+        run: |
+          APP=$(find build -type f -name Palune -path '*MacOS*' | head -1)
+          echo "二进制：$APP"
+          "$APP" --m1-smoke --media qa/runtime/samples --report qa/runtime/m1-smoke.json || {
+            echo "冒烟失败，应用日志（末尾 60 行）："
+            tail -60 qa/runtime/config-ci/logs/palune.log 2>/dev/null || true
+            echo "崩溃面包屑："
+            cat qa/runtime/config-ci/crashes/breadcrumbs.txt 2>/dev/null || true
+            cat qa/runtime/config-ci/crashes/crash-*.json 2>/dev/null || true
+            echo "lldb 回溯："
+            xcrun lldb --batch -o run -o "thread backtrace all" -o quit -- \
+              "$APP" --m1-smoke --media qa/runtime/samples --report qa/runtime/m1-smoke-lldb.json \
+              2>&1 | tail -120 || true
+            echo "macOS 崩溃报告（最近 3 份）："
+            ls -lt ~/Library/Logs/DiagnosticReports 2>/dev/null | head -4 || true
+            LATEST=$(ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -1)
+            [ -n "$LATEST" ] && head -80 "$LATEST" || true
+            exit 1
+          }
+
+      - name: 系统媒体控制探针（macOS）
+        # 会话建立 → 元数据/状态/时间轴写进去 → 从 MPNowPlayingInfoCenter 读回 →
+        # 按钮打到播放器 → seek 生效 → 关开关后系统侧会话消失 → 再打开恢复。
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PALUNE_CONFIG_DIR: ${{ github.workspace }}/qa/runtime/config-ci
+          # runner 上没有声卡也没有 GPU：mpv 默认 ao/vo 会因为初始化失败把文件整个
+          # 中止掉（「标题写进去了但 duration 一直是 0」）。只让输出走 null，
+          # 解码与时间轴照常，其余断言不变。
+          PALUNE_MPV_AO: "null"
+          PALUNE_MPV_VO: "null"
+        shell: bash
+        run: |
+          BIN=$(find build -type f -name Palune -path '*MacOS*' | head -1)
+          SAMPLE="qa/runtime/samples/21-h264-480p-long60s.mp4"
+          if [ ! -f "$SAMPLE" ]; then
+            SAMPLE=$(find qa/runtime/samples -name '*.mkv' | head -1)
+          fi
+          echo "二进制：$BIN"
+          echo "样本：$SAMPLE"
+          "$BIN" --media-controls-probe --video "$SAMPLE" \
+            --report qa/runtime/media-controls-probe.json
+          python - <<'PY'
+          import json, sys
+          report = json.load(open("qa/runtime/media-controls-probe.json", encoding="utf-8"))
+          checks = report.get("checks", {})
+          failed = [name for name, value in checks.items() if not value]
+          print("backend =", report.get("backend"), " ok =", report.get("ok"))
+          if report.get("diagnostics"):
+              print("diagnostics =", report["diagnostics"])
+          print("playerDuration =", report.get("playerDuration"),
+                "durationWaitTimedOut =", report.get("durationWaitTimedOut"))
+          for name, value in checks.items():
+              print(f"  {name}: {value}")
+          if failed:
+              print("失败断言：", ", ".join(failed))
+          for key in ("loadedSystem", "disabledSystem", "reenabledSystem"):
+              entry = report.get(key, {})
+              print(f"{key}: status={entry.get('playbackStatus')!r} title={entry.get('title')!r} "
+                    f"duration={entry.get('durationSec')} error={entry.get('error')!r}")
+          sys.exit(0 if report.get("ok") and not failed else 1)
+          PY
+
+      - name: 上传媒体控制探针报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: media-controls-probe-macOS
+          path: qa/runtime/media-controls-probe.json
+          if-no-files-found: warn
+
+      - name: 上传冒烟报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m1-smoke-macOS
+          path: qa/runtime/m1-smoke.json
+          if-no-files-found: warn

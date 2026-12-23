@@ -32,8 +32,10 @@ namespace {
 // 主窗一挡、任务栏里只剩主窗，设置窗只能靠鼠标去点露出来的那一角。
 // 无主顶层窗口只要不带 TOOLWINDOW 就会进任务栏；APPWINDOW 是保险丝——某些外壳
 // （远程桌面、部分多桌面工具）会按「弹出式」处理 WS_POPUP 窗口，显式声明应用窗口才稳。
+#ifdef Q_OS_WIN
 constexpr LONG_PTR kAppWindowExStyle = 0x00040000; // WS_EX_APPWINDOW
 constexpr LONG_PTR kToolWindowExStyle = 0x00000080; // WS_EX_TOOLWINDOW
+#endif
 // 设置窗与可用区之间留出的最小边距：贴边会让人以为窗口卡在屏幕外，
 // 也让 DWM 圆角紧贴任务栏/屏幕边缘，看起来像被切掉一块。
 constexpr int kScreenMargin = 24;

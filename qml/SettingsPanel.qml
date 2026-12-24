@@ -48,6 +48,160 @@ Item {
         return true
     }
 
+    // ---------- 设置页全局搜索（3.4） ----------
+    // 十页一百多行，「记不住在哪项在哪页」是这一页最实际的问题。搜索只做定位，不改任何设置：
+    // 点结果为「切到那一页 + 滚到该行 + 标签短暂变色」，出口仍是原来的控件。
+    // 索引在一次 Component.onCompleted 里建好（行是静态的），之后只有查询词变化才重算。
+    property string searchText: ""
+    property var searchIndex: []
+    property int searchSelected: -1
+    property Item highlightedRow: null
+    property Item pendingScrollRow: null
+    readonly property bool searchActive: panelRoot.searchText.trim() !== ""
+
+    function focusSearch() {
+        if (typeof searchField === "undefined" || !searchField.visible)
+            return false
+        searchField.forceActiveFocus()
+        searchField.selectAll()
+        return true
+    }
+    function clearSearch() {
+        if (panelRoot.searchText === "" && panelRoot.searchSelected === -1)
+            return false
+        panelRoot.searchText = ""
+        panelRoot.searchSelected = -1
+        // 用户敲过字之后 TextField.text 的绑定就被 Qt 断开了，只改 searchText
+        // 输入框里会留着旧文字，所以清搜索要连输入框一起抹掉。
+        if (typeof searchField !== "undefined")
+            searchField.text = ""
+        return true
+    }
+    function pageTitleOf(key) {
+        const i = panelRoot.pageIndex(key)
+        return i >= 0 ? panelRoot.pageTitles[i] : key
+    }
+    // 递归收集页内所有的 SettingRow。认 isSettingRow 而不认「有没有 label」：
+    // PillButton 也有 label，会把「改键 / 解绑 / 默认」当设置项收进来。
+    function collectSettingRows(item, pageKey, out) {
+        const kids = item.children
+        for (let i = 0; i < kids.length; ++i) {
+            const c = kids[i]
+            if (c === null || c === undefined)
+                continue
+            if (c.isSettingRow === true && String(c.label) !== "") {
+                out.push({ "obj": c, "pageKey": pageKey, "label": String(c.label),
+                           "tech": String(c.tech), "hint": String(c.hint) })
+            }
+            if (c.children !== undefined)
+                panelRoot.collectSettingRows(c, pageKey, out)
+        }
+    }
+    function buildSearchIndex() {
+        const defs = [[generalPage, "general"], [associationsPage, "associations"],
+                      [playbackPage, "playback"], [mousePage, "mouse"],
+                      [subtitlePage, "subtitle"], [audioPage, "audio"],
+                      [shortcutsPage, "shortcuts"], [serverForm, "library"],
+                      [storagePage, "storage"], [aboutPage, "about"]]
+        const out = []
+        for (let i = 0; i < defs.length; ++i) {
+            if (defs[i][0] !== null && defs[i][0] !== undefined)
+                panelRoot.collectSettingRows(defs[i][0], defs[i][1], out)
+        }
+        panelRoot.searchIndex = out
+    }
+    // 匹配口径与快捷键页筛选一致：按词拆、「与」关系、空格与 + 都当分隔符。
+    // 干草堆里放标签 / 配置键 / 说明 / 页名——搜「osd」能靠配置键命中，搜「鼠标」能整页列出。
+    function searchMatches() {
+        const needle = panelRoot.searchText.trim().toLowerCase()
+        if (needle === "")
+            return []
+        const words = needle.split(/[\s+]+/).filter(function (t) { return t !== "" })
+        if (words.length === 0)
+            return []
+        const idx = panelRoot.searchIndex
+        const scored = []
+        for (let i = 0; i < idx.length; ++i) {
+            const it = idx[i]
+            const strip = function (s) { return String(s).toLowerCase().replace(/[\s+、·]/g, "") }
+            const label = strip(it.label)
+            const tech = strip(it.tech)
+            const hint = strip(it.hint)
+            const page = strip(panelRoot.pageTitleOf(it.pageKey))
+            let hit = true
+            // 相关度按「命中的是哪一段」加权：标签 > 页名 > 配置键 > 说明。
+            // 不加权的话搜「字幕」时播放页里仅仅在说明中提到字幕的几行会排到
+            // 字幕页真正叫「字号 / 颜色 / 字体」的那批前面，看着像搜错了。
+            let score = 0
+            for (let w = 0; w < words.length; ++w) {
+                const t = words[w].replace(/[\s+、·]/g, "")
+                if (label.indexOf(t) >= 0)
+                    score += 4
+                else if (page.indexOf(t) >= 0)
+                    score += 3
+                else if (tech.indexOf(t) >= 0)
+                    score += 2
+                else if (hint.indexOf(t) >= 0)
+                    score += 1
+                else { hit = false; break }
+            }
+            if (hit)
+                scored.push({ "item": it, "score": score, "order": i })
+        }
+        // 同分保持页序与行序（稳定排序），否则同一页里的行会自己换位。
+        scored.sort(function (a, b) {
+            return b.score !== a.score ? b.score - a.score : a.order - b.order
+        })
+        const out = []
+        for (let s = 0; s < scored.length; ++s)
+            out.push(scored[s].item)
+        return out
+    }
+    function activateSearchResult(item) {
+        if (item === null || item === undefined)
+            return
+        panelRoot.clearSearch()
+        panelRoot.page = panelRoot.pageIndex(item.pageKey)
+        panelRoot.pendingScrollRow = item.obj
+        panelRoot.highlightRow(item.obj)
+        // 页切换会把 contentY 复位到 0；滚到行必须等这一帧的布局算完，所以走一次短延时。
+        scrollToRowTimer.restart()
+    }
+    function highlightRow(row) {
+        if (panelRoot.highlightedRow !== null && panelRoot.highlightedRow !== row)
+            panelRoot.highlightedRow.highlighted = false
+        panelRoot.highlightedRow = row
+        if (row !== null && row !== undefined)
+            row.highlighted = true
+        highlightTimer.restart()
+    }
+    function scrollToRow(row) {
+        if (row === null || row === undefined)
+            return
+        const y = row.mapToItem(contentColumn, 0, 0).y
+        const maxY = Math.max(0, contentFlick.contentHeight - contentFlick.height)
+        contentFlick.contentY = Math.min(Math.max(0, y - tokens.space3XL), maxY)
+    }
+
+    Timer {
+        id: highlightTimer
+        interval: 1600
+        onTriggered: {
+            if (panelRoot.highlightedRow !== null) {
+                panelRoot.highlightedRow.highlighted = false
+                panelRoot.highlightedRow = null
+            }
+        }
+    }
+    Timer {
+        id: scrollToRowTimer
+        interval: 90
+        onTriggered: {
+            panelRoot.scrollToRow(panelRoot.pendingScrollRow)
+            panelRoot.pendingScrollRow = null
+        }
+    }
+
     readonly property bool hasWindow: typeof win !== "undefined"
     readonly property string appVersion: hasWindow ? win.version
                                                     : (typeof updater !== "undefined" ? updater.currentVersion : "")
@@ -68,6 +222,7 @@ Item {
     // 第三栏是「字幕预览 + BT.2390」，只跟播放/字幕两页有关。
     // 之前它对所有页面常驻，在「媒体库」这类页上既是无关内容又白占 1/3 宽（体验走查 EX-14）。
     readonly property bool previewColumn: panelRoot.threeColumn
+                                          && !panelRoot.searchActive
                                           && (panelRoot.page === panelRoot.pageIndex("playback")
                                               || panelRoot.page === panelRoot.pageIndex("subtitle"))
     readonly property int cardWidth: panelRoot.windowMode
@@ -232,7 +387,19 @@ Item {
     onNarrowChanged: recomputeTabWidths()
     onPageGroupsChanged: recomputeTabWidths()
     onWidthChanged: recomputeTabWidths()
-    Component.onCompleted: recomputeTabWidths()
+    // 搜索索引只在这里建一次：行是静态的，之后只有查询词变化才重算。
+    // 走查钩子 --settings-query <词>：取证时预置搜索词，才拍得到搜索态与结果列表。
+    Component.onCompleted: {
+        recomputeTabWidths()
+        buildSearchIndex()
+        const argv = Qt.application.arguments || []
+        const qi = argv.indexOf("--settings-query")
+        if (qi >= 0 && qi + 1 < argv.length) {
+            panelRoot.searchText = argv[qi + 1]
+            if (typeof searchField !== "undefined")
+                searchField.text = argv[qi + 1]
+        }
+    }
     // 停在媒体库页时被关掉：退回首页，否则内容区整片空白。
     onLibraryEnabledChanged: {
         recomputeTabWidths()
@@ -317,6 +484,81 @@ Item {
 
                 Item { Layout.fillWidth: true }
 
+                // 全局搜索（3.4）：借顶栏这块空白，导航列一点不动，与「关闭」同排。
+                // 窄窗顶栏本来就被标题与关闭占满，这里整个不出现（搜索只在宽窗提供），
+                // 否则 560 宽下输入框会挤掉标题、把「关闭」顶出屏幕。
+                TextField {
+                    id: searchField
+                    visible: !panelRoot.narrow && !panelRoot.capsulePopup
+                    Layout.preferredWidth: 260
+                    Layout.preferredHeight: 30
+                    placeholderText: qsTr("搜索设置项")
+                    placeholderTextColor: panelRoot.mutedColor
+                    color: panelRoot.textColor
+                    font.pixelSize: tokens.fontBody
+                    selectByMouse: true
+                    // 左侧让出放大镜：图标是叠在输入框上的两笔自绘（不引图标字体）。
+                    leftPadding: tokens.spaceXL + tokens.spaceS
+                    rightPadding: tokens.spaceM
+                    text: panelRoot.searchText
+                    background: Rectangle {
+                        radius: tokens.radiusS
+                        color: tokens.stateRest
+                        border.width: tokens.stroke
+                        border.color: searchField.activeFocus ? panelRoot.accent : panelRoot.lineColor
+                    }
+                    Item {
+                        anchors.left: parent.left
+                        anchors.leftMargin: tokens.spaceM
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 13
+                        height: 13
+                        Rectangle {
+                            width: 8
+                            height: 8
+                            radius: tokens.radiusXS
+                            color: "transparent"
+                            border.width: tokens.stroke
+                            border.color: panelRoot.mutedColor
+                        }
+                        Rectangle {
+                            x: 7
+                            y: 7
+                            width: 5
+                            height: tokens.stroke
+                            color: panelRoot.mutedColor
+                            rotation: 45
+                        }
+                    }
+                    onTextChanged: {
+                        if (text !== panelRoot.searchText)
+                            panelRoot.searchText = text
+                        panelRoot.searchSelected = -1
+                    }
+                    // Enter 跳选中项（没选就跳第一条），↑↓ 在结果里挪，Esc 清空。
+                    onAccepted: {
+                        const rows = panelRoot.searchMatches()
+                        if (rows.length === 0)
+                            return
+                        const i = panelRoot.searchSelected >= 0 && panelRoot.searchSelected < rows.length
+                                  ? panelRoot.searchSelected : 0
+                        panelRoot.activateSearchResult(rows[i])
+                    }
+                    Keys.onUpPressed: function (event) {
+                        const rows = panelRoot.searchMatches()
+                        if (rows.length > 0)
+                            panelRoot.searchSelected = Math.max(0, panelRoot.searchSelected - 1)
+                        event.accepted = true
+                    }
+                    Keys.onDownPressed: function (event) {
+                        const rows = panelRoot.searchMatches()
+                        if (rows.length > 0)
+                            panelRoot.searchSelected = Math.min(rows.length - 1,
+                                                               panelRoot.searchSelected + 1)
+                        event.accepted = true
+                    }
+                }
+
                 Rectangle {
                     id: closeBtn
                     implicitWidth: 64
@@ -386,7 +628,7 @@ Item {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: panelRoot.page = modelData.page
+                            onClicked: { panelRoot.clearSearch(); panelRoot.page = modelData.page }
                         }
                     }
                 }
@@ -458,7 +700,7 @@ Item {
                                         anchors.fill: parent
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: panelRoot.page = modelData.page
+                                        onClicked: { panelRoot.clearSearch(); panelRoot.page = modelData.page }
                                     }
                                 }
                             }
@@ -477,6 +719,9 @@ Item {
                 Flickable {
                     id: contentFlick
                     Layout.fillWidth: true
+                    // 搜索态下内容区整体让给结果列表（同一块位置，不叠不压）：
+                    // 结果与页内容互斥，两套都留着会出现「上结果下表单」的错位滚动。
+                    visible: !panelRoot.searchActive
                     // 有第三栏时 RowLayout 会按 preferredWidth 分剩余空间，这里给出基准宽度，
                     // 否则内容区会被压到 0（实机表现为「表单空白、第三栏占满」）。
                     Layout.preferredWidth: 420
@@ -504,6 +749,7 @@ Item {
 
                     // 0 通用
                     ColumnLayout {
+                        id: generalPage
                         Layout.fillWidth: true
                         // 页容器的宽上下限钉在内容区上：ColumnLayout 会把自己的「内容最小宽」
                         // 当成 Layout.minimumWidth 往上抛，窄窗（560）时算成 642/1061，
@@ -1088,6 +1334,7 @@ Item {
                     // 1 文件关联（从「通用 → 系统集成」拆出：格式清单是一次性设定，
                     // 不该和每次启动都要看的开关挤在同一页）
                     ColumnLayout {
+                        id: associationsPage
                         Layout.fillWidth: true
                         // 页容器宽上下限钉在内容区（同通用页说明）：不钉的话它会把自己的
                         // 内容最小宽往上抛，窄窗下整页比卡片宽、hint 不换行。
@@ -1260,6 +1507,7 @@ ColumnLayout {
 
                     // 2 播放
                     ColumnLayout {
+                        id: playbackPage
                         Layout.fillWidth: true
                         // 页容器宽上下限钉在内容区（同通用页说明）：不钉的话它会把自己的
                         // 内容最小宽往上抛，窄窗下整页比卡片宽、hint 不换行。
@@ -2370,6 +2618,7 @@ ColumnLayout {
 
                     // 5 音频
                     ColumnLayout {
+                        id: audioPage
                         Layout.fillWidth: true
                         // 页容器宽上下限钉在内容区（同通用页说明）：不钉的话它会把自己的
                         // 内容最小宽往上抛，窄窗下整页比卡片宽、hint 不换行。
@@ -4717,6 +4966,178 @@ ColumnLayout {
                         Layout.fillWidth: true
                     }
                     Item { Layout.fillHeight: true }
+                }
+
+                // ---------- 搜索结果（3.4） ----------
+                // 与内容区占同一块位置：contentFlick 此时已隐藏，第三栏也随 previewColumn 收起。
+                // 这里只做定位——点一行 = 切到那一页 + 滚到该行 + 标签变色，改值仍在你熟悉的那个控件上。
+                Item {
+                    id: searchPanel
+                    visible: panelRoot.searchActive
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 420
+                    Layout.fillHeight: true
+
+                    readonly property var rows: panelRoot.searchMatches()
+
+                    RowLayout {
+                        id: searchHeader
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        height: 32
+
+                        Text {
+                            text: qsTr("「%1」· %2 项结果")
+                                  .arg(panelRoot.searchText.trim())
+                                  .arg(searchPanel.rows.length)
+                            color: panelRoot.mutedColor
+                            font.pixelSize: tokens.fontSmall
+                        }
+                        Item { Layout.fillWidth: true }
+                        Rectangle {
+                            // 「清除」做成小胶囊：它跟结果数在同一行、却横跨整幅宽，
+                            // 裸文字飘在最右端像个游离的链接，落个底槽才归进这一行
+                            // 的控件组（跟顶栏「关闭」同一套：底槽 + 圆角 + 悬停加深）。
+                            implicitWidth: clearLabel.implicitWidth + tokens.spaceL * 2
+                            implicitHeight: 26
+                            radius: height / 2
+                            color: clearHover.containsMouse ? tokens.stateHover : tokens.stateRest
+                            Text {
+                                id: clearLabel
+                                anchors.centerIn: parent
+                                text: qsTr("清除")
+                                color: clearHover.containsMouse ? panelRoot.textColor : panelRoot.mutedColor
+                                font.pixelSize: tokens.fontSmall
+                            }
+                            MouseArea {
+                                id: clearHover
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: panelRoot.clearSearch()
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        anchors.top: searchHeader.bottom
+                        anchors.topMargin: tokens.spaceS
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        height: tokens.stroke
+                        color: panelRoot.lineColor
+                    }
+
+                    Text {
+                        anchors.top: searchHeader.bottom
+                        anchors.topMargin: tokens.spaceXL + tokens.spaceS
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        visible: searchPanel.rows.length === 0
+                        text: qsTr("没有匹配的设置项。清掉搜索可以看全部。")
+                        color: panelRoot.mutedColor
+                        font.pixelSize: tokens.fontSmall
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Flickable {
+                        id: searchFlick
+                        visible: searchPanel.rows.length > 0
+                        anchors.top: searchHeader.bottom
+                        anchors.topMargin: tokens.spaceS + tokens.stroke + tokens.spaceS
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        contentWidth: width
+                        contentHeight: searchList.implicitHeight
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        ScrollBar.vertical: ScrollBar {
+                            width: 8
+                            policy: searchFlick.contentHeight > searchFlick.height
+                                    ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+                        }
+
+                        Column {
+                            id: searchList
+                            // 右侧让出滚动条 8 + 间隙 8（同内容列口径）。
+                            width: searchFlick.width - 16
+                            spacing: 0
+
+                            Repeater {
+                                model: searchPanel.rows
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    required property int index
+                                    width: searchList.width
+                                    height: 44
+                                    radius: tokens.radiusXS
+                                    color: panelRoot.searchSelected === index ? tokens.stateHover
+                                           : (resultHover.containsMouse ? tokens.stateRow : "transparent")
+
+                                    Text {
+                                        id: resultPage
+                                        anchors.left: parent.left
+                                        anchors.leftMargin: tokens.spaceM
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 48
+                                        text: panelRoot.pageTitleOf(modelData.pageKey)
+                                        color: panelRoot.mutedColor
+                                        font.pixelSize: tokens.fontCaption
+                                        elide: Text.ElideRight
+                                    }
+                                    Text {
+                                        anchors.left: resultPage.right
+                                        anchors.leftMargin: tokens.spaceM
+                                        anchors.right: resultArrow.left
+                                        anchors.rightMargin: tokens.spaceM
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: modelData.label
+                                        color: panelRoot.textColor
+                                        font.pixelSize: tokens.fontBody
+                                        elide: Text.ElideRight
+                                    }
+                                    // 右向 chevron 自绘：两条 45° 细线，跟搜索框放大镜同一套画法，
+                                    // 不走图标资源（chevron-down.svg 的描边是写死的浅色，浅色主题下看不见）。
+                                    Item {
+                                        id: resultArrow
+                                        anchors.right: parent.right
+                                        anchors.rightMargin: tokens.spaceM
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 6
+                                        height: 10
+                                        opacity: 0.55
+                                        Rectangle {
+                                            x: 1
+                                            y: 0
+                                            width: tokens.stroke
+                                            height: 6
+                                            color: panelRoot.mutedColor
+                                            rotation: -45
+                                            transformOrigin: Item.Bottom
+                                        }
+                                        Rectangle {
+                                            x: 1
+                                            y: 6
+                                            width: tokens.stroke
+                                            height: 6
+                                            color: panelRoot.mutedColor
+                                            rotation: 45
+                                            transformOrigin: Item.Top
+                                        }
+                                    }
+                                    MouseArea {
+                                        id: resultHover
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: panelRoot.activateSearchResult(modelData)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

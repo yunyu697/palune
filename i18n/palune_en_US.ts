@@ -4465,6 +4465,18 @@ Log: </translation>
         <source>播放中鼠标离开热区后多久收起控制条；常显＝一直留着（暂停时本来就常显）</source>
         <translation>How soon the control bar hides after the pointer leaves the hot zone during playback. Always = keep it on screen (it already stays put while paused)</translation>
     </message>
+    <message>
+        <source>搜索设置项</source>
+        <translation>Search settings</translation>
+    </message>
+    <message>
+        <source>「%1」· %2 项结果</source>
+        <translation>“%1” · %2 result(s)</translation>
+    </message>
+    <message>
+        <source>没有匹配的设置项。清掉搜索可以看全部。</source>
+        <translation>No matching settings. Clear the search to see all of them.</translation>
+    </message>
 </context>
 <context>
     <name>SubtitleSearch</name>

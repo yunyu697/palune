@@ -13,6 +13,12 @@ ColumnLayout {
     id: row
 
     property string label: ""
+    // 3.4：设置页全局搜索的索引标记。页容器递归收集行时靠这个布尔认对象——
+    // 单看「有没有 label 属性」会把 PillButton（也有 label）一并收进来。
+    readonly property bool isSettingRow: true
+    // 搜索跳转后的短暂高亮：只换标签色，不画底、不改布局（画底要再包一层父项，
+    // 会把 ColumnLayout 的 Layout 链改一遍，代价远大于收益）。
+    property bool highlighted: false
     // 决策层：默认值、生效时机、后果。悬停「?」才显示，默认不占版面。
     property string hint: ""
     // 技术层：配置键与格式。跟说明同处「?」浮层，等宽字排在细线下。
@@ -70,7 +76,7 @@ ColumnLayout {
                                                                  ? hintBadge.implicitWidth + tokens.spaceS : 0))
                                      : 100000
                 text: row.label
-                color: tokens.text
+                color: row.highlighted ? tokens.accent : tokens.text
                 font.pixelSize: tokens.fontM
                 elide: Text.ElideRight
             }

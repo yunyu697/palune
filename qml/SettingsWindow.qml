@@ -47,7 +47,12 @@ Item {
     Keys.onPressed: function (event) {
         if (panel.captureActionId === "") {
             if (event.key === Qt.Key_Escape) {
-                // 快捷键页筛选框有内容时，Esc 先清筛选；再按一次才关窗。
+                // Esc 分三级：先清全局搜索 → 再清快捷键页筛选 → 最后才关窗。
+                // 搜索框有焦点时 Esc 已由 TextField 吃掉，走不到这里。
+                if (panel.clearSearch()) {
+                    event.accepted = true
+                    return
+                }
                 if (panel.clearKeyFilter()) {
                     event.accepted = true
                     return
@@ -56,9 +61,10 @@ Item {
                 event.accepted = true
                 return
             }
-            // Ctrl+F（macOS 上是 Command+F，Qt 映射为 ControlModifier）落到筛选框。
+            // Ctrl+F（macOS 上是 Command+F，Qt 映射为 ControlModifier）落到全局搜索框；
+            // 窄窗没有搜索框时退回快捷键页筛选（3.4 起这条优先于页内筛选）。
             if (event.key === Qt.Key_F && (event.modifiers & Qt.ControlModifier)) {
-                if (panel.focusKeyFilter())
+                if (panel.focusSearch() || panel.focusKeyFilter())
                     event.accepted = true
                 return
             }

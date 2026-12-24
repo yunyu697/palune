@@ -442,7 +442,7 @@ int main(int argc, char *argv[])
                                 "--media", "--switch-count", "--soak-minute",
                                 "--state-switch-count", "--shot-backdrop", "--shot-size",
                                 "--ui-theme", "--ui-panel", "--ui-capture", "--ui-screen-capture", "--ui-actions", "--ui-size", "--lang",
-                                "--settings-query",
+                                "--settings-query", "--settings-search-select",
                                 "--seek-preview-shot",
                                 "--assoc-root", "--pq-seconds", "--pq-shot"};
     for (int i = 1; i < argc; ++i) {

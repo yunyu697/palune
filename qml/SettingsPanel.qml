@@ -58,12 +58,39 @@ Item {
     property Item highlightedRow: null
     property Item pendingScrollRow: null
     readonly property bool searchActive: panelRoot.searchText.trim() !== ""
+    // 3.5：窄窗（宽 < 720 或高 < 520）与 C 胶囊弹窗的顶栏塞不进 260 宽输入框
+    // （480 宽时标题 + 关闭就只剩几十像素），所以收成放大镜；
+    // 点开后顶栏整行交给输入条 + 「取消」，标题与「关闭」暂时让位。
+    // 入口位置始终在顶栏右侧，宽窗是框、窄窗是同一个位置的放大镜，语义只有一种。
+    property bool searchExpanded: false
+    readonly property bool searchInline: !panelRoot.narrow && !panelRoot.capsulePopup
+    // 真正「展开成整行输入条」的状态，只有两种来源：
+    //   ① 窄窗/胶囊点了放大镜；② 窄窗下正在搜索（窄窗没别的地方能显示查询词）。
+    // 宽窗永远不展开：窗口从窄拖宽时 searchExpanded 可能残留 true，
+    // 若直接用 searchExpanded 控可见性，宽窗会莫名其妙变成整行输入条并把「关闭」藏起来
+    // （--settings-query 首帧 narrow 尚未定型，实测就是这么踩到的）。
+    readonly property bool searchExpandedNow: !panelRoot.searchInline
+                                              && (panelRoot.searchExpanded || panelRoot.searchActive)
+    readonly property bool searchShown: panelRoot.searchInline || panelRoot.searchExpandedNow
+    // 结果行高：3.5 起固定两行（标签 + 说明摘要），键盘跳行与滚动定位都按它算。
+    readonly property int searchRowH: 56
 
     function focusSearch() {
-        if (typeof searchField === "undefined" || !searchField.visible)
+        if (typeof searchField === "undefined")
             return false
-        searchField.forceActiveFocus()
-        searchField.selectAll()
+        // 窄窗/胶囊第一次 Ctrl+F 或点放大镜：先把顶栏展开成输入条，下一帧再抢焦点
+        // （对象刚 visible 时 forceActiveFocus 会落空）。
+        if (!panelRoot.searchShown)
+            panelRoot.searchExpanded = true
+        searchFocusTimer.restart()
+        return true
+    }
+    // 收起展开态输入条：顶栏还给标题与「关闭」，同时清空搜索。
+    function collapseSearch() {
+        if (!panelRoot.searchExpandedNow)
+            return false
+        panelRoot.searchExpanded = false
+        panelRoot.clearSearch()
         return true
     }
     function clearSearch() {
@@ -200,6 +227,52 @@ Item {
             panelRoot.scrollToRow(panelRoot.pendingScrollRow)
             panelRoot.pendingScrollRow = null
         }
+    }
+    // 展开顶栏输入条的那一帧之后再抢焦点：TextField 刚 visible 时 forceActiveFocus 会落空。
+    Timer {
+        id: searchFocusTimer
+        interval: 0
+        onTriggered: {
+            if (typeof searchField === "undefined")
+                return
+            searchField.forceActiveFocus()
+            searchField.selectAll()
+        }
+    }
+    // 走查钩子 --settings-search-select 的落地时机：设选中项必须等结果列表把高度算出来，
+    // 否则 contentHeight 还是 0，滚动跟随会算不出该滚到哪（Component.onCompleted 那一帧测到过）。
+    Timer {
+        id: searchSelectPreset
+        interval: 200
+        property int value: -1
+        onTriggered: {
+            if (value >= 0)
+                panelRoot.searchSelected = value
+        }
+    }
+
+    // 键盘 ↑↓ 挪选中项时把那一行滚进视野（3.5 前只改底色不滚动：
+    // 结果多于可见条数时按到第 12 条就看不见选中项了）。只做最小滚动，不把列表拉回顶部。
+    onSearchSelectedChanged: panelRoot.ensureSearchRowVisible()
+
+    function ensureSearchRowVisible() {
+        if (typeof searchFlick === "undefined" || panelRoot.searchSelected < 0)
+            return
+        // 视口还没成型（高度 0）时算不出该滚到哪，直接跳过——
+        // 钩子落地/结果刚出来那一帧会遇到。
+        if (searchFlick.height <= 0)
+            return
+        const h = panelRoot.searchRowH
+        const top = panelRoot.searchSelected * h
+        const bottom = top + h
+        const view = searchFlick.height
+        const maxY = Math.max(0, searchFlick.contentHeight - view)
+        let y = searchFlick.contentY
+        if (top < y)
+            y = top
+        else if (bottom > y + view)
+            y = bottom - view
+        searchFlick.contentY = Math.min(Math.max(0, y), maxY)
     }
 
     readonly property bool hasWindow: typeof win !== "undefined"
@@ -398,6 +471,23 @@ Item {
             panelRoot.searchText = argv[qi + 1]
             if (typeof searchField !== "undefined")
                 searchField.text = argv[qi + 1]
+            // 窄窗/胶囊的输入框只在展开态可见：预置搜索词时一并把顶栏展开，
+            // 否则取证会拍到「放大镜还在、结果列表已经出来」的不一致画面。
+            if (!panelRoot.searchInline)
+                panelRoot.searchExpanded = true
+        }
+        // 走查钩子 --settings-search-select <n>：预置键盘选中项。
+        // 键盘 ↑↓ 的滚动跟随（ensureSearchRowVisible）没法靠静态抓图验证，
+        // 这个钩子让取证能直接拍到「选中第 12 条时列表已经跟着滚动」。
+        const si = argv.indexOf("--settings-search-select")
+        if (si >= 0 && si + 1 < argv.length) {
+            const n = parseInt(argv[si + 1], 10)
+            if (!isNaN(n) && n >= 0) {
+                searchSelectPreset.value = n
+                // Timer 只赋 value 不会自己跑：必须显式 start，否则钩子静默无效
+                // （2026-12-24 实测：加完钩子却没 start，抓出来两张图一模一样）。
+                searchSelectPreset.start()
+            }
         }
     }
     // 停在媒体库页时被关掉：退回首页，否则内容区整片空白。
@@ -467,6 +557,9 @@ Item {
                 Layout.fillWidth: true
 
                 Column {
+                    // 窄窗展开搜索时整行交给输入条：480 宽里标题、输入框、关闭塞不下，
+                    // 让位的是标题与关闭（出口改成输入条右侧的「取消」）。
+                    visible: !panelRoot.searchExpandedNow
                     spacing: tokens.spaceXS
                     Text {
                         text: qsTr("设置")
@@ -482,15 +575,20 @@ Item {
                     }
                 }
 
-                Item { Layout.fillWidth: true }
+                Item {
+                    // 展开态让输入条独占剩余宽度，弹簧退到 0，
+                    // 否则两个 fillWidth 会按比例分，输入条只拿到一半。
+                    Layout.fillWidth: !panelRoot.searchExpandedNow
+                    Layout.preferredWidth: 0
+                }
 
-                // 全局搜索（3.4）：借顶栏这块空白，导航列一点不动，与「关闭」同排。
-                // 窄窗顶栏本来就被标题与关闭占满，这里整个不出现（搜索只在宽窗提供），
-                // 否则 560 宽下输入框会挤掉标题、把「关闭」顶出屏幕。
+                // 全局搜索（3.4 常驻宽窗顶栏 / 3.5 窄窗点开放大镜后展开成整行输入条）。
                 TextField {
                     id: searchField
-                    visible: !panelRoot.narrow && !panelRoot.capsulePopup
-                    Layout.preferredWidth: 260
+                    visible: panelRoot.searchShown
+                    Layout.fillWidth: panelRoot.searchExpandedNow
+                    Layout.minimumWidth: 0
+                    Layout.preferredWidth: panelRoot.searchExpandedNow ? 0 : 260
                     Layout.preferredHeight: 30
                     placeholderText: qsTr("搜索设置项")
                     placeholderTextColor: panelRoot.mutedColor
@@ -557,10 +655,84 @@ Item {
                                                                panelRoot.searchSelected + 1)
                         event.accepted = true
                     }
+                    // 输入条有焦点时的 Esc：先收起展开态（窄窗），宽窗只清空；
+                    // 没内容也没展开就把事件让回窗口，走窗级的三级 Esc（最后一级才是关窗）。
+                    Keys.onEscapePressed: function (event) {
+                        if (panelRoot.collapseSearch() || panelRoot.clearSearch())
+                            event.accepted = true
+                    }
+                }
+
+                // 窄窗 / C 胶囊弹窗的搜索入口（3.5）：顶栏同一个位置的放大镜。
+                // 宽窗是框、窄窗是放大镜，位置一致；点开后顶栏整行换成输入条 + 「取消」。
+                Rectangle {
+                    id: searchIconBtn
+                    visible: !panelRoot.searchInline && !panelRoot.searchExpandedNow
+                    implicitWidth: 30
+                    implicitHeight: 30
+                    radius: tokens.radiusS
+                    color: searchIconHover.containsMouse ? tokens.stateHover : "transparent"
+                    border.width: tokens.stroke
+                    border.color: panelRoot.lineColor
+
+                    Item {
+                        anchors.centerIn: parent
+                        width: 13
+                        height: 13
+                        Rectangle {
+                            width: 8
+                            height: 8
+                            radius: tokens.radiusXS
+                            color: "transparent"
+                            border.width: tokens.stroke
+                            border.color: panelRoot.mutedColor
+                        }
+                        Rectangle {
+                            x: 7
+                            y: 7
+                            width: 5
+                            height: tokens.stroke
+                            color: panelRoot.mutedColor
+                            rotation: 45
+                        }
+                    }
+                    MouseArea {
+                        id: searchIconHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: panelRoot.focusSearch()
+                    }
+                }
+
+                // 展开态的唯一出口。窄窗里「关闭」让位给了它，所以它既是取消搜索、
+                // 也是回到常态的唯一一口——不建议把两件事塞进一个按钮。
+                Rectangle {
+                    id: cancelBtn
+                    visible: panelRoot.searchExpandedNow
+                    implicitWidth: cancelLabel.implicitWidth + tokens.spaceL * 2
+                    implicitHeight: 30
+                    radius: tokens.radiusS
+                    color: cancelHover.containsMouse ? tokens.stateRow : tokens.stateRest
+                    Text {
+                        id: cancelLabel
+                        anchors.centerIn: parent
+                        text: qsTr("取消")
+                        color: panelRoot.textColor
+                        font.pixelSize: tokens.fontBody
+                    }
+                    MouseArea {
+                        id: cancelHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: panelRoot.collapseSearch()
+                    }
                 }
 
                 Rectangle {
                     id: closeBtn
+                    visible: !panelRoot.searchExpandedNow
                     implicitWidth: 64
                     implicitHeight: 30
                     radius: tokens.radiusS
@@ -5068,35 +5240,71 @@ ColumnLayout {
                             Repeater {
                                 model: searchPanel.rows
                                 delegate: Rectangle {
+                                    id: resultRow
                                     required property var modelData
                                     required property int index
                                     width: searchList.width
-                                    height: 44
+                                    // 3.5：固定两行。行高恒定（有摘要 56、没摘要也 56），
+                                    // 键盘跳行和 ensureSearchRowVisible 的定位都按这个值算。
+                                    height: panelRoot.searchRowH
                                     radius: tokens.radiusXS
                                     color: panelRoot.searchSelected === index ? tokens.stateHover
                                            : (resultHover.containsMouse ? tokens.stateRow : "transparent")
 
-                                    Text {
-                                        id: resultPage
+                                    // 页名、标签、说明摘要收进一个垂直居中的列：
+                                    // 页名与标签同一行（页名 48 宽的固定列，标签吃掉剩余），摘要缩进到标签下方。
+                                    // 不用逐项写 topMargin 对齐——那样行长一变就得重算全部偏移。
+                                    readonly property int pageColW: 48
+
+                                    Column {
+                                        id: resultTextBox
                                         anchors.left: parent.left
-                                        anchors.leftMargin: tokens.spaceM
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: 48
-                                        text: panelRoot.pageTitleOf(modelData.pageKey)
-                                        color: panelRoot.mutedColor
-                                        font.pixelSize: tokens.fontCaption
-                                        elide: Text.ElideRight
-                                    }
-                                    Text {
-                                        anchors.left: resultPage.right
                                         anchors.leftMargin: tokens.spaceM
                                         anchors.right: resultArrow.left
                                         anchors.rightMargin: tokens.spaceM
                                         anchors.verticalCenter: parent.verticalCenter
-                                        text: modelData.label
-                                        color: panelRoot.textColor
-                                        font.pixelSize: tokens.fontBody
-                                        elide: Text.ElideRight
+                                        spacing: tokens.spaceXS
+
+                                        Row {
+                                            id: resultLine
+                                            width: parent.width
+                                            spacing: tokens.spaceM
+
+                                            Text {
+                                                id: resultPage
+                                                width: resultRow.pageColW
+                                                text: panelRoot.pageTitleOf(modelData.pageKey)
+                                                color: panelRoot.mutedColor
+                                                font.pixelSize: tokens.fontCaption
+                                                elide: Text.ElideRight
+                                            }
+                                            Text {
+                                                id: resultLabel
+                                                width: resultLine.width - resultPage.width - resultLine.spacing
+                                                text: modelData.label
+                                                color: panelRoot.textColor
+                                                font.pixelSize: tokens.fontBody
+                                                elide: Text.ElideRight
+                                            }
+                                        }
+
+                                        // 说明摘要：同一页里「延迟 / 第二字幕延迟」这种近似标签，
+                                        // 光看标签分不清差别；hint 本身已是译好的串，直接复用。
+                                        Item {
+                                            width: parent.width
+                                            height: modelData.hint !== "" ? resultHint.implicitHeight : 0
+
+                                            Text {
+                                                id: resultHint
+                                                x: resultPage.width + tokens.spaceM
+                                                width: parent.width - x
+                                                visible: modelData.hint !== ""
+                                                text: String(modelData.hint)
+                                                color: panelRoot.mutedColor
+                                                font.pixelSize: tokens.fontCaption
+                                                elide: Text.ElideRight
+                                            }
+                                        }
                                     }
                                     // 右向 chevron 自绘：两条 45° 细线，跟搜索框放大镜同一套画法，
                                     // 不走图标资源（chevron-down.svg 的描边是写死的浅色，浅色主题下看不见）。
@@ -5104,7 +5312,8 @@ ColumnLayout {
                                         id: resultArrow
                                         anchors.right: parent.right
                                         anchors.rightMargin: tokens.spaceM
-                                        anchors.verticalCenter: parent.verticalCenter
+                                        // 对齐标签那一行，不随第二行下沉
+                                        anchors.verticalCenter: resultLabel.verticalCenter
                                         width: 6
                                         height: 10
                                         opacity: 0.55

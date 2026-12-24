@@ -47,8 +47,12 @@ Item {
     Keys.onPressed: function (event) {
         if (panel.captureActionId === "") {
             if (event.key === Qt.Key_Escape) {
-                // Esc 分三级：先清全局搜索 → 再清快捷键页筛选 → 最后才关窗。
+                // Esc 分四级：先收起窄窗展开的搜索条 → 再清全局搜索 → 再清快捷键页筛选 → 最后才关窗。
                 // 搜索框有焦点时 Esc 已由 TextField 吃掉，走不到这里。
+                if (panel.collapseSearch()) {
+                    event.accepted = true
+                    return
+                }
                 if (panel.clearSearch()) {
                     event.accepted = true
                     return
@@ -62,9 +66,10 @@ Item {
                 return
             }
             // Ctrl+F（macOS 上是 Command+F，Qt 映射为 ControlModifier）落到全局搜索框；
-            // 窄窗没有搜索框时退回快捷键页筛选（3.4 起这条优先于页内筛选）。
+            // 3.5 起窄窗与 C 胶囊弹窗也能收（顶栏展开成输入条），所以这条不再退回页内筛选——
+            // 快捷键页的长表本来就能被全局搜索搜到。
             if (event.key === Qt.Key_F && (event.modifiers & Qt.ControlModifier)) {
-                if (panel.focusSearch() || panel.focusKeyFilter())
+                if (panel.focusSearch())
                     event.accepted = true
                 return
             }

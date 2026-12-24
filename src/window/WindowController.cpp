@@ -2122,6 +2122,19 @@ QString osdClockText(double seconds)
     }
     return QStringLiteral("%1:%2").arg(m, 2, 10, QLatin1Char('0')).arg(s, 2, 10, QLatin1Char('0'));
 }
+
+// OSD 图标：调用点只写裸文件名（seek-forward.svg 这类）。QML 的 Image 拿到裸名会按组件
+// 所在目录相对解析成 qrc:/qml/components/xxx.svg → 静默 404、图标位整块留白（3.0.0 实机证出）。
+// 统一在唯一出口补 qrc 前缀，调用点不必各自记住资源路径。
+QString osdIconSource(const QString &icon)
+{
+    if (icon.isEmpty())
+        return QString();
+    if (icon.startsWith(QLatin1String("qrc:/")) || icon.startsWith(QLatin1String("file:"))
+        || icon.startsWith(QLatin1Char('/')))
+        return icon;
+    return QStringLiteral("qrc:/resources/icons/") + icon;
+}
 } // namespace
 
 void WindowController::showOsd(const QString &kind, const QString &icon, const QString &value,
@@ -2130,7 +2143,7 @@ void WindowController::showOsd(const QString &kind, const QString &icon, const Q
 {
     QVariantMap next;
     next.insert(QStringLiteral("kind"), kind);
-    next.insert(QStringLiteral("icon"), icon);
+    next.insert(QStringLiteral("icon"), osdIconSource(icon));
     next.insert(QStringLiteral("value"), value);
     next.insert(QStringLiteral("unit"), unit);
     next.insert(QStringLiteral("ratio"), qBound(0.0, ratio, 1.0));
@@ -2193,8 +2206,11 @@ void WindowController::showSeekOsd(const QString &icon, double targetPosition)
     const double duration = m_player->duration();
     // seek 是异步的：seek() 之后立刻读 position() 还是旧值（实测按 Home 会先报「0:13」）。
     // 触发点已经把目标位置算出来了，这里优先用它，读当前值只作兜底。
-    const double position = targetPosition >= 0.0 ? targetPosition
-                                                  : qMax(0.0, m_player->position());
+    const double raw = targetPosition >= 0.0 ? targetPosition
+                                             : qMax(0.0, m_player->position());
+    // 读数必须按总长夹取：轨的比例可以夹，文字不夹就会打出「01:08 / 00:08」
+    //（8 秒样例上按 +60 秒那次实测）。
+    const double position = duration > 0.0 ? qBound(0.0, raw, duration) : raw;
     const QString unit = duration > 0.0 ? QStringLiteral("/ ") + osdClockText(duration)
                                         : QString();
     showOsd(QStringLiteral("readout"), icon, osdClockText(position), unit,

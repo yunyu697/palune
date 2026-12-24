@@ -1188,6 +1188,8 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 10. **机侧取证五格**（深色 2000×1250 / 1600×1000@125%，配置 `D:\palune-qa\s390\cfg`）：A 控制条、C 胶囊、设置整页覆盖、队列侧栏、`motionTier=off` 档控制条。第五格是这轮最要紧的一张：证明零时长下 `reveal` 直接到位，不会停在 0.004 附近变成半透明。
 11. **踩坑**：① `Start-Process -ArgumentList` 不给含空格路径自动加引号；② `& $exe` 对 GUI 子系统**立即返回**、不等进程结束，抓图必须 `Start-Process -Wait`；③ `--ui-capture` 走 `grabWindow`，mpv 的 GPU 合成层抓不到，**播放中的画面永远是黑的**，能验的只有控件层。
 12. **遗留**：系统「减少动效」的实机开关未动（改系统设置要接管桌面），只用 `motionTier=off` 走通了同一段零时长路径；`check_design_tokens.py` 的 D11 有个脆点——行里出现 `property` 就跳过（`property: "scale"` 会把 `duration: 0` 一起豁免），本轮没动它。
+13. **发版结论**：main CI `51660859453` 五 job 全绿 → tag `3.9.0`（annotated，`211619e`）→ Release run `51662352345` 六 job 全绿，Release id `496593986`，14 个资产（win exe/msi、AppImage/deb/rpm、`latest.json` 3,534 B 双通道 notes 有内容、`SHA256SUMS` 1,256 B、qmllint 与 install 证据 JSON）。本机对官方 exe 跑 `verify_windows_install.ps1` 得 `PASS`（`version` 3.9.0、`windowReadyMs` 1926、`qmlCheckExitCode` 0 / 37 文件、卸载后三处全清）。交付包 `Palune-3.9.0-windows.zip` 65,490,853 B（外 `5a0275bc…`，内 exe `cb3b3f98…` 与资产一致）。
+14. **dmg 仍缺（DP-33 连续第三版）**：跟随 tag 的补发 `51662352283` 在 `macOS 打包` 排队满 15 分钟被 cancel（`steps=0`），已再 dispatch 一次；`latest.json`/`SHA256SUMS` 要等它成功才含 dmg。这条已经不是偶发，下一版之前值得把它当成「独立可修项」处理（换 runner 或提前触发），而不是每版手动补发两次。
 ---
 
 ## 4. 未完成 / 待办 / 已知问题

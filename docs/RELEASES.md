@@ -1081,4 +1081,18 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 | 改动 | `qml/tokens/Tokens.qml`（七档 dur + 三曲线 + curve 数组 + 别名 + `motionScale` 接系统闸）、`src/settings/Preferences.h/.cpp`（`systemReduceMotion` + `SPI_GETCLIENTAREAANIMATION`）、`src/ui/UiStateStore.h/.cpp`（`chromeReveal`）、`qml/Main.qml`（`chromeFader`、OSD `reveal`、三个 Loader `reveal`）、`qml/layouts/LayoutA|B|C`（9 处 chrome 绑定改读 `chromeReveal`）、`qml/components/IconButton.qml`/`PillButton.qml`（color/border/scale 过渡）、`qml/components/{AdjustOsd,SeekBar,SettingSwitch}.qml` + `qml/{SettingsPanel,LibraryPanel}.qml`（令牌改名 + 动效行 hint）、`tools/ci/check_design_tokens.py`（D18 + 自测）、`i18n/palune_en_US.ts`/`.qm`、`docs/design/motion-3.9.0.html`、`docs/release-notes/3.9.0.md`/`.en.md`、`docs/RELEASES.md`、`docs/HANDOFF.md`、`VERSION` |
 | 门禁 | 七项 `tools/ci/` 全绿（`check_design_tokens` 自测 36/36，D18 新增 5 条）；`ctest` 26/26（`-j 1`；`subtitle_autoselect` 首次红、单跑与整轮重跑均过，为既有 flaky）；`check_qml.ps1` 37 文件 0 结构性错误；i18n 1 条改写后重编 117,897 B / 1027 条 |
 | 机侧验证 | 深色 2000×1250（1600×1000 @125%）五格：A 控制条终态（标题条 + 双行控制条，无位移/半透明残留）、C 胶囊终态、设置整页覆盖终态（左段导航 + 通用页完整）、队列侧栏终态（贴右、内容完整、无 x 偏移）、`motionTier=off` 档控制条终态（与 full 一致，证明零时长下 reveal 直接到位）；配置目录 `D:\palune-qa\s390\cfg` |
+| 发版 | main CI `51660859453` 五 job 全绿 → tag `3.9.0`（annotated，指向 `211619e`）；Release run `51662352345` 六 job 全绿（版本号校验 · Linux 打包 · Windows 打包 · 生成 `latest.json` 与 `SHA256SUMS` · 发布到本仓 Release · 匿名可访问断言） |
+| macOS | **dmg 本轮仍缺**：跟随 tag 的补发 `51662352283` 在 `macOS 打包` 排队满 15 分钟被 cancel（`steps=0`，20:33→20:48 正好 15 分钟，台账 DP-33），`追加到 Release 并重写清单` 随之 skipped；已再 dispatch 一次继续排队，`latest.json` 与 `SHA256SUMS` 要等它成功后才含 dmg |
+| 资产 | win exe `Palune-3.9.0-win-x64.exe` 65,923,360 B（`cb3b3f9804f156740ced94aa3b1bcb3004c381df96206e7a441060dbf9be4a37`）· msi 88,145,290 B（`63148800ab261aae14471c5e4ae0be0792dbcba2be0f5ec936529ed8d5a441a3`）· AppImage 125,639,160 B（`07c07d65fbdefe3585de0165ff8c32ebcbc9601292316ed01ed187c03f16a768`）· deb 109,508,180 B（`c3ba1a85f2523f8bd42034cc53fdcfce94893407337975bbe5bcefc1a94a7cfa`）· rpm 133,659,857 B（`b3c776833bb6ad9bd9b86fedc8f6282aeb64bbade3536663562fa1f1164b1f43`） |
+| 清单 | `latest.json`（3,534 B）`version` = `3.9.0`，`notes.zh-CN`（首段「这一版不新增播放能力…」）与 `notes.en` 双通道都有内容；`SHA256SUMS`（1,256 B）本机复算 exe 哈希一致 |
+| 装-启-卸 | 本机对官方 exe 跑 `tools/release/verify_windows_install.ps1 -Installer D:\palune-qa\rel390\Palune-3.9.0-win-x64.exe`：`verdict` = `PASS`，报告 `version` = `3.9.0`、`windowReadyMs` = 1926、`qmlCheckExitCode` = 0 / 37 文件、`crashFiles` 空、卸载后 `installDirGone`/`startMenuGone`/`desktopGone` 全 true |
+| 交付包 | `Palune-3.9.0-windows.zip` 65,490,853 B（外 `5a0275bc55eac90e5922f3588ec989004f939846e7b9ea3fdf64fd3fb171f6ef`，内 exe `cb3b3f98…` 与 Release 资产一致），只含官方 exe 与 `SHA256SUMS`；`https://aka.doubaocdn.com/s/SKhVNoMTsb`（GET 200 / 65,490,853 B / 远端哈希复算相同） |
 | 未验证 | 系统「减少动效」实机开关未动（改系统设置需接管桌面）；按 `motionTier=off` 等价的零时长路径验证了同一段代码，系统闸本身只有代码路径与 `SPI_GETCLIENTAREAANIMATION` 读法 |
+
+流程记录：
+
+- **`Easing.Bezier` 只写 `easing.type` 不报错，动画照跑但退化成直线**：曲线收敛成令牌后「看不出过渡」，而时长改动生效、qmllint 不红。把「有 type 必须有 `easing.bezierCurve`」做成门禁 D18，并且「哪些令牌是 Bezier」从令牌源读、不按名字猜（`easingPulse`/`easingSweep` 也是 `easing*` 命名）。台账 DT-2011。
+- **`grabWindow` 抓不到 mpv 的 GPU 合成层**：`--ui-capture` 拍播放中的窗口，控件层全对、视频区永远整块黑。控件层取证用 `grabWindow`，画面相关只能系统截屏；看到「截图全黑」先用同一时刻的系统截屏定性，别顺着解码链查。台账 DT-2012。
+- **`& $exe` 调 GUI 子系统立即返回**：`--ui-capture` 秒回、退出码 0、PNG 却不存在（进程还在后台跑）。取证一律 `Start-Process -Wait -PassThru`，且 `-ArgumentList` 不给含空格路径自动加引号。台账 WT-713。
+- **`motionTier` 与系统闸必须同一条换算链**：`motionScale` 是唯一入口（`off || systemReduceMotion ? 0 : reduced ? 0.55 : 1`），七档时长全部 `Math.round(*motionScale)` 派生；布局侧只读 `chromeReveal` 一个实数，不各自判「显不显示」，否则三套布局的位移量与时长会分叉。
+- **不透明垫子不能跟 chrome 一起淡**：`LayoutB` 的 `sideBackdrop` 刻意保持硬切——它是不透明面，跟着淡会在后面露出一个半透的洞。这类「垫子」与「内容」在动效里必须分开处理。

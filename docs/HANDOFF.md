@@ -2,17 +2,17 @@
 
 > **维护约定**：本文件是项目唯一的交接入口。每个 RC / 里程碑结束必须更新 §2（仓库状态）与 §3（待办），改名或新增文档时同步 §6.1 的索引；**改完先 `git add` 再提交**——它曾因长期未入库，从 RC2 起失同步到 RC4 才补齐。
 
-> 生成时间：2026-12-24（**3.0.0 已发版**：快捷键页按词搜 + Ctrl+F/Esc 分级 + 键位预设可撤销，发版流水见 §3.4bj 与 `docs/RELEASES.md` §11.29；上一版 2.10.0 见 §3.4bi）
+> 生成时间：2026-12-24（**3.0.1 已发版**：OSD 左侧图标恢复 + seek 读数按总长夹取，发版流水见 §3.4bk 与 `docs/RELEASES.md` §11.30；上一版 3.0.0 见 §3.4bj）
 > 仓库：https://github.com/yunyu697/palune （main）
-> 当前版本：`VERSION` = `3.0.0`
-> 最新已发布 tag：`3.0.0`（annotated，tag 对象 `428abe21` → `794915e`；Release run `51462700538` + macOS 补发 `51462700482` 同轮全绿，`latest.json` 三平台齐全）
-> 上一 tag：`2.10.0`（2026-12-24，指向 `9a7d0fb`）
+> 当前版本：`VERSION` = `3.0.1`
+> 最新已发布 tag：`3.0.1`（annotated → `312bbbc`；Release run `51485632439` + macOS 补发 `51485632440` 同轮全绿，`latest.json` 三平台齐全）
+> 上一 tag：`3.0.0`（2026-12-24，指向 `794915e`）
 
 ---
 
-## 0. 当前状态：3.0.0（2026-12-24）
+## 0. 当前状态：3.0.1（2026-12-24）
 
-**最新版本：`3.0.0`** —— 快捷键页从「扫长表」改成「搜」：筛选项按词拆、忽略空格与 `+`（`ctrl shift m` 也命中 `Ctrl+Shift+M`），动作名 / 键位 / 分组 / 动作 ID 四条都参与；快捷键页 Ctrl+F 直接落进筛选框，Esc 先清筛选再关窗；键位预设加「撤销上次应用」——应用前存覆盖快照，误点一键回上一整套（含显式解绑）。明细见 §3.4bj，口径见 `docs/MOUSE-INTERACTION.md` §4b，发版说明 `docs/release-notes/3.0.0.md`。**版本号为什么跳 3.0.0**：版本规则除首段外每段 ≤10，2.x 的 MINOR 已到顶，2.x 封顶在 2.10.0。上一版 `2.10.0`（OSD / 单双击分家 / 鼠标页 / 键位预设）见 §3.4bi。**机侧取证已补齐**（2026-12-24，五张原图，链路见 `docs/RELEASES.md` §11.29b）；本轮取证同时证出两个 OSD 实机缺陷——左侧图标全缺（`iconSource` 走裸文件名，被解析成 `qrc:/qml/components/*.svg`）、seek 读数不夹时长，待下一批修。
+**最新版本：`3.0.1`** —— 只修 3.0.0 机侧取证顺带证出的两条 OSD 缺陷：左侧图标恢复（在 `showOsd()` 唯一出口补 `qrc:/resources/icons/` 前缀，调用点继续只写裸文件名）、seek 读数按 `duration` 夹取（8 秒样例按 +10 秒不再打出 `00:18 / 00:08`）。机侧复验：图标位出现 ↻、读数 `00:08 / 00:08`、轨满格，日志不再有 `Cannot open`。明细见 §3.4bk，发版说明 `docs/release-notes/3.0.1.md`。上一版 `3.0.0`（快捷键页按词搜 / Ctrl+F·Esc 分级 / 键位预设可撤销）见 §3.4bj；再上一版 `2.10.0`（OSD / 单双击分家 / 鼠标页 / 键位预设）见 §3.4bi。
 
 ## 0.1 历史记录（1.9.0，2026-12-22 收口）
 
@@ -1039,6 +1039,17 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 8. **机侧取证（2026-12-24 补拍）**：桌面锁屏解除后补齐五张机侧原图——快捷键页默认态、Ctrl+F 筛 `ctrl shift`（命中 6 / 71）、应用 mpv 预设后出现撤销行、鼠标页、OSD 实机。链路与坑见 `docs/RELEASES.md` §11.29b：设置窗不是进程 `MainWindowHandle`，`screencap.ps1` 抓不到，要按标题枚举 HWND 再 `PrintWindow(hwnd, 2)`。**顺带证出两个 OSD 实机缺陷**：①左侧图标全缺——`AdjustOsd.iconSource` 吃的是裸文件名，被解析成 `qrc:/qml/components/xxx.svg`，日志每次都报 `Cannot open`；②seek 读数不夹时长（8 秒样例上显示 `01:08 / 00:08`）。两条都留给下一批修。
 9. **发版**：tag `3.0.0`（tag 对象 `428abe21` → `794915e`），Release run `51462700538` + macOS 补发 `51462700482` 同轮全绿；`latest.json` 三平台齐全，win exe 65,891,176 B；交付包 `Palune-3.0.0-windows.zip` 65,457,896 B 已上传核验。流水见 `docs/RELEASES.md` §11.29。
 10. **流程上的两个新坑**：`check_version.py` 会连 docs 一起扫，正文写出被判非法的版本字面量会红在 CI；D: 盘挪走 `index.lock` 后要隔一次调用再 `git add`，同秒内仍判「File exists」。
+
+### 3.4bk 3.0.1：OSD 图标恢复 + seek 读数夹取（2026-12-24）
+
+只修 3.0.0 机侧取证顺带证出的两条 OSD 缺陷，`VERSION` 走 PATCH。
+
+1. **图标补 qrc 前缀**（`src/window/WindowController.cpp`）：新增匿名命名空间里的 `osdIconSource()`，裸文件名一律补成 `qrc:/resources/icons/<name>`，已是 `qrc:/`、`file:` 或绝对路径的原样放过。补在 `showOsd()` 这个唯一出口，调用点继续只写 `seek-forward.svg` 这类文件名，不必各自记资源路径；将来加图标只要放进 `resources/icons/`。
+2. **seek 读数夹取**（`showSeekOsd()`）：`qBound(0.0, raw, duration)` 后再进 `osdClockText()`，与轨的 0–1 比例同一套边界；越界的目标位置仍照旧交给内核（内核自己停片尾），夹的只是「这一刻显示什么」。
+3. **机侧验证**（3.0.1 构建产物，8 秒样例按 `Right`）：图标位出现 ↻ 图形（原先整块留白）、读数 `00:08 / 00:08`（原先 `00:18 / 00:08`）、轨满格；`%APPDATA%\Palune\logs\palune.log` 里不再出现 `qrc:/qml/components/*.svg` 的 `Cannot open`。
+4. **门禁与单测**：七项 `tools/ci/` 全 0、`check_version` OK（3.0.1 合规）、`audit_contrast` 31 对达标、`ctest` 26/26。
+5. **发版与交付**：tag `3.0.1`（annotated → `312bbbc`），Release run `51485632439` 六 job 全绿 + macOS 补发 `51485632440` 同轮全绿；`latest.json` 三平台齐全；交付包 `Palune-3.0.1-windows.zip` 65,458,205 B 已上传核验（GET 200 / 字节与哈希一致）。流水见 `docs/RELEASES.md` §11.30。
+6. **进程上的两个新坑**：push tag 撞 `Recv failure: Connection was reset`，重试循环里出现误导性的 `Everything up-to-date`——判定以 GitHub API `git/ref/tags/<tag>` 是否 200 为准；D: 盘 `[IO.File]::Delete` 与 `cmd /c del` 会「报成功但文件仍在」，可靠路径是 `[IO.File]::WriteAllBytes($f, @())` 截到 0 字节 + `[IO.File]::Move` 改名（空间当场回收，目录名可用 `[IO.Directory]::Move` 整体改掉）。
 
 ---
 

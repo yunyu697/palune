@@ -875,3 +875,24 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 
 - **左侧图标全缺**：`AdjustOsd` 的 `iconSource` 直接吃 `WindowController::showOsd()` 传进来的裸文件名（`seek-forward.svg` / `seek-back.svg` / …），QML 按组件所在目录解析成 `qrc:/qml/components/seek-forward.svg`；每次调节日志都打 `QML QQuickImage: Cannot open: qrc:/qml/components/seek-forward.svg`。图标位留白、没有图形，与「左图标 + 中细轨 + 右数值」的规格不符。
 - **读数可越过时长**：8 秒样例上按 mpv 的 `Up`（+60 秒）时 OSD 显示 `01:08 / 00:08`——进度条比例夹到了 0–1，文字没按 `duration` 夹取。
+
+## 11.30 3.0.1（2026-12-24）
+
+**OSD 两条实机缺陷修复**：①左侧图标恢复——触发点只给裸文件名，界面按组件目录相对解析成 `qrc:/qml/components/*.svg`，那儿没有图；现在在 OSD 唯一出口补 `qrc:/resources/icons/` 前缀。②seek 读数按总长夹取——8 秒样例按 +10 秒曾显示 `00:18 / 00:08`，现在读数与轨同一套边界，停在片尾那一刻。明细见 `docs/release-notes/3.0.1.md`。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `3.0.1`；tag `3.0.1`（annotated）→ `312bbbc` |
+| 上一版 | `3.0.0`（2026-12-24） |
+| 改动 | `src/window/WindowController.cpp`（`osdIconSource()` 统一补前缀 + `showSeekOsd()` 夹取）、`VERSION`、`docs/release-notes/3.0.1.md` |
+| 发版 | Release run `51485632439`（version / windows / linux / manifest / publish / assert 全绿）；`macOS 产物补发` `51485632440`（macOS 打包 / 追加并重写清单）全绿 |
+| 资产 | win exe `Palune-3.0.1-win-x64.exe` 65,891,434 B（`94af1bd8f55e3e1a30f66f682cfe4365aa36d54c09ba40018fd6c3af14c9dffe`）· msi 88,108,426 B（`bcb1e710…68be858d`）· dmg 70,358,073 B（`bf0eb2a0…d551e8d704`）· AppImage 125,606,392 B（`a41a6ca5…4b7bbc6e`）· deb 109,479,660 B（`24169e37…f85875674`）· rpm 133,614,323 B（`c6f98add…e4a234011`） |
+| 清单 | `latest.json` 三平台齐全（windows/nsis 65,891,434、macos/dmg 70,358,073、linux/appimage 125,606,392）；`SHA256SUMS` win exe 行与本机落盘复核一致 |
+| 交付包 | `Palune-3.0.1-windows.zip` 65,458,205 B（`c2bb2972fd2d32b985a86c0c9ca7cb07ad0b19b2874c5f0c17d6fc065b415e43`）；`https://aka.doubaocdn.com/s/FKQAuNYiNB`（GET 200 / 65,458,205 B / `application/zip`，远端哈希复算相同） |
+| 门禁 | 七项 `tools/ci/` + `check_version` + `audit_contrast` 31 对 + `ctest` 26/26 全绿；CI 五项（含 Windows/Linux 构建）全绿 |
+| 机侧验证 | 3.0.1 构建产物实机快进：图标位出现 ↻ 图形、读数 `00:08 / 00:08`、轨满格；日志不再出现 `qrc:/qml/components/*.svg` 的 `Cannot open` |
+
+流程记录：
+
+- **图标类缺陷靠日志坐实**：`QML QQuickImage: Cannot open: <解析后的路径>` 一行就把「相对解析到组件目录」写明了，比对着留白猜快得多；同类「资源不显示」先翻日志再看 QML。
+- **push tag 会撞网络抖动**：一次 `Recv failure: Connection was reset` 之后 `ls-remote` 也连不上，重试循环里出现了误导性的 `Everything up-to-date`；判定必须以 GitHub API 的 `git/ref/tags/<tag>` 是否 200 为准，别信本地 push 的输出。

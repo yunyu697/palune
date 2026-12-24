@@ -577,6 +577,10 @@ public:
     // 快照里那一套等于哪个预设（中文名，如「VLC」）；手工改过的存「手工键位」。
     Q_INVOKABLE QString keyPresetUndoLabel() const;
     Q_INVOKABLE void undoKeyPreset();
+    // 上一次「应用预设」冲掉的手工键位：[{id, label}]。应用是整份重写，
+    // 手工调过的键会被静默盖掉——界面拿这份清单当场回执「覆盖了你改过的哪几项」。
+    // 只报「不等于原预设期望值」的那部分：预设自己带来的覆盖不算手工改动。
+    Q_INVOKABLE QVariantList keyPresetOverwritten() const;
     Q_INVOKABLE void setKeyBinding(const QString &id, const QString &spec);
     Q_INVOKABLE void clearKeyBinding(const QString &id);
     Q_INVOKABLE void resetKeyBinding(const QString &id);
@@ -642,6 +646,8 @@ private:
     bool m_presetUndoValid = false;
     // 快照当时等于哪个预设 id（"custom" 表示是手工键位），用于按钮文案。
     QString m_presetUndoFrom = QStringLiteral("custom");
+    // 上一次应用预设冲掉的手工键位（动作 id + 本地化标签），供设置页当场回执。
+    QVector<QPair<QString, QString>> m_presetOverwritten;
 
     int m_compactBreakpoint = 560;
     bool m_restoreLastSession = false;

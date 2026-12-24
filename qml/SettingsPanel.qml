@@ -489,6 +489,17 @@ Item {
                 searchSelectPreset.start()
             }
         }
+        // 走查钩子 --settings-preset <id> [--settings-preset-dirty]：预置应用某套键位预设，
+        // 用来拍「下拉当前值 + 共改 N 项」。带 -dirty 时先手改一项再应用，
+        // 拍「这次切换覆盖了你手工改过的 1 项」的回执——这条只能靠预置状态取证，
+        // 键盘/鼠标注入在本机会话里不可用（见台账 WT-701）。
+        // 会写配置文件，取证时必须配合 PALUNE_CONFIG_DIR 指向临时目录。
+        const pi = argv.indexOf("--settings-preset")
+        if (pi >= 0 && pi + 1 < argv.length) {
+            if (argv.indexOf("--settings-preset-dirty") >= 0)
+                prefs.setKeyBinding("seekForward10", "F5")
+            prefs.applyKeyPreset(argv[pi + 1])
+        }
     }
     // 停在媒体库页时被关掉：退回首页，否则内容区整片空白。
     onLibraryEnabledChanged: {
@@ -3401,6 +3412,18 @@ ColumnLayout {
                             const tick = shortcutsPage.keyTick
                             return tick >= 0 ? prefs.keyPresetUndoLabel() : ""
                         }
+                        // 上一次应用预设冲掉的手工键位；同样是普通函数，靠 tick 建依赖。
+                        readonly property var overwrittenKeys: {
+                            const tick = shortcutsPage.keyTick
+                            return tick >= 0 ? prefs.keyPresetOverwritten() : []
+                        }
+                        // 「有没有自定义键位」也得走 tick：keyRows() 是普通函数，
+                        // 在干净配置上点一次预设（列表因此冒出「默认」按钮）时，
+                        // 直接调 prefs.keyRows() 的绑定不会重算，说明行会整行不出现。
+                        readonly property bool hasCustomKeys: {
+                            const tick = shortcutsPage.keyTick
+                            return tick >= 0 && prefs.keyRows().some(function (row) { return row.custom })
+                        }
 
                         Connections {
                             target: prefs
@@ -3451,25 +3474,64 @@ ColumnLayout {
                             Layout.fillWidth: true
                         }
 
-                        // 换播放器过来的人第一件事就是找键位：四个预设点一下整套换好，不用逐条改。
-                        // 预设只登记「与该播放器习惯不同」的动作，其余沿用 Palune 默认。
+                        // 换播放器过来的人第一件事就是找键位：预设点一下整套换好，不用逐条改。
+                        // 预设只登记「该键位习惯不同」的动作，其余沿用 Palune 默认。
+                        // 3.6 起六档：单行底槽塞不进六格（320/6 只有 53 宽，「方向键音量」这类
+                        // 名字会压字），改用下拉——代价是多一次点击，换来档位再长也不换形态。
                         SettingRow {
                             label: qsTr("键位预设")
-                            hint: qsTr("点一下即整套切换，不需要确认；选「Palune」等于清掉所有自定义。当前：") + shortcutsPage.activePresetNote
+                            hint: qsTr("点开选一套即整套切换，不需要确认；选「Palune」等于清掉所有自定义。当前：") + shortcutsPage.activePresetNote
                             tech: "[keys] *"
-                            SettingSegments {
+                            SettingSelect {
+                                slotWidth: tokens.settingControlW
                                 current: shortcutsPage.activePreset
-                                options: [
-                                    { label: qsTr("Palune"), value: "palune" },
-                                    { label: qsTr("mpv"), value: "mpv" },
-                                    { label: qsTr("VLC"), value: "vlc" },
-                                    { label: qsTr("经典"), value: "classic" }
-                                ]
+                                // 走查：PALUNE_SHOT_OPEN_SELECT=keyPreset 时自动展开，拍候选清单。
+                                shotKey: "keyPreset"
+                                options: {
+                                    // 「手工键位」不是可选项，只是让下拉能把当前状态显示出来
+                                    // （点它 applyKeyPreset 找不到这个 id，直接无害返回）。
+                                    var rows = [
+                                        { label: qsTr("Palune"), value: "palune" },
+                                        { label: qsTr("mpv"), value: "mpv" },
+                                        { label: qsTr("VLC"), value: "vlc" },
+                                        { label: qsTr("经典"), value: "classic" },
+                                        { label: qsTr("媒体键"), value: "media" },
+                                        { label: qsTr("JKL 键"), value: "jkl" }
+                                    ]
+                                    if (shortcutsPage.activePreset === "custom")
+                                        rows.push({ label: qsTr("手工键位"), value: "custom" })
+                                    return rows
+                                }
                                 onPicked: function (v) { prefs.applyKeyPreset(v) }
                             }
                         }
+                        // 差异摘要：以前只有一句自由文本，切完不知道动了哪些键。
+                        // 第一行说这套习惯是什么，第二行给可核对的条数。
+                        // 出厂态（palune、零改动）不显示：「共改 0 项 · 另外 71 项与出厂一致」
+                        // 是纯噪音，机侧取证 S1 已确认这一行在默认页占位置却没信息。
                         Text {
-                            visible: prefs.keyRows().some(function (row) { return row.custom })
+                            visible: shortcutsPage.activePreset !== "custom"
+                                     && shortcutsPage.activePreset !== "palune"
+                            text: {
+                                const tick = shortcutsPage.keyTick
+                                if (tick < 0)
+                                    return ""
+                                const rows = prefs.keyPresets()
+                                for (var i = 0; i < rows.length; ++i) {
+                                    if (rows[i].id !== shortcutsPage.activePreset)
+                                        continue
+                                    const changed = rows[i].count
+                                    const same = rows[i].total - changed
+                                    return qsTr("共改 ") + changed + qsTr(" 项 · 另外 ")
+                                           + same + qsTr(" 项与出厂一致")
+                                }
+                                return ""
+                            }
+                            color: panelRoot.mutedColor
+                            font.pixelSize: tokens.fontCaption
+                        }
+                        Text {
+                            visible: shortcutsPage.hasCustomKeys
                             text: shortcutsPage.activePresetNote
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
@@ -3479,14 +3541,53 @@ ColumnLayout {
                         }
                         // 应用预设是整份重写：误点一次不该只能逐条改回来。
                         // 这一枚是「回到应用之前那一整套」的唯一出口，撤过一次就消失。
-                        PillButton {
-                            height: tokens.ctrlH
-                            Layout.preferredHeight: tokens.ctrlH
-                            visible: shortcutsPage.canUndoPreset
-                            label: shortcutsPage.undoPresetLabel === ""
-                                   ? qsTr("撤销上次应用（回到手工键位）")
-                                   : qsTr("撤销上次应用（回到「") + shortcutsPage.undoPresetLabel + qsTr("」）")
-                            onClicked: prefs.undoKeyPreset()
+                        // 回执放在按钮前面：先告诉人被盖了哪几项，再给出口。
+                        Text {
+                            visible: shortcutsPage.overwrittenKeys.length > 0
+                            text: {
+                                const rows = shortcutsPage.overwrittenKeys
+                                const names = []
+                                for (var i = 0; i < rows.length; ++i)
+                                    names.push(rows[i].label)
+                                return qsTr("这次切换覆盖了你手工改过的 ") + rows.length
+                                       + qsTr(" 项键位：") + names.join("、")
+                            }
+                            color: tokens.dangerStrong
+                            font.pixelSize: tokens.fontSmall
+                            wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
+                            Layout.fillWidth: true
+                        }
+                        // 两个「整份操作」按钮排同一行：撤销（回到上一套）与全部恢复默认（回到出厂）。
+                        // 原先「全部恢复默认」落在筛选框下面，与撤销分居筛选框上下，
+                        // 机侧 S2/S3 取证看起来像两颗散落的按钮；筛选框只负责筛选，不该夹在两个动作中间。
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: tokens.spaceS
+                            visible: shortcutsPage.canUndoPreset || shortcutsPage.hasCustomKeys
+                            PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
+                                visible: shortcutsPage.canUndoPreset
+                                label: shortcutsPage.undoPresetLabel === ""
+                                       ? qsTr("撤销上次应用（回到手工键位）")
+                                       : qsTr("撤销上次应用（回到「") + shortcutsPage.undoPresetLabel + qsTr("」）")
+                                onClicked: prefs.undoKeyPreset()
+                            }
+                            PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
+                                visible: shortcutsPage.hasCustomKeys
+                                label: qsTr("全部恢复默认")
+                                onClicked: {
+                                    var rows = prefs.keyRows()
+                                    for (var i = 0; i < rows.length; ++i) {
+                                        if (rows[i].custom)
+                                            prefs.resetKeyBinding(rows[i].id)
+                                    }
+                                }
+                            }
+                            Item { Layout.fillWidth: true }
                         }
                         RowLayout {
                             Layout.fillWidth: true
@@ -3549,20 +3650,6 @@ ColumnLayout {
                                 font.pixelSize: tokens.fontCaption
                             }
                         }
-                        PillButton {
-                            height: tokens.ctrlH
-                            Layout.preferredHeight: tokens.ctrlH
-                            visible: prefs.keyRows().some(function (row) { return row.custom })
-                            label: qsTr("全部恢复默认")
-                            onClicked: {
-                                var rows = prefs.keyRows()
-                                for (var i = 0; i < rows.length; ++i) {
-                                    if (rows[i].custom)
-                                        prefs.resetKeyBinding(rows[i].id)
-                                }
-                            }
-                        }
-
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: panelRoot.lineColor }
 
                         Repeater {
@@ -3579,8 +3666,11 @@ ColumnLayout {
                                     font.pixelSize: tokens.fontSmall
                                     elide: Text.ElideRight
                                 }
+                                // 124 而不是 92：媒体键的 token 本身就长
+                                // （MediaTogglePlayPause 在 fontSmall 下要约 114），
+                                // 92 宽会把键位截成「MediaTogglePI…」，看不清到底绑了什么。
                                 Text {
-                                    Layout.preferredWidth: 92
+                                    Layout.preferredWidth: 124
                                     horizontalAlignment: Text.AlignRight
                                     text: modelData.key === "" ? qsTr("（未绑定）") : modelData.key
                                     color: modelData.custom ? panelRoot.accent : panelRoot.mutedColor

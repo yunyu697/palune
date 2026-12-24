@@ -189,6 +189,11 @@ private slots:
             Qt::Key_Apostrophe, Qt::Key_Slash, Qt::Key_Backslash, Qt::Key_BracketLeft,
             Qt::Key_BracketRight, Qt::Key_Equal, Qt::Key_Minus, Qt::Key_Plus,
             Qt::Key_Less, Qt::Key_Greater,
+            // 3.6.0：键盘多媒体键。keyToken 与 parseKeySpec 是两张白名单，
+            // 漏一处就是「预设登记了媒体键、按下去毫无反应」，且不会有任何门禁报错。
+            Qt::Key_MediaTogglePlayPause, Qt::Key_MediaPlay, Qt::Key_MediaPause,
+            Qt::Key_MediaStop, Qt::Key_MediaNext, Qt::Key_MediaPrevious,
+            Qt::Key_MediaRecord, Qt::Key_VolumeUp, Qt::Key_VolumeDown, Qt::Key_VolumeMute,
         };
         for (int expected : keys) {
             const QString token = ActionRegistry::keyToken(expected);
@@ -199,6 +204,73 @@ private slots:
             QCOMPARE(key, expected);
             QCOMPARE(modifiers, 0);
         }
+    }
+
+    void presetKeysAreParseableAndUnique()
+    {
+        // 预设表是「整份重写」的输入：里面写了一个认不出的键，应用后那一项就静默变成
+        // 「按了没反应」；同一档里两个动作占同一个键，后注册的永远不触发。
+        // 两条都只能在表这一层查，运行时不报错。
+        QSet<QString> ids;
+        for (const ActionRegistry::KeyPreset &preset : ActionRegistry::presetTable()) {
+            QVERIFY2(!preset.id.isEmpty(), "preset id 不能为空");
+            QVERIFY2(!ids.contains(preset.id), qPrintable(preset.id));
+            ids.insert(preset.id);
+            QVERIFY2(!preset.zh.isEmpty(), qPrintable(preset.id));
+            QVERIFY2(!preset.en.isEmpty(), qPrintable(preset.id));
+            QVERIFY2(!preset.note.isEmpty(), qPrintable(preset.id));
+
+            QSet<QString> specs;
+            for (const auto &pair : preset.keys) {
+                QVERIFY2(pair.first != QString(), qPrintable(preset.id));
+                // 空串是「显式解绑」，合法且不参与键位冲突。
+                if (pair.second.isEmpty())
+                    continue;
+                int key = 0;
+                int modifiers = 0;
+                QVERIFY2(ActionRegistry::parseKeySpec(pair.second, &key, &modifiers),
+                         qPrintable(preset.id + QLatin1Char(' ') + pair.first
+                                    + QLatin1String(" -> ") + pair.second));
+                QVERIFY2(!specs.contains(pair.second),
+                         qPrintable(preset.id + QLatin1String(" 内键位重复：") + pair.second));
+                specs.insert(pair.second);
+            }
+        }
+        // 六档：出厂 + mpv + VLC + 经典 + 媒体键 + JKL。
+        QCOMPARE(ids.size(), 6);
+    }
+
+    void newHabitPresetsBindWhatTheyClaim()
+    {
+        // 两档新预设的存在意义就是「这组键以前绑不上」，所以逐条钉死。
+        const auto findPreset = [](const QString &id) -> const ActionRegistry::KeyPreset * {
+            for (const ActionRegistry::KeyPreset &preset : ActionRegistry::presetTable()) {
+                if (preset.id == id)
+                    return &preset;
+            }
+            return nullptr;
+        };
+        const ActionRegistry::KeyPreset *media = findPreset(QStringLiteral("media"));
+        QVERIFY(media != nullptr);
+        QHash<QString, QString> mediaMap;
+        for (const auto &pair : media->keys)
+            mediaMap.insert(pair.first, pair.second);
+        QCOMPARE(mediaMap.value(QStringLiteral("playPause")), QStringLiteral("MediaTogglePlayPause"));
+        QCOMPARE(mediaMap.value(QStringLiteral("nextEpisode")), QStringLiteral("MediaNext"));
+        QCOMPARE(mediaMap.value(QStringLiteral("prevEpisode")), QStringLiteral("MediaPrevious"));
+        QCOMPARE(mediaMap.value(QStringLiteral("stop")), QStringLiteral("MediaStop"));
+
+        const ActionRegistry::KeyPreset *jkl = findPreset(QStringLiteral("jkl"));
+        QVERIFY(jkl != nullptr);
+        QHash<QString, QString> jklMap;
+        for (const auto &pair : jkl->keys)
+            jklMap.insert(pair.first, pair.second);
+        QCOMPARE(jklMap.value(QStringLiteral("seekBack10")), QStringLiteral("J"));
+        QCOMPARE(jklMap.value(QStringLiteral("playPause")), QStringLiteral("K"));
+        QCOMPARE(jklMap.value(QStringLiteral("seekForward10")), QStringLiteral("L"));
+        // L 在出厂键位里是「循环播放」：不显式解绑，按 L 会变成开始循环而不是快进。
+        QVERIFY(jklMap.contains(QStringLiteral("toggleLoop")));
+        QVERIFY(jklMap.value(QStringLiteral("toggleLoop")).isEmpty());
     }
 
     void hasRecognisesRegisteredIds()

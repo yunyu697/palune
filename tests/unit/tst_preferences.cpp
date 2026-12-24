@@ -806,11 +806,14 @@ private slots:
         Preferences prefs(&settings, nullptr, nullptr, nullptr, &actions);
 
         const QVariantList presets = prefs.keyPresets();
-        QCOMPARE(presets.size(), 4);
+        QCOMPARE(presets.size(), 6);
         QCOMPARE(presets.at(0).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("palune"));
         QCOMPARE(presets.at(1).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("mpv"));
         QCOMPARE(presets.at(2).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("vlc"));
         QCOMPARE(presets.at(3).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("classic"));
+        // 3.6 新增两档键位习惯：多媒体键与 JKL 键。
+        QCOMPARE(presets.at(4).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("media"));
+        QCOMPARE(presets.at(5).toMap().value(QStringLiteral("id")).toString(), QStringLiteral("jkl"));
         // 出厂档不登记任何覆盖，count = 0；其余档都得登记过键，否则等于「点了没反应」。
         QCOMPARE(presets.at(0).toMap().value(QStringLiteral("count")).toInt(), 0);
         QVERIFY(presets.at(1).toMap().value(QStringLiteral("count")).toInt() > 0);
@@ -921,6 +924,51 @@ private slots:
         Preferences bare(&settings, nullptr, nullptr, nullptr, nullptr);
         bare.applyKeyPreset(QStringLiteral("vlc"));
         QVERIFY(!bare.canUndoKeyPreset());
+    }
+
+    // 应用预设是整份重写：界面要当场说清「覆盖了你手工改过的哪几项」。
+    // 难点在判据——预设自己带来的那份覆盖不是手工改动，否则从 mpv 切 VLC 会报「覆盖 15 项」。
+    void keyPresetOverwrittenReportsOnlyHandEdits()
+    {
+        QTemporaryDir dir;
+        Settings settings(dir.filePath(QStringLiteral("settings.toml")));
+        ActionRegistry actions;
+        Preferences prefs(&settings, nullptr, nullptr, nullptr, &actions);
+
+        // 出厂直接应用：没有手工覆盖，回执必须为空（否则每次切换都挂一条红字）。
+        QVERIFY(prefs.keyPresetOverwritten().isEmpty());
+        prefs.applyKeyPreset(QStringLiteral("mpv"));
+        QVERIFY(prefs.keyPresetOverwritten().isEmpty());
+
+        // 预设换预设：上一个预设的覆盖全部属于它自己，仍不算手工。
+        prefs.applyKeyPreset(QStringLiteral("vlc"));
+        QVERIFY(prefs.keyPresetOverwritten().isEmpty());
+
+        // 在 VLC 上手工改一项，再切到经典：只报这一项。
+        prefs.setKeyBinding(QStringLiteral("seekForward10"), QStringLiteral("F5"));
+        QCOMPARE(prefs.activeKeyPreset(), QStringLiteral("custom"));
+        prefs.applyKeyPreset(QStringLiteral("classic"));
+        QVariantList rows = prefs.keyPresetOverwritten();
+        QCOMPARE(rows.size(), 1);
+        QCOMPARE(rows.first().toMap().value(QStringLiteral("id")).toString(),
+                 QStringLiteral("seekForward10"));
+        QVERIFY(!rows.first().toMap().value(QStringLiteral("label")).toString().isEmpty());
+
+        // 撤销即还原：回执跟着消失，不能一直挂着说「覆盖了 1 项」。
+        prefs.undoKeyPreset();
+        QVERIFY(prefs.keyPresetOverwritten().isEmpty());
+        QCOMPARE(prefs.keySpec(QStringLiteral("seekForward10")), QStringLiteral("F5"));
+
+        // 手改两项 + 一项显式解绑，切回出厂：三项都算被覆盖。
+        prefs.setKeyBinding(QStringLiteral("volumeUp"), QString());
+        prefs.applyKeyPreset(QStringLiteral("palune"));
+        rows = prefs.keyPresetOverwritten();
+        QCOMPARE(rows.size(), 2);
+        QSet<QString> ids;
+        for (const QVariant &row : rows)
+            ids.insert(row.toMap().value(QStringLiteral("id")).toString());
+        QVERIFY(ids.contains(QStringLiteral("seekForward10")));
+        QVERIFY(ids.contains(QStringLiteral("volumeUp")));
     }
 
     void exportAndImportConfig()

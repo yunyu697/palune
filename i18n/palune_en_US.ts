@@ -4346,6 +4346,42 @@ Log: </translation>
         <translation>Key preset</translation>
     </message>
     <message>
+        <source>点开选一套即整套切换，不需要确认；选「Palune」等于清掉所有自定义。当前：</source>
+        <translation>Pick a set to switch the whole keymap at once, no confirmation; choosing “Palune” clears all custom bindings. Current: </translation>
+    </message>
+    <message>
+        <source>媒体键</source>
+        <translation>Media keys</translation>
+    </message>
+    <message>
+        <source>JKL 键</source>
+        <translation>JKL keys</translation>
+    </message>
+    <message>
+        <source>手工键位</source>
+        <translation>Custom keys</translation>
+    </message>
+    <message>
+        <source>共改 </source>
+        <translation>Changed </translation>
+    </message>
+    <message>
+        <source> 项 · 另外 </source>
+        <translation> actions, </translation>
+    </message>
+    <message>
+        <source> 项与出厂一致</source>
+        <translation> keep factory keys</translation>
+    </message>
+    <message>
+        <source>这次切换覆盖了你手工改过的 </source>
+        <translation>This switch overwrote </translation>
+    </message>
+    <message>
+        <source> 项键位：</source>
+        <translation> keys you had edited by hand: </translation>
+    </message>
+    <message>
         <source>音量和倍速变化时在画面上浮出一行读数（图标 + 轨道 + 数值）；关闭后这些操作不再有任何浮层提示</source>
         <translation>Shows a single readout line (icon + rail + value) over the picture when volume or speed changes; when off, those actions show no overlay at all</translation>
     </message>

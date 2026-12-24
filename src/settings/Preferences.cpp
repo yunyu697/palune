@@ -2241,6 +2241,9 @@ QVariantList Preferences::keyPresets() const
         row.insert(QStringLiteral("label"), preset.zh);
         row.insert(QStringLiteral("note"), preset.note);
         row.insert(QStringLiteral("count"), preset.keys.size());
+        // 摘要第二行要把「改了几项 / 另外几项与出厂一致」说全，总数从这里取，
+        // 界面不自己数动作表（数错了没人发现）。
+        row.insert(QStringLiteral("total"), ActionRegistry::actionTable().size());
         rows.append(row);
     }
     return rows;
@@ -2321,6 +2324,56 @@ void Preferences::applyKeyPreset(const QString &id)
     m_presetUndoFrom = activeKeyPreset();
     m_presetUndoValid = true;
 
+    // 应用前先算出「这次整份重写会冲掉哪些手工键位」，供界面当场回执。
+    // 判据：应用前存在覆盖，且该覆盖不属于「当前这套键位最像的那个预设」——
+    // 预设自己带来的那部分覆盖不算手工改动，否则从 mpv 切到 VLC 会报「覆盖了 15 项」。
+    //
+    // 这里不能用 activeKeyPreset() 判：它只要有一项被手改就返回 custom，
+    // 于是「VLC 上改了一个键」会被判成「12 项全是手工」。改成按匹配度取最像的那一档：
+    // 覆盖里有几项与它的期望一致就记几分，分最高者胜出；全不匹配时胜出的是
+    // 出厂档（覆盖表为空），于是每一项都算手工——正是要的结果。
+    m_presetOverwritten.clear();
+    {
+        const ActionRegistry::KeyPreset *closest = nullptr;
+        int bestScore = -1;
+        for (const ActionRegistry::KeyPreset &preset : ActionRegistry::presetTable()) {
+            int score = 0;
+            for (const ActionRegistry::Action &action : ActionRegistry::actionTable()) {
+                const auto it = m_presetUndoOverrides.constFind(action.id);
+                if (it == m_presetUndoOverrides.constEnd())
+                    continue;
+                for (const auto &pair : preset.keys) {
+                    if (pair.first != action.id)
+                        continue;
+                    // 与下面写入时同一条换算，否则 macOS 上会把预设自带项误判成手工。
+                    if (it.value() == ActionRegistry::platformKeySpec(pair.second))
+                        ++score;
+                    break;
+                }
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                closest = &preset;
+            }
+        }
+        for (const ActionRegistry::Action &action : ActionRegistry::actionTable()) {
+            const auto it = m_presetUndoOverrides.constFind(action.id);
+            if (it == m_presetUndoOverrides.constEnd())
+                continue;
+            bool ownedByPreset = false;
+            if (closest) {
+                for (const auto &pair : closest->keys) {
+                    if (pair.first != action.id)
+                        continue;
+                    ownedByPreset = (it.value() == ActionRegistry::platformKeySpec(pair.second));
+                    break;
+                }
+            }
+            if (!ownedByPreset)
+                m_presetOverwritten.append({action.id, action.zh});
+        }
+    }
+
     // 先清掉全部 keys.* 覆盖，再按预设写一遍：切换预设不能留下上一个预设的残留
     // （mpv 的「停止键解绑」这类空串覆盖留在 VLC 上，用户会以为键坏了）。
     for (const ActionRegistry::Action &action : ActionRegistry::actionTable())
@@ -2358,6 +2411,18 @@ QString Preferences::keyPresetUndoLabel() const
     return QString();
 }
 
+QVariantList Preferences::keyPresetOverwritten() const
+{
+    QVariantList rows;
+    for (const auto &pair : m_presetOverwritten) {
+        QVariantMap row;
+        row.insert(QStringLiteral("id"), pair.first);
+        row.insert(QStringLiteral("label"), pair.second);
+        rows.append(row);
+    }
+    return rows;
+}
+
 void Preferences::undoKeyPreset()
 {
     if (!m_presetUndoValid || !m_settings)
@@ -2375,6 +2440,8 @@ void Preferences::undoKeyPreset()
     m_presetUndoOverrides.clear();
     m_presetUndoFrom = QStringLiteral("custom");
     m_presetUndoValid = false;
+    // 已经还原，覆盖回执就该消失，否则红字会一直挂着说「覆盖了 3 项」。
+    m_presetOverwritten.clear();
     emit preferencesChanged();
 }
 

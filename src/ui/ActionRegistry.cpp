@@ -177,7 +177,24 @@ const QVector<ActionRegistry::KeyPreset> &ActionRegistry::presetTable()
           {QStringLiteral("seekForward60"), QStringLiteral("PageUp")},
           {QStringLiteral("seekBack60"), QStringLiteral("PageDown")},
           {QStringLiteral("chapterPrev"), QStringLiteral("Ctrl+PageUp")},
-          {QStringLiteral("chapterNext"), QStringLiteral("Ctrl+PageDown")}}}
+          {QStringLiteral("chapterNext"), QStringLiteral("Ctrl+PageDown")}}},
+        // 3.6.0：两档都只按「键位习惯」描述，不带外部播放器产品名（品牌卫生门禁）。
+        // 媒体键是唯一一组「以前根本绑不上」的键：keyToken 不认 Qt::Key_Media*，
+        // 改键时按下去判空，预设也没处登记。
+        {QStringLiteral("media"), QStringLiteral("媒体键"), QStringLiteral("Media keys"),
+         QStringLiteral("键盘多媒体键接管播放/暂停、上一集、下一集、停止；播放/暂停不再用空格"),
+         {{QStringLiteral("playPause"), QStringLiteral("MediaTogglePlayPause")},
+          {QStringLiteral("nextEpisode"), QStringLiteral("MediaNext")},
+          {QStringLiteral("prevEpisode"), QStringLiteral("MediaPrevious")},
+          {QStringLiteral("stop"), QStringLiteral("MediaStop")}}},
+        // JKL 是网页/短视频播放器的通用三键；本仓库默认 L 是「循环播放」，
+        // 不给它解绑就会出现「按 L 没快进、反而开始循环」——这条必须写进差异摘要。
+        {QStringLiteral("jkl"), QStringLiteral("JKL 键"), QStringLiteral("JKL keys"),
+         QStringLiteral("J 后退 10 秒、K 播放/暂停、L 快进 10 秒；循环播放让出 L 键（解绑）"),
+         {{QStringLiteral("seekBack10"), QStringLiteral("J")},
+          {QStringLiteral("playPause"), QStringLiteral("K")},
+          {QStringLiteral("seekForward10"), QStringLiteral("L")},
+          {QStringLiteral("toggleLoop"), QString()}}}
     };
     return presets;
 }
@@ -339,6 +356,18 @@ QString ActionRegistry::keyToken(int key)
     case Qt::Key_Plus: return QStringLiteral("+");
     case Qt::Key_Less: return QStringLiteral("<");
     case Qt::Key_Greater: return QStringLiteral(">");
+    // 键盘多媒体键（3.6.0）：外接键盘与部分笔记本把这排做成独立键，
+    // 以前 keyToken 不认，改键流程按下去直接判空、预设也没法登记。
+    case Qt::Key_MediaTogglePlayPause: return QStringLiteral("MediaTogglePlayPause");
+    case Qt::Key_MediaPlay: return QStringLiteral("MediaPlay");
+    case Qt::Key_MediaPause: return QStringLiteral("MediaPause");
+    case Qt::Key_MediaStop: return QStringLiteral("MediaStop");
+    case Qt::Key_MediaNext: return QStringLiteral("MediaNext");
+    case Qt::Key_MediaPrevious: return QStringLiteral("MediaPrevious");
+    case Qt::Key_MediaRecord: return QStringLiteral("MediaRecord");
+    case Qt::Key_VolumeUp: return QStringLiteral("VolumeUp");
+    case Qt::Key_VolumeDown: return QStringLiteral("VolumeDown");
+    case Qt::Key_VolumeMute: return QStringLiteral("VolumeMute");
     default: return {};
     }
 }
@@ -430,6 +459,27 @@ bool ActionRegistry::parseKeySpec(const QString &spec, int *key, int *modifiers)
         code = Qt::Key_Less;
     else if (token == QLatin1String(">"))
         code = Qt::Key_Greater;
+    // 多媒体键：与 keyToken 一一对应，两处漏一处就会出现「改了键但按下去没反应」。
+    else if (token == QLatin1String("MediaTogglePlayPause"))
+        code = Qt::Key_MediaTogglePlayPause;
+    else if (token == QLatin1String("MediaPlay"))
+        code = Qt::Key_MediaPlay;
+    else if (token == QLatin1String("MediaPause"))
+        code = Qt::Key_MediaPause;
+    else if (token == QLatin1String("MediaStop"))
+        code = Qt::Key_MediaStop;
+    else if (token == QLatin1String("MediaNext"))
+        code = Qt::Key_MediaNext;
+    else if (token == QLatin1String("MediaPrevious"))
+        code = Qt::Key_MediaPrevious;
+    else if (token == QLatin1String("MediaRecord"))
+        code = Qt::Key_MediaRecord;
+    else if (token == QLatin1String("VolumeUp"))
+        code = Qt::Key_VolumeUp;
+    else if (token == QLatin1String("VolumeDown"))
+        code = Qt::Key_VolumeDown;
+    else if (token == QLatin1String("VolumeMute"))
+        code = Qt::Key_VolumeMute;
     else
         return false;
 

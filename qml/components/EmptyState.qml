@@ -147,7 +147,7 @@ Rectangle {
                 delegate: Item {
                     id: row
                     required property int index
-                    readonly property var item: empty.recent[index] || ({})
+                    readonly property var record: empty.recent[index] || ({})
                     readonly property bool primary: index === 0
 
                     width: content.width
@@ -158,7 +158,7 @@ Rectangle {
                     MouseArea {
                         anchors.fill: parent
                         acceptedButtons: Qt.LeftButton
-                        onClicked: win.openRecentFile(row.item.path || "")
+                        onClicked: win.openRecentFile(row.record.path || "")
                     }
 
                     Rectangle {
@@ -183,7 +183,7 @@ Rectangle {
 
                         Image {
                             anchors.fill: parent
-                            source: row.item.coverPath || ""
+                            source: row.record.coverPath || ""
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             visible: source.toString() !== ""
@@ -194,12 +194,12 @@ Rectangle {
                             visible: !coverImageReady
                             color: tokens.textMuted
                             iconOpacity: 0.55
-                            source: row.item.type === "audio"
+                            source: row.record.type === "audio"
                                     ? "qrc:/resources/icons/audio-track.svg"
                                     : "qrc:/resources/icons/media.svg"
                         }
-                        readonly property bool coverImageReady: row.item.coverPath !== undefined
-                                                               && row.item.coverPath !== ""
+                        readonly property bool coverImageReady: row.record.coverPath !== undefined
+                                                               && row.record.coverPath !== ""
                     }
 
                     // 名称 + 进度：首条在名称下再给一条 2px 进度轨，进度的「多少」看得见。
@@ -213,17 +213,17 @@ Rectangle {
 
                         Text {
                             Layout.fillWidth: true
-                            text: NameText.displayName(row.item.name || "")
+                            text: NameText.displayName(row.record.name || "")
                             color: tokens.text
                             font.pixelSize: row.primary ? tokens.fontBodyL : tokens.fontBody
                             elide: Text.ElideRight
                         }
                         Text {
                             Layout.fillWidth: true
-                            text: row.item.finished
+                            text: row.record.finished
                                   ? qsTr("已看完")
-                                  : (row.item.positionText
-                                     ? row.item.positionText + " / " + (row.item.durationText || "")
+                                  : (row.record.positionText
+                                     ? row.record.positionText + " / " + (row.record.durationText || "")
                                      : "")
                             color: tokens.textFaint
                             font.pixelSize: row.primary ? tokens.fontSmall : tokens.fontCaption
@@ -237,7 +237,7 @@ Rectangle {
                             radius: height / 2
                             color: tokens.layerSunken
                             Rectangle {
-                                width: parent.width * Math.max(0, Math.min(1, row.item.progress || 0))
+                                width: parent.width * Math.max(0, Math.min(1, row.record.progress || 0))
                                 height: parent.height
                                 radius: height / 2
                                 color: tokens.accent
@@ -256,7 +256,7 @@ Rectangle {
                             label: qsTr("续播")
                             actionId: "resume" + row.index
                             visible: row.primary
-                            onClicked: win.openRecentFile(row.item.path || "")
+                            onClicked: win.openRecentFile(row.record.path || "")
                         }
                         LinkButton {
                             label: qsTr("续播")
@@ -264,7 +264,7 @@ Rectangle {
                             visible: !row.primary
                             width: tokens.space3XL * 2
                             height: tokens.rowH
-                            onClicked: win.openRecentFile(row.item.path || "")
+                            onClicked: win.openRecentFile(row.record.path || "")
                         }
                         IconButton {
                             label: qsTr("从最近播放移除")
@@ -272,7 +272,7 @@ Rectangle {
                             actionId: "removeRecent" + row.index
                             buttonSize: 24
                             iconSize: tokens.iconM
-                            onClicked: win.removeRecentFile(row.item.path || "")
+                            onClicked: win.removeRecentFile(row.record.path || "")
                         }
                     }
 

@@ -85,6 +85,46 @@ def artifact_entry(path: Path, platform: str, arch: str, installer: str,
     return entry
 
 
+NOTES_EN_MAX = 280
+
+
+def first_paragraph(path: Path) -> str:
+    """取正文首段：跳过 # 标题行与「发布日期」行，空行断段，压成一行。
+
+    与 release.yml 里取中文说明的 awk 规则同口径——同一个文件被两种语言各读一次，
+    口径不一致就会出现「中文取到了、英文没取到」这类只在发布页看得见的偏差。
+    """
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return ""
+    collected: list[str] = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            if collected:
+                break
+            continue
+        if stripped.startswith("#") or stripped.startswith("发布日期"):
+            continue
+        collected.append(stripped)
+    return " ".join(collected)
+
+
+def _english_notes(version: str, explicit: str) -> str:
+    """英文说明：显式文件 > docs/release-notes/<version>.en.md。找不到返回空串。"""
+    candidates = []
+    if explicit:
+        candidates.append(Path(explicit))
+    candidates.append(Path("docs") / "release-notes" / f"{version}.en.md")
+    for path in candidates:
+        if path.is_file():
+            notes = first_paragraph(path)
+            if notes:
+                return notes[:NOTES_EN_MAX]
+    return ""
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dist", required=True, help="产物目录")
@@ -93,9 +133,11 @@ def main() -> int:
     ap.add_argument("--base-url", required=True, help="Release 资产下载前缀（不含文件名）")
     ap.add_argument("--notes", default="")
     ap.add_argument("--notes-en", default="",
-                    help="英文更新说明。缺省时：--notes 是纯 ASCII 就照用，"
-                         "否则（例如中文 commit 标题）只写版本号——不能让英文界面"
-                         "把中文说明原样显示出来，那比没有说明更像坏掉。")
+                    help="英文更新说明。缺省时先看 docs/release-notes/<version>.en.md，"
+                         "再退回到「--notes 是纯 ASCII 就照用，否则只写版本号」——不能让"
+                         "英文界面把中文说明原样显示出来，那比没有说明更像坏掉。")
+    ap.add_argument("--notes-en-file", default="",
+                    help="可选：直接指定英文说明文件（优先于自动查找的 <version>.en.md）。")
     ap.add_argument("--key-id", default=os.environ.get("PALUNE_UPDATE_KEY_ID", "palune-update-2026"))
     ap.add_argument("--mirrors-file", default="",
                     help="可选 JSON 文件：[{\"name\":\"...\",\"url\":\"...\"}]。"
@@ -136,7 +178,8 @@ def main() -> int:
         return 1
 
     notes_zh = args.notes or f"Palune {args.version}"
-    notes_en = args.notes_en or (args.notes if args.notes.isascii() else f"Palune {args.version}")
+    notes_en = args.notes_en or _english_notes(args.version, args.notes_en_file) or (
+        args.notes if args.notes.isascii() else f"Palune {args.version}")
     payload = {
         "schemaVersion": 1,
         "channel": args.channel,

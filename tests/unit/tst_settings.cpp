@@ -140,8 +140,13 @@ private slots:
     {
         QTemporaryDir dir;
         Settings settings(dir.filePath(QStringLiteral("settings.toml")));
-        const QString inside = QStringLiteral("C:/media/private/clip.mkv");
-        const QString sibling = QStringLiteral("C:/media/public/clip.mkv");
+        // 路径必须来自当前平台：写死 C:/ 时 Windows 通过、Linux 把 'C:' 当相对段拼到工作目录后面，
+        // 排除项与目标落到两个坐标系里，CI 上直接红（v3.7.0 首发真事件）。
+        const QString root = QDir::fromNativeSeparators(QDir(dir.path()).absolutePath());
+        const QString inside = root + QStringLiteral("/media/private/clip.mkv");
+        const QString nested = root + QStringLiteral("/media/private/sub/deep.mkv");
+        const QString sibling = root + QStringLiteral("/media/public/clip.mkv");
+        const QString lookalike = root + QStringLiteral("/media/private2/clip.mkv");
 
         // 缺键即开：老配置升上来时不该突然不再记历史（用户没关过它）。
         QVERIFY(settings.historyEnabled());
@@ -153,13 +158,13 @@ private slots:
         QVERIFY(!settings.historyAllowed(QStringLiteral("https://example.com/a.mkv")));
         settings.setHistoryEnabled(true);
 
-        // 目录递归 + 大小写与尾斜杠归一：Windows 上这几种写法指同一个目录。
-        settings.setHistoryExcludes({QStringLiteral("C:/Media/Private/")});
+        // 目录递归 + 大小写与尾斜杠归一：这几种写法都指同一个目录。
+        settings.setHistoryExcludes({(root + QStringLiteral("/Media/Private/")).toUpper()});
         QVERIFY(!settings.historyAllowed(inside));
-        QVERIFY(!settings.historyAllowed(QStringLiteral("C:/media/private/sub/deep.mkv")));
+        QVERIFY(!settings.historyAllowed(nested));
         QVERIFY(settings.historyAllowed(sibling));
         // 前缀必须落在目录边界上：private2 不在 private 里。
-        QVERIFY(settings.historyAllowed(QStringLiteral("C:/media/private2/clip.mkv")));
+        QVERIFY(settings.historyAllowed(lookalike));
     }
 
     void clearResumePositionsDropsOnlyResumeKeys()

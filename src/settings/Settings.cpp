@@ -217,7 +217,9 @@ bool Settings::historyAllowed(const QString &path) const
     if (target.isEmpty())
         return true;
     for (const QString &raw : historyExcludes()) {
-        QString dir = QDir::fromNativeSeparators(raw);
+        // 排除项与待判路径必须用同一套归一（absoluteFilePath）：只做分隔符转换时，
+        // 相对路径或跨平台迁移过来的配置项会停在另一个坐标系里，比较永远不成立。
+        QString dir = QDir::fromNativeSeparators(QFileInfo(raw).absoluteFilePath());
         while (dir.size() > 1 && dir.endsWith(QLatin1Char('/')))
             dir.chop(1);
         if (dir.isEmpty())

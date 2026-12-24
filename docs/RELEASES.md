@@ -927,3 +927,24 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 | 资产 | win exe `Palune-3.2.0-win-x64.exe` 65,896,512 B（`d4117681876d73baceadff8901f4d66c473f0749729d37dc0166d7d79d65f7c9`）· msi 88,112,522 B（`02b56ece…37bea792`）· dmg 70,355,350 B（`cf941852…d988b`）· AppImage 125,614,584 B（`4d859d1c…eade446`）· deb 109,474,502 B（`7c5cc625…1fa14`）· rpm 133,622,565 B（`01da6b74…85dcd`） |
 | 清单 | `latest.json`（3,929 B）三平台齐全（windows/nsis 65,896,512、macos/dmg 70,355,350、linux/appimage 125,614,584）；`SHA256SUMS`（1,351 B）win exe 行与本机落盘复算一致 |
 | 交付包 | `Palune-3.2.0-windows.zip` 65,463,164 B（`ada590dedd67f5ab9960bff0bdc22ca5f6698993a56b013f030ac62923e54857`）；`https://aka.doubaocdn.com/s/iAuLVyXE8B`（GET 200 / 65,463,164 B / `application/zip`，远端哈希复算相同） |
+
+## 11.33 3.3.0（2026-12-24）
+
+**设置页行内间距收口**：标签与控件之间那段空隙以前随窗口宽度长——1500 宽下字幕页到 526px，扫一行要横跳半个屏幕。现在内容列封顶 660（260 标签 + 80 空隙 + 320 控件）、标签列钉 260，且只在「真放得下」时才钉，窄窗与 3.2.0 完全一致。快捷键页与分组小标题两处经比稿后定为不改。明细见 `docs/release-notes/3.3.0.md`。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `3.3.0`（MINOR，加功能） |
+| 上一版 | `3.2.0`（2026-12-24） |
+| 改动 | `qml/tokens/Tokens.qml`（`settingContentMaxW: 660`、`settingLabelW: 260` 含判据注释）、`qml/SettingsPanel.qml`（`contentColumn.width` 封顶）、`qml/components/SettingRow.qml`（`labelWidth` / `pinned` / `labelW` 三处绑定切换）、`tools/qa/settings/rows330.qml`（稿侧渲染台）、`VERSION`、`docs/release-notes/3.3.0.md` |
+| 门禁 | 七项 `tools/ci/` + `check_version` + `audit_contrast` 31 对 + `ctest` 26/26 全绿；i18n 994 条不变；`--qml-check` 37 文件 0 错 0 警告 |
+| 机侧验证 | 设置 · 字幕页 1500 宽（标签 / 问号 / 控件三列成三条竖线）、设置 · 播放页 1500 宽（`HDR 色调映射（BT.2390）` 完整不截断）、设置 · 字幕页 默认 1000 宽（零回归对照，与 3.2.0 排布一致） |
+| 发版 | tag `3.3.0`（annotated → `f9e6b9e`）；Release run `51535885007` 六 job 全绿；`macOS 产物补发` `51535884941` 两 job 全绿并重写清单 |
+| 资产 | win exe `Palune-3.3.0-win-x64.exe` 65,897,751 B（`1606fe0ee02f6bf9c7b0a9256dd81a05e2299d37e28adf868bf9c9852be7a9fd`）· msi 88,112,522 B（`b91b6cbd…a5b3b5d21`）· dmg 70,357,729 B（`9f37b70e…e06d37d603`）· AppImage 125,614,584 B（`b432a3a2…65f50dc3d`）· deb 109,484,674 B（`2e44364b…9c32c0c`）· rpm 133,625,458 B（`a3f97318…012c238d1377`） |
+| 清单 | `latest.json`（3,818 B）三平台齐全（windows/nsis 65,897,751、macos/dmg 70,357,729、linux/appimage 125,614,584）；`SHA256SUMS`（1,351 B）win exe 行与本机落盘复算一致 |
+| 交付包 | `Palune-3.3.0-windows.zip` 65,464,442 B（`a63a18ccf1ead3c8433a5d218d9eee268408154754b144430081dcb32300691d`）；`https://aka.doubaocdn.com/s/hHSOS0YlOf`（GET 200 / 65,464,442 B / `application/zip`，远端哈希复算相同） |
+
+流程记录：
+
+- **钉列宽会在三栏默认窗口踩空**：稿侧渲染台按 1500 宽出图看不出问题，落到机侧默认 1000 宽（内容列只有 492）时标签列被压到 124，`HDR 色调映射（BT.2390）` 截成「HDR 色调映…」。数值迭代到第三版才加了 `pinned` 门槛（标签列 + 控件列 + 16 真放得下才钉），稿侧看不见的窗口宽度约束要靠机侧取值暴露。
+- **比稿要能得出「不改」**：快捷键页与分组小标题都出了比稿，结论是保持原样——比稿的价值不只在于选出新方案，也在于给「不动」一个可核对的依据，避免下轮重复讨论。

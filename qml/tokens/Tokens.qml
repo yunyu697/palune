@@ -445,6 +445,11 @@ QtObject {
     readonly property int windowButtonsReserve: 112
     readonly property int emptyCardW: 460
     readonly property int emptyCardH: 168
+    // 3.7 空态「最近播放」首条：封面 104×59 + 名称/进度/2px 进度轨三行，
+    // 72 是能让三行站成一列的最小高度（59 封面居中不贴边）。
+    readonly property int emptyRecentPrimaryH: 72
+    // 后续两条：封面 52×30 + 两行文字（进度轨零间距贴齐），34 装不下 30 封面。
+    readonly property int emptyRecentRowH: 40
 
     // ---------- 动效 ----------
     // 时长与曲线只从这里取（D11 / D12）：散落的 120/130/150/200/900/1100 已归一。

@@ -1,28 +1,35 @@
 import QtQuick
+import QtQuick.Layouts
 import "."
 import "../tokens"
 import "NameText.js" as NameText
 
 // L1：空状态卡片。
 // 主链路 A2：本地播放器的第一屏要能回答「我接下来能做什么」。两条主入口（打开文件 / 打开文件夹）
-// 加一条拖入提示 +「继续上次：<文件名>」；媒体库与设置降为文字入口，按总开关门控
-// （关掉媒体库后这一屏更要站得住）。
+// 加一条拖入提示 +「最近播放」列表；媒体库与设置收成卡片右上角两枚图标。
 //
-// 1.6.x 打磨：改前是四个等权胶囊按钮并排（打开文件 / 打开文件夹 / 设置 / 媒体库）。
-// 第一屏的任务是「打开一个视频」，设置只是偏好地窖的入口、媒体库是另一种找片方式，
-// 四者同档会让用户看不出下一步；现在只有「打开文件」带主色描边，其余按两级让位。
+// 3.7（H3）：原来的「继续上次：<文件名>」一条文字行换成「最近播放」三行。
+// 用户的原话是「整个界面几乎全是文字，可视化的内容太少了」——所以每一条都带封面帧：
+// 首条 80×45 + 进度轨，后两条 48×27。封面由 C++ 在播放时抓帧缓存
+// （WindowController::tryCaptureThumbnail），取不到就回落类型图标，不留黑砖。
+//
+// 溢出：老实现把文件名的上限写成 parent.width - 96，而 parent 是那个由子项撑开的 Row，
+// 等于拿循环依赖当上限，进度文字一撞就顶出卡片右缘。现在全部走 RowLayout：
+// 名称 fillWidth + ElideMiddle，右侧动作列固定宽，谁也不会越界。
+//
+// token-exempt: 这个文件里并存三档圆角，但它们是三个族：卡片 18（容器）、
+// 列表行 8（可点热区）、封面图 4（45 高的小图位，用 8 会读成按钮）。硬统一会把其中两个改坏。
 Rectangle {
     id: empty
     signal openRequested()
 
     Tokens { id: tokens }
 
-    // 最近记录的第一条就是「上次看的」。服务器地址也在里面，所以这里只借它的 name/resumeText。
-    readonly property var lastPlayed: {
-        if (typeof win === "undefined" || !win.recentFiles || win.recentFiles.length === 0)
-            return null;
-        return win.recentFiles[0];
-    }
+    readonly property var recent: (typeof win !== "undefined" && win.recentFiles)
+                                  ? win.recentFiles : []
+    // 主界面只列最近几条：空态第一屏的主角仍是「打开文件」，记录多了会把它挤走。
+    readonly property int visibleCount: Math.min(compact ? 2 : 3, recent.length)
+    readonly property bool compact: typeof compactMode !== "undefined" && compactMode.compact
 
     width: tokens.emptyCardW
     height: content.implicitHeight + tokens.space3XL * 2
@@ -30,6 +37,34 @@ Rectangle {
     color: tokens.glass
     border.width: tokens.stroke
     border.color: tokens.border
+
+    // 第二级入口：媒体库是另一种找片方式，设置是偏好，都不是打开动作，收成右上角图标。
+    Row {
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.topMargin: tokens.spaceM
+        anchors.rightMargin: tokens.spaceM
+        spacing: tokens.spaceXS
+
+        IconButton {
+            // 空态是「媒体库关闭」时最常看到的一屏：关掉后这里也不许留入口。
+            visible: typeof win === "undefined" || win.libraryEnabled
+            label: qsTr("媒体库")
+            icon: "qrc:/resources/icons/library.svg"
+            actionId: "emptyLibrary"
+            buttonSize: 28
+            iconSize: tokens.iconM
+            onClicked: win.action("openLibrary")
+        }
+        IconButton {
+            label: qsTr("设置")
+            icon: "qrc:/resources/icons/settings.svg"
+            actionId: "emptySettings"
+            buttonSize: 28
+            iconSize: tokens.iconM
+            onClicked: win.action("openSettings")
+        }
+    }
 
     Column {
         id: content
@@ -54,17 +89,15 @@ Rectangle {
             font.pixelSize: tokens.fontM
         }
         // UI-11：只说「能做什么」而不说「为什么这里空着」，用户会怀疑是加载失败。
-        // 没有最近记录时补一句因果（还没播过），有记录时让位给下方的续播行。
+        // 没有最近记录时补一句因果（还没播过），有记录时让位给下方的最近播放列表。
         Text {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
             text: qsTr("还没有播放记录：打开一个视频后，这里会记住你上次看到哪。")
             color: tokens.textFaint
-            // 10px 在 1440 宽屏上几乎读不出来，且这句话是「这里空着不是坏了」的唯一解释，
-            // 降级不能降到看不清：与按钮文案同级的 11px 才够。
             font.pixelSize: tokens.fontS
-            visible: empty.lastPlayed === null
+            visible: empty.recent.length === 0
         }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -82,72 +115,168 @@ Rectangle {
                 onClicked: win.action("openFolder")
             }
         }
-        // 第二级入口：文字链。「媒体库」是另一种找片方式，「设置」是偏好，都不是打开动作。
-        Row {
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: tokens.spaceL
-            LinkButton {
-                // 空态是「媒体库关闭」时最常看到的一屏：关掉后这里也不许留入口。
-                visible: typeof win === "undefined" || win.libraryEnabled
-                label: qsTr("媒体库")
-                actionId: "openLibrary"
-                onClicked: win.action("openLibrary")
-            }
-            LinkButton {
-                label: qsTr("设置")
-                actionId: "openSettings"
-                onClicked: win.action("openSettings")
-            }
-        }
-        // A10：续播入口放在第一屏。没有最近记录时整行收起，不留空壳。
-        // token-exempt: 外层是卡片（radiusL，18）；这一行是 34 高的可点热区，圆角必须跟行高走（radiusS），
-        // 用 18 会把它变成胶囊、与卡片的方角语义打架。
-        Rectangle {
-            id: resumeRow
-            visible: empty.lastPlayed !== null
+        // A10：最近播放放在第一屏。没有记录时整块收起，不留空壳。
+        Column {
             width: parent.width
-            height: tokens.rowHL
-            radius: tokens.radiusS
-            color: resumeHover.hovered ? tokens.stateHover : tokens.stateRest
+            spacing: tokens.spaceXS
+            visible: empty.visibleCount > 0
 
-            HoverHandler { id: resumeHover; cursorShape: Qt.PointingHandCursor }
-
-            Row {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.leftMargin: tokens.spaceL
-                anchors.right: parent.right
-                anchors.rightMargin: tokens.spaceL
-                spacing: tokens.spaceS
+            Item {
+                width: parent.width
+                height: tokens.rowH
 
                 Text {
-                    text: qsTr("继续上次")
-                    color: tokens.accent
-                    font.pixelSize: tokens.fontSmall
+                    anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("最近播放")
+                    color: tokens.textMuted
+                    font.pixelSize: tokens.fontSmall
                 }
-                Text {
-                    text: empty.lastPlayed ? NameText.displayName(empty.lastPlayed.name) : ""
-                    color: tokens.text
-                    font.pixelSize: tokens.fontSmall
-                    elide: Text.ElideMiddle
-                    width: Math.min(implicitWidth, parent.width - 96)
+                LinkButton {
+                    anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                }
-                Text {
-                    text: empty.lastPlayed ? empty.lastPlayed.resumeText : ""
-                    color: tokens.textFaint
-                    font.pixelSize: tokens.fontSmall
-                    anchors.verticalCenter: parent.verticalCenter
+                    height: tokens.rowH
+                    label: qsTr("全部 ›")
+                    actionId: "recentAll"
+                    onClicked: win.action("openRecent")
                 }
             }
 
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    if (empty.lastPlayed)
-                        win.openRecentFile(empty.lastPlayed.path);
+            Repeater {
+                model: empty.visibleCount
+                delegate: Item {
+                    id: row
+                    required property int index
+                    readonly property var item: empty.recent[index] || ({})
+                    readonly property bool primary: index === 0
+
+                    width: content.width
+                    height: primary ? tokens.emptyRecentPrimaryH : tokens.emptyRecentRowH
+
+                    // 整行可点＝续播。这一层必须最先声明（z 最低），
+                    // 否则它盖在「续播」「×」上面，两个显式动作全被吞掉。
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton
+                        onClicked: win.openRecentFile(row.item.path || "")
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: tokens.radiusS
+                        color: row.primary
+                               ? (hover.containsMouse ? tokens.stateHover : tokens.stateRow)
+                               : (hover.containsMouse ? tokens.stateRest : "transparent")
+                    }
+
+                    // 封面帧：有缩略图就铺满，没有就退回类型图标（不留黑砖）。
+                    Rectangle {
+                        id: cover
+                        anchors.left: parent.left
+                        anchors.leftMargin: tokens.spaceM
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: row.primary ? 104 : 52
+                        height: row.primary ? 59 : 30
+                        radius: tokens.radiusXS
+                        color: tokens.layerSunken
+                        clip: true
+
+                        Image {
+                            anchors.fill: parent
+                            source: row.item.coverPath || ""
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            visible: source.toString() !== ""
+                        }
+                        TintedIcon {
+                            anchors.centerIn: parent
+                            size: row.primary ? tokens.iconL : tokens.iconM
+                            visible: !coverImageReady
+                            color: tokens.textMuted
+                            iconOpacity: 0.55
+                            source: row.item.type === "audio"
+                                    ? "qrc:/resources/icons/audio-track.svg"
+                                    : "qrc:/resources/icons/media.svg"
+                        }
+                        readonly property bool coverImageReady: row.item.coverPath !== undefined
+                                                               && row.item.coverPath !== ""
+                    }
+
+                    // 名称 + 进度：首条在名称下再给一条 2px 进度轨，进度的「多少」看得见。
+                    ColumnLayout {
+                        anchors.left: cover.right
+                        anchors.leftMargin: tokens.spaceL
+                        anchors.right: actions.left
+                        anchors.rightMargin: tokens.spaceL
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: row.primary ? tokens.spaceXS : 0
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: NameText.displayName(row.item.name || "")
+                            color: tokens.text
+                            font.pixelSize: row.primary ? tokens.fontBodyL : tokens.fontBody
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: row.item.finished
+                                  ? qsTr("已看完")
+                                  : (row.item.positionText
+                                     ? row.item.positionText + " / " + (row.item.durationText || "")
+                                     : "")
+                            color: tokens.textFaint
+                            font.pixelSize: row.primary ? tokens.fontSmall : tokens.fontCaption
+                            elide: Text.ElideRight
+                        }
+                        // 三条都给进度轨：文字只说明「到哪」，轨说明「多少」。
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.topMargin: row.primary ? tokens.spaceXS : 0
+                            height: tokens.spaceHair
+                            radius: height / 2
+                            color: tokens.layerSunken
+                            Rectangle {
+                                width: parent.width * Math.max(0, Math.min(1, row.item.progress || 0))
+                                height: parent.height
+                                radius: height / 2
+                                color: tokens.accent
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        id: actions
+                        anchors.right: parent.right
+                        anchors.rightMargin: tokens.spaceM
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: tokens.spaceXS
+
+                        PillButton {
+                            label: qsTr("续播")
+                            actionId: "resume" + row.index
+                            visible: row.primary
+                            onClicked: win.openRecentFile(row.item.path || "")
+                        }
+                        LinkButton {
+                            label: qsTr("续播")
+                            actionId: "resume" + row.index
+                            visible: !row.primary
+                            width: tokens.space3XL * 2
+                            height: tokens.rowH
+                            onClicked: win.openRecentFile(row.item.path || "")
+                        }
+                        IconButton {
+                            label: qsTr("从最近播放移除")
+                            icon: "qrc:/resources/icons/close.svg"
+                            actionId: "removeRecent" + row.index
+                            buttonSize: 24
+                            iconSize: tokens.iconM
+                            onClicked: win.removeRecentFile(row.item.path || "")
+                        }
+                    }
+
+                    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                 }
             }
         }

@@ -136,6 +136,51 @@ private slots:
         QCOMPARE(reloaded.resumePosition(slashed), 42.5);
     }
 
+    void historyGateFollowsSwitchAndExcludes()
+    {
+        QTemporaryDir dir;
+        Settings settings(dir.filePath(QStringLiteral("settings.toml")));
+        const QString inside = QStringLiteral("C:/media/private/clip.mkv");
+        const QString sibling = QStringLiteral("C:/media/public/clip.mkv");
+
+        // 缺键即开：老配置升上来时不该突然不再记历史（用户没关过它）。
+        QVERIFY(settings.historyEnabled());
+        QVERIFY(settings.historyAllowed(inside));
+
+        settings.setHistoryEnabled(false);
+        QVERIFY(!settings.historyAllowed(inside));
+        // 服务器地址没有目录树，只能靠总开关管。
+        QVERIFY(!settings.historyAllowed(QStringLiteral("https://example.com/a.mkv")));
+        settings.setHistoryEnabled(true);
+
+        // 目录递归 + 大小写与尾斜杠归一：Windows 上这几种写法指同一个目录。
+        settings.setHistoryExcludes({QStringLiteral("C:/Media/Private/")});
+        QVERIFY(!settings.historyAllowed(inside));
+        QVERIFY(!settings.historyAllowed(QStringLiteral("C:/media/private/sub/deep.mkv")));
+        QVERIFY(settings.historyAllowed(sibling));
+        // 前缀必须落在目录边界上：private2 不在 private 里。
+        QVERIFY(settings.historyAllowed(QStringLiteral("C:/media/private2/clip.mkv")));
+    }
+
+    void clearResumePositionsDropsOnlyResumeKeys()
+    {
+        QTemporaryDir dir;
+        Settings settings(dir.filePath(QStringLiteral("settings.toml")));
+        const QString a = QStringLiteral("C:/media/a.mkv");
+        const QString b = QStringLiteral("C:/media/b.mkv");
+        settings.setResumePosition(a, 42.0);
+        settings.setResumePosition(b, 7.0);
+        settings.setTheme(QStringLiteral("B"));
+
+        settings.clearResumePositions();
+
+        // 清历史时位置记忆一起清：留着它，下次打开同一部片会自己跳回原位，跟「已清空」矛盾。
+        QCOMPARE(settings.resumePosition(a), 0.0);
+        QCOMPARE(settings.resumePosition(b), 0.0);
+        // 别的键一条都不能动。
+        QCOMPARE(settings.rawTheme(), QStringLiteral("B"));
+    }
+
     void uiStatePersistsPanelWidths()
     {
         QTemporaryDir dir;

@@ -20,6 +20,9 @@ const QString kWinW = QStringLiteral("window.width");
 const QString kWinH = QStringLiteral("window.height");
 const QString kWinMax = QStringLiteral("window.maximized");
 const QString kRecent = QStringLiteral("files.recent");
+const QString kHistoryEnabled = QStringLiteral("history.enabled");
+const QString kHistoryExcludes = QStringLiteral("history.excludes");
+const QString kResumePrefix = QStringLiteral("resume.");
 
 QString defaultTheme()
 {
@@ -174,6 +177,71 @@ void Settings::removeRecentFile(const QString &path)
 void Settings::clearRecentFiles()
 {
     setValue(kRecent, QStringList());
+}
+
+bool Settings::historyEnabled() const
+{
+    // 缺键即开：老配置升上来时不该突然不再记历史（用户没关过它）。
+    return value(kHistoryEnabled, true).toBool();
+}
+
+void Settings::setHistoryEnabled(bool enabled)
+{
+    setValue(kHistoryEnabled, enabled);
+}
+
+QStringList Settings::historyExcludes() const
+{
+    QStringList dirs;
+    for (const QString &raw : value(kHistoryExcludes).toStringList()) {
+        const QString dir = raw.trimmed();
+        if (!dir.isEmpty() && !dirs.contains(dir))
+            dirs << dir;
+    }
+    return dirs;
+}
+
+void Settings::setHistoryExcludes(const QStringList &dirs)
+{
+    setValue(kHistoryExcludes, dirs);
+}
+
+bool Settings::historyAllowed(const QString &path) const
+{
+    if (!historyEnabled() || path.isEmpty())
+        return false;
+    // 排除目录是本地文件系统上的概念；服务器地址没有目录树，交给总开关管。
+    if (path.contains(QStringLiteral("://")))
+        return true;
+    const QString target = QDir::fromNativeSeparators(QFileInfo(path).absoluteFilePath());
+    if (target.isEmpty())
+        return true;
+    for (const QString &raw : historyExcludes()) {
+        QString dir = QDir::fromNativeSeparators(raw);
+        while (dir.size() > 1 && dir.endsWith(QLatin1Char('/')))
+            dir.chop(1);
+        if (dir.isEmpty())
+            continue;
+        if (target.compare(dir, Qt::CaseInsensitive) == 0)
+            return false;
+        const QString prefix = dir + QLatin1Char('/');
+        if (target.startsWith(prefix, Qt::CaseInsensitive))
+            return false;
+    }
+    return true;
+}
+
+void Settings::clearResumePositions()
+{
+    // m_values 是扁平键表（"resume.<sha1>"），序列化时才摊成 [resume] 表；
+    // 先收键再删，别在遍历里改容器。
+    QStringList keys;
+    for (auto it = m_values.constBegin(); it != m_values.constEnd(); ++it) {
+        if (it.key().startsWith(kResumePrefix))
+            keys << it.key();
+    }
+    for (const QString &key : keys)
+        m_values.remove(key);
 }
 
 int Settings::panelWidth(const QString &themeId) const

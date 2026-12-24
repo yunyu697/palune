@@ -86,6 +86,31 @@
         <source>设置</source>
         <translation>Settings</translation>
     </message>
+    <message>
+        <location filename="../qml/components/EmptyState.qml" line="1"/>
+        <source>最近播放</source>
+        <translation>Recent</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/EmptyState.qml" line="1"/>
+        <source>全部 ›</source>
+        <translation>All ›</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/EmptyState.qml" line="1"/>
+        <source>已看完</source>
+        <translation>Watched</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/EmptyState.qml" line="1"/>
+        <source>续播</source>
+        <translation>Resume</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/EmptyState.qml" line="1"/>
+        <source>从最近播放移除</source>
+        <translation>Remove from recent</translation>
+    </message>
 </context>
 <context>
     <name>LayoutA</name>
@@ -4512,6 +4537,56 @@ Log: </translation>
     <message>
         <source>没有匹配的设置项。清掉搜索可以看全部。</source>
         <translation>No matching settings. Clear the search to see all of them.</translation>
+    </message>
+        <message>
+        <location filename="../qml/SettingsPanel.qml" line="1"/>
+        <source>播放历史</source>
+        <translation>Playback history</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1"/>
+        <source>配置文件</source>
+        <translation>Configuration files</translation>
+    </message>
+<message>
+        <location filename="../qml/SettingsPanel.qml" line="1"/>
+        <source>保存播放历史</source>
+        <translation>Save playback history</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1"/>
+        <source>记下最近打开、看到哪儿、是否看完；关掉后不再新增记录，已有记录保留</source>
+        <translation>Remember what you opened, where you stopped and whether you finished; turning this off stops new records and keeps the existing ones</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1"/>
+        <source>排除的文件夹</source>
+        <translation>Excluded folders</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1"/>
+        <source>这些文件夹（含子文件夹）里的文件即使开着保存也不记录，也不生成封面</source>
+        <translation>Files inside these folders (subfolders included) are never recorded or thumbnailed, even with history on</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1"/>
+        <source>不再排除</source>
+        <translation>Stop excluding</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1"/>
+        <source>清除播放历史</source>
+        <translation>Clear playback history</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1"/>
+        <source>清空最近播放、观看记录与续播位置</source>
+        <translation>Clears recent playback, watch records and resume positions</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="1"/>
+        <source>已清除 %1 条</source>
+        <translation>Cleared %1 records</translation>
     </message>
 </context>
 <context>

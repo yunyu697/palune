@@ -41,8 +41,11 @@
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QFileDialog>
+#include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QCryptographicHash>
+#include <QImage>
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QPlainTextEdit>
@@ -345,6 +348,8 @@ WindowController::WindowController(MpvClient *player,
                 return;
             m_lastResumeSaveMs = now;
             saveResumePosition();
+            // 缩略图：跟着这条 1s 节流走，位置够 5s 且没有图时才真的动手。
+            tryCaptureThumbnail();
             // 媒体服务器条目：每 10 秒把播放位置回写给服务器。
             if (m_library && m_player->filePath().contains(QStringLiteral("://"))
                 && now - m_lastRemoteReportMs >= 10000) {
@@ -569,6 +574,10 @@ void WindowController::saveResumePosition(){
         path = m_library ? m_library->canonicalPersistUrl(current) : current;
     }
     if (path.isEmpty())
+        return;
+    // 3.7：开关关掉、或这部片在排除目录里，resume 与观看历史都不许落盘。
+    // 这里以前无条件写：所以「关掉保存」只是不记最近列表，进度照记。
+    if (!m_settings->historyAllowed(path))
         return;
     m_settings->setResumePosition(path, m_player->position());
     m_settings->save();
@@ -978,6 +987,10 @@ void WindowController::rememberFile(const QString &path)
 {
     if (!m_settings || path.isEmpty())
         return;
+    // 3.7：总开关与排除目录在采集点统一拦截。最近文件与观看历史是两份落盘数据，
+    // 各判各的必然出现「关掉了还在记」；判定只在 Settings::historyAllowed 里写一次。
+    if (!m_settings->historyAllowed(path))
+        return;
     m_settings->addRecentFile(path);
     QString error;
     if (!m_settings->save(&error))
@@ -1071,12 +1084,40 @@ QVariantList WindowController::recentFiles() const
                           .arg(total % 60, 2, 10, QLatin1Char('0'));
             }
         }
+        // 3.7：主界面「最近播放」要的是「封面 + 进度条 + 能不能续播」，
+        // 媒体库最近页要的是 resumeText（「看到 1:02」）。两套字段都给，谁需要谁取。
+        // 进度与封面只对本地文件算：服务器条目的时长在库服务里，取不到就留空，
+        // 不留一个 0% 的假进度条。
+        QString positionText;
+        QString durationText;
+        double progress = 0.0;
+        bool finished = false;
+        QString coverPath;
+        if (!path.contains(QStringLiteral("://"))) {
+            const double resume = m_settings->resumePosition(path);
+            const double total = m_library ? m_library->localKnownDuration(path) : 0.0;
+            if (resume > 1.0)
+                positionText = clockText(resume);
+            if (total > 1.0)
+                durationText = clockText(total);
+            if (total > 0.0)
+                progress = qBound(0.0, resume / total, 1.0);
+            finished = m_library && m_library->watched(path);
+            if (finished)
+                progress = 1.0;
+            coverPath = thumbnailPathFor(path);
+        }
         list << QVariantMap{{QStringLiteral("path"), path},
                             {QStringLiteral("name"), name},
                             {QStringLiteral("type"), type},
                             {QStringLiteral("sizeText"), sizeText},
                             {QStringLiteral("modifiedText"), modifiedText},
-                            {QStringLiteral("resumeText"), resumeText}};
+                            {QStringLiteral("resumeText"), resumeText},
+                            {QStringLiteral("positionText"), positionText},
+                            {QStringLiteral("durationText"), durationText},
+                            {QStringLiteral("progress"), progress},
+                            {QStringLiteral("finished"), finished},
+                            {QStringLiteral("coverPath"), coverPath}};
     }
     return list;
 }
@@ -1591,15 +1632,172 @@ void WindowController::openRecentFile(const QString &path)
         openPath(path);
 }
 
-void WindowController::clearRecentFiles()
+int WindowController::clearRecentFiles()
+{
+    if (!m_settings)
+        return 0;
+    // 3.7：一次清三份数据。以前只清 files.recent，设置页那条「清除观看历史」清的是
+    // WatchHistory，两份互不相干，用户看到的就是「清完了主界面还留着」。
+    const int recentCount = m_settings->recentFiles().size();
+    m_settings->clearRecentFiles();
+    // resume.<sha1> 也要清：留着位置记忆，下次打开同一部片会自己跳回原位，
+    // 那跟「已清空」矛盾。
+    m_settings->clearResumePositions();
+    QString error;
+    if (!m_settings->save(&error))
+        Log::warn(QStringLiteral("播放历史清空保存失败：%1").arg(error));
+    int watchCount = 0;
+    if (m_library)
+        watchCount = m_library->clearWatchHistory();
+    emit recentFilesChanged();
+    emit historyChanged();
+    Log::info(QStringLiteral("播放历史：已清空（最近 %1 条 / 观看 %2 条）")
+                  .arg(recentCount)
+                  .arg(watchCount));
+    return qMax(recentCount, watchCount);
+}
+
+QString WindowController::thumbnailPathFor(const QString &path) const
+{
+    if (path.isEmpty() || path.contains(QStringLiteral("://")))
+        return QString();
+    const QString normalized = QDir::fromNativeSeparators(QFileInfo(path).absoluteFilePath());
+    const QString id = QString::fromLatin1(
+        QCryptographicHash::hash(normalized.toUtf8(), QCryptographicHash::Sha1).toHex());
+    const QString file =
+        QDir(AppPaths::configDir()).absoluteFilePath(QStringLiteral("thumbs/%1.jpg").arg(id));
+    if (!QFileInfo::exists(file))
+        return QString();
+    // QML 的 Image.source 要 URL：直接给盘符路径在 Windows 上会被当成相对地址。
+    return QUrl::fromLocalFile(file).toString();
+}
+
+void WindowController::tryCaptureThumbnail()
+{
+    if (!m_player || !m_settings)
+        return;
+    const QString path = m_player->filePath();
+    if (path.isEmpty() || path.contains(QStringLiteral("://")))
+        return;
+    // 不记录历史的片子也不留缩略图：排除目录的意思是「这儿的东西别进我的历史」。
+    if (!m_settings->historyAllowed(path))
+        return;
+    const QString normalized = QDir::fromNativeSeparators(QFileInfo(path).absoluteFilePath());
+    if (m_thumbTriedKey == normalized)
+        return;
+    if (!thumbnailPathFor(path).isEmpty()) {
+        m_thumbTriedKey = normalized;
+        return;
+    }
+    // 太短的片子等不到稳定画面，抓出来多是黑场：宁可不给图也别给一块黑砖。
+    const double duration = m_player->duration();
+    if (duration > 0.0 && duration < 8.0)
+        return;
+    if (m_player->position() < 5.0)
+        return;
+    // 一次播放只试一次：失败了就保持无图（QML 回落色块），不重试、不打断播放。
+    m_thumbTriedKey = normalized;
+
+    const QString id = QString::fromLatin1(
+        QCryptographicHash::hash(normalized.toUtf8(), QCryptographicHash::Sha1).toHex());
+    const QDir config(AppPaths::configDir());
+    const QString tempDir = config.absoluteFilePath(QStringLiteral("thumbs-tmp"));
+    const QString shot = m_player->screenshotToDir(tempDir, false);
+    if (shot.isEmpty())
+        return;
+    QImage frame(shot);
+    QFile::remove(shot);
+    if (frame.isNull())
+        return;
+    // 封面按 2 倍屏出图：首条封面 96×54 逻辑像素，320 宽够用且一张十几 KB。
+    const QImage scaled =
+        frame.width() > 320 ? frame.scaledToWidth(320, Qt::SmoothTransformation) : frame;
+    const QDir thumbs(config.absoluteFilePath(QStringLiteral("thumbs")));
+    if (!thumbs.exists() && !QDir().mkpath(thumbs.absolutePath()))
+        return;
+    const QString file = thumbs.absoluteFilePath(id + QStringLiteral(".jpg"));
+    if (!scaled.save(file, "JPG", 82))
+        Log::warn(QStringLiteral("缩略图写入失败：%1").arg(file));
+    else
+        Log::info(QStringLiteral("缩略图已生成：%1").arg(file));
+}
+
+bool WindowController::historySaving() const
+{
+    return m_settings ? m_settings->historyEnabled() : true;
+}
+
+void WindowController::setHistorySaving(bool saving)
+{
+    if (!m_settings || m_settings->historyEnabled() == saving)
+        return;
+    m_settings->setHistoryEnabled(saving);
+    QString error;
+    if (!m_settings->save(&error))
+        Log::warn(QStringLiteral("播放历史开关保存失败：%1").arg(error));
+    // 关掉开关不清旧账：已记下的记录仍在，用户想清要按「清除」。
+    // 反过来「关掉即清空」会让用户误以为丢数据，且无法反悔。
+    emit historyChanged();
+    emit recentFilesChanged();
+}
+
+QStringList WindowController::historyExcludes() const
+{
+    return m_settings ? m_settings->historyExcludes() : QStringList();
+}
+
+void WindowController::addHistoryExclude()
 {
     if (!m_settings)
         return;
-    m_settings->clearRecentFiles();
+    const QString dir = QFileDialog::getExistingDirectory(
+        nullptr, QStringLiteral("选择不记录播放历史的文件夹"));
+    if (dir.isEmpty())
+        return;
+    const QString normalized = QDir::fromNativeSeparators(QDir(dir).absolutePath());
+    QStringList dirs = m_settings->historyExcludes();
+    for (const QString &existing : dirs) {
+        if (existing.compare(normalized, Qt::CaseInsensitive) == 0)
+            return;
+    }
+    dirs << normalized;
+    m_settings->setHistoryExcludes(dirs);
     QString error;
     if (!m_settings->save(&error))
-        Log::warn(QStringLiteral("最近文件清空保存失败：%1").arg(error));
+        Log::warn(QStringLiteral("排除目录保存失败：%1").arg(error));
+    // 加进来的目录里已经在历史里的条目一并撤掉：用户加它的意思就是「这儿的不该被记」。
+    int pruned = 0;
+    QStringList keep;
+    for (const QString &path : m_settings->recentFiles()) {
+        if (m_settings->historyAllowed(path))
+            keep << path;
+        else
+            ++pruned;
+    }
+    if (pruned > 0) {
+        m_settings->clearRecentFiles();
+        for (int i = keep.size() - 1; i >= 0; --i)
+            m_settings->addRecentFile(keep.at(i));
+        m_settings->save(&error);
+    }
+    emit historyChanged();
     emit recentFilesChanged();
+    Log::info(QStringLiteral("播放历史：排除 %1（连带撤掉 %2 条记录）").arg(normalized).arg(pruned));
+}
+
+void WindowController::removeHistoryExclude(const QString &dir)
+{
+    if (!m_settings || dir.isEmpty())
+        return;
+    QStringList dirs = m_settings->historyExcludes();
+    const int removed = dirs.removeAll(dir);
+    if (removed <= 0)
+        return;
+    m_settings->setHistoryExcludes(dirs);
+    QString error;
+    if (!m_settings->save(&error))
+        Log::warn(QStringLiteral("排除目录保存失败：%1").arg(error));
+    emit historyChanged();
 }
 
 void WindowController::removeRecentFile(const QString &path)

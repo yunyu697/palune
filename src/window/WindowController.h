@@ -68,6 +68,11 @@ class WindowController : public QObject
     Q_PROPERTY(double resumeNoticePosition READ resumeNoticePosition NOTIFY resumeNoticeChanged)
     Q_PROPERTY(QString resumeNoticeText READ resumeNoticeText NOTIFY resumeNoticeChanged)
     Q_PROPERTY(QVariantList recentFiles READ recentFiles NOTIFY recentFilesChanged)
+    // 3.7 播放历史：主界面「最近播放」与设置页共用同一份开关与排除目录。
+    // 只暴露一个 bool + 一个目录列表，判定本身在 Settings::historyAllowed（唯一入口）。
+    Q_PROPERTY(bool historySaving READ historySaving WRITE setHistorySaving
+                   NOTIFY historyChanged)
+    Q_PROPERTY(QStringList historyExcludes READ historyExcludes NOTIFY historyChanged)
     // 当前这部片的书签（[{seconds, label, time}]，按时间升序）。mpv 没有书签能力，
     // 数据在 configDir/bookmarks.json，换片时重算。
     Q_PROPERTY(QVariantList bookmarks READ bookmarks NOTIFY bookmarksChanged)
@@ -194,7 +199,17 @@ public:
     Q_INVOKABLE QString defaultHandlerFor(const QString &suffix) const;
     Q_INVOKABLE void openFolderDialog();
     Q_INVOKABLE void openRecentFile(const QString &path);
-    Q_INVOKABLE void clearRecentFiles();
+    // 清空播放历史：最近文件 + 观看历史（WatchHistory）+ resume 位置一次清干净，
+    // 返回清掉的条数（两份数据里较大的那个）供回执文案用。
+    // 只清一份就会出现「设置里清了、主界面还留着」这种裂缝——3.7 之前正是如此。
+    Q_INVOKABLE int clearRecentFiles();
+    // 播放历史开关：关掉后不再写最近文件、不再记观看进度（连带 resume 也不写）。
+    bool historySaving() const;
+    void setHistorySaving(bool saving);
+    QStringList historyExcludes() const;
+    // 选一个目录加进排除列表（递归：其下所有文件都不记录）。
+    Q_INVOKABLE void addHistoryExclude();
+    Q_INVOKABLE void removeHistoryExclude(const QString &dir);
     // 单条移除：只改最近列表，不删播放进度。
     Q_INVOKABLE void removeRecentFile(const QString &path);
     // 上一章/下一章：按当前播放位置找到章节后跳转。
@@ -292,6 +307,7 @@ signals:
     void windowRadiusChanged();
     void windowTitleChanged();
     void recentFilesChanged();
+    void historyChanged();
     void bookmarksChanged();
     void libraryEnabledChanged();
     void uiActionRequested(const QString &name, const QVariant &value);
@@ -341,6 +357,11 @@ private:
     bool focusIsTextInput() const;
     void saveWindowState();
     void rememberFile(const QString &path);
+    // 3.7 缩略图：播放到稳定画面后抓一帧，缩到卡片封面尺寸存 configDir/thumbs/<sha1>.jpg。
+    // 只在「这部片还没有图」时抓一次；失败就保持无图（QML 回落类型色块），
+    // 不做重试——缩略图是锦上添花，不能为它反复打断播放。
+    void tryCaptureThumbnail();
+    QString thumbnailPathFor(const QString &path) const;
     void playSibling(int delta);
     void saveResumePosition();
     void playQueueIndex(int index);
@@ -405,6 +426,8 @@ private:
     double m_resumeNoticePos = -1.0;
     QString m_resumeNoticeText;
     qint64 m_lastResumeSaveMs = 0;
+    // 缩略图：已经尝试过抓帧的媒体键（同一部片只试一次，含失败）。
+    QString m_thumbTriedKey;
     qint64 m_lastRemoteReportMs = 0;
     bool m_fullscreen = false;
     // 当前媒体的「可持久化路径」：远端 URL 已脱敏，播放器实际拿到的地址可能带 token。

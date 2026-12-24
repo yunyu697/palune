@@ -4718,24 +4718,85 @@ ColumnLayout {
                             }
                         }
 
-                        // 观看历史是纯本地的：媒体库关掉也照记，所以要给它一个本地的清除入口。
+                        // 3.7 播放历史：一个开关 + 一组排除目录 + 一个清除。
+                        // 三样放在一起，因为它们回答同一个问题「哪些片子该被记住」。
+                        // 以前这里只有「清除」，没有开关、也没有粒度——用户只能要么全记要么全清。
+                        // 独立小标题：否则这三行会被读成上面「缓存与索引占用」的一部分。
+                        Text { text: qsTr("播放历史"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold; Layout.topMargin: tokens.spaceL }
                         SettingRow {
-                            label: qsTr("本地观看历史")
-                            hint: library.watchHistoryCount > 0
-                                  ? qsTr("本机已记 %1 条；与服务器无关，媒体库关着也照样记录")
-                                        .arg(library.watchHistoryCount)
-                                  : qsTr("还没有记录；播放时会记下看到哪儿、是否看完")
-                            tech: "[playback] watchHistory"
+                            label: qsTr("保存播放历史")
+                            hint: qsTr("记下最近打开、看到哪儿、是否看完；关掉后不再新增记录，已有记录保留")
+                            tech: "[history] enabled"
+                            SettingSwitch {
+                                checked: win.historySaving
+                                onToggled: function (v) { win.historySaving = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("排除的文件夹")
+                            hint: qsTr("这些文件夹（含子文件夹）里的文件即使开着保存也不记录，也不生成封面")
+                            tech: "[history] excludes"
+                            PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
+                                label: qsTr("添加文件夹…")
+                                enabled: win.historySaving
+                                onClicked: win.addHistoryExclude()
+                            }
+                        }
+                        // 排除项整行铺开：路径比标签长得多，挤在 320 的控件列里只能看到盘符。
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: tokens.spaceXS
+                            visible: win.historyExcludes.length > 0
+                            Repeater {
+                                model: win.historyExcludes
+                                delegate: Rectangle {
+                                    id: excludeRow
+                                    required property string modelData
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: tokens.ctrlH
+                                    radius: tokens.radiusS
+                                    color: tokens.stateRest
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: tokens.spaceL
+                                        anchors.rightMargin: tokens.spaceXS
+                                        spacing: tokens.spaceS
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: excludeRow.modelData
+                                            color: tokens.textMuted
+                                            font.pixelSize: tokens.fontSmall
+                                            elide: Text.ElideMiddle
+                                        }
+                                        IconButton {
+                                            label: qsTr("不再排除")
+                                            icon: "qrc:/resources/icons/close.svg"
+                                            buttonSize: 24
+                                            iconSize: tokens.iconM
+                                            onClicked: win.removeHistoryExclude(excludeRow.modelData)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        // 清除是唯一跨两份数据的动作：最近文件 + 观看历史（+ 续播位置），
+                        // 一次清干净。分成两个按钮就是「清了这边那边还在」的来源。
+                        SettingRow {
+                            label: qsTr("清除播放历史")
+                            hint: qsTr("清空最近播放、观看记录与续播位置")
+                            tech: "[files] recent / [history] resume"
                             PillButton {
                                 height: tokens.ctrlH
                                 Layout.preferredHeight: tokens.ctrlH
                                 label: qsTr("清除")
                                 danger: true
-                                enabled: library.watchHistoryCount > 0
+                                enabled: win.recentFiles.length > 0 || library.watchHistoryCount > 0
                                 onClicked: {
-                                    const removed = library.clearWatchHistory()
+                                    const removed = win.clearRecentFiles()
                                     storagePage.historyNotice = removed > 0
-                                            ? qsTr("已清除 %1 条观看记录").arg(removed)
+                                            ? qsTr("已清除 %1 条").arg(removed)
                                             : qsTr("没有可清除的记录")
                                 }
                             }
@@ -4749,6 +4810,8 @@ ColumnLayout {
                             Layout.minimumWidth: 0
                             Layout.fillWidth: true
                         }
+                        // 独立小标题：导出/导入/打开目录是「整份配置」的动作，不该混在播放历史后面。
+                        Text { text: qsTr("配置文件"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold; Layout.topMargin: tokens.spaceL }
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: tokens.spaceM

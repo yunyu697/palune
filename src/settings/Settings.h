@@ -41,6 +41,18 @@ public:
     void removeRecentFile(const QString &path);
     void clearRecentFiles();
 
+    // 播放历史（3.7）：一个总开关 + 一组排除目录。
+    // 判定只写在这一处——「最近文件」与「观看历史（WatchHistory）」是两份落盘数据，
+    // 各判各的必然出现「关掉了还被记」或「排除了 recent 里还在」。
+    bool historyEnabled() const;
+    void setHistoryEnabled(bool enabled);
+    QStringList historyExcludes() const;
+    void setHistoryExcludes(const QStringList &dirs);
+    // 目录递归：路径等于排除项或以「排除项/」开头都算命中（Windows 不区分大小写）。
+    bool historyAllowed(const QString &path) const;
+    // 清历史时连 resume.<sha1> 一起清：留下位置记忆会让「已清空」的下次打开又跳回原位。
+    void clearResumePositions();
+
     // 每主题独立的检查器/抽屉宽度（UiStateStore 持久化用）。
     int panelWidth(const QString &themeId) const;
     void setPanelWidth(const QString &themeId, int width);

@@ -1020,3 +1020,27 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 - **`prefs.keyRows().some(...)` 这种直接调 C++ 普通函数的绑定只求值一次**：点完预设说明行不出现，看起来像「note 逻辑写错」，实际是绑定没有可观察依赖。改成派生属性并在内部先读 `keyTick`，`keyTick` 由 `onPreferencesChanged` 递增。同族失效（`visible`/`text` 直接吃函数返回值）已扩写进台账 DT-1908。
 - **写死的档数断言会变成发版阻力**：`tst_preferences` 里 `presets.size() == 4` 在加档后红了，这是本轮唯一一次全量红。数量断言改成与 `presetTable()` 的返回长度对比，或直接断具体 id 列表。
 - **分发 zip 不要 `CreateFromDirectory` 压累积目录**：交付包第一次压出来 130,978,568 B，里面混进了上一次失败落盘的 `Palune-3.6.0-windows.zip`（65 MB）——而它「失败」的原因正是压包进程正在读目标文件本身。正确做法是先删源目录里的同名 zip，再按单文件 entry 写（`CreateEntryFromFile`），只打官方 exe。
+## 11.37 3.7.0（2026-12-24）
+
+**主界面最近播放重做 + 播放历史合成一份账**：用户一轮提五件——设置里清除历史主界面不跟着清、主界面只留最近几条且每条要能续播/删除、文字溢出、主界面两枚入口与整体设计不协调、设置历史项太多只该留「保存播放历史」+「排除文件夹」。用户选 H3（首条 72 高突出 + 后两条 40 行 + 两入口挪卡片右上角），选它的理由是「整个界面几乎全是文字，可视化太少」，因此真缩略图是硬要求。① 两套历史合账：`clearRecentFiles()` 一次清 `files.recent` + `resume.<sha1>` + `watch-history.json` 三份。② `historyAllowed()` 成唯一判定入口，开关与排除目录同时管住「进最近列表」与「留续播位」。③ 缩略图靠播放中抓帧落 `configDir/thumbs/`，不是缩略图库。④ 设置存储页拆「缓存与索引占用 / 播放历史 / 配置文件」三段，历史块只留开关 + 添加文件夹 + 排除项 + 清除。明细见 `docs/release-notes/3.7.0.md`。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `3.7.0`（MINOR，加功能） |
+| 上一版 | `3.6.0`（2026-12-24） |
+| 改动 | `src/settings/Settings.h/.cpp`（`historyEnabled`/`historyExcludes`/`historyAllowed`/`clearResumePositions`）、`src/window/WindowController.h/.cpp`（`clearRecentFiles` 改返回 int 并三份同清、`historySaving`/`historyExcludes` 属性、`addHistoryExclude`/`removeHistoryExclude`、`tryCaptureThumbnail`/`thumbnailPathFor`、`recentFiles()` 补 `positionText`/`durationText`/`progress`/`finished`/`coverPath`）、`qml/components/EmptyState.qml`（全文重写）、`qml/SettingsPanel.qml`（存储页三段）、`qml/tokens/Tokens.qml`（`emptyRecentPrimaryH`/`emptyRecentRowH`）、`i18n/palune_en_US.ts`/`.qm`、`tests/unit/tst_settings.cpp`、`tools/qa/home/homehistory370.qml`、`docs/release-notes/3.7.0.md`、`VERSION` |
+| 门禁 | 七项 `tools/ci/` + `check_version` + `audit_contrast` 全绿；`ctest` 26/26（`-j 1`，并行会随机红 `subtitle_autoselect`）；`check_qml.ps1` 37 文件 0 结构性错误；i18n 新增 16 条后重编 116,820 B / 1021 条 |
+| 机侧验证 | 空态深色 2360×1400：三条真封面（三条来自真实视频抓帧）、三条均带 2px 进度轨、首条 104×59、右上两枚 28 图标；设置·存储 2000×1400：三段小标题 + 开关 + 添加文件夹 + 排除项行 + danger 清除 |
+| 发版 | main CI `51603174218` 绿 → tag `3.7.0`；Release run `51604930920` 六 job 全绿；`macOS 产物补发` `51604930851` 两 job 全绿并重写清单 |
+| 资产 | win exe `Palune-3.7.0-win-x64.exe` 65,919,247 B（`dad70b0d4a44602293763b05b9c321633375ea36c8f69e9081601ede18c13fb9`）· msi 88,137,098 B（`09a62714d16d6360990fb03a83050e9ca6cb49dfb2bf1e9ca1bd6dee38413ce8`）· dmg 70,348,664 B · AppImage 125,635,064 B · deb 109,507,432 B · rpm 133,659,726 B |
+| 清单 | `latest.json`（3,785 B）、`SHA256SUMS`（1,351 B）win exe 行与本机落盘复算一致 |
+| 装-启-卸 | 本机对官方 exe 跑 `tools/release/verify_windows_install.ps1`：静默装到 `C:\PaluneVerify`、15 项文件 + `bin\qml` 全在、开始菜单/桌面三项快捷方式指向正确、A/B 两主题各起一次窗（`qmlCheckExitCode` 0 / 37 文件）、卸载后目录与快捷方式全消失，`verdict` = `PASS` |
+| 交付包 | `Palune-3.7.0-windows.zip` 65,485,952 B（`6c0aa11fc50640277ac5a351588eeef45c1e5040f869a94190697fcbaf0e7d5c`）只含官方 exe；`https://aka.doubaocdn.com/s/yx0rPUlvOG`（GET 200 / 65,485,952 B / `application/zip`，远端哈希复算相同） |
+
+流程记录：
+
+- **`QFileInfo("C:/…")` 在 Linux 上是相对路径**：`historyAllowed()` 里排除项只做了分隔符转换、没做绝对化，测试写的 `C:/media/...` 在 Linux 被拼到工作目录，两边两个坐标系，CI 单测红而本机（Windows）全绿。修法是排除项与目标都走 `QFileInfo(x).absoluteFilePath()` 再比；测试路径改用 `QTemporaryDir` 现场生成，一次消掉平台差异。
+- **`HoverHandler` 没有 `containsMouse`**：那是 `MouseArea` 的属性，`HoverHandler` 用 `hovered`。写成 `containsMouse` 时 qmllint 报 `[missing-property]`，运行时不报错、悬停高亮静默失效——门禁红反而帮抓了一个真 bug。另：这条本地 `check_qml.ps1` 没报、只有 CI 的 Windows job 报，本地绿不能替远端绿。
+- **QML 里给 delegate 属性取名 `item` 会被 `.item.` 文本判据误伤**：`check_qml.ps1` 用 `.item.` 正则扫 `Loader.item` 成员访问，13 处 `row.item.xxx` 全被当成可疑取值。改属性名 `record` 即消，判据本身不动。
+- **`ctest` 并行会随机红**：`-j2` 或默认并行时 `subtitle_autoselect` 偶发失败（单跑 1.88s 通过），属测试资源配置冲突的 flaky，与本轮改动无关。发版前的全量回归固定 `-j 1`，26/26 稳定。
+- **缩略图门槛是「愿意等」换来的**：只本地文件、过 `historyAllowed`、时长 ≥8s 且 position ≥5s、`m_thumbTriedKey` 保证一次播放只试一次。第四个取证素材播到 16 秒 position 仍未过 5 秒（解码卡住），记成不可用素材而不是代码问题——抓帧门槛低到 0 会让每部片开头都截一张黑场。

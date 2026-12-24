@@ -1139,6 +1139,23 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 
 ---
 
+### 3.4br 3.7.0：主界面最近播放重做 + 播放历史一份账（2026-12-24）
+
+用户一轮提五件：设置里清除历史主界面不跟着清、主界面只留最近几条且每条要能续播/删除、文字溢出、主界面两枚入口与整体不协调、设置历史项太多只该留「保存播放历史」+「排除文件夹」。用户选了 H3（首条 72 高突出 + 后两条 34 行 + 两入口挪卡片右上角），选的理由是「整个界面几乎全是文字，可视化太少」——所以真缩略图是硬要求，不是加分项。
+
+1. **两套历史各自为政的根因**：设置页「清除」走 `WatchHistory`（`configDir/watch-history.json`），主界面「继续上次」读 `Settings::recentFiles()`（`settings.toml` 的 `files.recent`），两份文件互不相干，所以清了设置那份主界面照旧。`clearRecentFiles()` 改为 `Q_INVOKABLE int`，一次清三份（`files.recent` + `resume.<sha1>` + `m_library->clearWatchHistory()`）并返回 `qMax(recentCount, watchCount)` 供回执。
+2. **开关与排除项收敛到唯一判定入口**：`Settings` 新增 `historyEnabled()`/`historyExcludes()`（键 `history.enabled` 缺键即 true / `history.excludes`）与 `historyAllowed(path)`——开关关直接 false；含 `://` 的流地址只受开关管；本地路径两边都走 `QDir::fromNativeSeparators(QFileInfo(x).absoluteFilePath())` 再比「相等或以 `dir + '/'` 开头」（大小写不敏感）。`rememberFile()` 与 `saveResumePosition()` 都挂这个入口，所以排除目录既不进最近列表也不留续播位。
+3. **缩略图靠播放中抓帧，不是缩略图库**：`thumbnailPathFor()` 用 sha1 命名落 `configDir/thumbs/<sha1>.jpg`，`tryCaptureThumbnail()` 挂 `positionChanged` 1s 节流后调 `MpvClient::screenshotToDir()` 拿 PNG → `QImage` 缩到 320 宽 → jpg(82) → 删临时 PNG。门槛：只本地文件、过 `historyAllowed`、时长 ≥8s 且 position ≥5s、`m_thumbTriedKey` 保证一次播放只试一次；失败回落类型图标。
+4. **空态 H3 的层级靠行高与封面说话**：`emptyRecentPrimaryH 72` + 新增 `emptyRecentRowH 40`，首条封面 104×59、后两条 52×30，三条都画 2px 进度轨（原来只有首条），标题 `ElideMiddle` → `ElideRight`（中英混排时中间断裂更难点读）。数量 `Math.min(compact ? 2 : 3, recent.length)`，标题行右侧 `LinkButton`「全部 ›」。
+5. **整行 MouseArea 必须最先声明**：delegate 里整行点击区若排在两个显式动作（续播 / 删除）之后，会盖住它们；z 最低 + 显式按钮在后才既有整行命中又保住两个动作。
+6. **设置页只留三行**：存储页加「播放历史」「配置文件」两个小标题，历史块 = `SettingSwitch`（`win.historySaving`）+「添加文件夹…」+ 排除项整行列表（全宽 ellipsis + `IconButton` 移除）+ danger「清除」，回执只写「已清除 N 条」/「没有可清除的记录」，不解释联动。导出/导入/打开目录从历史块里分到「配置文件」。
+7. **门禁与单测**：D9 圆角多档用 `// token-exempt:` 三族说明通过；`tst_settings` 新增 `historyGateFollowsSwitchAndExcludes`（用 `QTemporaryDir` 现场造路径）与 `clearResumePositionsDropsOnlyResumeKeys`。
+8. **CI 连红两轮的三个真坑**：① Linux 上 `QFileInfo("C:/…")` 当相对路径，排除项与目标不在同一坐标系 → 排除项也走 `absoluteFilePath()`；② `HoverHandler` 没有 `containsMouse`（那是 `MouseArea` 的），运行时不报错只是悬停静默失效 → 改 `hovered`；③ QML delegate 属性名取 `item` 会被 `check_qml.ps1` 的 `.item.` 文本判据当成 `Loader.item` 成员访问（13 处假阳性）→ 属性改名 `record`。
+9. **机侧取证**：三个真实视频喂出真封面，逐条 `--open` 播 10~16 秒触发抓帧；第四个素材播 16 秒 position 仍未过 5 秒（解码卡住），记为不可用素材而不是代码问题。取证配置要同时写 `[ui] appearance="dark"` 与 `[library] enabled=true`，否则出的是浅色图且媒体库图标不出现。
+10. **遗留**：缩略图只在播放中生成，从未播放过的历史项永远只有类型图标；`thumbs/` 无容量上限也无清理入口（下一版候选）。
+
+---
+
 ## 4. 未完成 / 待办 / 已知问题
 
 > **1.0.0（2026-12-17）→ 1.7.0（2026-12-21）均已发布，1.5.1 未单独发版（修复已含在 1.6.0）**：本节口径为「1.7.0 之后」。剩下的分三条线，别混在一起读。

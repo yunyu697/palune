@@ -17,6 +17,15 @@ ColumnLayout {
     property string hint: ""
     // 技术层：配置键与格式。跟说明同处「?」浮层，等宽字排在细线下。
     property string tech: ""
+    // 标签列宽（3.3）：钉住之后「标签 / 问号 / 控件列」三者在同一页里都落在同一条竖线上。
+    // 0 = 不钉（标签宽随文字走，3.2 及以前的行为），仅给需要横排的少数行留出口。
+    property int labelWidth: tokens.settingLabelW
+    // 实际是否钉列宽：放得下才钉。三栏布局下默认窗口的内容列只有 492，扣掉控件列 320
+// 只剩 150 给标签，「HDR 色调映射」当场变「HDR 色调映…」——那是拿整齐换可读性，不划算。
+// 所以只在「标签列 + 控件列 + 最小空隙」真放得下时才钉；窄窗保持 3.2.0 的自适应，
+// 长标签照常完整显示（此时空隙本来就小，没有「横跳半屏」的问题）。
+    readonly property bool pinned: labelWidth > 0 && width >= labelWidth + controlWidth + tokens.spaceM * 2
+    readonly property int labelW: pinned ? Math.min(labelWidth, width - controlWidth - tokens.spaceM * 2) : 0
     default property alias content: contentRow.data
 
     Layout.fillWidth: true
@@ -45,11 +54,21 @@ ColumnLayout {
         RowLayout {
             id: labelGroup
             Layout.minimumWidth: 0
+            // 3.3：标签列钉宽。以前这里是「随文字宽」，问号跟着标签尾巴走、控件列贴右，
+            // 中间那段空隙由窗口宽度决定——同一页里问号忽左忽右，扫一列时视线要来回找。
+            // 钉住之后问号落在同一条竖线上，空隙恒定留在标签与控件之间。
+            Layout.preferredWidth: row.pinned ? row.labelW : labelGroup.implicitWidth
+            Layout.maximumWidth: row.pinned ? row.labelW : 100000
             Layout.alignment: Qt.AlignVCenter
             spacing: tokens.spaceS
 
             Text {
                 Layout.minimumWidth: 0
+                // 钉了列宽时，标签最多吃到「列宽 − 问号」，长标签 elide，不挤问号也不压低控件。
+                Layout.maximumWidth: row.pinned
+                                     ? Math.max(0, row.labelW - (hintBadge.visible
+                                                                 ? hintBadge.implicitWidth + tokens.spaceS : 0))
+                                     : 100000
                 text: row.label
                 color: tokens.text
                 font.pixelSize: tokens.fontM

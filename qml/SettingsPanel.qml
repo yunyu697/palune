@@ -496,7 +496,10 @@ Item {
                         // 滚动条是浮在右边缘的 overlay（不参与 Flickable 布局），
                         // 内容若铺满 width 会被它压住最右侧 8px（下拉框/开关/说明文字尾部）。
                         // 让出「滚动条 8 + 间隙 8」，滚动条出现与否都不遮挡内容。
-                        width: contentFlick.width - 16
+                        // 3.3：再往上封顶 760（见 Tokens.settingContentMaxW）。不封顶时行里的弹簧
+                        // 会吃掉全部余量，窗口越宽「标签 → 控件」那一截空白越大，一行要横跳半屏。
+                        // 封顶后宽出来的宽度留在内容列右侧（第三栏预览拿走），行内间距恒定。
+                        width: Math.min(contentFlick.width - 16, tokens.settingContentMaxW)
                         spacing: 0
 
                     // 0 通用

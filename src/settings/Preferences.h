@@ -223,6 +223,10 @@ class Preferences : public QObject
     Q_PROPERTY(QString fontTier READ fontTier WRITE setFontTier NOTIFY preferencesChanged)
     // 动效档：full / reduced / off（1.0 / 0.55 / 0；循环两档留下限，避免满核空转）。
     Q_PROPERTY(QString motionTier READ motionTier WRITE setMotionTier NOTIFY preferencesChanged)
+    // 系统「减少动态效果」（Windows：设置 → 辅助功能 → 视觉效果 → 动画效果）。
+    // 开了就一律按 dur-0 走：这是无障碍要求，优先于用户在本应用里选的档位；
+    // 只读——不由本应用写回，因为它是系统级偏好，改它得去系统设置。
+    Q_PROPERTY(bool systemReduceMotion READ systemReduceMotion CONSTANT)
     // 控制条自动隐藏：2.5s / 5s / 10s / never（never = 常显，计时器不跑）。即时生效。
     Q_PROPERTY(QString chromeAutoHide READ chromeAutoHide WRITE setChromeAutoHide
                    NOTIFY preferencesChanged)
@@ -498,6 +502,9 @@ public:
     void setFontTier(const QString &value);
     QString motionTier() const { return m_motionTier; }
     void setMotionTier(const QString &value);
+    // 只在构造时读一次：系统开关变化后要重启才反映（改完系统设置重开播放器是常见动作，
+    // 为一个低频开关挂 WM_SETTINGCHANGE 监听，代价与收益不匹配）。
+    bool systemReduceMotion() const { return m_systemReduceMotion; }
     QString chromeAutoHide() const { return m_chromeAutoHide; }
     void setChromeAutoHide(const QString &value);
     QString queueDockWidthTier() const { return m_queueDockWidthTier; }
@@ -742,6 +749,7 @@ private:
     QString m_appearance = QStringLiteral("auto");
     QString m_fontTier = QStringLiteral("standard");
     QString m_motionTier = QStringLiteral("full");
+    bool m_systemReduceMotion = false;
     QString m_chromeAutoHide = QStringLiteral("2.5s");
     QString m_queueDockWidthTier = QStringLiteral("standard");
     QString m_accentSeed;  // 空 = 皮肤默认琥珀（2.2）

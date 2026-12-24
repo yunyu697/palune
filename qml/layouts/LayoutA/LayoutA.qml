@@ -64,7 +64,9 @@ Item {
     // 空态下标题条隐藏，但仍需要能关闭/最小化窗口（窗口按钮单独浮在右上）。
     // 这一枚底下是舞台（无画面 → 界面底色），所以走界面色，不套浮层深底板。
     WindowButtons {
-        visible: !layoutA.hasFile && uiState.chromeVisible
+        visible: !layoutA.hasFile && uiState.chromeReveal > 0.004
+        opacity: uiState.chromeReveal
+        transform: Translate { y: (1 - uiState.chromeReveal) * -6 }
         overVideo: false
         anchors {
             top: parent.top
@@ -78,7 +80,12 @@ Item {
     // 顶部悬浮标题条：设计稿 a-main 里没有实体底条，品牌/标题/窗控直接浮在画面上。
     Rectangle {
         id: topBar
-        visible: uiState.chromeVisible && layoutA.hasFile
+        // 控条族统一看 chromeReveal：这里不能再用 chromeVisible——
+        // 它一翻 false 就把 visible 关掉，淡出动画连第一帧都画不出来。
+        visible: layoutA.hasFile && uiState.chromeReveal > 0.004
+        opacity: uiState.chromeReveal
+        // 顶栏从上方收，底栏从下方收：同一个 reveal 值，靠符号表达"从哪来"。
+        transform: Translate { y: (1 - uiState.chromeReveal) * -6 }
         // 挤压档下顶栏也要收窄：窗口按钮必须停在画面右缘，不能浮在侧栏列上
         // （否则按钮压在面板背景上，对比度随面板底色变化，等于把系统控件画进了面板）。
         anchors {
@@ -131,7 +138,9 @@ Item {
     // 底部双行控制栏
     Rectangle {
         id: bottomBar
-        visible: uiState.chromeVisible && layoutA.hasFile
+        visible: layoutA.hasFile && uiState.chromeReveal > 0.004
+        opacity: uiState.chromeReveal
+        transform: Translate { y: (1 - uiState.chromeReveal) * 6 }
         anchors {
             bottom: parent.bottom
             left: parent.left

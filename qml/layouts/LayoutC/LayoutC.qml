@@ -65,7 +65,9 @@ Item {
     // 全屏时才显示 2px 顶部进度条（设计稿 3.C）
     Item {
         id: topProgress
-        visible: uiState.chromeVisible && win.fullscreen
+        visible: win.fullscreen && uiState.chromeReveal > 0.004
+        // 2px 细条只淡不位移：位移在这么薄的东西上会读成"抖动"而不是"进出"。
+        opacity: uiState.chromeReveal
         height: 2
         anchors { top: parent.top; left: parent.left; right: parent.right }
         Rectangle {
@@ -81,7 +83,9 @@ Item {
     // 抽屉盖住画面时，画面上的信息胶囊本来也就没有价值，让位比叠着更好读。
     readonly property bool drawerCovering: typeof uiState !== "undefined" && uiState.overlayName === "library"
     Rectangle {
-        visible: uiState.chromeVisible && layoutC.hasFile && !layoutC.drawerCovering
+        visible: layoutC.hasFile && !layoutC.drawerCovering && uiState.chromeReveal > 0.004
+        opacity: uiState.chromeReveal
+        transform: Translate { y: (1 - uiState.chromeReveal) * -6 }
         anchors { top: parent.top; left: parent.left; margins: tokens.spaceXL }
         height: 36
         width: titleText.implicitWidth + 32
@@ -105,7 +109,9 @@ Item {
 
     // 右上圆形窗口按钮
     WindowButtons {
-        visible: uiState.chromeVisible
+        visible: uiState.chromeReveal > 0.004
+        opacity: uiState.chromeReveal
+        transform: Translate { y: (1 - uiState.chromeReveal) * -6 }
         // 有画面才压在画面上；空态时舞台是界面底色，三个键要跟着变浅。
         // 媒体库抽屉宽 = 窗口 × 0.76，盖住右上角，三键此时压在抽屉上，
         // 必须跟抽屉一起走界面色（否则浅色下是三个深灰圆钮压在白抽屉上）。
@@ -120,7 +126,9 @@ Item {
     // 底部悬浮胶囊
     Rectangle {
         id: capsule
-        visible: uiState.chromeVisible && layoutC.hasFile
+        visible: layoutC.hasFile && uiState.chromeReveal > 0.004
+        opacity: uiState.chromeReveal
+        transform: Translate { y: (1 - uiState.chromeReveal) * 6 }
         anchors.horizontalCenter: parent.horizontalCenter
         // 挤压档：视觉中心落在画面中央，而不是整窗中央。
         anchors.horizontalCenterOffset: layoutC.columnOpen ? -Math.round(layoutC.columnReserve / 2) : 0

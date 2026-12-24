@@ -109,6 +109,8 @@ Item {
     Rectangle {
         id: sideBackdrop
         // 与 dock 同步让位：这层是不透明底，留在面板之上会把面板右侧整块盖住。
+        // 这层刻意保持硬切：它是垫子不是控件，跟着淡入淡出会在过渡里露出半透的洞，
+        // 真正在动的是压在它上面的 topBar 与 dock。
         visible: uiState.chromeVisible && !layoutB.overlayAny
         anchors { top: parent.top; right: parent.right }
         anchors.topMargin: layoutB.topBarHeight + 8
@@ -122,7 +124,9 @@ Item {
     // （与 A/C 同位置）。顶栏因此从 52 收到 36，只做导航归属、不再承担播放动作。
     Rectangle {
         id: topBar
-        visible: uiState.chromeVisible
+        visible: uiState.chromeReveal > 0.004
+        opacity: uiState.chromeReveal
+        transform: Translate { y: (1 - uiState.chromeReveal) * -6 }
         height: layoutB.topBarHeight
         // 挤压档：右端让出队列列宽，窗控停在画面右缘（否则系统控件会画在面板底色上）。
         anchors { top: parent.top; left: parent.left; right: parent.right
@@ -184,7 +188,10 @@ Item {
         id: dock
         objectName: "dockB"
         // 覆盖面板打开时让位：布局槽位 z 高于面板，检查器与它的不透明底会压住面板右侧。
-        visible: uiState.chromeVisible && !layoutB.overlayAny
+        visible: !layoutB.overlayAny && uiState.chromeReveal > 0.004
+        opacity: uiState.chromeReveal
+        // 检查器是从右边收进来的那一列，所以位移走 x（+8）而不是 y。
+        transform: Translate { x: (1 - uiState.chromeReveal) * 8 }
         width: layoutB.dockWidth
         radius: tokens.radiusS
         anchors {
@@ -435,8 +442,11 @@ Item {
         id: techBar
         // 面板打开时收起：这层是纯信息条（解码/帧率/时长），留在面板上会糊住面板底部，
         // 而底部控制条属于可操作控件，必须留着。
-        visible: uiState.chromeVisible && !layoutB.denseChrome && layoutB.hasFile
+        visible: !layoutB.denseChrome && layoutB.hasFile
                  && layoutB.techHasAny && !layoutB.overlayAny
+                 && uiState.chromeReveal > 0.004
+        opacity: uiState.chromeReveal
+        transform: Translate { y: (1 - uiState.chromeReveal) * 6 }
         height: layoutB.techBarHeight
         anchors {
             left: parent.left
@@ -514,7 +524,9 @@ Item {
     // 底部控制条
     Rectangle {
         id: controlBar
-        visible: uiState.chromeVisible
+        visible: uiState.chromeReveal > 0.004
+        opacity: uiState.chromeReveal
+        transform: Translate { y: (1 - uiState.chromeReveal) * 6 }
         height: layoutB.controlBarHeight
         // 挤压档：控制条与画面一起左收，右端停在列左缘（缝留在这里）。
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom

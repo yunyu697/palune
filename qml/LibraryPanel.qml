@@ -1075,8 +1075,9 @@ Item {
                                 // 图出来的时候淡入，避免「空块 → 硬切一张图」。
                                 Behavior on opacity {
                                     NumberAnimation {
-                                        duration: tokens.durationFast
+                                        duration: tokens.motionDur2
                                         easing.type: tokens.easingStandard
+                                        easing.bezierCurve: tokens.easingStandardCurve
                                     }
                                 }
                             }

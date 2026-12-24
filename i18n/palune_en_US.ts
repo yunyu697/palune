@@ -4201,8 +4201,8 @@ Log: </translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="680"/>
-        <source>精简＝过渡压到 55%，无动效＝状态切换零时长；骨架脉冲与进度横扫保留最慢一档，压到 0 会变成满核空转</source>
-        <translation>Reduced = transitions at 55%, No motion = zero-duration state changes. Skeleton pulses and progress sweeps keep their slowest step, because at 0 they would spin the CPU for nothing.</translation>
+        <source>精简＝过渡压到 55%，无动效＝状态切换零时长；骨架脉冲与进度横扫保留最慢一档，压到 0 会变成满核空转。系统里关掉动画效果时，这里按精简执行</source>
+        <translation>Reduced = transitions at 55%, No motion = zero-duration state changes. Skeleton pulses and progress sweeps keep their slowest step, because at 0 they would spin the CPU for nothing. With system animations turned off, this follows Reduced.</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="684"/>

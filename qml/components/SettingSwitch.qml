@@ -33,8 +33,9 @@ Item {
             color: toggle.checked ? tokens.switchOnKnob : tokens.switchOffKnob
             Behavior on x {
                 NumberAnimation {
-                    duration: tokens.durationFast
+                    duration: tokens.motionDur2
                     easing.type: tokens.easingStandard
+                    easing.bezierCurve: tokens.easingStandardCurve
                 }
             }
         }

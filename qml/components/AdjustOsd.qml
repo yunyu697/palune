@@ -70,7 +70,7 @@ Item {
             color: tokens.accentFill
             Behavior on width {
                 enabled: tokens.motionScale > 0
-                NumberAnimation { duration: tokens.durationFast; easing.type: tokens.easingStandard }
+                NumberAnimation { duration: tokens.motionDur2; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
             }
         }
     }

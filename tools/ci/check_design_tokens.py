@@ -153,6 +153,39 @@ def line_hits(line: str) -> list[tuple[str, str]]:
     return hits
 
 
+def bezier_tokens(tokens_source: str) -> set[str]:
+    """从 Tokens.qml 里找出「值是 Easing.Bezier」的曲线令牌名。
+
+    判据不能靠名字猜（`easingXxx` 一律当 Bezier 会把 Pulse/Sweep 也算进去），
+    必须读令牌源：曲线形态只在 Tokens.qml 一处声明，这里跟着它走。
+    """
+    found = set()
+    for m in re.finditer(r"property\s+\w+\s+(\w+)\s*:\s*([^/\n]+)", tokens_source):
+        name, value = m.group(1), m.group(2).strip()
+        if value.startswith("Easing.Bezier"):
+            found.add(name)
+    return found
+
+
+def bezier_pair_misses(lines: list[str], bezier: set[str]) -> list[tuple[int, str]]:
+    """D18：`easing.type` 选到 Bezier 族曲线时，必须同时给 `easing.bezierCurve`。
+
+    QML 的 Easing.Bezier 不给控制点就是一条直线：动画照跑、只是"没过渡感"，
+    既不报错也不警告——这种静默失效只能在门禁里查配对。窗口取本行到后两行，
+    覆盖单行写法与"type 在上一行、bezierCurve 在下一行"两种排版。
+    """
+    misses: list[tuple[int, str]] = []
+    for i, line in enumerate(lines):
+        code = line.split("//")[0]
+        m = re.search(r"easing\.type\s*:\s*(?:[\w.]*\.)?(\w+)", code)
+        if not m or m.group(1) not in bezier:
+            continue
+        window = "\n".join(l.split("//")[0] for l in lines[i:i + 3])
+        if "easing.bezierCurve" not in window:
+            misses.append((i + 1, f"曲线 {m.group(1)} 是 Bezier，但没给 easing.bezierCurve（会退化成直线）"))
+    return misses
+
+
 # D11/D12/D13 自测：判据必须既能抓到单行写法，又不会误伤媒体时长、数据字段与属性引用。
 SELF_TEST = [
     ("NumberAnimation { duration: 150; easing.type: Easing.OutQuad }", ["D11", "D12"]),
@@ -411,6 +444,26 @@ ICON_IMAGE_SELF_TEST = [
 ]
 
 
+# D18 自测：(源码, Bezier 令牌集, 期望违规条数)
+BEZIER_SELF_TEST = [
+    ("easing.type: tokens.easingEnter", {"easingEnter"}, 1),
+    ("easing.type: tokens.easingEnter\neasing.bezierCurve: tokens.easingEnterCurve", {"easingEnter"}, 0),
+    ("NumberAnimation { easing.type: tokens.easingEnter; easing.bezierCurve: tokens.curve }", {"easingEnter"}, 0),
+    ("easing.type: tokens.easingPulse", {"easingEnter"}, 0),
+    ("easing.type: tokens.easingExit\n// easing.bezierCurve 只写在注释里不算", {"easingExit"}, 1),
+]
+
+
+def bezier_self_test() -> int:
+    failed = 0
+    for src, bezier, want in BEZIER_SELF_TEST:
+        got = len(bezier_pair_misses(src.splitlines(), bezier))
+        if got != want:
+            failed += 1
+            print(f"FAIL D18 self-test: {src!r} 期望 {want} 实得 {got}")
+    return failed
+
+
 def block_self_test() -> int:
     failed = 0
     for src, want in ICON_IMAGE_SELF_TEST:
@@ -434,16 +487,17 @@ def self_test() -> int:
             failed += 1
             print(f"FAIL color self-test: ({filename}) {line!r} 期望 {want} 实得 {got}")
     failed += block_self_test()
+    failed += bezier_self_test()
     d17_fails = self_test_d17()
     if d17_fails:
         failed += len(d17_fails)
         for msg in d17_fails:
             print(f"FAIL {msg}")
-    total = len(SELF_TEST) + len(COLOR_SELF_TEST) + len(ICON_IMAGE_SELF_TEST) + 4
+    total = len(SELF_TEST) + len(COLOR_SELF_TEST) + len(ICON_IMAGE_SELF_TEST) + len(BEZIER_SELF_TEST) + 4
     if failed:
         print(f"check_design_tokens: self-test {total - failed}/{total} 通过，{failed} 条不符")
         return 1
-    print(f"check_design_tokens: self-test {total}/{total} 通过（D11–D17 命中与豁免口径）")
+    print(f"check_design_tokens: self-test {total}/{total} 通过（D11–D18 命中与豁免口径）")
     return 0
 
 
@@ -457,6 +511,7 @@ def main() -> int:
         return self_test_result
 
     tokens = load_tokens()
+    bezier = bezier_tokens(TOKENS_FILE.read_text(encoding="utf-8")) if TOKENS_FILE.is_file() else set()
     failures: list[str] = []
     checked = 0
 
@@ -493,6 +548,10 @@ def main() -> int:
                     failures.append(
                         f"{rel}:{line_no} D16 裸 Image 显示单色图标（改用 IconButton / TintedIcon）"
                     )
+
+        # D18：Bezier 曲线令牌必须配 bezierCurve，否则动画退化成直线且不报错。
+        for line_no, msg in bezier_pair_misses(lines, bezier):
+            failures.append(f"{rel}:{line_no} D18 {msg}")
 
         for i, line in enumerate(lines):
             if exempted(lines, i) or line.strip().startswith("//"):

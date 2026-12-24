@@ -507,6 +507,28 @@ Item {
         onTriggered: uiState.chromeVisible = false
     }
 
+    // 控制条亮相进度：chromeVisible 只表达「该不该在」，这里把它变成 0..1 的连续量。
+    // 动画跑在 QML（Behavior），C++ 只存值给三套布局读——让每套布局自己养一份过渡状态，
+    // 结果就是「A 主题淡出、B 主题硬切」这种同一样东西两套手感。
+    Item {
+        id: chromeFader
+        visible: false
+        width: 0
+        height: 0
+        property real target: uiState.chromeVisible ? 1 : 0
+        property real progress: target
+        Behavior on progress {
+            enabled: tokens.motionScale > 0
+            NumberAnimation {
+                duration: chromeFader.target > 0.5 ? tokens.motionDur3 : tokens.motionDur4
+                easing.type: chromeFader.target > 0.5 ? tokens.easingEnter : tokens.easingExit
+                easing.bezierCurve: chromeFader.target > 0.5 ? tokens.easingEnterCurve : tokens.easingExitCurve
+            }
+        }
+        onProgressChanged: uiState.chromeReveal = progress
+        Component.onCompleted: uiState.chromeReveal = progress
+    }
+
     // 无边框窗口拖拽：走系统移动循环（startSystemMove），保留 Aero Snap 与跨 DPI 行为。
     // 位于背景之上、布局之下：布局里的按钮优先接收点击，标题栏空白处落到这里。
     Item {
@@ -578,7 +600,7 @@ Item {
             // 没文件时不说废话：空态的迷你窗只有底栏（00:00 + 退出），没有"在放什么"可报。
             visible: miniHead.headTitle !== ""
             Behavior on opacity {
-                NumberAnimation { duration: tokens.durationNormal; easing.type: tokens.easingStandard }
+                NumberAnimation { duration: tokens.motionDur4; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
             }
 
             // 走查钩子：抓图时鼠标不在窗内，不钉住就永远拍到"没有信息"那一版。
@@ -893,15 +915,23 @@ Item {
         id: osdLayer
         z: 3
         objectName: "osdLayer"
-        visible: root.osdVisible
+        // 显隐走 reveal：进 dur-3 + enter，出 dur-4 + exit。出场比进场慢一档，
+        // 「按一下就有、放一会儿才走」的节奏靠这个差；visible 只跟 reveal 走，
+        // 直接绑 osdVisible 会把淡出帧整段吃掉（visible 一翻 false 就什么都不画了）。
+        property real reveal: root.osdVisible ? 1 : 0
+        visible: reveal > 0.004
         width: osdPlate.implicitWidth
         height: osdPlate.implicitHeight
         x: Math.round((parent.width - width) / 2)
         y: root.osdAnchorY()
-        opacity: root.osdVisible ? 1 : 0
-        Behavior on opacity {
+        opacity: reveal
+        Behavior on reveal {
             enabled: tokens.motionScale > 0
-            NumberAnimation { duration: tokens.durationFast; easing.type: tokens.easingStandard }
+            NumberAnimation {
+                duration: root.osdVisible ? tokens.motionDur3 : tokens.motionDur4
+                easing.type: root.osdVisible ? tokens.easingEnter : tokens.easingExit
+                easing.bezierCurve: root.osdVisible ? tokens.easingEnterCurve : tokens.easingExitCurve
+            }
         }
 
         AdjustOsd {
@@ -924,8 +954,9 @@ Item {
                 target: osdLayer
                 property: "scale"
                 to: 1.0
-                duration: tokens.durationFast
-                easing.type: tokens.easingStandard
+                duration: tokens.motionDur3
+                easing.type: tokens.easingEnter
+                easing.bezierCurve: tokens.easingEnterCurve
             }
         }
     }
@@ -1139,7 +1170,20 @@ Item {
     Loader {
         id: settingsLoader
         anchors.fill: parent
-        visible: root.overlayPanel === "settings"
+        // 整页覆盖：进 dur-5（淡入 + 上浮 10px），出 dur-4（淡出 + 下沉 6px）。
+        // 位移只给 10px——整页滑动幅度一大，边缘抖动比"有过渡"本身更抢眼。
+        readonly property bool want: root.overlayPanel === "settings"
+        property real reveal: want ? 1 : 0
+        visible: reveal > 0.004
+        opacity: reveal
+        transform: Translate { y: (1 - settingsLoader.reveal) * (settingsLoader.want ? 10 : 6) }
+        Behavior on reveal {
+            NumberAnimation {
+                duration: settingsLoader.want ? tokens.motionDur5 : tokens.motionDur4
+                easing.type: settingsLoader.want ? tokens.easingEnter : tokens.easingExit
+                easing.bezierCurve: settingsLoader.want ? tokens.easingEnterCurve : tokens.easingExitCurve
+            }
+        }
         active: root.overlayPanel === "settings" || status === Loader.Ready
         asynchronous: false
         source: "SettingsPanel.qml"
@@ -1159,7 +1203,19 @@ Item {
     Loader {
         id: libraryLoader
         anchors.fill: parent
-        visible: root.overlayPanel === "library"
+        // 与设置面板同款：媒体库也是整页覆盖，进 dur-5 / 出 dur-4，位移 10 / 6px。
+        readonly property bool want: root.overlayPanel === "library"
+        property real reveal: want ? 1 : 0
+        visible: reveal > 0.004
+        opacity: reveal
+        transform: Translate { y: (1 - libraryLoader.reveal) * (libraryLoader.want ? 10 : 6) }
+        Behavior on reveal {
+            NumberAnimation {
+                duration: libraryLoader.want ? tokens.motionDur5 : tokens.motionDur4
+                easing.type: libraryLoader.want ? tokens.easingEnter : tokens.easingExit
+                easing.bezierCurve: libraryLoader.want ? tokens.easingEnterCurve : tokens.easingExitCurve
+            }
+        }
         active: root.overlayPanel === "library" || status === Loader.Ready
         asynchronous: false
         source: "LibraryPanel.qml"
@@ -1196,7 +1252,20 @@ Item {
         id: queueLoader
         anchors.fill: parent
         z: 3
-        visible: root.queueDockOpen
+        // 队列侧栏从右边滑入 14px：既表明"它从右边来"，又不至于把画面挤得晃。
+        // 出场压到 dur-3，随手一按就收敛。
+        readonly property bool want: root.queueDockOpen
+        property real reveal: want ? 1 : 0
+        visible: reveal > 0.004
+        opacity: reveal
+        transform: Translate { x: (1 - queueLoader.reveal) * 14 }
+        Behavior on reveal {
+            NumberAnimation {
+                duration: queueLoader.want ? tokens.motionDur4 : tokens.motionDur3
+                easing.type: queueLoader.want ? tokens.easingEnter : tokens.easingExit
+                easing.bezierCurve: queueLoader.want ? tokens.easingEnterCurve : tokens.easingExitCurve
+            }
+        }
         active: root.queueDockOpen || status === Loader.Ready
         asynchronous: false
         source: "QueuePanel.qml"
@@ -1357,7 +1426,7 @@ Item {
             opacity: startupCover.showStatus ? 1 : 0
             visible: opacity > 0
             Behavior on opacity {
-                NumberAnimation { duration: tokens.durationFast; easing.type: tokens.easingStandard }
+                NumberAnimation { duration: tokens.motionDur2; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -1439,8 +1508,9 @@ Item {
             target: startupCover
             property: "opacity"
             from: 1; to: 0
-            duration: tokens.durationFast
+            duration: tokens.motionDur2
             easing.type: tokens.easingStandard
+            easing.bezierCurve: tokens.easingStandardCurve
             onFinished: {
                 startupCover.visible = false
                 // 走查抓图要等这一下：半透明黑幕在的时候拍，整张图会蒙灰。

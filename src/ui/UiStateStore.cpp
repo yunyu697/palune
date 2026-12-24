@@ -48,6 +48,16 @@ void UiStateStore::setChromeVisible(bool visible)
     emit chromeVisibleChanged();
 }
 
+void UiStateStore::setChromeReveal(qreal progress)
+{
+    // 夹到 0..1：动画末帧可能因浮点落在 1.0000001，布局里的 > 0.004 判定不该被它带偏。
+    const qreal clamped = qBound(0.0, progress, 1.0);
+    if (qFuzzyCompare(m_chromeReveal + 1.0, clamped + 1.0))
+        return;
+    m_chromeReveal = clamped;
+    emit chromeRevealChanged();
+}
+
 void UiStateStore::setOverlayOpen(bool open)
 {
     if (m_overlayOpen == open)

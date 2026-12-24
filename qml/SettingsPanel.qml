@@ -1161,7 +1161,7 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("界面动效")
-                            hint: qsTr("精简＝过渡压到 55%，无动效＝状态切换零时长；骨架脉冲与进度横扫保留最慢一档，压到 0 会变成满核空转")
+                            hint: qsTr("精简＝过渡压到 55%，无动效＝状态切换零时长；骨架脉冲与进度横扫保留最慢一档，压到 0 会变成满核空转。系统里关掉动画效果时，这里按精简执行")
                             tech: "[ui] motionTier = full / reduced / off"
                             SettingSegments {
                                 current: prefs.motionTier
@@ -4457,8 +4457,9 @@ ColumnLayout {
                                            : 0
                                     Behavior on width {
                                         NumberAnimation {
-                                            duration: tokens.durationNormal
+                                            duration: tokens.motionDur4
                                             easing.type: tokens.easingStandard
+                                            easing.bezierCurve: tokens.easingStandardCurve
                                         }
                                     }
                                 }

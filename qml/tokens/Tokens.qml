@@ -26,7 +26,11 @@ QtObject {
                                            ? "full" : prefs.motionTier
     // 完整 1.0 / 精简 0.55 / 关闭 0。关闭档不是「全 0」：循环脉冲与横扫压到 300/400ms，
     // duration 为 0 的无限循环动画会变成满 CPU 空转（帧率无关，纯耗电）。
-    readonly property real motionScale: uiMotionTier === "off" ? 0.0
+    // 系统「减少动态效果」是硬闸：它开着就一律 0（dur-0），压过应用内档位——
+    // 无障碍要求不能拿「本应用的设置」去绕过去。
+    readonly property bool systemReduceMotion: (typeof prefs === "undefined" || prefs === null)
+                                               ? false : prefs.systemReduceMotion
+    readonly property real motionScale: (uiMotionTier === "off" || systemReduceMotion) ? 0.0
                                        : uiMotionTier === "reduced" ? 0.55 : 1.0
     // 控制条自动隐藏：0 = 常显（计时器不启动）。Main.qml 的 chromeHideTimer 只读这一处。
     readonly property int chromeHideDelay: {
@@ -452,17 +456,34 @@ QtObject {
     readonly property int emptyRecentRowH: 40
 
     // ---------- 动效 ----------
-    // 时长与曲线只从这里取（D11 / D12）：散落的 120/130/150/200/900/1100 已归一。
-    // 三档状态时长 + 两档循环时长是两种不同语义：状态时长是「一次到位就停」，
-    // 循环时长是「来回跑到用户看不见为止」，混用会让骨架脉冲看起来在抽帧。
-    readonly property int durationFast: Math.round(120 * motionScale)      // 状态切换：开关、图标、淡入淡出
-    readonly property int durationNormal: Math.round(220 * motionScale)    // 内容与尺寸过渡：条状进度、轨道展开
-    readonly property int durationSlow: Math.round(320 * motionScale)      // 大面展开：面板几何
+    // 时长只取 DPP SPEC §1.9 的 dur 族七档，曲线只取三档 ease 族（3.9.0 对齐）。
+    // 组件里写裸 duration / 裸 easing 会被 tools/ci/check_motion_tokens.py 拦住：
+    // 「80 还是 120」这种选择只该在这里做一次。
+    // motionScale 是总闸（用户档位 × 系统减少动效）：0 时所有档位落到 dur-0，
+    // 终帧仍必须到位——关的是过程，不是结果。
+    readonly property int motionDur0: 0                                              // 关动效
+    readonly property int motionDur1: Math.round(80 * motionScale)                   // 按压、滑块、图标变形
+    readonly property int motionDur2: Math.round(120 * motionScale)                  // hover / focus 的颜色与描边
+    readonly property int motionDur3: Math.round(160 * motionScale)                  // 气泡、下拉、控制条亮出、OSD 进场
+    readonly property int motionDur4: Math.round(200 * motionScale)                  // 抽屉、侧栏、列表展开、出场
+    readonly property int motionDur5: Math.round(260 * motionScale)                  // 对话框、整页覆盖、遮罩
+    readonly property int motionDur6: Math.round(320 * motionScale)                  // 上限：强调型大面积入场
     // 循环两档留下限：0ms 的无限循环动画等于满核空转（见上方 motionScale 注释）。
     readonly property int durationPulse: Math.max(300, Math.round(900 * motionScale))   // 循环脉冲：骨架 / 未知进度
     readonly property int durationSweep: Math.max(400, Math.round(1100 * motionScale))  // 匀速横扫：不确定进度条
+    // 旧名保留：语义已由 dur 族接管，只作兼容别名，新代码一律用 motionDur*。
+    readonly property int durationFast: motionDur2
+    readonly property int durationNormal: motionDur4
+    readonly property int durationSlow: motionDur6
     readonly property int toastDuration: 2600
-    readonly property int easingStandard: Easing.OutCubic   // 状态与内容过渡：减速收尾
+    // 三档曲线与 DPP 一一对应。Qt 只有 Easing.Bezier 能吃精确控制点，
+    // 所以 type 与 curve 必须成对使用（少了 curve 会退化成线性）。
+    readonly property int easingStandard: Easing.Bezier
+    readonly property var easingStandardCurve: [0.2, 0.0, 0.0, 1.0]   // cubic-bezier(.2,0,0,1)
+    readonly property int easingEnter: Easing.Bezier
+    readonly property var easingEnterCurve: [0.0, 0.0, 0.2, 1.0]      // cubic-bezier(0,0,.2,1)
+    readonly property int easingExit: Easing.Bezier
+    readonly property var easingExitCurve: [0.4, 0.0, 1.0, 1.0]       // cubic-bezier(.4,0,1,1)
     readonly property int easingPulse: Easing.InOutQuad     // 循环脉冲：两端都慢，首尾接得上
     readonly property int easingSweep: Easing.Linear        // 匀速横扫：速度恒定才像在跑
 

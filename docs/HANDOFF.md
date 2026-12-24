@@ -1172,6 +1172,24 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 
 ---
 
+### 3.4bt 3.9.0：动效底座 + 四个高频交互 + 系统减动效（2026-12-25）
+
+本轮按「重心转到交互动画 + 图形化改造」的第一步落地：把动效从散落数字收成令牌，并让面板 / 队列 / 控制条 / OSD 真正动起来。设计稿基线 `docs/design/motion-3.9.0.html`（数字全部取 DPP `SPEC.md §1.9`，未自拟）。
+
+1. **令牌层不是从零起**：`Tokens.qml` 原有 `uiMotionTier`（full/reduced/off）+ `motionScale`（1.0/0.55/0）+ 三档时长 + 三条 easing。真正的缺口是 `220` 不在 DPP 表内、缺 `dur-1/3/5`、缺 enter/exit、以及**面板/队列/控制条全是硬切**（`Loader.visible` / `chromeVisible` 直接翻转，零过渡）。
+2. **七档 + 三曲线**：`motionDur0…motionDur6`（0/80/120/160/200/260/320，逐个 `Math.round(* motionScale)`）+ `easingStandard/Enter/Exit`，`easing.type` 用 `Easing.Bezier` 时**必须**配 `easingStandardCurve/EnterCurve/ExitCurve`（`.2,0,0,1` / `0,0,.2,1` / `.4,0,1,1`）。旧名 `durationFast/Normal/Slow` 保留为别名，并把 9 处调用点全量改成新名。
+3. **系统减动效接进 `motionScale`**：`Preferences` 加 `systemReduceMotion`，构造里读 `SPI_GETCLIENTAREAANIMATION`（`SystemParametersInfoW` 失败按「已关」处理，宁可少动也不要动）。`motionScale` 变成 `off || systemReduceMotion ? 0 : reduced ? 0.55 : 1`。
+4. **控制条进度只存一份值**：`UiStateStore::chromeReveal`（0..1，`qBound` 夹取 + `qFuzzyCompare` 去抖）；动画在 `Main.qml` 的 `chromeFader` 里跑（`Behavior on progress`，`onProgressChanged` 写回 C++），三套布局**只读**它算 `opacity` 与 `Translate`。让每套布局各养一份过渡状态，就会出现「A 主题淡出、B 主题硬切」。
+5. **`visible` 不能再绑 `chromeVisible`**：一翻 false 就把 `visible` 关掉，淡出动画连第一帧都画不出来。9 处 chrome 绑定统一改成 `visible: <原条件> && uiState.chromeReveal > 0.004` + `opacity: chromeReveal` + `Translate`。`sideBackdrop`（B 的不透明垫）**刻意留硬切**：它是垫子不是控件，跟着淡会在过渡里露出半透的洞。
+6. **四个交互的数值**（与设计稿一致）：面板进 dur-5 + enter + 上浮 10px / 出 dur-4 + exit + 下沉 6px；队列进 dur-4 + enter + x14 / 出 dur-3 + exit；控制条进 dur-3 + enter + y6 / 出 dur-4 + exit + y6（顶栏反向 −6、B 检查器 x8、C 的 2px 进度条只淡不位移）；OSD 进 dur-3 + enter + `scale .97→1` / 出 dur-4 + exit **不缩放**。出场统一比进场慢一档。
+7. **控件态同批过渡**：`IconButton` / `PillButton` 的底色、描边、字色一起 120ms（只动底色会「底淡进去、字硬跳」），按压 `scale 0.985` / 80ms。
+8. **门禁 D18**：`easing.type` 选到 Bezier 族令牌却没写 `easing.bezierCurve` 一律红。这类写法**不报错、动画照跑**，只是退化成直线——肉眼分不清是「没过渡」还是「过渡不对」。`check_design_tokens.py` 增 `bezier_tokens()`（从 Tokens.qml 读哪些曲线是 Bezier，不靠名字猜）+ `bezier_pair_misses()`（本行到后两行的窗口，覆盖单行与分行两种写法）+ 5 条自测，自测从 31 条涨到 36 条。
+9. **本地回归**：七项 `tools/ci/` 全绿；`ctest` 26/26（`-j 1`）。`subtitle_autoselect` 首次红、单跑通过、整轮重跑通过——既有 flaky，不是本轮引入。`check_qml.ps1` 37 文件 0 结构性错误；i18n 改写 1 条后重编 117,897 B / 1027 条。
+10. **机侧取证五格**（深色 2000×1250 / 1600×1000@125%，配置 `D:\palune-qa\s390\cfg`）：A 控制条、C 胶囊、设置整页覆盖、队列侧栏、`motionTier=off` 档控制条。第五格是这轮最要紧的一张：证明零时长下 `reveal` 直接到位，不会停在 0.004 附近变成半透明。
+11. **踩坑**：① `Start-Process -ArgumentList` 不给含空格路径自动加引号；② `& $exe` 对 GUI 子系统**立即返回**、不等进程结束，抓图必须 `Start-Process -Wait`；③ `--ui-capture` 走 `grabWindow`，mpv 的 GPU 合成层抓不到，**播放中的画面永远是黑的**，能验的只有控件层。
+12. **遗留**：系统「减少动效」的实机开关未动（改系统设置要接管桌面），只用 `motionTier=off` 走通了同一段零时长路径；`check_design_tokens.py` 的 D11 有个脆点——行里出现 `property` 就跳过（`property: "scale"` 会把 `duration: 0` 一起豁免），本轮没动它。
+---
+
 ## 4. 未完成 / 待办 / 已知问题
 
 > **1.0.0（2026-12-17）→ 1.7.0（2026-12-21）均已发布，1.5.1 未单独发版（修复已含在 1.6.0）**：本节口径为「1.7.0 之后」。剩下的分三条线，别混在一起读。

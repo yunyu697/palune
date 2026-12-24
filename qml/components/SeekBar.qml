@@ -160,7 +160,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             x: Math.min(trackBg.width - width, Math.max(0, trackBg.width * seek.shownRatio - width / 2))
             Behavior on width {
-                NumberAnimation { duration: tokens.durationFast; easing.type: tokens.easingStandard }
+                NumberAnimation { duration: tokens.motionDur2; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
             }
         }
 

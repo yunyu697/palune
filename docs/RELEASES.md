@@ -1069,3 +1069,16 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 - **同一次 open 里 `write()` + `setFileTime()` 会被落盘写入时间盖掉**：本机 Windows 全绿、CI Linux 红在 `!QFileInfo::exists(a)`，而淘汰计数是对的——三个文件 mtime 都成了「刚刚」，`QDir::Time|QDir::Reversed` 退化成名字序（且被 Reversed 反转），淘汰的是 c 不是 a。改成写入单独一轮、关档后单独设时间，并在构造不出「最旧在前」时 `QSKIP`（台账 DT-1974）。
 - **`cmake -E chdir build-693 ctest` 会报 no such file**：`ctest.exe` 与 `cmake.exe` 同在 VS 的 CMake bin 目录，但不一定在 PATH 里；本机串行回归固定用完整路径 `ctest.exe -C Release --test-dir build-693 -j 1`。
 - **英文说明不能靠「中文取到了英文就取到了」**：CI 的 `release.yml` 用 awk 取中文首段、`gen_manifest.py` 用 Python 取英文首段，两套实现必须有同一套规则（跳 `#` 与「发布日期」、空行断段、压一行、截 280 字），否则只会在发布页上看出偏差。这次用 `docs/release-notes/3.7.0`（无 en 文件）与 `3.8.0`（有 en 文件）两种情形各验一遍。
+
+## 11.39 3.9.0（2026-12-25）
+
+**动效底座 + 四个高频交互 + 系统减动效**：不新增播放能力，把散落的时长收成 DPP 七档并让面板/队列/控制条/OSD 真正动起来。① 令牌层：`motionDur0…motionDur6`（0/80/120/160/200/260/320，乘 `motionScale`）+ `easingStandard/Enter/Exit` 三曲线（`Easing.Bezier` + `easingStandardCurve/EnterCurve/ExitCurve` = `.2,0,0,1` / `0,0,.2,1` / `.4,0,1,1`），旧名 `durationFast/Normal/Slow` 降为别名并全量改调用点（9 处）。② 系统闸：`Preferences::systemReduceMotion` 读 `SPI_GETCLIENTAREAANIMATION`（读失败按已关处理），`motionScale` 改为 `off || systemReduceMotion ? 0 : reduced ? 0.55 : 1`。③ `UiStateStore::chromeReveal`（0..1，`qBound` + `qFuzzyCompare` 去抖）只存值；`Main.qml` 用 `chromeFader` 一个 Behavior 驱动它，三套布局只读它算 `opacity` 与 `Translate`。④ 四处交互：设置/媒体库整页进 dur-5+enter+上浮 10px / 出 dur-4+exit+下沉 6px；队列侧栏进 dur-4+enter+x14 / 出 dur-3+exit；控制条进 dur-3+enter+y6 / 出 dur-4+exit+y6（顶栏反向 -6、B 检查器 x8、C 2px 进度条只淡不移）；OSD 进 dur-3+enter+`scale .97→1` / 出 dur-4+exit 不缩放。⑤ 控件态：`IconButton`/`PillButton` 底色/描边/字色 120ms 同批过渡 + 按压 `scale .985` 80ms。⑥ 门禁 D18：曲线令牌是 Bezier 却没给 `easing.bezierCurve` 一律红（静默退化成直线），带 5 条自测。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `3.9.0`（MINOR，加能力：动效体系） |
+| 上一版 | `3.8.0`（2026-12-24） |
+| 改动 | `qml/tokens/Tokens.qml`（七档 dur + 三曲线 + curve 数组 + 别名 + `motionScale` 接系统闸）、`src/settings/Preferences.h/.cpp`（`systemReduceMotion` + `SPI_GETCLIENTAREAANIMATION`）、`src/ui/UiStateStore.h/.cpp`（`chromeReveal`）、`qml/Main.qml`（`chromeFader`、OSD `reveal`、三个 Loader `reveal`）、`qml/layouts/LayoutA|B|C`（9 处 chrome 绑定改读 `chromeReveal`）、`qml/components/IconButton.qml`/`PillButton.qml`（color/border/scale 过渡）、`qml/components/{AdjustOsd,SeekBar,SettingSwitch}.qml` + `qml/{SettingsPanel,LibraryPanel}.qml`（令牌改名 + 动效行 hint）、`tools/ci/check_design_tokens.py`（D18 + 自测）、`i18n/palune_en_US.ts`/`.qm`、`docs/design/motion-3.9.0.html`、`docs/release-notes/3.9.0.md`/`.en.md`、`docs/RELEASES.md`、`docs/HANDOFF.md`、`VERSION` |
+| 门禁 | 七项 `tools/ci/` 全绿（`check_design_tokens` 自测 36/36，D18 新增 5 条）；`ctest` 26/26（`-j 1`；`subtitle_autoselect` 首次红、单跑与整轮重跑均过，为既有 flaky）；`check_qml.ps1` 37 文件 0 结构性错误；i18n 1 条改写后重编 117,897 B / 1027 条 |
+| 机侧验证 | 深色 2000×1250（1600×1000 @125%）五格：A 控制条终态（标题条 + 双行控制条，无位移/半透明残留）、C 胶囊终态、设置整页覆盖终态（左段导航 + 通用页完整）、队列侧栏终态（贴右、内容完整、无 x 偏移）、`motionTier=off` 档控制条终态（与 full 一致，证明零时长下 reveal 直接到位）；配置目录 `D:\palune-qa\s390\cfg` |
+| 未验证 | 系统「减少动效」实机开关未动（改系统设置需接管桌面）；按 `motionTier=off` 等价的零时长路径验证了同一段代码，系统闸本身只有代码路径与 `SPI_GETCLIENTAREAANIMATION` 读法 |

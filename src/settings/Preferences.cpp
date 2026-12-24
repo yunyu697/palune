@@ -27,6 +27,12 @@
 #include <QStyleHints>
 #include <QUrl>
 
+#ifdef Q_OS_WIN
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
+
 namespace palune {
 
 namespace {
@@ -294,6 +300,15 @@ Preferences::Preferences(Settings *settings, MpvClient *player, UpdateService *u
     , m_actions(actions)
 {
     reload();
+
+    // 系统「减少动态效果」：只在构造时读一次。SPI_GETCLIENTAREAANIMATION 为 0 表示
+    // 用户要的是「动画关掉」，这是无障碍要求，令牌层会把它当 dur-0 的总闸。
+    // 读失败按「未开启」处理——宁可多播一次动效，也不要无端把界面弄成硬切。
+#ifdef Q_OS_WIN
+    BOOL animationsOn = TRUE;
+    if (SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animationsOn, 0))
+        m_systemReduceMotion = !animationsOn;
+#endif
 
     // auto 档下系统换了深浅色，令牌要立刻跟着换：不连这个信号就只能等下次启动，
     // 用户看到的是「系统已经切白了，播放器还是黑的」。

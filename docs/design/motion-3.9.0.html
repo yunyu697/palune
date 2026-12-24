@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Palune 3.9.0 动效规格</title>
+<style>
+  :root{
+    --bg:#0b0c10; --card:#12141a; --card2:#171a21; --line:rgba(255,255,255,.10);
+    --line2:rgba(255,255,255,.06); --text:#e8eaee; --muted:#9aa0a6; --faint:#6b7076;
+    --accent:#e7b27c; --accent-dim:rgba(231,178,124,.22); --track:rgba(255,255,255,.16);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{width:1560px;background:var(--bg);color:var(--text);
+       font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
+       padding:44px 48px 40px;}
+  .eyebrow{font-size:12px;letter-spacing:.22em;color:var(--accent);font-weight:600}
+  h1{font-size:34px;font-weight:650;letter-spacing:.01em;margin-top:10px}
+  .lede{margin-top:10px;font-size:13.5px;color:var(--muted);line-height:1.7;max-width:1180px}
+  .chips{display:flex;gap:10px;margin-top:18px}
+  .chip{border:1px solid var(--line);background:var(--card);border-radius:999px;
+        padding:7px 15px;font-size:12px;color:var(--muted)}
+  .chip b{color:var(--text);font-weight:600}
+
+  .sec{margin-top:38px}
+  .sec-h{display:flex;align-items:baseline;gap:12px;margin-bottom:14px}
+  .sec-h h2{font-size:16px;font-weight:650}
+  .sec-h .n{font-size:11px;color:var(--accent);letter-spacing:.18em;font-weight:600}
+  .sec-h .sub{font-size:12px;color:var(--faint);margin-left:auto}
+
+  /* 缓动卡 */
+  .ease-row{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .ease-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px 14px}
+  .ease-top{display:flex;justify-content:space-between;align-items:baseline}
+  .ease-name{font-size:13.5px;font-weight:600}
+  .ease-css{font-size:11px;color:var(--accent);font-family:Consolas,monospace}
+  .ease-use{font-size:11.5px;color:var(--faint);margin-top:3px}
+  svg.curve{display:block;margin:12px 0 2px}
+  .axis{display:flex;justify-content:space-between;font-size:10px;color:var(--faint);margin-top:2px}
+
+  /* 令牌表 */
+  .tbl{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{text-align:left;font-weight:600;color:var(--faint);font-size:11px;letter-spacing:.08em;
+     padding:11px 16px;border-bottom:1px solid var(--line);text-transform:uppercase}
+  td{padding:10px 16px;border-bottom:1px solid var(--line2);color:var(--muted);vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  td .v{color:var(--text);font-weight:600;font-family:Consolas,monospace;font-size:12px}
+  td .tok{color:var(--accent);font-family:Consolas,monospace;font-size:12px}
+  .pill-new{display:inline-block;font-size:9.5px;letter-spacing:.06em;padding:2px 6px;border-radius:5px;
+            background:var(--accent-dim);color:var(--accent);font-weight:700;margin-left:7px;vertical-align:1px}
+  .pill-drop{display:inline-block;font-size:9.5px;letter-spacing:.06em;padding:2px 6px;border-radius:5px;
+            background:rgba(255,255,255,.07);color:var(--faint);font-weight:700;margin-left:7px;vertical-align:1px}
+
+  /* 动效组 */
+  .grp{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px 16px;margin-top:16px}
+  .grp-head{display:flex;align-items:flex-start;gap:18px;margin-bottom:14px}
+  .grp-title{font-size:14.5px;font-weight:650;display:flex;align-items:center;gap:9px}
+  .grp-title .idx{font-size:10px;letter-spacing:.14em;color:var(--accent);
+                  border:1px solid var(--accent-dim);border-radius:5px;padding:2px 6px;font-weight:700}
+  .grp-desc{font-size:11.5px;color:var(--faint);margin-top:6px;line-height:1.55}
+  .grp-head > div:first-child{flex:1;min-width:0}
+  .params{margin-left:auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(90px,max-content);
+          gap:8px;flex:none;justify-content:end}
+  .par{border:1px solid var(--line2);border-radius:9px;padding:6px 10px;background:var(--card2)}
+  .par .v{white-space:nowrap}
+  .par .k{font-size:9.5px;color:var(--faint);letter-spacing:.06em}
+  .par .v{font-size:12px;font-weight:600;margin-top:2px;font-family:Consolas,monospace}
+  .par .v em{font-style:normal;color:var(--accent);font-size:10px;font-weight:600;margin-left:4px;font-family:inherit}
+
+  /* 帧 */
+  .frames{display:grid;gap:12px}
+  .f5{grid-template-columns:repeat(5,1fr)}
+  .f4{grid-template-columns:repeat(4,1fr)}
+  .f3{grid-template-columns:repeat(3,1fr)}
+  .f{position:relative}
+  .stage{position:relative;height:150px;border-radius:11px;overflow:hidden;
+         background:linear-gradient(160deg,#101218 0%,#0a0b0e 62%,#0d0f13 100%);
+         border:1px solid var(--line2)}
+  .stage .vid{position:absolute;inset:0;
+     background:
+       radial-gradient(120% 90% at 26% 22%, rgba(231,178,124,.10), transparent 62%),
+       radial-gradient(80% 70% at 78% 74%, rgba(124,196,231,.09), transparent 66%);}
+  .shot{position:absolute;inset:0}
+  .tt{display:flex;justify-content:space-between;margin-top:7px;font-size:10.5px;color:var(--faint)}
+  .tt b{color:var(--text);font-weight:600;font-family:Consolas,monospace}
+  .meter{display:flex;gap:3px;margin-top:5px}
+  .meter i{height:3px;flex:1;border-radius:2px;background:rgba(255,255,255,.09)}
+  .meter i.on{background:var(--accent)}
+
+  /* 迷你界面：控制条 */
+  .cbar{position:absolute;left:10px;right:10px;bottom:9px;height:34px;border-radius:17px;
+        background:rgba(13,14,17,.86);border:1px solid rgba(255,255,255,.10);
+        display:flex;align-items:center;gap:8px;padding:0 12px;backdrop-filter:blur(2px)}
+  .cbtn{width:18px;height:18px;border-radius:5px;background:rgba(255,255,255,.14);flex:none}
+  .cbtn.pl{background:var(--accent);width:22px;height:22px;border-radius:50%}
+  .ctime{font-size:8.5px;color:#cfd3d9;font-family:Consolas,monospace;flex:none}
+  .ctrack{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.16);position:relative}
+  .ctrack::after{content:"";position:absolute;left:0;top:0;bottom:0;width:38%;border-radius:2px;background:var(--accent)}
+  .cico{width:14px;height:14px;border-radius:4px;background:rgba(255,255,255,.14);flex:none}
+
+  /* 迷你界面：覆盖面板 */
+  .panel{position:absolute;inset:8px;border-radius:9px;background:rgba(18,20,26,.97);
+         border:1px solid rgba(255,255,255,.10);display:flex;overflow:hidden}
+  .pnav{width:62px;background:rgba(255,255,255,.03);border-right:1px solid var(--line2);padding:8px 7px;display:flex;flex-direction:column;gap:6px}
+  .pnav i{height:7px;border-radius:3px;background:rgba(255,255,255,.10);display:block}
+  .pnav i.on{background:var(--accent);opacity:.85}
+  .pbody{flex:1;padding:9px 11px;display:flex;flex-direction:column;gap:8px}
+  .phead{height:9px;width:52px;border-radius:3px;background:rgba(255,255,255,.30)}
+  .prow{height:22px;border-radius:6px;background:rgba(255,255,255,.045);
+        border:1px solid rgba(255,255,255,.06);display:flex;align-items:center;gap:6px;padding:0 7px}
+  .prow .lb{height:6px;width:44%;border-radius:3px;background:rgba(255,255,255,.16)}
+  .prow .ctl{margin-left:auto;height:11px;width:34px;border-radius:6px;background:rgba(255,255,255,.10)}
+  .prow .ctl.sw{width:22px;border-radius:11px;background:var(--accent);opacity:.85}
+
+  /* 迷你界面：队列侧栏 */
+  .qpanel{position:absolute;top:8px;right:8px;bottom:8px;width:126px;border-radius:9px;
+          background:rgba(18,20,26,.97);border:1px solid rgba(255,255,255,.10);padding:9px 9px;
+          display:flex;flex-direction:column;gap:7px}
+  .qhead{height:8px;width:40px;border-radius:3px;background:rgba(255,255,255,.28)}
+  .qrow{height:17px;border-radius:5px;background:rgba(255,255,255,.05);display:flex;gap:5px;align-items:center;padding:0 5px}
+  .qrow.on{background:rgba(231,178,124,.16);border:1px solid rgba(231,178,124,.30)}
+  .qrow .dot{width:12px;height:12px;border-radius:3px;background:rgba(255,255,255,.14);flex:none}
+  .qrow .lb{height:5px;flex:1;border-radius:2px;background:rgba(255,255,255,.14)}
+
+  /* 迷你界面：OSD 胶囊 */
+  .osdwrap{position:absolute;left:0;right:0;top:16px;display:flex;justify-content:center}
+  .osd{height:40px;border-radius:20px;background:rgba(13,14,17,.90);border:1px solid rgba(255,255,255,.12);
+       display:flex;align-items:center;gap:9px;padding:0 14px}
+  .osd .ic{width:16px;height:16px;border-radius:5px;background:var(--accent);opacity:.9;flex:none}
+  .osd .tr{width:86px;height:3px;border-radius:2px;background:rgba(255,255,255,.18);position:relative;flex:none}
+  .osd .tr::after{content:"";position:absolute;left:0;top:0;bottom:0;width:64%;border-radius:2px;background:var(--accent)}
+  .osd .num{font-size:11px;font-weight:600;color:#f2f4f7;font-family:Consolas,monospace;flex:none}
+
+  /* 迷你界面：控件态 */
+  .swrow{position:absolute;left:14px;right:14px;top:52px;height:40px;border-radius:9px;
+         border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.035);
+         display:flex;align-items:center;gap:9px;padding:0 11px}
+  .swrow.hov{background:rgba(255,255,255,.075);border-color:rgba(255,255,255,.13)}
+  .swrow .lb{height:7px;width:46%;border-radius:3px;background:rgba(255,255,255,.20)}
+  .swrow .knob{margin-left:auto;width:34px;height:18px;border-radius:9px;background:rgba(255,255,255,.14);position:relative}
+  .swrow .knob.on{background:var(--accent)}
+  .swrow .knob::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+  .swrow .knob.on::after{left:18px}
+  .segrow{position:absolute;left:14px;right:14px;top:104px;height:30px;border-radius:8px;
+          background:rgba(255,255,255,.05);display:flex;padding:3px;gap:3px}
+  .segrow .s{flex:1;border-radius:6px;display:flex;align-items:center;justify-content:center}
+  .segrow .s.on{background:rgba(255,255,255,.10)}
+  .segrow .s i{width:22px;height:5px;border-radius:2px;background:rgba(255,255,255,.18);display:block}
+  .segrow .s.on i{background:var(--accent)}
+
+  .note{margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;
+        padding:15px 20px;font-size:12.5px;color:var(--muted);line-height:1.75}
+  .note b{color:var(--text);font-weight:600}
+  .note .cols{display:grid;grid-template-columns:1fr 1fr;gap:6px 34px;margin-top:8px}
+  .note .cols div{font-size:12px}
+  .note .cols span{color:var(--accent);font-family:Consolas,monospace;font-size:11.5px}
+  footer{margin-top:26px;display:flex;justify-content:space-between;align-items:center;
+         border-top:1px solid var(--line2);padding-top:14px;font-size:11px;color:var(--faint)}
+</style>
+</head>
+<body>
+  <div class="eyebrow">PALUNE · 3.9.0</div>
+  <h1>动效规格：底座令牌 + 四个高频交互</h1>
+  <p class="lede">时长与曲线全部取自 DPP SPEC §1.9 动效族，不自拟数值；现有 <b>120 / 220 / 320</b> 三档对齐到 <b>dur-2 / dur-4 / dur-6</b>，补上 dur-1、dur-3、dur-5，缓动补齐 enter / exit 两条。下方每组按「触发 → 中间帧 → 终帧」逐帧标注透明度与位移，实现时只许取令牌，禁止裸写 duration。</p>
+  <div class="chips">
+    <div class="chip">时长族 <b>dur-0 … dur-6</b></div>
+    <div class="chip">曲线族 <b>standard / enter / exit</b></div>
+    <div class="chip">系统「减少动效」开启 <b>→ dur-0</b></div>
+    <div class="chip">循环两档 <b>pulse / sweep 不变</b></div>
+  </div>
+
+  <!-- ===== 缓动 ===== -->
+  <div class="sec">
+    <div class="sec-h"><span class="n">01</span><h2>三条曲线</h2><span class="sub">只此三档，位移与淡入淡出都从这里取</span></div>
+    <div class="ease-row">
+      <div class="ease-card">
+        <div class="ease-top"><span class="ease-name">standard</span><span class="ease-css">cubic-bezier(.2,0,0,1)</span></div>
+        <div class="ease-use">位置与尺寸变化（默认）· 颜色与边框</div>
+        <svg class="curve" width="100%" height="118" viewBox="0 0 260 118" preserveAspectRatio="none">
+          <rect x="0" y="0" width="260" height="118" fill="none"/>
+          <path class="g" d="M0,118 L260,0" stroke="rgba(255,255,255,.07)" stroke-width="1" fill="none"/>
+          <path class="p" data-c=".2,0,0,1" stroke="#e7b27c" stroke-width="2.2" fill="none"/>
+        </svg>
+        <div class="axis"><span>t 0</span><span>t 1</span></div>
+      </div>
+      <div class="ease-card">
+        <div class="ease-top"><span class="ease-name">enter</span><span class="ease-css">cubic-bezier(0,0,.2,1)</span></div>
+        <div class="ease-use">元素出现 / 展开</div>
+        <svg class="curve" width="100%" height="118" viewBox="0 0 260 118" preserveAspectRatio="none">
+          <path class="g" d="M0,118 L260,0" stroke="rgba(255,255,255,.07)" stroke-width="1" fill="none"/>
+          <path class="p" data-c="0,0,.2,1" stroke="#e7b27c" stroke-width="2.2" fill="none"/>
+        </svg>
+        <div class="axis"><span>t 0</span><span>t 1</span></div>
+      </div>
+      <div class="ease-card">
+        <div class="ease-top"><span class="ease-name">exit</span><span class="ease-css">cubic-bezier(.4,0,1,1)</span></div>
+        <div class="ease-use">元素消失 / 收起</div>
+        <svg class="curve" width="100%" height="118" viewBox="0 0 260 118" preserveAspectRatio="none">
+          <path class="g" d="M0,118 L260,0" stroke="rgba(255,255,255,.07)" stroke-width="1" fill="none"/>
+          <path class="p" data-c=".4,0,1,1" stroke="#e7b27c" stroke-width="2.2" fill="none"/>
+        </svg>
+        <div class="axis"><span>t 0</span><span>t 1</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 令牌映射 ===== -->
+  <div class="sec">
+    <div class="sec-h"><span class="n">02</span><h2>令牌映射：现在 → 3.9.0</h2><span class="sub">左列是仓库现有值，右列是改后取值</span></div>
+    <div class="tbl">
+      <table>
+        <tr><th style="width:22%">语义</th><th style="width:24%">现在（Tokens.qml）</th><th style="width:24%">3.9.0</th><th>用于</th></tr>
+        <tr><td>按下反馈 / 滑块</td><td><span class="v">durationFast 120</span></td><td><span class="tok">motionDur1</span> <span class="v">80ms</span><span class="pill-new">新增</span></td><td>开关拨动、按压缩放、图标变形</td></tr>
+        <tr><td>hover / 颜色</td><td><span class="v">durationFast 120</span><span class="pill-drop">拆出</span></td><td><span class="tok">motionDur2</span> <span class="v">120ms</span></td><td>悬停底色、描边、图标色</td></tr>
+        <tr><td>气泡 / 下拉</td><td><span class="v">durationFast 120</span></td><td><span class="tok">motionDur3</span> <span class="v">160ms</span><span class="pill-new">新增</span></td><td>控制条亮出、OSD 进场、Tooltip</td></tr>
+        <tr><td>抽屉 / 默认</td><td><span class="v">durationNormal 220</span><span class="pill-drop">对齐</span></td><td><span class="tok">motionDur4</span> <span class="v">200ms</span></td><td>队列侧栏、控制条与 OSD 出场、列表展开</td></tr>
+        <tr><td>对话框 / 整页</td><td><span class="v">durationNormal 220</span></td><td><span class="tok">motionDur5</span> <span class="v">260ms</span><span class="pill-new">新增</span></td><td>设置 / 媒体库整页覆盖进场</td></tr>
+        <tr><td>大面积入场上限</td><td><span class="v">durationSlow 320</span></td><td><span class="tok">motionDur6</span> <span class="v">320ms</span></td><td>强调型大面积入场（不用于重复交互）</td></tr>
+        <tr><td>关闭动效</td><td><span class="v">motionScale 0</span></td><td><span class="tok">motionDur0</span> <span class="v">0ms</span></td><td>用户选「关闭」或系统减少动效</td></tr>
+        <tr><td>缓动</td><td><span class="v">OutCubic / InOutQuad / Linear</span></td><td><span class="tok">easeStandard / easeEnter / easeExit</span> <span class="v">+ 循环两档</span></td><td>位移用三档；pulse / sweep 保留原曲线</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===== G1 覆盖面板 ===== -->
+  <div class="sec">
+    <div class="sec-h"><span class="n">03</span><h2>四个高频交互</h2><span class="sub">全部现状为硬切（visible 直接翻转），本轮加动效</span></div>
+
+    <div class="grp">
+      <div class="grp-head">
+        <div>
+          <div class="grp-title"><span class="idx">G1</span>设置 / 媒体库整页覆盖</div>
+          <div class="grp-desc">进场：260ms 淡入 + 上浮 10px（整页滑动会更晕，只给 10px）。出场：200ms 淡出 + 下沉 6px，让「关闭」比「打开」更干脆。</div>
+        </div>
+        <div class="params">
+          <div class="par"><div class="k">进 · 时长</div><div class="v">260<em>dur-5</em></div></div>
+          <div class="par"><div class="k">进 · 曲线</div><div class="v">enter</div></div>
+          <div class="par"><div class="k">进 · 位移</div><div class="v">+10→0px</div></div>
+          <div class="par"><div class="k">出 · 时长</div><div class="v">200<em>dur-4</em></div></div>
+          <div class="par"><div class="k">出 · 曲线</div><div class="v">exit</div></div>
+        </div>
+      </div>
+      <div class="frames f5">
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="shot" style="opacity:0;transform:translateY(10px)">
+            <div class="panel"><div class="pnav"><i class="on"></i><i></i><i></i><i></i></div>
+            <div class="pbody"><div class="phead"></div>
+              <div class="prow"><span class="lb"></span><span class="ctl sw"></span></div>
+              <div class="prow"><span class="lb"></span><span class="ctl"></span></div></div></div>
+          </div></div>
+          <div class="tt"><span>t=0</span><b>0% / +10</b></div><div class="meter"><i class="on"></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="shot" style="opacity:.42;transform:translateY(6px)">
+            <div class="panel"><div class="pnav"><i class="on"></i><i></i><i></i><i></i></div>
+            <div class="pbody"><div class="phead"></div>
+              <div class="prow"><span class="lb"></span><span class="ctl sw"></span></div>
+              <div class="prow"><span class="lb"></span><span class="ctl"></span></div></div></div>
+          </div></div>
+          <div class="tt"><span>t=65</span><b>42% / +6</b></div><div class="meter"><i></i><i class="on"></i><i></i><i></i><i></i></div></div>
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="shot" style="opacity:.88;transform:translateY(1.5px)">
+            <div class="panel"><div class="pnav"><i class="on"></i><i></i><i></i><i></i></div>
+            <div class="pbody"><div class="phead"></div>
+              <div class="prow"><span class="lb"></span><span class="ctl sw"></span></div>
+              <div class="prow"><span class="lb"></span><span class="ctl"></span></div></div></div>
+          </div></div>
+          <div class="tt"><span>t=195</span><b>88% / +1.5</b></div><div class="meter"><i></i><i></i><i></i><i class="on"></i><i></i></div></div>
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="shot" style="opacity:1;transform:none">
+            <div class="panel"><div class="pnav"><i class="on"></i><i></i><i></i><i></i></div>
+            <div class="pbody"><div class="phead"></div>
+              <div class="prow"><span class="lb"></span><span class="ctl sw"></span></div>
+              <div class="prow"><span class="lb"></span><span class="ctl"></span></div></div></div>
+          </div></div>
+          <div class="tt"><span>t=260</span><b>100% / 0</b></div><div class="meter"><i></i><i></i><i></i><i></i><i class="on"></i></div></div>
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="shot" style="opacity:.35;transform:translateY(4px)">
+            <div class="panel"><div class="pnav"><i class="on"></i><i></i><i></i><i></i></div>
+            <div class="pbody"><div class="phead"></div>
+              <div class="prow"><span class="lb"></span><span class="ctl sw"></span></div>
+              <div class="prow"><span class="lb"></span><span class="ctl"></span></div></div></div>
+          </div></div>
+          <div class="tt"><span>出 t=110</span><b>35% / +4</b></div><div class="meter"><i></i><i></i><i></i><i class="on"></i><i></i></div></div>
+      </div>
+    </div>
+
+    <!-- ===== G2 队列侧栏 ===== -->
+    <div class="grp">
+      <div class="grp-head">
+        <div>
+          <div class="grp-title"><span class="idx">G2</span>播放队列侧栏（右侧浮窗）</div>
+          <div class="grp-desc">从右侧滑入 14px：既表明「它从右边来」，又不至于把画面挤得晃。出场更快更短，随手一按就收敛。</div>
+        </div>
+        <div class="params">
+          <div class="par"><div class="k">进 · 时长</div><div class="v">200<em>dur-4</em></div></div>
+          <div class="par"><div class="k">进 · 曲线</div><div class="v">enter</div></div>
+          <div class="par"><div class="k">进 · 位移</div><div class="v">+14→0px</div></div>
+          <div class="par"><div class="k">出 · 时长</div><div class="v">160<em>dur-3</em></div></div>
+        </div>
+      </div>
+      <div class="frames f5">
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="cbar"><span class="cbtn pl"></span><span class="cbtn"></span><div class="ctime">00:12:34</div><div class="ctrack"></div><span class="cico"></span></div>
+          <div class="shot" style="opacity:0;transform:translateX(14px)">
+            <div class="qpanel"><div class="qhead"></div><div class="qrow on"><span class="dot"></span><span class="lb"></span></div>
+              <div class="qrow"><span class="dot"></span><span class="lb"></span></div><div class="qrow"><span class="dot"></span><span class="lb"></span></div></div>
+          </div></div>
+          <div class="tt"><span>t=0</span><b>0% / +14</b></div><div class="meter"><i class="on"></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="cbar"><span class="cbtn pl"></span><span class="cbtn"></span><div class="ctime">00:12:34</div><div class="ctrack"></div><span class="cico"></span></div>
+          <div class="shot" style="opacity:.46;transform:translateX(8px)">
+            <div class="qpanel"><div class="qhead"></div><div class="qrow on"><span class="dot"></span><span class="lb"></span></div>
+              <div class="qrow"><span class="dot"></span><span class="lb"></span></div><div class="qrow"><span class="dot"></span><span class="lb"></span></div></div>
+          </div></div>
+          <div class="tt"><span>t=50</span><b>46% / +8</b></div><div class="meter"><i></i><i class="on"></i><i></i><i></i><i></i></div></div>
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="cbar"><span class="cbtn pl"></span><span class="cbtn"></span><div class="ctime">00:12:34</div><div class="ctrack"></div><span class="cico"></span></div>
+          <div class="shot" style="opacity:.9;transform:translateX(2px)">
+            <div class="qpanel"><div class="qhead"></div><div class="qrow on"><span class="dot"></span><span class="lb"></span></div>
+              <div class="qrow"><span class="dot"></span><span class="lb"></span></div><div class="qrow"><span class="dot"></span><span class="lb"></span></div></div>
+          </div></div>
+          <div class="tt"><span>t=150</span><b>90% / +2</b></div><div class="meter"><i></i><i></i><i></i><i class="on"></i><i></i></div></div>
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="cbar"><span class="cbtn pl"></span><span class="cbtn"></span><div class="ctime">00:12:34</div><div class="ctrack"></div><span class="cico"></span></div>
+          <div class="shot" style="opacity:1;transform:none">
+            <div class="qpanel"><div class="qhead"></div><div class="qrow on"><span class="dot"></span><span class="lb"></span></div>
+              <div class="qrow"><span class="dot"></span><span class="lb"></span></div><div class="qrow"><span class="dot"></span><span class="lb"></span></div></div>
+          </div></div>
+          <div class="tt"><span>t=200</span><b>100% / 0</b></div><div class="meter"><i></i><i></i><i></i><i></i><i class="on"></i></div></div>
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="cbar"><span class="cbtn pl"></span><span class="cbtn"></span><div class="ctime">00:12:34</div><div class="ctrack"></div><span class="cico"></span></div>
+          <div class="shot" style="opacity:.30;transform:translateX(9px)">
+            <div class="qpanel"><div class="qhead"></div><div class="qrow on"><span class="dot"></span><span class="lb"></span></div>
+              <div class="qrow"><span class="dot"></span><span class="lb"></span></div><div class="qrow"><span class="dot"></span><span class="lb"></span></div></div>
+          </div></div>
+          <div class="tt"><span>出 t=80</span><b>30% / +9</b></div><div class="meter"><i></i><i class="on"></i><i></i><i></i><i></i></div></div>
+      </div>
+    </div>
+
+    <!-- ===== G3 控制条 ===== -->
+    <div class="grp">
+      <div class="grp-head">
+        <div>
+          <div class="grp-title"><span class="idx">G3</span>底部控制条自动显隐</div>
+          <div class="grp-desc">亮出 160ms 淡入 + 上浮 6px（鼠标到底边时它「托」上来）；隐去 200ms 淡出 + 下沉 6px——出场比入场慢 40ms，避免「闪一下就没」。暂停态不自动隐藏的现有规则不变。</div>
+        </div>
+        <div class="params">
+          <div class="par"><div class="k">亮 · 时长</div><div class="v">160<em>dur-3</em></div></div>
+          <div class="par"><div class="k">亮 · 曲线</div><div class="v">enter</div></div>
+          <div class="par"><div class="k">亮 · 位移</div><div class="v">+6→0px</div></div>
+          <div class="par"><div class="k">隐 · 时长</div><div class="v">200<em>dur-4</em></div></div>
+          <div class="par"><div class="k">隐 · 曲线</div><div class="v">exit</div></div>
+        </div>
+      </div>
+      <div class="frames f5">
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="cbar" style="opacity:0;transform:translateY(6px)"><span class="cbtn pl"></span><span class="cbtn"></span><div class="ctime">00:12:34</div><div class="ctrack"></div><span class="cico"></span></div></div>
+          <div class="tt"><span>t=0</span><b>0% / +6</b></div><div class="meter"><i class="on"></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="cbar" style="opacity:.45;transform:translateY(3.6px)"><span class="cbtn pl"></span><span class="cbtn"></span><div class="ctime">00:12:34</div><div class="ctrack"></div><span class="cico"></span></div></div>
+          <div class="tt"><span>t=40</span><b>45% / +3.6</b></div><div class="meter"><i></i><i class="on"></i><i></i><i></i><i></i></div></div>
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="cbar" style="opacity:.9;transform:translateY(0.9px)"><span class="cbtn pl"></span><span class="cbtn"></span><div class="ctime">00:12:34</div><div class="ctrack"></div><span class="cico"></span></div></div>
+          <div class="tt"><span>t=120</span><b>90% / +0.9</b></div><div class="meter"><i></i><i></i><i></i><i class="on"></i><i></i></div></div>
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="cbar"><span class="cbtn pl"></span><span class="cbtn"></span><div class="ctime">00:12:34</div><div class="ctrack"></div><span class="cico"></span></div></div>
+          <div class="tt"><span>t=160</span><b>100% / 0</b></div><div class="meter"><i></i><i></i><i></i><i></i><i class="on"></i></div></div>
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="cbar" style="opacity:.34;transform:translateY(4px)"><span class="cbtn pl"></span><span class="cbtn"></span><div class="ctime">00:12:34</div><div class="ctrack"></div><span class="cico"></span></div></div>
+          <div class="tt"><span>隐 t=110</span><b>34% / +4</b></div><div class="meter"><i></i><i></i><i></i><i class="on"></i><i></i></div></div>
+      </div>
+    </div>
+
+    <!-- ===== G4 OSD ===== -->
+    <div class="grp">
+      <div class="grp-head">
+        <div>
+          <div class="grp-title"><span class="idx">G4</span>OSD 调节提示（胶囊 / 图标 + 细轨 + 数值）</div>
+          <div class="grp-desc">进场 160ms：淡入 + 从 0.97 放大到 1（「弹一下」的克制版）。出场 200ms 只淡出、不缩放——缩放收尾会和淡出抢注意力。连续调音量只重置停留计时，不重播进场。</div>
+        </div>
+        <div class="params">
+          <div class="par"><div class="k">进 · 时长</div><div class="v">160<em>dur-3</em></div></div>
+          <div class="par"><div class="k">进 · 曲线</div><div class="v">enter</div></div>
+          <div class="par"><div class="k">进 · 缩放</div><div class="v">0.97→1</div></div>
+          <div class="par"><div class="k">出 · 时长</div><div class="v">200<em>dur-4</em></div></div>
+          <div class="par"><div class="k">出 · 缩放</div><div class="v">不变</div></div>
+        </div>
+      </div>
+      <div class="frames f4">
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="osdwrap" style="opacity:0;transform:scale(.97)"><div class="osd"><span class="ic"></span><span class="tr"></span><span class="num">62%</span></div></div></div>
+          <div class="tt"><span>t=0</span><b>0% / ×0.97</b></div><div class="meter"><i class="on"></i><i></i><i></i><i></i></div></div>
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="osdwrap" style="opacity:.55;transform:scale(.978)"><div class="osd"><span class="ic"></span><span class="tr"></span><span class="num">62%</span></div></div></div>
+          <div class="tt"><span>t=55</span><b>55% / ×0.978</b></div><div class="meter"><i></i><i class="on"></i><i></i><i></i></div></div>
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="osdwrap" style="opacity:1;transform:none"><div class="osd"><span class="ic"></span><span class="tr"></span><span class="num">62%</span></div></div></div>
+          <div class="tt"><span>t=160</span><b>100% / ×1</b></div><div class="meter"><i></i><i></i><i class="on"></i><i></i></div></div>
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="osdwrap" style="opacity:.38;transform:none"><div class="osd"><span class="ic"></span><span class="tr"></span><span class="num">62%</span></div></div></div>
+          <div class="tt"><span>出 t=90</span><b>38% / 不缩放</b></div><div class="meter"><i></i><i class="on"></i><i></i><i></i></div></div>
+      </div>
+    </div>
+
+    <!-- ===== G5 控件态 ===== -->
+    <div class="grp">
+      <div class="grp-head">
+        <div>
+          <div class="grp-title"><span class="idx">G5</span>设置页控件态（开关 / 分段底槽 / 行悬停）</div>
+          <div class="grp-desc">颜色过渡 120ms（dur-2）不再硬跳；开关滑块 80ms（dur-1）；按压时整行缩到 0.985 并立刻回弹——只在按下与松手各跑一次，不做抖动。</div>
+        </div>
+        <div class="params">
+          <div class="par"><div class="k">hover 色</div><div class="v">120<em>dur-2</em></div></div>
+          <div class="par"><div class="k">滑块位移</div><div class="v">80<em>dur-1</em></div></div>
+          <div class="par"><div class="k">按压</div><div class="v">×0.985</div></div>
+          <div class="par"><div class="k">曲线</div><div class="v">standard</div></div>
+        </div>
+      </div>
+      <div class="frames f3">
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="swrow"><span class="lb"></span><span class="knob on"></span></div>
+          <div class="segrow"><div class="s on"><i></i></div><div class="s"><i></i></div><div class="s"><i></i></div></div></div>
+          <div class="tt"><span>静置</span><b>底色 3.5%</b></div><div class="meter"><i class="on"></i><i></i><i></i></div></div>
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div class="swrow hov"><span class="lb"></span><span class="knob on"></span></div>
+          <div class="segrow"><div class="s on"><i></i></div><div class="s"><i></i></div><div class="s"><i></i></div></div></div>
+          <div class="tt"><span>悬停</span><b>底色 7.5%</b></div><div class="meter"><i></i><i class="on"></i><i></i></div></div>
+        <div class="f"><div class="stage"><div class="vid"></div>
+          <div style="position:absolute;inset:0;transform:scale(.985);transform-origin:50% 50%">
+            <div class="swrow hov"><span class="lb"></span><span class="knob on"></span></div>
+            <div class="segrow"><div class="s on"><i></i></div><div class="s"><i></i></div><div class="s"><i></i></div></div>
+          </div></div>
+          <div class="tt"><span>按下</span><b>×0.985</b></div><div class="meter"><i></i><i></i><i class="on"></i></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>两条实现约束</b>（写进门禁，不只写注释）
+    <div class="cols">
+      <div><span>①</span> QML 里出现 <b>裸 duration 数字</b>（除 0）即红：时长必须取 <b>tokens.motionDur*</b>，曲线必须取 <b>tokens.ease*</b>。</div>
+      <div><span>②</span> <b>动画不给 VideoHost 父级做</b>：面板/控制条各有自己的壳，动的是壳不是视频层，避免整帧重绘掉帧。</div>
+      <div><span>③</span> 用户选「关闭」或系统「减少动效」开启 → 全部时长取 <b>0ms</b>，终帧仍必须到位（只跳过程）。</div>
+      <div><span>④</span> 循环两档 <b>pulse / sweep</b> 保持现有下限 300 / 400ms，不参与 0ms 折叠（0ms 无限循环等于满核空转）。</div>
+    </div>
+  </div>
+
+  <footer>
+    <span>Palune 3.9.0 · 动效规格稿（DPP-1.0 · 时长与曲线取自 SPEC §1.9）</span>
+    <span>稿侧渲染 · 1560 × 自适应</span>
+  </footer>
+
+<script>
+  // 用真实 cubic-bezier 采样画曲线，避免手糊控制点画出假的曲率
+  function bezierPath(cstr, w, h){
+    const [x1,y1,x2,y2] = cstr.split(',').map(Number);
+    function bx(t){ return 3*(1-t)*(1-t)*t*x1 + 3*(1-t)*t*t*x2 + t*t*t; }
+    function by(t){ return 3*(1-t)*(1-t)*t*y1 + 3*(1-t)*t*t*y2 + t*t*t; }
+    let d = 'M0,' + h;
+    for (let i = 1; i <= 48; i++){
+      const t = i/48;
+      d += ' L' + (bx(t)*w).toFixed(2) + ',' + (h - by(t)*h).toFixed(2);
+    }
+    return d;
+  }
+  document.querySelectorAll('path.p').forEach(function(p){
+    p.setAttribute('d', bezierPath(p.dataset.c, 260, 118));
+  });
+</script>
+</body>
+</html>

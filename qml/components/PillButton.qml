@@ -30,10 +30,24 @@ Rectangle {
            : (highlighted && enabled
               ? tokens.chipActiveFill
               : (hoverArea.containsMouse && enabled ? tokens.stateHover : tokens.stateRest))
+    // 底色/描边/字色三件一起用 dur-2 过渡：只动底色会看到"底淡进去、字硬跳"。
+    Behavior on color {
+        enabled: tokens.motionScale > 0
+        ColorAnimation { duration: tokens.motionDur2; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
+    }
+    scale: (hoverArea.pressed && enabled) ? 0.985 : 1.0
+    Behavior on scale {
+        enabled: tokens.motionScale > 0
+        NumberAnimation { duration: tokens.motionDur1; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
+    }
     border.width: activeFocus ? tokens.strokeFocus : tokens.stroke
     border.color: activeFocus ? tokens.accent
                               : (danger && enabled ? tokens.danger
                                  : (highlighted && enabled ? tokens.chipActiveBorder : tokens.border))
+    Behavior on border.color {
+        enabled: tokens.motionScale > 0
+        ColorAnimation { duration: tokens.motionDur2; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
+    }
     activeFocusOnTab: restorable && enabled
 
     Tokens { id: tokens }
@@ -46,6 +60,10 @@ Rectangle {
                ? (hoverArea.containsMouse ? tokens.dangerHoverText : tokens.danger)
                : (btn.highlighted && btn.enabled ? tokens.chipActiveInk : tokens.text)
         font.pixelSize: tokens.fontM
+        Behavior on color {
+            enabled: tokens.motionScale > 0
+            ColorAnimation { duration: tokens.motionDur2; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
+        }
     }
 
     MouseArea {

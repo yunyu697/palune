@@ -30,6 +30,14 @@ Item {
     readonly property bool restorable: actionId !== ""
     readonly property bool compact: typeof compactMode !== "undefined" && compactMode.compact
 
+    // 按压只缩 0.985：够看出"按下去了"，又不会让图标在控制条里跳（dur-1 = 80ms，
+    // 这个量级的速度读作"手感"而不是"动画"）。transformOrigin 默认居中，缩放不占布局。
+    scale: hoverArea.pressed ? 0.985 : 1.0
+    Behavior on scale {
+        enabled: tokens.motionScale > 0
+        NumberAnimation { duration: tokens.motionDur1; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
+    }
+
     Tokens { id: tokens }
 
     implicitWidth: buttonSize
@@ -49,6 +57,12 @@ Item {
         color: btn.active
                ? tokens.accentSoft
                : (hoverArea.containsMouse ? tokens.stateHover : "transparent")
+        // 悬停/点亮的底色走 dur-2：120ms 是"跟上手"与"看得出过渡"的分界，
+        // 再慢就会读成按钮反应迟钝。透明 ↔ 有色的插值是 rgba 逐通道，不会闪黑。
+        Behavior on color {
+            enabled: tokens.motionScale > 0
+            ColorAnimation { duration: tokens.motionDur2; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
+        }
         border.width: btn.activeFocus ? tokens.strokeFocus : 0
         border.color: tokens.accent
     }
@@ -62,7 +76,7 @@ Item {
         color: tokens.text
         iconOpacity: btn.active ? 1.0 : (hoverArea.containsMouse ? 1.0 : 0.78)
         Behavior on iconOpacity {
-            NumberAnimation { duration: tokens.durationFast; easing.type: tokens.easingStandard }
+            NumberAnimation { duration: tokens.motionDur2; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
         }
     }
 

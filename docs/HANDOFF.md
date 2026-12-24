@@ -1065,6 +1065,8 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 8. **机侧抓图证出一条真机缺陷**：设置 → 播放页「硬件解码 / 缓存时长 / 映射目标峰值 / 去隔行」四块底槽塌成 4px 竖线。根因是量宽写成 `labelMetrics.advanceWidth(label)`——`TextMetrics.advanceWidth` 是**属性**不是函数，运行时 `TypeError: ... is not a function`，绑定静默失败、`cellWidth` 算成 0；鼠标页那几行给了 `slotWidth`，宽度偶然没塌，把问题盖住了。静态门禁与 `--qml-check` 全绿也查不出来，只有真机截图 + `palune.log` 里的 QML 告警能坐实。修法：`measureWidth()` 先赋 `labelMetrics.text` 再读 `advanceWidth` 属性，并补 `implicitWidth`/`implicitHeight`（挂在 `Row` + `RowLayout` 里，只写 `width` 不写隐式尺寸时布局可能按 0 摆）。
 9. **门禁与单测**：七项 `tools/ci/` 全 0、`check_version` OK（3.1.0 合规）、`audit_contrast` 31 对达标、`ctest` 26/26；i18n 994 条、`.ts ↔ .qm` 一致；`--qml-check` 0 错 0 警告。
 10. **有意不做**：「双击间隔」不给可调档——双击判定由系统阈值（Qt 读 `styleHints`）决定，我们能设的单击闸门只能不小于它，给更短的档位会复活 3.0.0 修掉的「双击全屏顺带暂停」。
+11. **发版与交付**：tag `3.1.0`（annotated → `f17042e`），Release run `51515509155` 六 job 全绿 + macOS 补发 `51515509012` 同轮全绿；`latest.json` 三平台齐全；交付包 `Palune-3.1.0-windows.zip` 65,462,467 B 已上传核验（GET 200 / 字节与哈希一致）。流水见 `docs/RELEASES.md` §11.31。
+12. **推 tag 的正确姿势（本机）**：清空 `HTTPS_PROXY` 后 `git push` 会间歇性 `Failed to connect to github.com:443`；本机有 `127.0.0.1:7897` 代理但注册表 `ProxyEnable=0`，显式 `-c http.proxy=http://127.0.0.1:7897` 一次就过。判定仍以 GitHub API `git/ref/tags/<tag>` 是否 200 为准。
 
 ---
 

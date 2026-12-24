@@ -908,3 +908,7 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 | 改动 | `qml/components/SettingSegments.qml`（底槽分格重写，`slotWidth`/`implicitWidth`）、`SettingRow.qml`（参数并入 ? 浮层）、新增 `SettingGroupHead.qml`、`qml/SettingsPanel.qml`（鼠标页四组 + OSD 边距行）、`qml/Main.qml`（滚轮方向/步长、唤出闸门、OSD 边距）、`qml/tokens/Tokens.qml`（`osdInset`）、`src/settings/Preferences.{h,cpp}`（四字段）、`tests/unit/tst_preferences.cpp`、`i18n/palune_en_US.ts|.qm`、`CMakeLists.txt`、`VERSION`、`docs/release-notes/3.1.0.md` |
 | 门禁 | 七项 `tools/ci/` + `check_version` + `audit_contrast` 31 对 + `ctest` 26/26 全绿；i18n 994 条、`.ts ↔ .qm` 一致；`--qml-check` 0 错 0 警告 |
 | 机侧验证 | 设置 · 鼠标页（深/浅）、设置 · 播放页（深）三张原图；播放页四块底槽宽度正常（此前塌成 4px 竖线） |
+| 发版 | tag `3.1.0`（annotated → `f17042e`）；Release run `51515509155`（version / linux / windows / manifest / publish / assert 六 job 全绿）+ `macOS 产物补发` `51515509012`（打包 / 追加并重写清单）全绿 |
+| 资产 | win exe `Palune-3.1.0-win-x64.exe` 65,895,714 B（`38dbc657fb69b0180d4b3b5d904a7ee5928e64505cc1ef8e7cbd377e1d63e319`）· msi 88,112,522 B（`88cbc1ae…d3812764`）· dmg 70,290,614 B（`f27a4774…98e72d43`）· AppImage 125,610,488 B（`88892f19…33863459`）· deb 109,473,466 B（`e975286c…3e2149d`）· rpm 133,620,198 B（`0d960f02…0c795a723`） |
+| 清单 | `latest.json` 三平台齐全（windows/nsis 65,895,714、macos/dmg 70,290,614、linux/appimage 125,610,488）；`SHA256SUMS` win exe 行与本机落盘复算一致 |
+| 交付包 | `Palune-3.1.0-windows.zip` 65,462,467 B（`8bca6911979919136f4ff2f50ae1f99a3ffe5593aa2da600595d0c39b1e7aff2`）；`https://aka.doubaocdn.com/s/4YVUdcv6sF`（GET 200 / 65,462,467 B / `application/zip`，远端哈希复算相同） |

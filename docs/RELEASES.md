@@ -1044,3 +1044,27 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 - **QML 里给 delegate 属性取名 `item` 会被 `.item.` 文本判据误伤**：`check_qml.ps1` 用 `.item.` 正则扫 `Loader.item` 成员访问，13 处 `row.item.xxx` 全被当成可疑取值。改属性名 `record` 即消，判据本身不动。
 - **`ctest` 并行会随机红**：`-j2` 或默认并行时 `subtitle_autoselect` 偶发失败（单跑 1.88s 通过），属测试资源配置冲突的 flaky，与本轮改动无关。发版前的全量回归固定 `-j 1`，26/26 稳定。
 - **缩略图门槛是「愿意等」换来的**：只本地文件、过 `historyAllowed`、时长 ≥8s 且 position ≥5s、`m_thumbTriedKey` 保证一次播放只试一次。第四个取证素材播到 16 秒 position 仍未过 5 秒（解码卡住），记成不可用素材而不是代码问题——抓帧门槛低到 0 会让每部片开头都截一张黑场。
+
+## 11.38 3.8.0（2026-12-24）
+
+**播放封面进账 + 发行说明补英文**：不新增播放能力，把 3.7.0 留下的两处「看不见的账」补齐。① 封面缓存落在 `configDir/thumbs`，而 `storageUsage()` 只统计 `library/thumbs`，所以封面一路涨、设置页一直显示 0：`Settings` 新增 `coverCacheMaxBytes()`（200 MB 写死，不进设置页）/`pruneCoverCacheIn(dir,maxBytes)`（静态纯函数，只认 `*.jpg`，`QDir::Time|QDir::Reversed` 最旧优先）/`pruneCoverCache()`/`clearCoverCache()`；抓帧成功后自动淘汰，`clearRecentFiles()` 第四份连带清封面。② 设置·存储摘要行改六项（缩略图 · 播放封面 · 索引 · 日志 · 配置 · 合计），新增「播放封面缓存」行（占用读数 + 上限说明 + danger「清理」），回执走独立 `coverNotice`（写进 `historyNotice` 会挂在「清除播放历史」下面，读起来像清了历史）。③ 英文通道：`gen_manifest.py` 增 `--notes-en-file` 并自动查 `docs/release-notes/<ver>.en.md`，取法（跳标题/发布日期 → 正文首段 → 压一行 → 截 280 字）与 CI 里取中文的 awk 同口径；缺英文时回落 `Palune <ver>`，不再把中文塞进 `notes.en`。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `3.8.0`（MINOR，加功能） |
+| 上一版 | `3.7.0`（2026-12-24） |
+| 改动 | `src/settings/Settings.h/.cpp`（`coverCacheMaxBytes`/`pruneCoverCacheIn`/`pruneCoverCache`/`clearCoverCache`、`#include "diag/Log.h"`）、`src/settings/Preferences.cpp`（`storageUsage()` 增 `coversBytes`/`coversText`/`coversLimitText` 并计入合计）、`src/window/WindowController.h/.cpp`（`clearCoverCache` 回调、`clearRecentFiles` 四份、抓帧后 prune）、`qml/SettingsPanel.qml`（摘要六项 + 封面行 + `coverNotice`）、`tests/unit/tst_preferences.cpp`（`coverCachePrunesOldestFirst`）、`tools/release/gen_manifest.py`、`docs/release-notes/3.8.0.md`/`3.8.0.en.md`、`i18n/palune_en_US.ts`/`.qm`、`VERSION` |
+| 门禁 | 七项 `tools/ci/` + `check_version` 全绿；`ctest` 26/26（`-j 1`）；`check_qml.ps1` 37 文件 0 结构性错误；i18n 补 6 条后重编 117,726 B / 1027 条 |
+| 机侧验证 | 设置·存储 2000×1400 深色：摘要行六项（播放封面 31.3 KB 计入合计 123.9 KB）、「播放封面缓存」行带 danger「清理」、配置目录 `D:\palune-qa\cfg-380`；主界面 2000×1200：三条最近播放各带真实抓帧封面 + 进度轨 + 续播/×，右上「全部 ›」 |
+| 发版 | main CI `51614617521` 绿 → tag `3.8.0`；Release run `51616255460` 五 job 全绿；`macOS 产物补发` `51616255341` 补 dmg 并重写清单 |
+| 资产 | win exe `Palune-3.8.0-win-x64.exe` 65,920,864 B（`a4ca4f7cdcd8b3249c877aa9079c23838d7c0cc870ffeaf6ceb64d3778e25696`）· msi 88,141,194 B（`c88a7e34a0ca81723c01fff0bdc153c30e35bc2af8c7ce17a89e1c3bae053598`）· AppImage 125,635,064 B · deb 109,510,318 B · rpm 133,658,502 B |
+| 清单 | `latest.json`（3,638 B）`notes.zh-CN` 与 `notes.en` 双通道都有内容，`notes.en` 为英文首段截断稿；`SHA256SUMS`（1,256 B） |
+| 装-启-卸 | 本机对官方 exe 跑 `tools/release/verify_windows_install.ps1`：静默装、15 项文件 + `bin\qml` 全在、A/B 两主题各起一次窗（`qmlCheckExitCode` 0 / 37 文件）、卸载后目录与快捷方式全消失，`verdict` = `PASS` |
+| 交付包 | `Palune-3.8.0-windows.zip` 65,487,608 B（`0b04fb1c348f774fc1ad66b478098849079f9cdbd4fb0530f6d60f8c1d98c6c2`）只含官方 exe；`https://aka.doubaocdn.com/s/vR39DQCdcv`（GET 200 / 65,487,608 B / `application/zip`，远端哈希复算相同；短链不支持 HEAD） |
+
+流程记录：
+
+- **Qt 没有静态的 `QFile::setFileTime(name, dt)`**：只有 `QFileDevice` 的实例方法，写 `QFile::setFileTime` 直接 `error C2039`。按路径改时间必须先 open 再设（台账 DT-1973）。
+- **同一次 open 里 `write()` + `setFileTime()` 会被落盘写入时间盖掉**：本机 Windows 全绿、CI Linux 红在 `!QFileInfo::exists(a)`，而淘汰计数是对的——三个文件 mtime 都成了「刚刚」，`QDir::Time|QDir::Reversed` 退化成名字序（且被 Reversed 反转），淘汰的是 c 不是 a。改成写入单独一轮、关档后单独设时间，并在构造不出「最旧在前」时 `QSKIP`（台账 DT-1974）。
+- **`cmake -E chdir build-693 ctest` 会报 no such file**：`ctest.exe` 与 `cmake.exe` 同在 VS 的 CMake bin 目录，但不一定在 PATH 里；本机串行回归固定用完整路径 `ctest.exe -C Release --test-dir build-693 -j 1`。
+- **英文说明不能靠「中文取到了英文就取到了」**：CI 的 `release.yml` 用 awk 取中文首段、`gen_manifest.py` 用 Python 取英文首段，两套实现必须有同一套规则（跳 `#` 与「发布日期」、空行断段、压一行、截 280 字），否则只会在发布页上看出偏差。这次用 `docs/release-notes/3.7.0`（无 en 文件）与 `3.8.0`（有 en 文件）两种情形各验一遍。

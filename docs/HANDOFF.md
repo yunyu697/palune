@@ -1156,6 +1156,22 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 
 ---
 
+### 3.4bs 3.8.0：播放封面进账 + 发行说明补英文（2026-12-24）
+
+3.7.0 的遗留条在本轮清掉：封面缓存落在 `configDir/thumbs`，而 `storageUsage()` 只统计 `library/thumbs`，界面一直显示 0、也没有上限。本轮同时把 `HANDOFF §4 ①` 挂着的「英文说明只有版本号」一并做掉。
+
+1. **封面四件放在 `Settings` 而不是 `Preferences`**：`WindowController::m_settings` 是 `Settings` 实例，先加到 `Preferences` 直接 `error C2039`。落位：`coverCacheMaxBytes()`（200 MB 写死，不进设置页）、`pruneCoverCacheIn(dir, maxBytes)`（静态纯函数，只认 `*.jpg`，`QDir::Time | QDir::Reversed` 最旧优先，目录不存在返回 0）、`pruneCoverCache()`、`clearCoverCache()`；`Settings.cpp` 需补 `#include "diag/Log.h"`。
+2. **账要算进合计，回执要单开一份**：`Preferences::storageUsage()` 增 `coversBytes/coversText/coversLimitText` 并计入 total，摘要行改「缩略图 · 播放封面 · 索引 · 日志 · 配置 · 合计」；设置页新增「播放封面缓存」行（占用 + 上限说明 + danger「清理」，`enabled` 看 `coversBytes > 0`）。回执**不能复用 `historyNotice`**——它显示在「清除播放历史」下面，读起来像清了历史，所以新开 `coverNotice`。
+3. **清历史要连带清画面**：`clearRecentFiles()` 原来清三份，现在第四份调 `clearCoverCache()` 并发 `recentFilesChanged`；抓帧成功后调 `pruneCoverCache()`，超 200 MB 自动淘汰最旧。
+4. **英文说明的取法与中文同口径**：不改三个 workflow，在 `gen_manifest.py` 内置 `--notes-en-file`、`NOTES_EN_MAX=280`、`first_paragraph()`（跳 `#` 与「发布日期」、空行断段、压一行）与 `_english_notes(version, explicit)`（显式文件 > `docs/release-notes/<ver>.en.md` > 回落 `Palune <ver>`），优先级排在「`--notes` 纯 ASCII 才照用」之前。用 3.7.0（无 en）与 3.8.0（有 en）两种情形各验一遍。
+5. **单测的两个真坑**：① Qt 没有静态 `QFile::setFileTime(name, dt)`，只有 `QFileDevice` 实例方法（DT-1973）；② 同一次 open 里 `write()` + `setFileTime()` 会被落盘写入时间盖掉，Windows 绿 / Linux 红在「删掉的不是最旧那张」（DT-1974）。修法是写入单独一轮、关档后单独设时间，并在构造不出「最旧在前」时 `QSKIP`。
+6. **本地回归**：`ctest` 26/26（`-j 1`）；七项 `tools/ci/` + `check_version` 全绿；`check_qml.ps1` 37 文件 0 结构性错误；i18n 补 6 条后重编 117,726 B / 1027 条。硬编码门禁本轮抓到一处 `tech: "thumbs/（播放中抓帧生成）"`，改成 ASCII `thumbs/*.jpg` 才过。
+7. **机侧取证**：先用 `--open` 逐个播真实视频 13 秒喂出三张真封面（`recent` 三条 + `resume` 三条），再拍设置·存储（2000×1400）与主界面（2000×1200）。注意 `Start-Process -ArgumentList` 不会给含空格的路径自动加引号，不手加反引号引号时 `--open` 会把路径按空格切碎，`recent` 里会写进 `You.mp4` 这种垃圾条目。
+8. **发版**：main CI `51614617521` 绿 → tag `3.8.0` → Release `51616255460` 五 job 全绿；`macOS 产物补发` `51616255341` 补 dmg。`latest.json` 的 `notes.en` 已是英文（首段截断），英文界面不再只显示版本号。
+9. **遗留**：封面缓存上限写死 200 MB、不进设置页（用户口径：这类技术项不给开关）；`library/thumbs` 仍是另一套上限（`thumbCacheLimitMb`），两套缓存各自管各自的账。
+
+---
+
 ## 4. 未完成 / 待办 / 已知问题
 
 > **1.0.0（2026-12-17）→ 1.7.0（2026-12-21）均已发布，1.5.1 未单独发版（修复已含在 1.6.0）**：本节口径为「1.7.0 之后」。剩下的分三条线，别混在一起读。

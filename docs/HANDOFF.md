@@ -1167,7 +1167,7 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 5. **单测的两个真坑**：① Qt 没有静态 `QFile::setFileTime(name, dt)`，只有 `QFileDevice` 实例方法（DT-1973）；② 同一次 open 里 `write()` + `setFileTime()` 会被落盘写入时间盖掉，Windows 绿 / Linux 红在「删掉的不是最旧那张」（DT-1974）。修法是写入单独一轮、关档后单独设时间，并在构造不出「最旧在前」时 `QSKIP`。
 6. **本地回归**：`ctest` 26/26（`-j 1`）；七项 `tools/ci/` + `check_version` 全绿；`check_qml.ps1` 37 文件 0 结构性错误；i18n 补 6 条后重编 117,726 B / 1027 条。硬编码门禁本轮抓到一处 `tech: "thumbs/（播放中抓帧生成）"`，改成 ASCII `thumbs/*.jpg` 才过。
 7. **机侧取证**：先用 `--open` 逐个播真实视频 13 秒喂出三张真封面（`recent` 三条 + `resume` 三条），再拍设置·存储（2000×1400）与主界面（2000×1200）。注意 `Start-Process -ArgumentList` 不会给含空格的路径自动加引号，不手加反引号引号时 `--open` 会把路径按空格切碎，`recent` 里会写进 `You.mp4` 这种垃圾条目。
-8. **发版**：main CI `51614617521` 绿 → tag `3.8.0` → Release `51616255460` 五 job 全绿；`macOS 产物补发` `51616255341` 补 dmg。`latest.json` 的 `notes.en` 已是英文（首段截断），英文界面不再只显示版本号。
+8. **发版**：main CI `51614617521` 绿 → tag `3.8.0` → Release `51616255460` 五 job 全绿（win exe/msi + linux AppImage/deb/rpm + 清单）。`latest.json` 的 `notes.en` 已是英文（首段截断），英文界面不再只显示版本号。**dmg 本轮缺**：跟随 tag 的补发与两次手动补发都在 `macOS 打包` 上排队满 15 分钟被 cancel（DP-33），继续 dispatch 排队中；补发成功前 `latest.json`/`SHA256SUMS` 不含 dmg。
 9. **遗留**：封面缓存上限写死 200 MB、不进设置页（用户口径：这类技术项不给开关）；`library/thumbs` 仍是另一套上限（`thumbCacheLimitMb`），两套缓存各自管各自的账。
 
 ---

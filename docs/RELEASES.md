@@ -1056,7 +1056,8 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 | 改动 | `src/settings/Settings.h/.cpp`（`coverCacheMaxBytes`/`pruneCoverCacheIn`/`pruneCoverCache`/`clearCoverCache`、`#include "diag/Log.h"`）、`src/settings/Preferences.cpp`（`storageUsage()` 增 `coversBytes`/`coversText`/`coversLimitText` 并计入合计）、`src/window/WindowController.h/.cpp`（`clearCoverCache` 回调、`clearRecentFiles` 四份、抓帧后 prune）、`qml/SettingsPanel.qml`（摘要六项 + 封面行 + `coverNotice`）、`tests/unit/tst_preferences.cpp`（`coverCachePrunesOldestFirst`）、`tools/release/gen_manifest.py`、`docs/release-notes/3.8.0.md`/`3.8.0.en.md`、`i18n/palune_en_US.ts`/`.qm`、`VERSION` |
 | 门禁 | 七项 `tools/ci/` + `check_version` 全绿；`ctest` 26/26（`-j 1`）；`check_qml.ps1` 37 文件 0 结构性错误；i18n 补 6 条后重编 117,726 B / 1027 条 |
 | 机侧验证 | 设置·存储 2000×1400 深色：摘要行六项（播放封面 31.3 KB 计入合计 123.9 KB）、「播放封面缓存」行带 danger「清理」、配置目录 `D:\palune-qa\cfg-380`；主界面 2000×1200：三条最近播放各带真实抓帧封面 + 进度轨 + 续播/×，右上「全部 ›」 |
-| 发版 | main CI `51614617521` 绿 → tag `3.8.0`；Release run `51616255460` 五 job 全绿；`macOS 产物补发` `51616255341` 补 dmg 并重写清单 |
+| 发版 | main CI `51614617521` 绿 → tag `3.8.0`；Release run `51616255460` 五 job 全绿（win/linux 五平台资产 + 清单） |
+| macOS | **dmg 本轮缺**：跟随 tag 的补发 `51616255341` 与手动补发 `51621571554` 都在 `macOS 打包` 上排队满 15 分钟被 cancel（`conclusion=cancelled`，`追加到 Release 并重写清单` 随之 skipped），是台账 DP-33 那条老毛病；已再 dispatch 一次继续排队，`latest.json` 与 `SHA256SUMS` 要等它成功后才含 dmg |
 | 资产 | win exe `Palune-3.8.0-win-x64.exe` 65,920,864 B（`a4ca4f7cdcd8b3249c877aa9079c23838d7c0cc870ffeaf6ceb64d3778e25696`）· msi 88,141,194 B（`c88a7e34a0ca81723c01fff0bdc153c30e35bc2af8c7ce17a89e1c3bae053598`）· AppImage 125,635,064 B · deb 109,510,318 B · rpm 133,658,502 B |
 | 清单 | `latest.json`（3,638 B）`notes.zh-CN` 与 `notes.en` 双通道都有内容，`notes.en` 为英文首段截断稿；`SHA256SUMS`（1,256 B） |
 | 装-启-卸 | 本机对官方 exe 跑 `tools/release/verify_windows_install.ps1`：静默装、15 项文件 + `bin\qml` 全在、A/B 两主题各起一次窗（`qmlCheckExitCode` 0 / 37 文件）、卸载后目录与快捷方式全消失，`verdict` = `PASS` |

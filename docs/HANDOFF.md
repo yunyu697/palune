@@ -12,7 +12,7 @@
 
 ## 0. 当前状态：3.0.0（2026-12-24）
 
-**最新版本：`3.0.0`** —— 快捷键页从「扫长表」改成「搜」：筛选项按词拆、忽略空格与 `+`（`ctrl shift m` 也命中 `Ctrl+Shift+M`），动作名 / 键位 / 分组 / 动作 ID 四条都参与；快捷键页 Ctrl+F 直接落进筛选框，Esc 先清筛选再关窗；键位预设加「撤销上次应用」——应用前存覆盖快照，误点一键回上一整套（含显式解绑）。明细见 §3.4bj，口径见 `docs/MOUSE-INTERACTION.md` §4b，发版说明 `docs/release-notes/3.0.0.md`。**版本号为什么跳 3.0.0**：版本规则除首段外每段 ≤10，2.x 的 MINOR 已到顶，2.x 封顶在 2.10.0。上一版 `2.10.0`（OSD / 单双击分家 / 鼠标页 / 键位预设）见 §3.4bi。**仍欠**：机侧截图（桌面锁屏，`CopyFromScreen` 取不到），2.10.0 与 3.0.0 两批的新界面都只有稿侧渲染与代码侧验证。
+**最新版本：`3.0.0`** —— 快捷键页从「扫长表」改成「搜」：筛选项按词拆、忽略空格与 `+`（`ctrl shift m` 也命中 `Ctrl+Shift+M`），动作名 / 键位 / 分组 / 动作 ID 四条都参与；快捷键页 Ctrl+F 直接落进筛选框，Esc 先清筛选再关窗；键位预设加「撤销上次应用」——应用前存覆盖快照，误点一键回上一整套（含显式解绑）。明细见 §3.4bj，口径见 `docs/MOUSE-INTERACTION.md` §4b，发版说明 `docs/release-notes/3.0.0.md`。**版本号为什么跳 3.0.0**：版本规则除首段外每段 ≤10，2.x 的 MINOR 已到顶，2.x 封顶在 2.10.0。上一版 `2.10.0`（OSD / 单双击分家 / 鼠标页 / 键位预设）见 §3.4bi。**机侧取证已补齐**（2026-12-24，五张原图，链路见 `docs/RELEASES.md` §11.29b）；本轮取证同时证出两个 OSD 实机缺陷——左侧图标全缺（`iconSource` 走裸文件名，被解析成 `qrc:/qml/components/*.svg`）、seek 读数不夹时长，待下一批修。
 
 ## 0.1 历史记录（1.9.0，2026-12-22 收口）
 
@@ -1036,7 +1036,7 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 5. **i18n**：新增 4 条（含 `「` `」` 两个拼接片段），补英文后 `build_qm.py` 重编，`.ts ↔ .qm` 同步戳一致（973 条 / 109776 B）。
 6. **单测**：`tst_preferences` 新增 `keyPresetUndoRestoresOverrides`——不可用时 no-op、手工键位含空串覆盖、应用后快照指向手工键位、撤销整份回写并落盘（换 `Settings` 实例复核）、快照用掉即作废、预设换预设时文案带上一档名、无 `ActionRegistry` 不自造快照；`ctest` 26/26。
 7. **验证**：八项门禁全 0（`check_design_tokens` 先见红 2 条后修绿）、`check_version` OK、`audit_contrast` 31 对达标、`--qml-check` 36 文件 ok、`--m0-selftest` 本机 `{osd: PASS, chromeZone: PASS, altTab: PASS, snap: PASS, dpi: NOT_VERIFIED, fullscreen: FAIL}`（`fullscreen` 仍只红在锁屏环境的 `maxSyncMs`，与 2.10.0 同一条，不是本批引入）。
-8. **未取证**：机侧截图仍缺（桌面锁屏，`CopyFromScreen` 句柄无效，本轮复测两次）。
+8. **机侧取证（2026-12-24 补拍）**：桌面锁屏解除后补齐五张机侧原图——快捷键页默认态、Ctrl+F 筛 `ctrl shift`（命中 6 / 71）、应用 mpv 预设后出现撤销行、鼠标页、OSD 实机。链路与坑见 `docs/RELEASES.md` §11.29b：设置窗不是进程 `MainWindowHandle`，`screencap.ps1` 抓不到，要按标题枚举 HWND 再 `PrintWindow(hwnd, 2)`。**顺带证出两个 OSD 实机缺陷**：①左侧图标全缺——`AdjustOsd.iconSource` 吃的是裸文件名，被解析成 `qrc:/qml/components/xxx.svg`，日志每次都报 `Cannot open`；②seek 读数不夹时长（8 秒样例上显示 `01:08 / 00:08`）。两条都留给下一批修。
 9. **发版**：tag `3.0.0`（tag 对象 `428abe21` → `794915e`），Release run `51462700538` + macOS 补发 `51462700482` 同轮全绿；`latest.json` 三平台齐全，win exe 65,891,176 B；交付包 `Palune-3.0.0-windows.zip` 65,457,896 B 已上传核验。流水见 `docs/RELEASES.md` §11.29。
 10. **流程上的两个新坑**：`check_version.py` 会连 docs 一起扫，正文写出被判非法的版本字面量会红在 CI；D: 盘挪走 `index.lock` 后要隔一次调用再 `git add`，同秒内仍判「File exists」。
 

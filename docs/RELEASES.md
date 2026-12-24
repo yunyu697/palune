@@ -858,3 +858,20 @@ python tools\release\check_release_lag.py --warn-only # 只提示（收口中途
 - **本地绿≠远端绿：`check_version.py` 会把 docs 一起扫**。`2.11` 这种越界段写进 release-notes 或 HANDOFF 正文，本地跑门禁时文档还没写全，等写完再提交就红在 CI 上。写「为什么跳版本」时不要复述那个非法号，直接说规则与结论。
 - **D: 盘 git 锁需要在命令之间留时间差**：改名挪走 `index.lock` 后立刻 `git add` 仍会报「File exists」（同一秒内目录项未失效），隔一次调用或 `Start-Sleep 2` 以上再执行就正常；`refs/remotes/origin/*.lock` 同理，会在 push 后残留。
 - **macOS 与主发版同轮触发时，清单不再被覆盖**：这次 `macOS 产物补发` 由 tag push 自动同时起跑，两个 workflow 都改 `latest.json` 但最终三平台齐全，`repair-manifest.yml` 这次没用上——若下次清单缺平台，仍按 §12 第 5 步跑一次。
+
+### 11.29b 机侧取证（补拍 2.10.0 / 3.0.0 的新界面，2026-12-24）
+
+补齐「稿侧渲染 + 机侧截图」两张原图里长期缺的机侧原图（此前卡在桌面锁屏：`CopyFromScreen` 抛「句柄无效」）。链路：`Palune.exe --open <样例> --ui-panel settings --ui-capture <临时图>` + `PALUNE_SETTINGS_PAGE`（0 通用 / 1 播放 / 2 鼠标 / 3 字幕 / 4 音频 / 5 文件关联 / 6 快捷键 / 7 存储 / 8 关于）+ `PALUNE_SHOT_KEEP=1`，再对 HWND 走 `PrintWindow(hwnd, 2)` 抓窗口。**设置窗不是进程的 `MainWindowHandle`**，`tools/qa/screencap.ps1` 的 `-Proc` + `TitleLike` 只过滤 `MainWindowTitle`，抓不到它，要按标题枚举 HWND 再抓。
+
+| 场景 | 结论 |
+|---|---|
+| 设置 · 快捷键页（71 项 + 预设行 + 筛选框） | 通过 |
+| Ctrl+F → 筛 `ctrl shift` | 通过：命中 6 / 71（Ctrl+Shift+V/M/Q/O/S/C），按词拆、忽略空格与 `+` 的规则实机生效 |
+| 应用 mpv 预设 | 通过：出现「撤销上次应用（回到「Palune 默认」）」与行内「默认」按钮；`Up` = 快进 60 秒、`0` = 音量 +5，与 mpv 一致 |
+| 设置 · 鼠标页 | 通过：单击 / 双击 / 滚轮 / 滚轮步长 / 侧键 / 右键菜单六项齐全，点一下即生效 |
+| OSD 实机 | **不通过**，见下 |
+
+OSD 实机缺陷（3.0.0 带出，待修）：
+
+- **左侧图标全缺**：`AdjustOsd` 的 `iconSource` 直接吃 `WindowController::showOsd()` 传进来的裸文件名（`seek-forward.svg` / `seek-back.svg` / …），QML 按组件所在目录解析成 `qrc:/qml/components/seek-forward.svg`；每次调节日志都打 `QML QQuickImage: Cannot open: qrc:/qml/components/seek-forward.svg`。图标位留白、没有图形，与「左图标 + 中细轨 + 右数值」的规格不符。
+- **读数可越过时长**：8 秒样例上按 mpv 的 `Up`（+60 秒）时 OSD 显示 `01:08 / 00:08`——进度条比例夹到了 0–1，文字没按 `duration` 夹取。

@@ -322,6 +322,13 @@ QtObject {
     readonly property int osdRailMin: 96
     // 距窗口顶部的默认留白（标题条被隐藏时也落在这条线上，不跟着 chrome 上下跳）。
     readonly property int osdTopInset: 56
+    // 边距三档（3.1）：贴边 32 / 标准 56 / 宽松 88。只作用于顶部档与底部档——
+    // 正中档垂直居中，边距对它没有意义。顶部档压字幕时选贴边，字幕贴得极近时选宽松。
+    readonly property int osdInset: {
+        const tier = (typeof prefs === "undefined" || prefs === null)
+                     ? "standard" : (prefs.osdMargin || "standard")
+        return tier === "tight" ? 32 : (tier === "loose" ? 88 : osdTopInset)
+    }
 
     // ---------- 控件高度与命中区 ----------
     // 桌面命中区下限 32（DPP §7.4 SP5）。ctrlH/ctrlHL 直接取 32，视觉与热区同尺寸；

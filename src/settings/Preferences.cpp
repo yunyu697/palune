@@ -136,10 +136,14 @@ const QString kSeekPreview = QStringLiteral("ui.seekPreview");
 const QString kOsdEnabled = QStringLiteral("ui.osdEnabled");
 const QString kOsdPosition = QStringLiteral("ui.osdPosition");
 const QString kOsdSize = QStringLiteral("ui.osdSize");
+const QString kOsdMargin = QStringLiteral("ui.osdMargin");
 const QString kClickAction = QStringLiteral("mouse.clickAction");
 const QString kDoubleClickAction = QStringLiteral("mouse.doubleClickAction");
 const QString kWheelAction = QStringLiteral("mouse.wheelAction");
 const QString kWheelVolumeStep = QStringLiteral("mouse.wheelVolumeStep");
+const QString kWheelInverted = QStringLiteral("mouse.wheelInverted");
+const QString kWheelSeekStepSec = QStringLiteral("mouse.wheelSeekStepSec");
+const QString kChromeRevealDelayMs = QStringLiteral("ui.chromeRevealDelayMs");
 const QString kSideButtonAction = QStringLiteral("mouse.sideButtonAction");
 const QString kContextMenuOnRightClick = QStringLiteral("mouse.contextMenuOnRightClick");
 const QString kQueuePinned = QStringLiteral("queue.pinned");
@@ -498,6 +502,10 @@ void Preferences::reload()
     if (m_osdSize != QLatin1String("narrow") && m_osdSize != QLatin1String("standard")
         && m_osdSize != QLatin1String("wide"))
         m_osdSize = QStringLiteral("standard");
+    m_osdMargin = stringValue(kOsdMargin, QStringLiteral("standard"));
+    if (m_osdMargin != QLatin1String("tight") && m_osdMargin != QLatin1String("standard")
+        && m_osdMargin != QLatin1String("loose"))
+        m_osdMargin = QStringLiteral("standard");
 
     // 鼠标：默认沿用 2.9 及以前的实际行为（单击暂停、双击全屏、滚轮音量 5%）。
     m_clickAction = stringValue(kClickAction, QStringLiteral("playPause"));
@@ -514,6 +522,13 @@ void Preferences::reload()
     m_wheelVolumeStep = intValue(kWheelVolumeStep, 5);
     if (m_wheelVolumeStep != 1 && m_wheelVolumeStep != 2 && m_wheelVolumeStep != 5)
         m_wheelVolumeStep = 5;
+    m_wheelInverted = boolValue(kWheelInverted, false);
+    m_wheelSeekStepSec = intValue(kWheelSeekStepSec, 10);
+    if (m_wheelSeekStepSec != 3 && m_wheelSeekStepSec != 5 && m_wheelSeekStepSec != 10)
+        m_wheelSeekStepSec = 10;
+    m_chromeRevealDelayMs = intValue(kChromeRevealDelayMs, 0);
+    if (m_chromeRevealDelayMs != 0 && m_chromeRevealDelayMs != 150 && m_chromeRevealDelayMs != 300)
+        m_chromeRevealDelayMs = 0;
     m_sideButtonAction = stringValue(kSideButtonAction, QStringLiteral("prevEpisode"));
     if (m_sideButtonAction != QLatin1String("prevEpisode")
         && m_sideButtonAction != QLatin1String("nextEpisode")
@@ -1828,6 +1843,17 @@ void Preferences::setOsdSize(const QString &value)
     emit preferencesChanged();
 }
 
+void Preferences::setOsdMargin(const QString &value)
+{
+    const QString margin = (value == QLatin1String("tight") || value == QLatin1String("loose"))
+                               ? value : QStringLiteral("standard");
+    if (margin == m_osdMargin)
+        return;
+    m_osdMargin = margin;
+    store(kOsdMargin, margin);
+    emit preferencesChanged();
+}
+
 void Preferences::setClickAction(const QString &value)
 {
     const QString action = value == QLatin1String("none") ? value : QStringLiteral("playPause");
@@ -1866,6 +1892,35 @@ void Preferences::setWheelVolumeStep(int value)
         return;
     m_wheelVolumeStep = step;
     store(kWheelVolumeStep, step);
+    emit preferencesChanged();
+}
+
+void Preferences::setWheelInverted(bool value)
+{
+    if (value == m_wheelInverted)
+        return;
+    m_wheelInverted = value;
+    store(kWheelInverted, value);
+    emit preferencesChanged();
+}
+
+void Preferences::setWheelSeekStepSec(int value)
+{
+    const int step = (value == 3 || value == 5) ? value : 10;
+    if (step == m_wheelSeekStepSec)
+        return;
+    m_wheelSeekStepSec = step;
+    store(kWheelSeekStepSec, step);
+    emit preferencesChanged();
+}
+
+void Preferences::setChromeRevealDelayMs(int value)
+{
+    const int delay = (value == 150 || value == 300) ? value : 0;
+    if (delay == m_chromeRevealDelayMs)
+        return;
+    m_chromeRevealDelayMs = delay;
+    store(kChromeRevealDelayMs, delay);
     emit preferencesChanged();
 }
 

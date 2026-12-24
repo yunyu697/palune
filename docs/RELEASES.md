@@ -896,3 +896,15 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 
 - **图标类缺陷靠日志坐实**：`QML QQuickImage: Cannot open: <解析后的路径>` 一行就把「相对解析到组件目录」写明了，比对着留白猜快得多；同类「资源不显示」先翻日志再看 QML。
 - **push tag 会撞网络抖动**：一次 `Recv failure: Connection was reset` 之后 `ls-remote` 也连不上，重试循环里出现了误导性的 `Everything up-to-date`；判定必须以 GitHub API 的 `git/ref/tags/<tag>` 是否 200 为准，别信本地 push 的输出。
+
+## 11.31 3.1.0（2026-12-24）
+
+**设置页观感重构 + 鼠标页/OSD 设置项补全**：枚举项从「每档一个按钮」收成一块底槽多格（选中格填色），同页右边界钉死；「参数」链接并进「?」浮层；新增页内分组小标题，鼠标页重排成四段并补「滚轮方向 / 滚轮进度步长 / 唤出」三行，「控制条自动隐藏」从通用页搬来；OSD 加「边距」三档（`osdInset` 32/56/88）。明细见 `docs/release-notes/3.1.0.md`。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `3.1.0`（MINOR，加功能） |
+| 上一版 | `3.0.1`（2026-12-24） |
+| 改动 | `qml/components/SettingSegments.qml`（底槽分格重写，`slotWidth`/`implicitWidth`）、`SettingRow.qml`（参数并入 ? 浮层）、新增 `SettingGroupHead.qml`、`qml/SettingsPanel.qml`（鼠标页四组 + OSD 边距行）、`qml/Main.qml`（滚轮方向/步长、唤出闸门、OSD 边距）、`qml/tokens/Tokens.qml`（`osdInset`）、`src/settings/Preferences.{h,cpp}`（四字段）、`tests/unit/tst_preferences.cpp`、`i18n/palune_en_US.ts|.qm`、`CMakeLists.txt`、`VERSION`、`docs/release-notes/3.1.0.md` |
+| 门禁 | 七项 `tools/ci/` + `check_version` + `audit_contrast` 31 对 + `ctest` 26/26 全绿；i18n 994 条、`.ts ↔ .qm` 一致；`--qml-check` 0 错 0 警告 |
+| 机侧验证 | 设置 · 鼠标页（深/浅）、设置 · 播放页（深）三张原图；播放页四块底槽宽度正常（此前塌成 4px 竖线） |

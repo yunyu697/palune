@@ -670,6 +670,11 @@ private slots:
         QCOMPARE(prefs.wheelVolumeStep(), 5);
         QCOMPARE(prefs.sideButtonAction(), QStringLiteral("prevEpisode"));
         QVERIFY(prefs.contextMenuOnRightClick());
+        // 3.1 新增：滚轮方向 / 滚轮跳转步长 / 控制条唤出延迟 / OSD 边距，出厂都是旧行为。
+        QVERIFY(!prefs.wheelInverted());
+        QCOMPARE(prefs.wheelSeekStepSec(), 10);
+        QCOMPARE(prefs.chromeRevealDelayMs(), 0);
+        QCOMPARE(prefs.osdMargin(), QStringLiteral("standard"));
         // 双击间隔取系统值：单测只有 QCoreApplication，必须走 400ms 兜底而不是崩在空 styleHints 上。
         QVERIFY(prefs.doubleClickIntervalMs() > 0);
 
@@ -681,6 +686,9 @@ private slots:
         settings.setValue(QStringLiteral("mouse.wheelAction"), QStringLiteral("zoom"));
         settings.setValue(QStringLiteral("mouse.wheelVolumeStep"), 9);
         settings.setValue(QStringLiteral("mouse.sideButtonAction"), QStringLiteral("pause"));
+        settings.setValue(QStringLiteral("mouse.wheelSeekStepSec"), 7);
+        settings.setValue(QStringLiteral("ui.chromeRevealDelayMs"), 500);
+        settings.setValue(QStringLiteral("ui.osdMargin"), QStringLiteral("huge"));
         Preferences dirty(&settings, nullptr, nullptr, nullptr, nullptr);
         QCOMPARE(dirty.osdPosition(), QStringLiteral("top"));
         QCOMPARE(dirty.osdSize(), QStringLiteral("standard"));
@@ -689,6 +697,9 @@ private slots:
         QCOMPARE(dirty.wheelAction(), QStringLiteral("volume"));
         QCOMPARE(dirty.wheelVolumeStep(), 5);
         QCOMPARE(dirty.sideButtonAction(), QStringLiteral("prevEpisode"));
+        QCOMPARE(dirty.wheelSeekStepSec(), 10);
+        QCOMPARE(dirty.chromeRevealDelayMs(), 0);
+        QCOMPARE(dirty.osdMargin(), QStringLiteral("standard"));
 
         // 白名单里的值要原样读回（三档位置、三档宽度、三档步长都得能选到）。
         QTemporaryDir storedDir;
@@ -723,6 +734,10 @@ private slots:
         prefs.setWheelVolumeStep(2);
         prefs.setSideButtonAction(QStringLiteral("nextEpisode"));
         prefs.setContextMenuOnRightClick(false);
+        prefs.setWheelInverted(true);
+        prefs.setWheelSeekStepSec(5);
+        prefs.setChromeRevealDelayMs(300);
+        prefs.setOsdMargin(QStringLiteral("loose"));
         QCOMPARE(prefs.osdPosition(), QStringLiteral("center"));
         QCOMPARE(prefs.osdSize(), QStringLiteral("narrow"));
         QCOMPARE(prefs.wheelVolumeStep(), 2);
@@ -740,6 +755,10 @@ private slots:
         QCOMPARE(probe.value(QStringLiteral("mouse.sideButtonAction")).toString(),
                  QStringLiteral("nextEpisode"));
         QCOMPARE(probe.value(QStringLiteral("mouse.contextMenuOnRightClick")).toBool(), false);
+        QCOMPARE(probe.value(QStringLiteral("mouse.wheelInverted")).toBool(), true);
+        QCOMPARE(probe.value(QStringLiteral("mouse.wheelSeekStepSec")).toInt(), 5);
+        QCOMPARE(probe.value(QStringLiteral("ui.chromeRevealDelayMs")).toInt(), 300);
+        QCOMPARE(probe.value(QStringLiteral("ui.osdMargin")).toString(), QStringLiteral("loose"));
 
         // setter 也要夹：越界值与非法字符串落到默认档，不留第四种形态。
         prefs.setOsdPosition(QStringLiteral("left"));
@@ -749,6 +768,9 @@ private slots:
         prefs.setWheelAction(QStringLiteral("zoom"));
         prefs.setWheelVolumeStep(9);
         prefs.setSideButtonAction(QStringLiteral("pause"));
+        prefs.setWheelSeekStepSec(7);
+        prefs.setChromeRevealDelayMs(500);
+        prefs.setOsdMargin(QStringLiteral("huge"));
         QCOMPARE(prefs.osdPosition(), QStringLiteral("top"));
         QCOMPARE(prefs.osdSize(), QStringLiteral("standard"));
         QCOMPARE(prefs.clickAction(), QStringLiteral("playPause"));
@@ -756,6 +778,9 @@ private slots:
         QCOMPARE(prefs.wheelAction(), QStringLiteral("volume"));
         QCOMPARE(prefs.wheelVolumeStep(), 5);
         QCOMPARE(prefs.sideButtonAction(), QStringLiteral("prevEpisode"));
+        QCOMPARE(prefs.wheelSeekStepSec(), 10);
+        QCOMPARE(prefs.chromeRevealDelayMs(), 0);
+        QCOMPARE(prefs.osdMargin(), QStringLiteral("standard"));
 
         // 同值再设不发信号（设置页每点一次都会回写一遍）。
         QSignalSpy spy(&prefs, &Preferences::preferencesChanged);

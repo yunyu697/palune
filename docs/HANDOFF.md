@@ -2,10 +2,10 @@
 
 > **维护约定**：本文件是项目唯一的交接入口。每个 RC / 里程碑结束必须更新 §2（仓库状态）与 §3（待办），改名或新增文档时同步 §6.1 的索引；**改完先 `git add` 再提交**——它曾因长期未入库，从 RC2 起失同步到 RC4 才补齐。
 
-> 生成时间：2026-12-24（**3.0.1 已发版**：OSD 左侧图标恢复 + seek 读数按总长夹取，发版流水见 §3.4bk 与 `docs/RELEASES.md` §11.30；上一版 3.0.0 见 §3.4bj）
+> 生成时间：2026-12-24（**3.1.0 已收口**：设置页枚举控件改底槽分格 + 鼠标页四组十行 + OSD 边距三档，见 §3.4bl 与 `docs/RELEASES.md` §11.31；上一版 3.0.1 见 §3.4bk）
 > 仓库：https://github.com/yunyu697/palune （main）
-> 当前版本：`VERSION` = `3.0.1`
-> 最新已发布 tag：`3.0.1`（annotated → `312bbbc`；Release run `51485632439` + macOS 补发 `51485632440` 同轮全绿，`latest.json` 三平台齐全）
+> 当前版本：`VERSION` = `3.1.0`
+> 最新已发布 tag：`3.0.1`（annotated → `312bbbc`）
 > 上一 tag：`3.0.0`（2026-12-24，指向 `794915e`）
 
 ---
@@ -1050,6 +1050,21 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 4. **门禁与单测**：七项 `tools/ci/` 全 0、`check_version` OK（3.0.1 合规）、`audit_contrast` 31 对达标、`ctest` 26/26。
 5. **发版与交付**：tag `3.0.1`（annotated → `312bbbc`），Release run `51485632439` 六 job 全绿 + macOS 补发 `51485632440` 同轮全绿；`latest.json` 三平台齐全；交付包 `Palune-3.0.1-windows.zip` 65,458,205 B 已上传核验（GET 200 / 字节与哈希一致）。流水见 `docs/RELEASES.md` §11.30。
 6. **进程上的两个新坑**：push tag 撞 `Recv failure: Connection was reset`，重试循环里出现误导性的 `Everything up-to-date`——判定以 GitHub API `git/ref/tags/<tag>` 是否 200 为准；D: 盘 `[IO.File]::Delete` 与 `cmd /c del` 会「报成功但文件仍在」，可靠路径是 `[IO.File]::WriteAllBytes($f, @())` 截到 0 字节 + `[IO.File]::Move` 改名（空间当场回收，目录名可用 `[IO.Directory]::Move` 整体改掉）。
+
+### 3.4bl 3.1.0：设置页底槽分格 + 鼠标页四组 + OSD 边距（2026-12-24）
+
+用户口径先落在设计稿上：设置页「每个值各做一个按钮」观感很乱，要「一个容器多个标签」或下拉。比稿 A（底槽 320）/ B（下拉 200）/ C（底槽 280 + 分组小标题 + 参数并入浮层）三套出图后选 C，落地口径是**换组件不是逐页改设置项**——`SettingSegments` 接口（`options` / `current` / `picked`）不变，四十处调用点一行都不用动。
+
+1. **`SettingSegments.qml` 重写**：一块底槽（`layerSunken` + 细边）+ 等宽分格（格宽按最长标签量），只有选中格填色浮起；格间无空隙、`inset: 2`；高度沿用 `ctrlH` 使行距不变；左右键换档保留。新增 `slotWidth`（0 = 按最长标签自适应，>0 = 钉死总宽，同页多行共用一条右边界）。
+2. **`SettingRow.qml`**：删掉每行末尾的「参数」链接与底部技术层独占行（连 `techOpen` 一起删），`tech` 并进「?」浮层的 ToolTip（正文 + 细线 + 等宽键名），徽标可见条件改为 `hint !== "" || tech !== ""`。
+3. **新增 `qml/components/SettingGroupHead.qml`**：页内小标题 + 细线，`Layout.topMargin: spaceM`——只靠 `spacing` 时标题会贴死在上一段最后一行下面，像给上一行加的注脚。
+4. **鼠标页四组**（点击 / 滚轮 / 侧键与菜单 / 控制条，共十行）：新增「滚轮方向」「滚轮进度步长」「唤出」三行；「控制条自动隐藏」从通用页**搬**来（同一项不再出现在两处）；全部 `slotWidth: 280`。
+5. **OSD 边距**：设置 → 播放页新增三档（贴边 / 标准 / 宽松），`Tokens.osdInset` 32/56/88，正中档即原位置；`Main.qml:osdAnchorY()` 改读令牌。
+6. **运行时接线**：滚轮处理加 `wheelInverted` 翻符号、`wheelSeekStepSec` 取代硬编码 10 秒（Ctrl + 滚轮仍固定 ±10，有意不跟）；新增 `chromeRevealDelayMs` + `chromeRevealGate` + `requestChromeReveal()`，底部与顶部热区共用，到点再确认鼠标仍在热区。
+7. **偏好层四字段**：`osdMargin`（`ui.osdMargin`）、`wheelInverted`（`mouse.wheelInverted`）、`wheelSeekStepSec`（`mouse.wheelSeekStepSec`，3/5/10）、`chromeRevealDelayMs`（`ui.chromeRevealDelayMs`，0/150/300），读入与 setter 双向夹取，`tst_preferences` 补出厂值 / 脏值回默认 / 落盘回读 / setter 夹取四组断言。
+8. **机侧抓图证出一条真机缺陷**：设置 → 播放页「硬件解码 / 缓存时长 / 映射目标峰值 / 去隔行」四块底槽塌成 4px 竖线。根因是量宽写成 `labelMetrics.advanceWidth(label)`——`TextMetrics.advanceWidth` 是**属性**不是函数，运行时 `TypeError: ... is not a function`，绑定静默失败、`cellWidth` 算成 0；鼠标页那几行给了 `slotWidth`，宽度偶然没塌，把问题盖住了。静态门禁与 `--qml-check` 全绿也查不出来，只有真机截图 + `palune.log` 里的 QML 告警能坐实。修法：`measureWidth()` 先赋 `labelMetrics.text` 再读 `advanceWidth` 属性，并补 `implicitWidth`/`implicitHeight`（挂在 `Row` + `RowLayout` 里，只写 `width` 不写隐式尺寸时布局可能按 0 摆）。
+9. **门禁与单测**：七项 `tools/ci/` 全 0、`check_version` OK（3.1.0 合规）、`audit_contrast` 31 对达标、`ctest` 26/26；i18n 994 条、`.ts ↔ .qm` 一致；`--qml-check` 0 错 0 警告。
+10. **有意不做**：「双击间隔」不给可调档——双击判定由系统阈值（Qt 读 `styleHints`）决定，我们能设的单击闸门只能不小于它，给更短的档位会复活 3.0.0 修掉的「双击全屏顺带暂停」。
 
 ---
 

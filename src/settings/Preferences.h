@@ -251,6 +251,9 @@ class Preferences : public QObject
     // 尺寸：narrow / standard / wide（240 / 320 / 440）。只改浮层宽度（细轨能拉多长），
     // 字号与轨粗不随档位变——同一个读数在三档里忽大忽小会让「调到多少」更难读。
     Q_PROPERTY(QString osdSize READ osdSize WRITE setOsdSize NOTIFY preferencesChanged)
+    // 边距：tight / standard / loose（贴边 / 标准 / 宽松）。只改 OSD 到画面边缘（顶部、正中无影响）
+    // 或到控制条上缘（底部档）的距离——顶部档要压字幕时选贴边，字幕贴得极近时选宽松。
+    Q_PROPERTY(QString osdMargin READ osdMargin WRITE setOsdMargin NOTIFY preferencesChanged)
 
     // ---------- 鼠标（2.10） ----------
     // 画面区左键单击：playPause / none。取 none 就不会误触暂停（部分用户只用控制条）。
@@ -262,6 +265,17 @@ class Preferences : public QObject
     Q_PROPERTY(QString wheelAction READ wheelAction WRITE setWheelAction NOTIFY preferencesChanged)
     // 滚轮调音量的每次步长（1 / 2 / 5 个百分点）。
     Q_PROPERTY(int wheelVolumeStep READ wheelVolumeStep WRITE setWheelVolumeStep
+                   NOTIFY preferencesChanged)
+    // 滚轮方向：false = 标准（上滚=增大），true = 反向（上滚=减小）。只改画面区的滚轮，
+    // 不动系统设置，也不影响 Ctrl+滚轮的跳转方向。
+    Q_PROPERTY(bool wheelInverted READ wheelInverted WRITE setWheelInverted
+                   NOTIFY preferencesChanged)
+    // 滚轮跳转步长（秒，3 / 5 / 10）：滚轮选「进度」时每一格跳多少秒。
+    Q_PROPERTY(int wheelSeekStepSec READ wheelSeekStepSec WRITE setWheelSeekStepSec
+                   NOTIFY preferencesChanged)
+    // 控制条唤出延迟（毫秒，0 / 150 / 300）：鼠标进热区后等这么久再点亮控制条与右上三键。
+    // 0 = 立刻。给延迟是为了「鼠标穿过底边/顶边去别处」时不闪一下控制条。
+    Q_PROPERTY(int chromeRevealDelayMs READ chromeRevealDelayMs WRITE setChromeRevealDelayMs
                    NOTIFY preferencesChanged)
     // 鼠标侧键（后退键）：prevEpisode / none。前进键固定为 nextEpisode，不单独配。
     Q_PROPERTY(QString sideButtonAction READ sideButtonAction WRITE setSideButtonAction
@@ -503,6 +517,8 @@ public:
     void setOsdPosition(const QString &value);
     QString osdSize() const { return m_osdSize; }
     void setOsdSize(const QString &value);
+    QString osdMargin() const { return m_osdMargin; }
+    void setOsdMargin(const QString &value);
 
     QString clickAction() const { return m_clickAction; }
     void setClickAction(const QString &value);
@@ -512,6 +528,12 @@ public:
     void setWheelAction(const QString &value);
     int wheelVolumeStep() const { return m_wheelVolumeStep; }
     void setWheelVolumeStep(int value);
+    bool wheelInverted() const { return m_wheelInverted; }
+    void setWheelInverted(bool value);
+    int wheelSeekStepSec() const { return m_wheelSeekStepSec; }
+    void setWheelSeekStepSec(int value);
+    int chromeRevealDelayMs() const { return m_chromeRevealDelayMs; }
+    void setChromeRevealDelayMs(int value);
     QString sideButtonAction() const { return m_sideButtonAction; }
     void setSideButtonAction(const QString &value);
     bool contextMenuOnRightClick() const { return m_contextMenuOnRightClick; }
@@ -724,11 +746,15 @@ private:
     bool m_osdEnabled = true;
     QString m_osdPosition = QStringLiteral("top");
     QString m_osdSize = QStringLiteral("standard");
+    QString m_osdMargin = QStringLiteral("standard");
     // 鼠标（2.10）：单击/双击/滚轮/侧键/右键菜单。
     QString m_clickAction = QStringLiteral("playPause");
     QString m_doubleClickAction = QStringLiteral("fullscreen");
     QString m_wheelAction = QStringLiteral("volume");
     int m_wheelVolumeStep = 5;
+    bool m_wheelInverted = false;
+    int m_wheelSeekStepSec = 10;
+    int m_chromeRevealDelayMs = 0;
     QString m_sideButtonAction = QStringLiteral("prevEpisode");
     bool m_contextMenuOnRightClick = true;
     bool m_queuePinned = false;

@@ -246,16 +246,21 @@ Item {
             root.fireMouseAction(doubleAction === "fullscreen" ? "toggleFullscreen" : doubleAction)
         }
         onWheel: function (wheel) {
+            // 方向只翻「画面上滚轮」这一路的符号：Ctrl+滚轮仍是固定 +10/-10 秒（3.1 口径，
+            // 有意不跟 wheelInverted，也不跟 wheelSeekStepSec 走）。
+            const inverted = typeof prefs !== "undefined" ? prefs.wheelInverted : false
+            const delta = inverted ? -wheel.angleDelta.y : wheel.angleDelta.y
             if (wheel.modifiers & Qt.ControlModifier) {
                 win.action("seekBy", wheel.angleDelta.y > 0 ? 10 : -10)
                 return
             }
             const wheelAction = typeof prefs !== "undefined" ? prefs.wheelAction : "volume"
             if (wheelAction === "seek") {
-                win.action("seekBy", (wheel.angleDelta.y / 120) * 10)
+                const seekStep = typeof prefs !== "undefined" ? prefs.wheelSeekStepSec : 10
+                win.action("seekBy", (delta / 120) * seekStep)
             } else {
                 const step = typeof prefs !== "undefined" ? prefs.wheelVolumeStep : 5
-                win.action("volumeBy", (wheel.angleDelta.y / 120) * step)
+                win.action("volumeBy", (delta / 120) * step)
             }
         }
     }
@@ -403,6 +408,33 @@ Item {
         MenuItem { text: qsTr("退出"); onTriggered: win.action("exit") }
     }
 
+    // 控制条唤出延迟（3.1）：鼠标进热区就立刻点亮，会让「只是路过底边」也闪一下控制条。
+    // 档位 0 / 150 / 300 ms，默认 0 = 立刻，与旧行为一致；延迟期间离开热区则撤销。
+    property int chromeRevealDelayMs: typeof prefs !== "undefined" ? prefs.chromeRevealDelayMs : 0
+
+    function requestChromeReveal() {
+        if (uiState.chromeVisible)
+            return
+        if (root.chromeRevealDelayMs <= 0) {
+            uiState.chromeVisible = true
+            return
+        }
+        chromeRevealGate.restart()
+    }
+
+    Timer {
+        id: chromeRevealGate
+        interval: root.chromeRevealDelayMs
+        repeat: false
+        running: false
+        // 到点时再确认一次鼠标还在热区里：延迟窗口里鼠标可能已经出去了，
+        // 那时补一次「亮」就是最难受的那种延迟闪。
+        onTriggered: {
+            if (controlZone.hovered || topZone.hovered)
+                uiState.chromeVisible = true
+        }
+    }
+
     // 控制条悬停热区：整条区域（含隐藏状态下该区域）进入即显示控制栏，
     // 离开后按 2500ms 延迟隐藏；暂停态不自动隐藏。
     // 用 HoverHandler 而不是 MouseArea：它只收悬停，不消费点击，隐藏态不会拦住视频点击。
@@ -419,8 +451,11 @@ Item {
         HoverHandler {
             onHoveredChanged: {
                 controlZone.hoveredRaw = hovered
-                if (hovered)
-                    uiState.chromeVisible = true
+                if (hovered) {
+                    root.requestChromeReveal()
+                } else if (!topZone.hovered) {
+                    chromeRevealGate.stop()
+                }
             }
         }
     }
@@ -449,8 +484,11 @@ Item {
             blocking: false
             onHoveredChanged: {
                 topZone.hoveredRaw = hovered
-                if (hovered)
-                    uiState.chromeVisible = true
+                if (hovered) {
+                    root.requestChromeReveal()
+                } else if (!controlZone.hovered) {
+                    chromeRevealGate.stop()
+                }
             }
         }
     }
@@ -847,8 +885,8 @@ Item {
         if (pos === "center")
             return Math.round((root.height - osdLayer.height) / 2)
         if (pos === "bottom")
-            return Math.round(root.height - osdLayer.height - tokens.osdTopInset)
-        return tokens.osdTopInset
+            return Math.round(root.height - osdLayer.height - tokens.osdInset)
+        return tokens.osdInset
     }
 
     Item {

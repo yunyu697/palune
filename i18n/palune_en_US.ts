@@ -4381,6 +4381,90 @@ Log: </translation>
         <source>筛选动作名或键位，例如「字幕」「ctrl shift」（Ctrl+F 定位）</source>
         <translation>Filter by action or keys, e.g. “subtitles” or “ctrl shift” (Ctrl+F to focus)</translation>
     </message>
+    <message>
+        <source>点击</source>
+        <translation>Click</translation>
+    </message>
+    <message>
+        <source>滚轮方向</source>
+        <translation>Wheel direction</translation>
+    </message>
+    <message>
+        <source>反向＝上滚减小、下滚增大。只改画面上的滚轮，不碰系统设置</source>
+        <translation>Inverted means scroll up to decrease, scroll down to increase. Affects only the wheel over the picture, not the system setting</translation>
+    </message>
+    <message>
+        <source>反向</source>
+        <translation>Inverted</translation>
+    </message>
+    <message>
+        <source>Ctrl + 滚轮始终是前后跳 10 秒，方向与步长都不受本页影响</source>
+        <translation>Ctrl + wheel always jumps 10 seconds; neither direction nor step on this page affects it</translation>
+    </message>
+    <message>
+        <source>滚轮进度步长</source>
+        <translation>Wheel seek step</translation>
+    </message>
+    <message>
+        <source>每一格滚轮跳多少秒；Ctrl + 滚轮不受这一项影响，固定 10 秒</source>
+        <translation>Seconds skipped per wheel notch. Ctrl + wheel ignores this and stays at 10 seconds</translation>
+    </message>
+    <message>
+        <source>3 秒</source>
+        <translation>3 s</translation>
+    </message>
+    <message>
+        <source>侧键与菜单</source>
+        <translation>Side buttons and menu</translation>
+    </message>
+    <message>
+        <source>控制条</source>
+        <translation>Control bar</translation>
+    </message>
+    <message>
+        <source>唤出</source>
+        <translation>Reveal</translation>
+    </message>
+    <message>
+        <source>鼠标进底部热区或顶部那一条后，等这么久再点亮控制条与右上三键。调长可以避免路过时闪一下；0＝立刻</source>
+        <translation>After the pointer enters the bottom hot zone or the top strip, wait this long before lighting up the control bar and the top-right buttons. A longer delay avoids a flash when just passing through; 0 = immediately</translation>
+    </message>
+    <message>
+        <source>立刻</source>
+        <translation>Immediately</translation>
+    </message>
+    <message>
+        <source>150 ms</source>
+        <translation>150 ms</translation>
+    </message>
+    <message>
+        <source>300 ms</source>
+        <translation>300 ms</translation>
+    </message>
+    <message>
+        <source>自动隐藏</source>
+        <translation>Auto-hide</translation>
+    </message>
+    <message>
+        <source>边距</source>
+        <translation>Margin</translation>
+    </message>
+    <message>
+        <source>顶部档离窗口上缘、底部档离下缘的距离；贴边最省画面，宽松不压字幕。正中档垂直居中，不受这一项影响</source>
+        <translation>Distance from the window's top edge (top preset) or bottom edge (bottom preset). Tight saves the most picture; loose keeps clear of subtitles. The center preset is vertically centred and ignores this</translation>
+    </message>
+    <message>
+        <source>贴边</source>
+        <translation>Tight</translation>
+    </message>
+    <message>
+        <source>宽松</source>
+        <translation>Loose</translation>
+    </message>
+    <message>
+        <source>播放中鼠标离开热区后多久收起控制条；常显＝一直留着（暂停时本来就常显）</source>
+        <translation>How soon the control bar hides after the pointer leaves the hot zone during playback. Always = keep it on screen (it already stays put while paused)</translation>
+    </message>
 </context>
 <context>
     <name>SubtitleSearch</name>

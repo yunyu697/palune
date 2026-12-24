@@ -70,20 +70,34 @@ private slots:
         QVERIFY(QDir().mkpath(thumbs));
         const auto write = [&](const QString &name, const QByteArray &payload, int minutesAgo) -> QString {
             const QString path = thumbs + QLatin1Char('/') + name;
-            QFile f(path);
-            if (!f.open(QIODevice::ReadWrite))
+            {
+                QFile f(path);
+                if (!f.open(QIODevice::WriteOnly))
+                    return QString();
+                f.write(payload);
+            }
+            // mtime 决定淘汰顺序，且要单独一轮写：与 write 同一次 open 里设时间，落盘时的写入时间
+            // 会把设定值盖掉（Windows 看起来正常，Linux 上三个文件就都成了「刚刚」）。
+            // 另：static 的 QFile::setFileTime(name, dt) 在 Qt 里不存在，只有 QFileDevice 实例方法。
+            QFile t(path);
+            if (!t.open(QIODevice::ReadWrite))
                 return QString();
-            f.write(payload);
-            // mtime 决定淘汰顺序：QFileDevice 的实例方法，静态版本按路径写时间在 Qt 里没有。
-            f.setFileTime(QDateTime::currentDateTime().addSecs(-60 * minutesAgo),
-                          QFileDevice::FileModificationTime);
-            f.close();
-            return path;
+            const bool ok = t.setFileTime(QDateTime::currentDateTime().addSecs(-60 * minutesAgo),
+                                          QFileDevice::FileModificationTime);
+            t.close();
+            return ok ? path : QString();
         };
         const QString a = write(QStringLiteral("a.jpg"), QByteArray(40, 'x'), 30);
         const QString b = write(QStringLiteral("b.jpg"), QByteArray(40, 'x'), 20);
         const QString c = write(QStringLiteral("c.jpg"), QByteArray(40, 'x'), 10);
         QVERIFY(!a.isEmpty() && !b.isEmpty() && !c.isEmpty());
+        // 淘汰顺序全靠 mtime：若文件系统没保留设定时间（三个都成了「刚刚」），
+        // 排序退化成名字序，这里就构造不出「最旧在前」——跳过，而不是让断言随平台翻。
+        const auto tooFresh = [](const QString &path) {
+            return QFileInfo(path).lastModified().secsTo(QDateTime::currentDateTime()) < 60;
+        };
+        if (tooFresh(a) || tooFresh(b) || tooFresh(c))
+            QSKIP("文件系统未保留写入时间，构造不出最旧优先的淘汰顺序");
         // 非 jpg 不在本缓存口径内，不能被顺手删掉。
         const QString keep = thumbs + QStringLiteral("/notes.txt");
         QFile k(keep);

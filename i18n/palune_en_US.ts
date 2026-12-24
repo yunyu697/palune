@@ -1745,6 +1745,30 @@
 <context>
     <name>SettingsPanel</name>
     <message>
+        <source>缩略图 %1 · 播放封面 %2 · 索引 %3 · 日志 %4 · 配置 %5 · 合计 %6</source>
+        <translation>Thumbnails %1 · Covers %2 · Index %3 · Logs %4 · Config %5 · Total %6</translation>
+    </message>
+    <message>
+        <source>播放封面缓存</source>
+        <translation>Playback covers</translation>
+    </message>
+    <message>
+        <source>上限 200 MB；超出按最旧优先淘汰，清掉后条目回落类型图标</source>
+        <translation>Limit 200 MB; the oldest are dropped first, and cleared entries fall back to type icons</translation>
+    </message>
+    <message>
+        <source>清理</source>
+        <translation>Clear</translation>
+    </message>
+    <message>
+        <source>已清理 %1 张封面</source>
+        <translation>Cleared %1 covers</translation>
+    </message>
+    <message>
+        <source>没有可清理的封面</source>
+        <translation>No covers to clear</translation>
+    </message>
+    <message>
         <source>强调色</source>
         <translation>Accent color</translation>
     </message>

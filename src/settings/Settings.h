@@ -53,6 +53,15 @@ public:
     // 清历史时连 resume.<sha1> 一起清：留下位置记忆会让「已清空」的下次打开又跳回原位。
     void clearResumePositions();
 
+    // 播放封面缓存（configDir/thumbs，播放中抓帧生成）。
+    // 3.7 之前它既不进占用统计也不淘汰，和媒体库的 library/thumbs 是两处，
+    // 于是「缓存与索引占用」只算了后者，封面一路涨也看不出来。
+    static qint64 coverCacheMaxBytes();
+    // 纯目录版本，给单测用：超上限时按最旧优先删 *.jpg，返回删除数。
+    static int pruneCoverCacheIn(const QString &dir, qint64 maxBytes);
+    int pruneCoverCache() const;
+    int clearCoverCache() const;
+
     // 每主题独立的检查器/抽屉宽度（UiStateStore 持久化用）。
     int panelWidth(const QString &themeId) const;
     void setPanelWidth(const QString &themeId, int width);

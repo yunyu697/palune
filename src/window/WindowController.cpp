@@ -1649,12 +1649,24 @@ int WindowController::clearRecentFiles()
     int watchCount = 0;
     if (m_library)
         watchCount = m_library->clearWatchHistory();
+    // 第四份：播放封面。历史清空后再留一目录缩略图，等于「删了记录留着画面」。
+    m_settings->clearCoverCache();
     emit recentFilesChanged();
     emit historyChanged();
     Log::info(QStringLiteral("播放历史：已清空（最近 %1 条 / 观看 %2 条）")
                   .arg(recentCount)
                   .arg(watchCount));
     return qMax(recentCount, watchCount);
+}
+
+int WindowController::clearCoverCache()
+{
+    if (!m_settings)
+        return 0;
+    const int removed = m_settings->clearCoverCache();
+    // 封面没了，列表里的 coverPath 会全部变空，必须让界面重算一次。
+    emit recentFilesChanged();
+    return removed;
 }
 
 QString WindowController::thumbnailPathFor(const QString &path) const
@@ -1716,10 +1728,13 @@ void WindowController::tryCaptureThumbnail()
     if (!thumbs.exists() && !QDir().mkpath(thumbs.absolutePath()))
         return;
     const QString file = thumbs.absoluteFilePath(id + QStringLiteral(".jpg"));
-    if (!scaled.save(file, "JPG", 82))
+    if (!scaled.save(file, "JPG", 82)) {
         Log::warn(QStringLiteral("缩略图写入失败：%1").arg(file));
-    else
-        Log::info(QStringLiteral("缩略图已生成：%1").arg(file));
+        return;
+    }
+    Log::info(QStringLiteral("缩略图已生成：%1").arg(file));
+    // 每写一张就检查一次上限：封面目录此前完全不淘汰，长期用下去只涨不降。
+    m_settings->pruneCoverCache();
 }
 
 bool WindowController::historySaving() const

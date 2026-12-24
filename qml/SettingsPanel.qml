@@ -4632,6 +4632,9 @@ ColumnLayout {
 
                         property var usage: ({})
                         property string historyNotice: ""
+                        // 封面清理的回执贴在它自己那一行下面：写到 historyNotice 会显示在
+                        // 「清除播放历史」下面，读起来像清了历史。
+                        property string coverNotice: ""
                         function refreshUsage() { storagePage.usage = prefs.storageUsage() }
                         Component.onCompleted: refreshUsage()
                         onVisibleChanged: if (visible) refreshUsage()
@@ -4645,8 +4648,9 @@ ColumnLayout {
 
                         Text { text: qsTr("缓存与索引占用"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
                         Text {
-                            text: qsTr("缩略图 %1 · 索引 %2 · 日志 %3 · 配置 %4 · 合计 %5")
+                            text: qsTr("缩略图 %1 · 播放封面 %2 · 索引 %3 · 日志 %4 · 配置 %5 · 合计 %6")
                                   .arg(storagePage.usage.thumbsText || "-")
+                                  .arg(storagePage.usage.coversText || "-")
                                   .arg(storagePage.usage.indexText || "-")
                                   .arg(storagePage.usage.logsText || "-")
                                   .arg(storagePage.usage.configText || "-")
@@ -4677,6 +4681,34 @@ ColumnLayout {
                                 suffix: "MB"
                                 onChanged: function (v) { prefs.thumbCacheLimitMb = v }
                             }
+                        }
+                        SettingRow {
+                            label: qsTr("播放封面缓存")
+                            hint: qsTr("上限 200 MB；超出按最旧优先淘汰，清掉后条目回落类型图标")
+                            tech: "thumbs/*.jpg"
+                            PillButton {
+                                height: tokens.ctrlH
+                                Layout.preferredHeight: tokens.ctrlH
+                                label: qsTr("清理")
+                                danger: true
+                                enabled: (storagePage.usage.coversBytes || 0) > 0
+                                onClicked: {
+                                    const removed = win.clearCoverCache()
+                                    storagePage.refreshUsage()
+                                    storagePage.coverNotice = removed > 0
+                                            ? qsTr("已清理 %1 张封面").arg(removed)
+                                            : qsTr("没有可清理的封面")
+                                }
+                            }
+                        }
+                        Text {
+                            visible: storagePage.coverNotice !== ""
+                            text: storagePage.coverNotice
+                            color: panelRoot.accent
+                            font.pixelSize: tokens.fontSmall
+                            wrapMode: Text.WordWrap
+                            Layout.minimumWidth: 0
+                            Layout.fillWidth: true
                         }
                         SettingRow {
                             label: qsTr("日志保留天数")

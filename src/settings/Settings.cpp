@@ -1,6 +1,7 @@
 #include "settings/Settings.h"
 
 #include "core/AppPaths.h"
+#include "diag/Log.h"
 #include "settings/Toml.h"
 
 #include <QCryptographicHash>
@@ -244,6 +245,63 @@ void Settings::clearResumePositions()
     }
     for (const QString &key : keys)
         m_values.remove(key);
+}
+
+qint64 Settings::coverCacheMaxBytes()
+{
+    // 一张 320 宽的 jpg 约 20–40 KB，200 MB 够存几千部片的首帧。
+    // 上限不进设置页：它是缓存，用户只需要看到占用、需要时能清掉。
+    return qint64(200) * 1024 * 1024;
+}
+
+int Settings::pruneCoverCacheIn(const QString &dir, qint64 maxBytes)
+{
+    QDir d(dir);
+    if (!d.exists() || maxBytes < 0)
+        return 0;
+    // 只认 *.jpg：同一目录将来若混进别的文件，不该被缓存淘汰顺手删掉。
+    const QFileInfoList files = d.entryInfoList(QStringList{QStringLiteral("*.jpg")}, QDir::Files,
+                                                QDir::Time | QDir::Reversed);
+    qint64 total = 0;
+    for (const QFileInfo &info : files)
+        total += info.size();
+    // QDir::Time 是「最近修改在前」，配 Reversed 后最旧在前：先淘汰最久没被写过的。
+    int removed = 0;
+    for (const QFileInfo &info : files) {
+        if (total <= maxBytes)
+            break;
+        const qint64 size = info.size();
+        if (QFile::remove(info.absoluteFilePath())) {
+            total -= size;
+            ++removed;
+        }
+    }
+    return removed;
+}
+
+int Settings::pruneCoverCache() const
+{
+    const int removed = pruneCoverCacheIn(
+        AppPaths::configDir() + QStringLiteral("/thumbs"), coverCacheMaxBytes());
+    if (removed > 0)
+        Log::info(QStringLiteral("播放封面缓存超上限：按最旧优先清理 %1 张").arg(removed));
+    return removed;
+}
+
+int Settings::clearCoverCache() const
+{
+    QDir d(AppPaths::configDir() + QStringLiteral("/thumbs"));
+    if (!d.exists())
+        return 0;
+    int removed = 0;
+    const QFileInfoList files = d.entryInfoList(QDir::Files);
+    for (const QFileInfo &info : files) {
+        if (QFile::remove(info.absoluteFilePath()))
+            ++removed;
+    }
+    if (removed > 0)
+        Log::info(QStringLiteral("播放封面缓存：已清空 %1 张").arg(removed));
+    return removed;
 }
 
 int Settings::panelWidth(const QString &themeId) const

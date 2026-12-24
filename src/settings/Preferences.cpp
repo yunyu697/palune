@@ -2567,6 +2567,9 @@ QVariantMap Preferences::storageUsage() const
     const qint64 index = QFileInfo(libraryDir + QStringLiteral("/index.json")).size();
     const qint64 logs = dirBytes(AppPaths::logDir());
     const qint64 config = QFileInfo(AppPaths::settingsFile()).size();
+    // 播放封面是另一处缓存：WindowController 抓帧落在 configDir/thumbs，
+    // 与媒体库的 library/thumbs 不共用目录，必须单独统计，否则永远显示 0。
+    const qint64 covers = dirBytes(AppPaths::configDir() + QStringLiteral("/thumbs"));
 
     QVariantMap out;
     out.insert(QStringLiteral("thumbsBytes"), thumbs);
@@ -2577,8 +2580,11 @@ QVariantMap Preferences::storageUsage() const
     out.insert(QStringLiteral("logsText"), humanBytes(logs));
     out.insert(QStringLiteral("configBytes"), config);
     out.insert(QStringLiteral("configText"), humanBytes(config));
-    out.insert(QStringLiteral("totalBytes"), thumbs + index + logs + config);
-    out.insert(QStringLiteral("totalText"), humanBytes(thumbs + index + logs + config));
+    out.insert(QStringLiteral("coversBytes"), covers);
+    out.insert(QStringLiteral("coversText"), humanBytes(covers));
+    out.insert(QStringLiteral("coversLimitText"), humanBytes(Settings::coverCacheMaxBytes()));
+    out.insert(QStringLiteral("totalBytes"), thumbs + index + logs + config + covers);
+    out.insert(QStringLiteral("totalText"), humanBytes(thumbs + index + logs + config + covers));
     out.insert(QStringLiteral("configDir"), AppPaths::configDir());
     return out;
 }

@@ -58,6 +58,56 @@ private slots:
         QCOMPARE(fitWindowHeight(1180, 0, 0, avail, 0), 0);
     }
 
+    // 播放封面缓存：超上限时按最旧优先淘汰。3.7 之前这份缓存既不统计也不淘汰。
+    void coverCachePrunesOldestFirst()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        // 目录不存在时不该炸，也不该报删了什么。
+        QCOMPARE(Settings::pruneCoverCacheIn(dir.path() + QStringLiteral("/nope"), 1024), 0);
+
+        const QString thumbs = dir.path() + QStringLiteral("/thumbs");
+        QVERIFY(QDir().mkpath(thumbs));
+        const auto write = [&](const QString &name, const QByteArray &payload, int minutesAgo) -> QString {
+            const QString path = thumbs + QLatin1Char('/') + name;
+            QFile f(path);
+            if (!f.open(QIODevice::ReadWrite))
+                return QString();
+            f.write(payload);
+            // mtime 决定淘汰顺序：QFileDevice 的实例方法，静态版本按路径写时间在 Qt 里没有。
+            f.setFileTime(QDateTime::currentDateTime().addSecs(-60 * minutesAgo),
+                          QFileDevice::FileModificationTime);
+            f.close();
+            return path;
+        };
+        const QString a = write(QStringLiteral("a.jpg"), QByteArray(40, 'x'), 30);
+        const QString b = write(QStringLiteral("b.jpg"), QByteArray(40, 'x'), 20);
+        const QString c = write(QStringLiteral("c.jpg"), QByteArray(40, 'x'), 10);
+        QVERIFY(!a.isEmpty() && !b.isEmpty() && !c.isEmpty());
+        // 非 jpg 不在本缓存口径内，不能被顺手删掉。
+        const QString keep = thumbs + QStringLiteral("/notes.txt");
+        QFile k(keep);
+        QVERIFY(k.open(QIODevice::WriteOnly));
+        k.write(QByteArray(500, 'y'));
+        k.close();
+
+        // 120 B 里只留 90：最旧的 a 被淘汰，b/c 留下。
+        QCOMPARE(Settings::pruneCoverCacheIn(thumbs, 90), 1);
+        QVERIFY(!QFileInfo::exists(a));
+        QVERIFY(QFileInfo::exists(b));
+        QVERIFY(QFileInfo::exists(c));
+        QVERIFY(QFileInfo::exists(keep));
+
+        // 再压到 40：继续淘汰次旧的 b。
+        QCOMPARE(Settings::pruneCoverCacheIn(thumbs, 40), 1);
+        QVERIFY(!QFileInfo::exists(b));
+        QVERIFY(QFileInfo::exists(c));
+
+        // 已经在上限内：不动。
+        QCOMPARE(Settings::pruneCoverCacheIn(thumbs, 40), 0);
+        QCOMPARE(Settings::pruneCoverCacheIn(thumbs, 4096), 0);
+    }
+
     void initTestCase()
     {
         QVERIFY(m_dir.isValid());

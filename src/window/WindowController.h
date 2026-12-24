@@ -203,6 +203,8 @@ public:
     // 返回清掉的条数（两份数据里较大的那个）供回执文案用。
     // 只清一份就会出现「设置里清了、主界面还留着」这种裂缝——3.7 之前正是如此。
     Q_INVOKABLE int clearRecentFiles();
+    // 只清播放封面缓存，不动历史记录本身（清完条目回落类型图标）。
+    Q_INVOKABLE int clearCoverCache();
     // 播放历史开关：关掉后不再写最近文件、不再记观看进度（连带 resume 也不写）。
     bool historySaving() const;
     void setHistorySaving(bool saving);

@@ -912,3 +912,18 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 | 资产 | win exe `Palune-3.1.0-win-x64.exe` 65,895,714 B（`38dbc657fb69b0180d4b3b5d904a7ee5928e64505cc1ef8e7cbd377e1d63e319`）· msi 88,112,522 B（`88cbc1ae…d3812764`）· dmg 70,290,614 B（`f27a4774…98e72d43`）· AppImage 125,610,488 B（`88892f19…33863459`）· deb 109,473,466 B（`e975286c…3e2149d`）· rpm 133,620,198 B（`0d960f02…0c795a723`） |
 | 清单 | `latest.json` 三平台齐全（windows/nsis 65,895,714、macos/dmg 70,290,614、linux/appimage 125,610,488）；`SHA256SUMS` win exe 行与本机落盘复算一致 |
 | 交付包 | `Palune-3.1.0-windows.zip` 65,462,467 B（`8bca6911979919136f4ff2f50ae1f99a3ffe5593aa2da600595d0c39b1e7aff2`）；`https://aka.doubaocdn.com/s/4YVUdcv6sF`（GET 200 / 65,462,467 B / `application/zip`，远端哈希复算相同） |
+## 11.32 3.2.0（2026-12-24）
+
+**设置页统一控件列**：同页所有行共用一条 320 宽的控件列，底槽 / 下拉 / 滑杆满列（左右各一条线），步进器与开关在列内右对齐；`SettingRow.controlWidth` + `slotWidth` 契约实现，102 处调用点不改。顺带修页锚点注释编号错乱。明细见 `docs/release-notes/3.2.0.md`。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `3.2.0`（MINOR，加功能） |
+| 上一版 | `3.1.0`（2026-12-24） |
+| 改动 | `qml/components/SettingRow.qml`（`controlWidth` + 控件槽改固定宽容器 + `applyControlColumn()`）、`SettingSelect.qml` / `SettingSlider.qml`（补 `slotWidth`）、`qml/tokens/Tokens.qml`（`settingControlW`）、`qml/SettingsPanel.qml`（页锚点编号）、`tools/qa/settings/rows320.qml`（稿侧渲染台）、`VERSION`、`docs/release-notes/3.2.0.md` |
+| 门禁 | 七项 `tools/ci/` + `check_version` + `audit_contrast` 31 对 + `ctest` 26/26 全绿；i18n 994 条不变；`--qml-check` 37 文件 0 错 0 警告 |
+| 机侧验证 | 设置 · 字幕页、设置 · 播放页（3.2.0 产物）：底槽左端统一、下拉满列、步进器右端对齐，无溢出 |
+| 发版 | tag `3.2.0`（annotated → `480228c`）；Release run `51525372819` 六 job 全绿；macOS 补发首轮 `51525373086` 的打包 job `cancelled`，`rerun` 后同 id 全绿并重写清单 |
+| 资产 | win exe `Palune-3.2.0-win-x64.exe` 65,896,512 B（`d4117681876d73baceadff8901f4d66c473f0749729d37dc0166d7d79d65f7c9`）· msi 88,112,522 B（`02b56ece…37bea792`）· dmg 70,355,350 B（`cf941852…d988b`）· AppImage 125,614,584 B（`4d859d1c…eade446`）· deb 109,474,502 B（`7c5cc625…1fa14`）· rpm 133,622,565 B（`01da6b74…85dcd`） |
+| 清单 | `latest.json`（3,929 B）三平台齐全（windows/nsis 65,896,512、macos/dmg 70,355,350、linux/appimage 125,614,584）；`SHA256SUMS`（1,351 B）win exe 行与本机落盘复算一致 |
+| 交付包 | `Palune-3.2.0-windows.zip` 65,463,164 B（`ada590dedd67f5ab9960bff0bdc22ca5f6698993a56b013f030ac62923e54857`）；`https://aka.doubaocdn.com/s/iAuLVyXE8B`（GET 200 / 65,463,164 B / `application/zip`，远端哈希复算相同） |

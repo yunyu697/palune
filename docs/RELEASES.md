@@ -972,3 +972,27 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 - **相关度不加权就等于没排序**：按索引顺序出结果时搜「字幕」，播放页里仅在说明文字里提到字幕的「裁切下边 / 饱和度 / 锐化」会排在字幕页真正的「字号 / 颜色 / 字体」前面，看着像搜错。按「标签 4 · 页名 3 · 配置键 2 · 说明 1」加权、同分保持页序行序。
 - **自绘优先于复用不听话的图标**：`chevron-down.svg` 描边写死 `#e8eaee`，浅色主题下当右向箭头用会看不见；结果行箭头改成两笔 45° 矩形自绘，跟搜索框放大镜同一套画法。
 - **走查钩子要同步登记参数白名单**：`--settings-query <词>` 不进 `main.cpp` 的 `valueFlags` 时，词会被当成待打开文件，与 `--open` 抢 `openPath`。
+
+## 11.35 3.5.0（2026-12-24）
+
+**设置页搜索可达性收口**：3.4 留下的两个边界补完。① 窄窗（宽 < 720 或高 < 520）与 C 胶囊弹窗顶栏放不下 260 宽输入框，改在同一位置放放大镜，点开或 `Ctrl+F` 时顶栏整行换成输入条 + 「取消」，标题与关闭让位；拉宽窗口自动回到常驻框。② 结果行 44 → 56 两行：标签 + 说明摘要，解决同页近似标签（延迟 / 第二字幕延迟）分不清。③ 键盘 `↑↓` 选中项滚动跟随（最小滚动量），此前只改底色不滚动，选到第 12 条就看不见选中项。明细见 `docs/release-notes/3.5.0.md`。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `3.5.0`（MINOR，加功能） |
+| 上一版 | `3.4.0`（2026-12-24） |
+| 改动 | `qml/SettingsPanel.qml`（`searchExpanded` / `searchExpandedNow` / `searchShown` / `searchRowH` / `collapseSearch` / `ensureSearchRowVisible` / 顶栏放大镜与取消 / 结果行两行）、`qml/SettingsWindow.qml`（Esc 四级 + `Ctrl+F` 单出口）、`src/app/main.cpp`（`--settings-search-select` 进取值参数白名单）、`tools/qa/settings/search350.qml`（三版窄窗入口 + 两种结果行比稿渲染台）、`VERSION`、`docs/release-notes/3.5.0.md` |
+| 门禁 | 七项 `tools/ci/` + `check_version` + `audit_contrast` 31 对 + `ctest` 26/26 全绿；i18n 997 条（无新增，「取消」复用 SettingsPanel 既有条目）；`--qml-check` 37 文件 0 错 |
+| 机侧验证 | 窄窗 560×470 常态（顶栏放大镜 + 关闭）、窄窗展开态（整行输入条 + 取消 + 两行结果 21 项）、宽窗 1020×660 搜索态（常驻 260 框不展开，两行结果）、选中项 `--settings-search-select 11` 滚动跟随（列表已滚至「字幕编码」起，选中「阴影」完整可见并高亮） |
+| 发版 | main CI `51566913718` 绿 → tag `3.5.0`（annotated → `9fbaa95`）；Release run `51569312506` 六 job 全绿；`macOS 产物补发` `51569312525` 两 job 全绿并重写清单 |
+| 资产 | win exe `Palune-3.5.0-win-x64.exe` 65,905,460 B（`2d8ecece7e521edefb9f9ce8a40e3cc212a8428c4fa41b8cf248026b51dc6893`）· msi 88,120,714 B · dmg 70,365,472 B · AppImage 125,618,680 B · deb 109,500,178 B · rpm 133,638,842 B |
+| 清单 | `latest.json`（3,775 B）、`SHA256SUMS`（1,351 B）win exe 行与本机落盘复算一致 |
+| 交付包 | `Palune-3.5.0-windows.zip` 65,472,189 B（`3a3a49c7f3304e9b609d411f2d5f5757f5be7cf708f6e009d78e9e79289a7ba4`）；`https://aka.doubaocdn.com/s/VfuQreU102`（GET 200 / 65,472,189 B / `application/zip`，远端哈希复算相同） |
+
+流程记录：
+
+- **`searchExpanded` 不能直接控顶栏可见性**：`Component.onCompleted` 里判 `!panelRoot.searchInline` 决定是否展开时，首帧 `narrow` 还没定型（宽度未应用），窄窗判断为真 → 宽窗 `--settings-query` 抓出来是一整行输入条、`关闭` 被藏起来。改为派生属性 `searchExpandedNow = !searchInline && (searchExpanded || searchActive)`：宽窗永远不展开，窄窗拖宽后残留的 `searchExpanded` 也不会误伤。
+- **`Timer` 只赋 `value` 不会自己跑**：`--settings-search-select` 钩子写完设了 `value` 却忘了 `start()`，两次抓图字节数接近、画面一模一样，差点记成「滚动跟随没生效」。按键必须显式 `start()`。
+- **钩子落地要等列表把高度算出来**：`Component.onCompleted` 那一帧 `searchFlick.height` 还是 0，`ensureSearchRowVisible` 算不出该滚到哪。改为 200ms `Timer` 落地 + 函数内 `height <= 0` 直接跳过。
+- **行内垂直对齐不要逐项写 `topMargin`**：两行结果的页名、标签、摘要原按 12 / 10 / 3 手写偏移，既触发 `design_tokens` 的间距裸写判据，行长一变还要全部重算。改成 `Column`（页名 + 标签同一 `Row`，摘要缩进）+ 整列 `verticalCenter`，箭头用 `verticalCenter: resultLabel.verticalCenter` 跟标签走。
+- **`PrintWindow` 抓 Qt Quick 窗口不全**：`PW_RENDERFULLCONTENT` 对 Palune 设置窗只能拿到左上局部、顶栏空白；`CopyFromScreen` 在本机会话报「句柄无效」。这条链路上唯一稳的是应用自身的 `--ui-capture`，所以键盘滚动跟随才需要 `--settings-search-select` 这类可预置状态的钩子来取证。

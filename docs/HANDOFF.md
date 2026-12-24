@@ -2,11 +2,11 @@
 
 > **维护约定**：本文件是项目唯一的交接入口。每个 RC / 里程碑结束必须更新 §2（仓库状态）与 §3（待办），改名或新增文档时同步 §6.1 的索引；**改完先 `git add` 再提交**——它曾因长期未入库，从 RC2 起失同步到 RC4 才补齐。
 
-> 生成时间：2026-12-24（**3.4.0 已收口**：设置页全局搜索——顶栏右侧常驻搜索框、按词「与」匹配、结果按相关度排序，见 §3.4bo 与 `docs/RELEASES.md` §11.34；上一版 3.3.0 见 §3.4bn）
+> 生成时间：2026-12-24（**3.5.0 已收口**：设置页搜索可达性收口——窄窗与胶囊弹窗补放大镜入口、结果行两行带说明摘要、键盘选中跟随滚动，见 §3.4bp 与 `docs/RELEASES.md` §11.35；上一版 3.4.0 见 §3.4bo）
 > 仓库：https://github.com/yunyu697/palune （main）
-> 当前版本：`VERSION` = `3.4.0`
-> 最新已发布 tag：`3.4.0`（annotated → `7ff969f`）
-> 上一 tag：`3.3.0`（2026-12-24，指向 `f9e6b9e`）
+> 当前版本：`VERSION` = `3.5.0`
+> 最新已发布 tag：`3.5.0`（annotated → `9fbaa95`）
+> 上一 tag：`3.4.0`（2026-12-24，指向 `7ff969f`）
 
 ---
 
@@ -1109,6 +1109,19 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 6. **两处必须一起改的坑**：① `SettingsPanel` 根对象的 `Component.onCompleted` 只能有一处，新加第二个会让整个面板 `Type SettingsPanel unavailable`、设置窗打不开（`--qml-check` 才抓得到），建索引已并进原有那一处；② `TextField.text` 的单向绑定被用户输入打断后不再跟随 `searchText`，`clearSearch()` 必须连 `searchField.text` 一起清。
 7. **门禁与取证**：七项 `tools/ci/` 全 0（`design_tokens` 抓出搜索图标的 `radius: 4` / `border.width: 1.3` 裸写、`hardcoded_text` 抓出结果行 `"›"`，分别改令牌与自绘两笔）、`check_version` OK、`audit_contrast` 31 对、`ctest` 26/26、`--qml-check` 37 文件 0 错。i18n 走「还原 `.ts` + 手工追加 3 条」而非 `lupdate` 全量刷（`lupdate` 会把 46 条既有译文判成未完成、英文界面半残）。机侧四张：搜索「字幕」21 项、搜索「字幕 延迟」2 项、空态、默认态。
 8. **发版与交付**：main CI `51554334974` 绿 → tag `3.4.0`（annotated → `7ff969f`）→ Release `51555635428` 六 job 全绿、`macOS 产物补发` `51555635524` 两 job 全绿并重写清单（`latest.json` 3,838 B 三平台齐全）。交付包 `Palune-3.4.0-windows.zip` 65,469,347 B（`8abec18f…b8cb500`）已上传核验（GET 200 / `application/zip` / 字节与哈希一致）。流水见 `docs/RELEASES.md` §11.34。
+
+### 3.4bp 3.5.0：设置页搜索可达性收口（2026-12-24）
+
+3.4 的搜索只在宽窗可用，且结果行只有标签、键盘选中不滚动。3.5 补完这三处，三版窄窗入口比稿选 A（顶栏放大镜→整行输入条；B 常驻 118 宽框只看得见 4 个字、C 内容区覆盖条会吃掉计数行和一条结果）。
+
+1. **窄窗/胶囊入口**：`searchInline = !narrow && !capsulePopup` 决定形态；`searchIconBtn`（30×30 底槽 + 自绘放大镜）点在顶栏右侧、`closeBtn` 左边。点开或 `Ctrl+F` 时 `searchExpanded = true`，输入条 `Layout.fillWidth` 独占整行，标题列与「关闭」`visible: false`，右侧给「取消」（`collapseSearch()` 清搜索 + 退回常态）。
+2. **`searchExpandedNow` 派生属性（关键）**：不能直接用 `searchExpanded` 控可见性。`Component.onCompleted` 里判 `!searchInline` 时首帧 `narrow` 尚未定型，窄窗判断为真 → 宽窗 `--settings-query` 抓出来是整行输入条、`关闭` 被藏。改为 `!searchInline && (searchExpanded || searchActive)`：宽窗永不展开，窄窗拖宽后的残留值也不会误伤。
+3. **结果行两行 56 高**：页名 + 标签在同一个 `Row`（页名固定 48 列），说明摘要缩进到标签下方，整列 `verticalCenter`，箭头 `verticalCenter: resultLabel.verticalCenter`。不用逐项 `topMargin`——那样既触发 `design_tokens` 间距裸写判据，行长一变还得全部重算。
+4. **滚动跟随**：`onSearchSelectedChanged` → `ensureSearchRowVisible()`，只在选中行跑出上下边界时挪最小距离，`height <= 0` 时直接跳过（列表还没成型）。
+5. **Esc 四级**：收起窄窗输入条 → 清搜索 → 清快捷键页筛选 → 关窗。`Ctrl+F` 不再退回快捷键页筛选（窄窗也能收，长表本来就能被全局搜索搜到）。
+6. **取证钩子 `--settings-search-select <n>`**：键盘滚动跟随没法靠静态抓图验证（`PrintWindow` 抓 Qt Quick 只有左上局部、`CopyFromScreen` 在本机会话报「句柄无效」），改为预置选中项。落地要 200ms `Timer`（等列表把 `contentHeight` 算出来）且必须显式 `start()`——只赋 `value` Timer 不会跑，本轮踩过。`--settings-query` 预置词时窄窗自动展开顶栏，避免拍到「放大镜还在、结果已出」的不一致画面。
+7. **门禁与取证**：七项 `tools/ci/` 全 0（`design_tokens` 抓出四处 `topMargin` 裸写，改结构化解）、`check_version` OK、`audit_contrast` 31 对、`ctest` 26/26、`--qml-check` 37 文件 0 错。i18n 无新增（「取消」复用 SettingsPanel 既有条目）。机侧四张：窄窗常态、窄窗展开态、宽窗搜索态、选中第 12 项（列表已滚至「字幕编码」起，「阴影」完整可见并高亮）。
+8. **发版与交付**：main CI `51566913718` 绿 → tag `3.5.0`（annotated → `9fbaa95`）→ Release `51569312506` 六 job 全绿、`macOS 产物补发` `51569312525` 两 job 全绿并重写清单。交付包 `Palune-3.5.0-windows.zip` 65,472,189 B（`3a3a49c7…9289a7ba4`）已上传核验（GET 200 / `application/zip` / 字节与哈希一致）。流水见 `docs/RELEASES.md` §11.35。
 
 ---
 

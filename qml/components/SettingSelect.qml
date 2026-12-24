@@ -15,6 +15,8 @@ Item {
     signal picked(var value)
     // 走查用：PALUNE_SHOT_OPEN_SELECT 命中本键时自动展开，用来拍「清单展开」这一态。
     property string shotKey: ""
+    // 0 = 按当前值文字定宽；>0 = 钉死宽度（SettingRow 统一控件列会给这个值）。
+    property int slotWidth: 0
 
     readonly property var currentOption: {
         for (var i = 0; i < options.length; ++i) {
@@ -32,7 +34,8 @@ Item {
         return -1
     }
 
-    implicitWidth: Math.max(132, labelText.implicitWidth + tokens.spaceXL + tokens.spaceM * 2)
+    implicitWidth: slotWidth > 0 ? slotWidth
+                                 : Math.max(132, labelText.implicitWidth + tokens.spaceXL + tokens.spaceM * 2)
     implicitHeight: tokens.ctrlH
     activeFocusOnTab: true
     opacity: enabled ? 1 : 0.45

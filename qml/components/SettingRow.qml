@@ -134,11 +134,53 @@ ColumnLayout {
 
         Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
 
-        Row {
-            id: contentRow
-            // 控件槽垂直居中：行高已固定 32，开关（20 高）不走顶端对齐。
+        // 统一控件列（3.2）：同页所有行共用一条控件列，满列控件占满它、窄控件在列内右对齐。
+        // 3.1 只把底槽总宽钉住了，行与行之间的左边界仍各走各的——字幕页同一列里控件左端能差
+        // 260px（ASS 样式 630 / 字号 890 / 字重 930），扫一列时视线每行都要重新找起点。
+        Item {
+            id: contentSlot
             Layout.alignment: Qt.AlignVCenter
-            spacing: tokens.spaceS
+            Layout.preferredHeight: tokens.ctrlH
+            // 兜底：行里塞了比控件列还宽的东西（预览图、路径框）时按内容撑开，不许压窄控件。
+            Layout.preferredWidth: row.controlWidth > 0
+                                   ? Math.max(row.controlWidth, contentRow.implicitWidth)
+                                   : contentRow.implicitWidth
+
+            Row {
+                id: contentRow
+                // 靠右：满列控件宽度正好等于控件列，等效左对齐；窄控件自然右对齐。
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: tokens.spaceS
+            }
         }
     }
+
+    // 统一控件列宽：0 = 不参与（控件各自贴右，3.1 及以前的行为）。
+    property int controlWidth: tokens.settingControlW
+
+    // 把控件列宽分给「吃列宽」的控件：声明了 slotWidth 的（底槽 / 下拉 / 滑杆）才有。
+    // 步进器与开关不声明，于是保持自身宽度、在列内右对齐——它们是「数值微调 / 二元」控件，
+    // 拉成 320 会让 − 与 + 相隔 250px，从读数移到按钮要走一趟，反而更费操作。
+    function applyControlColumn() {
+        if (contentRow === undefined)
+            return
+        var slots = []
+        for (var i = 0; i < contentRow.children.length; ++i) {
+            var child = contentRow.children[i]
+            if (child && child.slotWidth !== undefined && child.visible)
+                slots.push(child)
+        }
+        if (slots.length === 0)
+            return
+        // 一行里多个满列控件时平分列宽（减掉格间距），不然两个 320 会叠成 640 溢出到标签区。
+        var width = row.controlWidth > 0
+                    ? (row.controlWidth - contentRow.spacing * (slots.length - 1)) / slots.length
+                    : 0
+        for (var j = 0; j < slots.length; ++j)
+            slots[j].slotWidth = width
+    }
+
+    onControlWidthChanged: applyControlColumn()
+    Component.onCompleted: applyControlColumn()
 }

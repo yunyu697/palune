@@ -12,8 +12,10 @@ Item {
     signal valuePicked(real value)
     // 双击回到默认位（十段均衡器用它把单段归零）。不发值，由调用方决定"默认"是什么。
     signal doublePicked()
+    // 0 = 默认短滑杆（96）；>0 = 钉死宽度（SettingRow 统一控件列会给这个值）。
+    property int slotWidth: 0
 
-    implicitWidth: tokens.sliderW
+    implicitWidth: slotWidth > 0 ? slotWidth : tokens.sliderW
     implicitHeight: tokens.seekH
 
     readonly property real ratio: Math.min(1, Math.max(0, slider.value))

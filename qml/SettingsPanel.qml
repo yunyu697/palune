@@ -1797,7 +1797,7 @@ ColumnLayout {
                         Item { Layout.fillHeight: true }
                     }
 
-                    // 4 鼠标
+                    // 3 鼠标
                     ColumnLayout {
                         id: mousePage
                         Layout.fillWidth: true
@@ -1976,7 +1976,7 @@ ColumnLayout {
                         Item { Layout.fillHeight: true }
                     }
 
-                    // 5 字幕
+                    // 4 字幕
                     ColumnLayout {
                         id: subtitlePage
                         Layout.fillWidth: true
@@ -2365,7 +2365,7 @@ ColumnLayout {
                         Item { Layout.fillHeight: true }
                     }
 
-                    // 4 音频
+                    // 5 音频
                     ColumnLayout {
                         Layout.fillWidth: true
                         // 页容器宽上下限钉在内容区（同通用页说明）：不钉的话它会把自己的
@@ -2938,7 +2938,7 @@ ColumnLayout {
                         Item { Layout.fillHeight: true }
                     }
 
-                    // 5 快捷键
+                    // 6 快捷键
                     ColumnLayout {
                         id: shortcutsPage
                         Layout.fillWidth: true
@@ -3191,7 +3191,7 @@ ColumnLayout {
                         Item { Layout.fillHeight: true }
                     }
 
-                    // 6 媒体库（账户状态 + 根目录管理；P0 补齐设置页入口）
+                    // 7 媒体库（账户状态 + 根目录管理；P0 补齐设置页入口）
                     ColumnLayout {
                         id: serverForm
                         Layout.fillWidth: true
@@ -4105,7 +4105,7 @@ ColumnLayout {
                         Item { Layout.fillHeight: true }
                     }
 
-                    // 7 存储（整组：占用展示、可重建缓存清理、索引重建、配置导出/迁移）
+                    // 8 存储（整组：占用展示、可重建缓存清理、索引重建、配置导出/迁移）
                     ColumnLayout {
                         id: storagePage
                         Layout.fillWidth: true
@@ -4279,7 +4279,7 @@ ColumnLayout {
                         Item { Layout.fillHeight: true }
                     }
 
-                    // 8 关于
+                    // 9 关于
                     ColumnLayout {
                         id: aboutPage
                         Layout.fillWidth: true

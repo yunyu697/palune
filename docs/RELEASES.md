@@ -948,3 +948,27 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 
 - **钉列宽会在三栏默认窗口踩空**：稿侧渲染台按 1500 宽出图看不出问题，落到机侧默认 1000 宽（内容列只有 492）时标签列被压到 124，`HDR 色调映射（BT.2390）` 截成「HDR 色调映…」。数值迭代到第三版才加了 `pinned` 门槛（标签列 + 控件列 + 16 真放得下才钉），稿侧看不见的窗口宽度约束要靠机侧取值暴露。
 - **比稿要能得出「不改」**：快捷键页与分组小标题都出了比稿，结论是保持原样——比稿的价值不只在于选出新方案，也在于给「不动」一个可核对的依据，避免下轮重复讨论。
+## 11.34 3.4.0（2026-12-24）
+
+**设置页全局搜索**：十页 102 个设置项，以前只能按页找。搜索框常驻顶栏右侧、「关闭」之前（260 宽），按词拆「与」匹配，命中标签 / 配置键 / 说明 / 页名；结果按相关度排序（标签 > 页名 > 配置键 > 说明），点一下切页 + 滚到行 + 标签染强调色 1.6 秒复位。窄窗与胶囊弹窗形态不提供搜索框。明细见 `docs/release-notes/3.4.0.md`。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `3.4.0`（MINOR，加功能） |
+| 上一版 | `3.3.0`（2026-12-24） |
+| 改动 | `qml/SettingsPanel.qml`（搜索索引 / 匹配加权 / 结果面板 / 顶栏 `searchField` / `searchPanel`）、`qml/SettingsWindow.qml`（Esc 三级 + `Ctrl+F` 双出口）、`qml/components/SettingRow.qml`（`isSettingRow` / `highlighted`）、`src/app/main.cpp`（`--settings-query` 进取值参数白名单）、`i18n/palune_en_US.ts`（+3 条）、`tools/qa/settings/search340.qml`（三版比稿渲染台）、`VERSION`、`docs/release-notes/3.4.0.md` |
+| 门禁 | 七项 `tools/ci/` + `check_version` + `audit_contrast` 31 对 + `ctest` 26/26 全绿；i18n 997 条（+3）；`--qml-check` 37 文件 0 错 |
+| 机侧验证 | 设置 · 搜索「字幕」21 项（相关度排序后字幕页在最前）、搜索「字幕 延迟」2 项（多词「与」匹配）、搜索「zzzz」空态、默认态（搜索框常驻、不挤压「关闭」） |
+| 发版 | main CI `51554334974` 绿 → tag `3.4.0`（annotated → `7ff969f`）；Release run `51555635428` 六 job 全绿；`macOS 产物补发` `51555635524` 两 job 全绿并重写清单 |
+| 资产 | win exe `Palune-3.4.0-win-x64.exe` 65,902,669 B（`08c542774fe12893b8ca14360fb1dd8de27f9fc8367c911d6bdd2f7f3f575151`）· msi 88,120,714 B（`f2d97fdb…affd98dbd`）· dmg 70,363,642 B（`7f4c015d…5b22d0c`）· AppImage 125,618,680 B（`c979193e…2226a5bb`）· deb 109,475,236 B（`b49831ef…ce0fd8f59`）· rpm 133,638,633 B（`44f9f954…13866d46`） |
+| 清单 | `latest.json`（3,838 B）三平台齐全（windows/nsis 65,902,669、macos/dmg 70,363,642、linux/appimage 125,618,680）；`SHA256SUMS`（1,256 B）win exe 行与本机落盘复算一致 |
+| 交付包 | `Palune-3.4.0-windows.zip` 65,469,347 B（`8abec18f64af0b7ab07cd0d822262f45f315d7440d59cbbd5ef783883b8cb500`）；`https://aka.doubaocdn.com/s/ixjPi1sWtE`（GET 200 / 65,469,347 B / `application/zip`，远端哈希复算相同） |
+
+流程记录：
+
+- **`lupdate` 不能拿来直接刷 `.ts`**：`lupdate qml src -ts` 报「123 new / 834 existing」，把 46 条本来有译文的串（媒体库空态、音轨/字幕提示等）判成 `unfinished`，等于静默让英文界面半残。本轮改为还原 `.ts`、只手工追加 3 条新串（`搜索设置项` / `「%1」· %2 项结果` / `没有匹配的设置项。清掉搜索可以看全部。`），`build_qm.py` 重编后 `check_i18n.py` 0 缺失 0 未完成。`清除` 早有条目，直接复用。
+- **`Component.onCompleted` 一个对象只能有一处**：`SettingsPanel` 根对象原本已有 `Component.onCompleted: recomputeTabWidths()`，新加第二个之后整个面板变成 `Type SettingsPanel unavailable`（`Property value set multiple times`），设置窗直接打不开。`--qml-check` 才抓得到（单文件 `qmllint` 看不出跨属性重复）。改法是把建索引并进原有那一处。
+- **`TextField.text` 的单向绑定会被用户输入打断**：`text: panelRoot.searchText` 在用户敲过字之后就不再跟随 `searchText`，`clearSearch()` 只清变量会让输入框留着旧词。清搜索必须连 `searchField.text` 一起抹掉。
+- **相关度不加权就等于没排序**：按索引顺序出结果时搜「字幕」，播放页里仅在说明文字里提到字幕的「裁切下边 / 饱和度 / 锐化」会排在字幕页真正的「字号 / 颜色 / 字体」前面，看着像搜错。按「标签 4 · 页名 3 · 配置键 2 · 说明 1」加权、同分保持页序行序。
+- **自绘优先于复用不听话的图标**：`chevron-down.svg` 描边写死 `#e8eaee`，浅色主题下当右向箭头用会看不见；结果行箭头改成两笔 45° 矩形自绘，跟搜索框放大镜同一套画法。
+- **走查钩子要同步登记参数白名单**：`--settings-query <词>` 不进 `main.cpp` 的 `valueFlags` 时，词会被当成待打开文件，与 `--open` 抢 `openPath`。

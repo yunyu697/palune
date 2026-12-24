@@ -2,11 +2,11 @@
 
 > **维护约定**：本文件是项目唯一的交接入口。每个 RC / 里程碑结束必须更新 §2（仓库状态）与 §3（待办），改名或新增文档时同步 §6.1 的索引；**改完先 `git add` 再提交**——它曾因长期未入库，从 RC2 起失同步到 RC4 才补齐。
 
-> 生成时间：2026-12-24（**3.5.0 已收口**：设置页搜索可达性收口——窄窗与胶囊弹窗补放大镜入口、结果行两行带说明摘要、键盘选中跟随滚动，见 §3.4bp 与 `docs/RELEASES.md` §11.35；上一版 3.4.0 见 §3.4bo）
+> 生成时间：2026-12-24（**3.6.0 已收口**：键位预设扩到六档——新增媒体键与 JKL 键、媒体键首次可绑定；预设入口由单行底槽改下拉、加差异摘要与覆盖回执，见 §3.4bq 与 `docs/RELEASES.md` §11.36；上一版 3.5.0 见 §3.4bp）
 > 仓库：https://github.com/yunyu697/palune （main）
-> 当前版本：`VERSION` = `3.5.0`
-> 最新已发布 tag：`3.5.0`（annotated → `9fbaa95`）
-> 上一 tag：`3.4.0`（2026-12-24，指向 `7ff969f`）
+> 当前版本：`VERSION` = `3.6.0`
+> 最新已发布 tag：`3.6.0`（annotated → `b458fbf`）
+> 上一 tag：`3.5.0`（2026-12-24，指向 `9fbaa95`）
 
 ---
 
@@ -1122,6 +1122,20 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 6. **取证钩子 `--settings-search-select <n>`**：键盘滚动跟随没法靠静态抓图验证（`PrintWindow` 抓 Qt Quick 只有左上局部、`CopyFromScreen` 在本机会话报「句柄无效」），改为预置选中项。落地要 200ms `Timer`（等列表把 `contentHeight` 算出来）且必须显式 `start()`——只赋 `value` Timer 不会跑，本轮踩过。`--settings-query` 预置词时窄窗自动展开顶栏，避免拍到「放大镜还在、结果已出」的不一致画面。
 7. **门禁与取证**：七项 `tools/ci/` 全 0（`design_tokens` 抓出四处 `topMargin` 裸写，改结构化解）、`check_version` OK、`audit_contrast` 31 对、`ctest` 26/26、`--qml-check` 37 文件 0 错。i18n 无新增（「取消」复用 SettingsPanel 既有条目）。机侧四张：窄窗常态、窄窗展开态、宽窗搜索态、选中第 12 项（列表已滚至「字幕编码」起，「阴影」完整可见并高亮）。
 8. **发版与交付**：main CI `51566913718` 绿 → tag `3.5.0`（annotated → `9fbaa95`）→ Release `51569312506` 六 job 全绿、`macOS 产物补发` `51569312525` 两 job 全绿并重写清单。交付包 `Palune-3.5.0-windows.zip` 65,472,189 B（`3a3a49c7…9289a7ba4`）已上传核验（GET 200 / `application/zip` / 字节与哈希一致）。流水见 `docs/RELEASES.md` §11.35。
+
+### 3.4bq 3.6.0：键位预设扩到六档 + 预设入口改下拉（2026-12-24）
+
+用户提「快捷键也能加主流播放器预设，方便从别的播放器换过来」。品牌门禁 `check_brand_terms.py` 硬禁三个播放器名（源码/注释/文档/提交信息全扫），所以「加某播放器预设」改成按**键位习惯**命名的两档真增量，同时对已经有的 mpv/VLC 档不动。
+
+1. **媒体键以前根本绑不上**：`ActionRegistry` 的白名单只认 `F1–F12`、方向、字母数字与几个 `Ctrl/Alt/Shift` 组合，`MediaTogglePlayPause` 这类 token 既解析不出也序列化不出。`keyToken()`/`parseKeySpec()` 两处白名单必须同步加七个媒体键（TogglePlayPause / Play / Pause / Stop / Next / Previous / Record），只加一处会出现「存得进、读不出」。
+2. **预设 4 档 → 6 档**：`media`（播放/暂停、上一集、下一集、停止走四个媒体键）、`jkl`（J=后退 10 秒、K=播放暂停、L=前进 10 秒、循环键解绑）。`keyPresets()` 每行多给一个 `total`，让界面能算「另外 N 项与出厂一致」。
+3. **覆盖回执的判据踩过一次大坑**：最初用 `activeKeyPreset()` 找「上一个预设」，可只要用户手改过一项它就返回 `custom`，于是 12 项全被报成手工改动（测试期望 1 项）。改成按**匹配度取最像的一档**——遍历预设表，覆盖里与该档期望一致的项数计分，最高者胜出，全不匹配时胜出的是出厂档，换算统一走 `ActionRegistry::platformKeySpec()`。
+4. **界面：单行底槽 → 下拉**。六档塞进一行底槽每格只有 79 宽（中文标签会折行），两行三列被用户否掉（「两行太丑」），最终用 `SettingSelect`（`slotWidth: tokens.settingControlW`）。`activePreset === "custom"` 时补一项「手工键位」，不可选但可读。
+5. **说明行不出现的根因是绑定失效**：`visible: prefs.keyRows().some(...)` 直接调 C++ 普通函数，QML 只在首帧求值一次，点完预设整行 note 不刷新。改为派生 `hasCustomKeys`（内部先读 `keyTick`，`keyTick` 由 `Connections { target: prefs; function onPreferencesChanged(){ keyTick++ } }` 递增）。同族的另一种失效记在台账 DT-1908。
+6. **机侧取证当场抓出四个问题并修掉**：媒体键 token 被截成 `MediaTogglePI…`（键位列 92 → 124）；出厂态多出一行「共改 0 项」（摘要加 `activePreset !== "palune"`）；说明行不刷新（见上条）；「撤销」与「全部恢复默认」被筛选框隔成上下两颗散按钮（并进同一 `RowLayout`，筛选框下沉）。
+7. **门禁与取证**：七项 `tools/ci/` 全 0，`check_i18n.py` 新增 9 条手工补进 `i18n/palune_en_US.ts` 后重编 `.qm`（114,871 B / 1006 条，禁用 `lupdate` 全量刷新）；`ctest` 26/26（`presets.size()==4` 那条写死断言改 6，是本轮唯一一次全量红）。机侧四张：出厂态、应用 JKL、脏配置+媒体键回执、下拉展开。
+8. **发版与交付**：main CI `51582301577` 绿 → tag `3.6.0`（annotated → `b458fbf`）→ Release `51584374162` 六 job 全绿、`macOS 产物补发` `51584374146` 全绿。交付包 `Palune-3.6.0-windows.zip` 65,477,203 B（`a864c4d7…3ac70ae`）只含官方 exe，已上传核验（GET 200 / `application/zip` / 字节与哈希一致）。
+9. **遗留待真人验收**：媒体键在 Windows 上可能被系统媒体控制或厂商驱动全局抢占，本机无交互桌面验不了按键是否真被 Qt 收到；`media` 档把播放暂停从 Space 挪到媒体键后空格失效，已写进发行说明。
 
 ---
 

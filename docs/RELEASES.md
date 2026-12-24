@@ -996,3 +996,27 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 - **钩子落地要等列表把高度算出来**：`Component.onCompleted` 那一帧 `searchFlick.height` 还是 0，`ensureSearchRowVisible` 算不出该滚到哪。改为 200ms `Timer` 落地 + 函数内 `height <= 0` 直接跳过。
 - **行内垂直对齐不要逐项写 `topMargin`**：两行结果的页名、标签、摘要原按 12 / 10 / 3 手写偏移，既触发 `design_tokens` 的间距裸写判据，行长一变还要全部重算。改成 `Column`（页名 + 标签同一 `Row`，摘要缩进）+ 整列 `verticalCenter`，箭头用 `verticalCenter: resultLabel.verticalCenter` 跟标签走。
 - **`PrintWindow` 抓 Qt Quick 窗口不全**：`PW_RENDERFULLCONTENT` 对 Palune 设置窗只能拿到左上局部、顶栏空白；`CopyFromScreen` 在本机会话报「句柄无效」。这条链路上唯一稳的是应用自身的 `--ui-capture`，所以键盘滚动跟随才需要 `--settings-search-select` 这类可预置状态的钩子来取证。
+
+## 11.36 3.6.0（2026-12-24）
+
+**键位预设扩到六档 + 预设入口改下拉**：用户提「快捷键加主流播放器预设，方便从别家换过来」。品牌门禁硬禁三个竞品名，所以按**键位习惯**命名做两档真增量。① `media` 档：播放/暂停、上一集、下一集、停止走四个系统媒体键——此前 `ActionRegistry` 的白名单压根不认 `Media*` token，媒体键**存不进也读不出**，这档是新能力不是新皮肤。② `jkl` 档：J 后退 10 秒 / K 播放暂停 / L 前进 10 秒，循环键解绑。③ 预设入口从单行底槽（4 格）改下拉 `SettingSelect`：六档塞一行每格只剩 79 宽、中文标签折行，两行三列被用户否掉，下拉牺牲一次点击换干净。④ 切完给差异摘要「共改 N 项 · 另外 M 项与出厂一致」，手改过的项被覆盖时给红字回执 + 撤销。明细见 `docs/release-notes/3.6.0.md`。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `3.6.0`（MINOR，加功能） |
+| 上一版 | `3.5.0`（2026-12-24） |
+| 改动 | `src/ui/ActionRegistry.cpp`（`keyToken()`/`parseKeySpec()` 双向加七个媒体键、`presetTable()` 4 → 6 档、`platformKeySpec()` 换算）、`src/settings/Preferences.h/.cpp`（`keyPresetOverwritten()` + `m_presetOverwritten`、`keyPresets()` 行加 `total`、`applyKeyPreset()` 记快照并算被冲掉的手工键、`undoKeyPreset()` 清回执）、`qml/SettingsPanel.qml`（预设改 `SettingSelect`、差异摘要、红字回执、`hasCustomKeys`/`overwrittenKeys`/`canUndoPreset` 派生、键位列 92 → 124、撤销与全部恢复默认并入同一 `RowLayout`）、`src/app/main.cpp`（`--settings-preset` / `--settings-preset-dirty` 进取值参数白名单）、`i18n/palune_en_US.ts`/`.qm`、`tests/unit/tst_actions.cpp`、`tests/unit/tst_preferences.cpp`、`tools/qa/settings/keypresets360.qml`、`docs/release-notes/3.6.0.md`、`VERSION` |
+| 门禁 | 七项 `tools/ci/` + `check_version` + `audit_contrast` 全绿；`check_i18n.py` 报 9 条缺失后手工补进 `.ts` 并重编 `.qm`（114,871 B / 1006 条）；`ctest` 26/26；`--qml-check` 0 错 |
+| 机侧验证 | 四张：出厂态（无摘要无按钮）、应用 JKL（共改 4 项 + 撤销）、脏配置 + 媒体键（红字「覆盖了 1 项键位：快进 10 秒」、`MediaTogglePlayPause` 完整不截断、撤销与全部恢复默认并排）、下拉展开（六档一列、选中打勾） |
+| 发版 | main CI `51582301577` 绿 → tag `3.6.0`（annotated → `b458fbf`，tag 对象 `a022355`）；Release run `51584374162` 六 job 全绿；`macOS 产物补发` `51584374146` 两 job 全绿 |
+| 资产 | win exe `Palune-3.6.0-win-x64.exe` 65,910,440 B（`a87c7316b2a1120e350da408b81ab1da4217bb1462385e079d912a741cf6b6b6`）· msi 88,128,906 B（`8d6d52dbfa399ab5c70b9e70011bbf49dbe106e795709d35fcae25d2ade0d152`）· dmg 70,342,489 B · AppImage 125,626,872 B · deb 109,498,764 B · rpm 133,634,745 B |
+| 清单 | `latest.json`（3,831 B）、`SHA256SUMS`（1,351 B）win exe 行与本机落盘复算一致 |
+| 交付包 | `Palune-3.6.0-windows.zip` 65,477,203 B（`a864c4d784c05bdbbfc197e0d409933905bc1f91156f2943873f015f83ac70ae`）只含官方 exe；`https://aka.doubaocdn.com/s/AGwVMNILdZ`（GET 200 / 65,477,203 B / `application/zip`，远端哈希复算相同） |
+
+流程记录：
+
+- **媒体键要白名单两处同步**：`keyToken()` 管序列化、`parseKeySpec()` 管解析，只补一处会变成「设置存得进、启动读不出」，而且失败是静默的（该键位直接回到默认）。加键时两处一起改，`tst_actions` 的 roundTrip 要覆盖到。
+- **覆盖回执不能用 `activeKeyPreset()` 反推「上一个预设」**：用户手改任意一项后它就返回 `custom`，于是全部差异都被算成手工改动（12 项 vs 期望 1 项）。改为按**匹配度取最像的一档**：遍历预设表，把「覆盖表里与该档期望一致的项数」计分，最高者胜出，全不匹配时胜出的是出厂档。
+- **`prefs.keyRows().some(...)` 这种直接调 C++ 普通函数的绑定只求值一次**：点完预设说明行不出现，看起来像「note 逻辑写错」，实际是绑定没有可观察依赖。改成派生属性并在内部先读 `keyTick`，`keyTick` 由 `onPreferencesChanged` 递增。同族失效（`visible`/`text` 直接吃函数返回值）已扩写进台账 DT-1908。
+- **写死的档数断言会变成发版阻力**：`tst_preferences` 里 `presets.size() == 4` 在加档后红了，这是本轮唯一一次全量红。数量断言改成与 `presetTable()` 的返回长度对比，或直接断具体 id 列表。
+- **分发 zip 不要 `CreateFromDirectory` 压累积目录**：交付包第一次压出来 130,978,568 B，里面混进了上一次失败落盘的 `Palune-3.6.0-windows.zip`（65 MB）——而它「失败」的原因正是压包进程正在读目标文件本身。正确做法是先删源目录里的同名 zip，再按单文件 entry 写（`CreateEntryFromFile`），只打官方 exe。

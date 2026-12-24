@@ -165,8 +165,10 @@ Rectangle {
                         anchors.fill: parent
                         radius: tokens.radiusS
                         color: row.primary
-                               ? (hover.containsMouse ? tokens.stateHover : tokens.stateRow)
-                               : (hover.containsMouse ? tokens.stateRest : "transparent")
+                               // HoverHandler 的属性是 hovered；containsMouse 只有 MouseArea 有
+                               // （写成 containsMouse 时 qmllint 报 missing-property，运行时静默不生效）。
+                               ? (hover.hovered ? tokens.stateHover : tokens.stateRow)
+                               : (hover.hovered ? tokens.stateRest : "transparent")
                     }
 
                     // 封面帧：有缩略图就铺满，没有就退回类型图标（不留黑砖）。

@@ -542,19 +542,20 @@ Item {
         opacity: uiState.chromeReveal
         transform: Translate { y: (1 - uiState.chromeReveal) * 6 }
         height: layoutB.controlBarHeight
-        // 4.1.4：底部条改成靠左的浮动短条，不再横贯整幅。
-        // 原来它铺满到窗口右缘（列开时收到列左缘），于是同一条水平带上出现两种底色：
-        // 左段是 chromePlate 压黑场（0.8 白 → #dadbde），右段是同一层压在不透明的右列上
-        // （更白），两者在列边界处硬接；右列本身是一根到底的白柱，条又被它截断，
-        // 看起来就是「控制栏底下有两种底」。压成短条后两段都在黑场上，单色，右列保持完整。
+        // 4.1.5：底条横向铺满「视频区」，只在右列处让位，条与列之间不留空白。
+        // 4.1.4 把它压成固定 720 宽的短条来避开「一条两种底」，结果宽窗下条右侧空出一大片，
+        // 反而更难看——用户的意图是「给右侧面板让位」，不是「做一根短条」。
+        // 现在：左 12、右 = 列宽 + 12（列收起时 = 12），宽度随视频区自适应，整条仍然只在黑场上，
+        // 所以「两种底色」不会回来。
         readonly property int barGap: layoutB.denseChrome ? tokens.spaceM : tokens.spaceL
-        readonly property int barMaxWidth: 720
-        width: layoutB.denseChrome
-               ? Math.max(0, parent.width - barGap * 2)
-               : Math.min(barMaxWidth,
-                          Math.max(320, parent.width - (layoutB.columnOpen ? layoutB.columnReserve : 0) - barGap * 2))
-        anchors { left: parent.left; bottom: parent.bottom
-                  leftMargin: barGap; bottomMargin: barGap }
+        anchors {
+            left: parent.left
+            right: parent.right
+            bottom: parent.bottom
+            leftMargin: barGap
+            rightMargin: (layoutB.columnOpen ? layoutB.columnReserve : 0) + barGap
+            bottomMargin: barGap
+        }
         color: tokens.chromePlate
         radius: tokens.radiusM
         border.width: tokens.stroke

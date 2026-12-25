@@ -1176,3 +1176,21 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 - **示意元素要按「关系」裁剪，不能按「全集」**：空位第一版按环绕族全集推，5.1 一次点出五个虚框，糊成一片。虚框的语义是「同名不同位」，那就只画那一对；语义一换，数量自然收敛。台账 DT-2143。
 - **门禁按名字抓裸值，命名要避开语义重叠**：`fieldRadius: 46` 被 D1 判成圆角裸写，改 `speakerRing` 即清零。台账 DT-2148。
 - **无显示器机器上取窗口截图必须钉尺寸**：系统只报 640×480，`fitToScreen` 把 1500×950 压成 592×384；`grabWindow()` 取的是窗口自身渲染表面，尺寸钉住后超屏也能完整。台账 DT-2144。
+
+## 11.43 4.1.1（2026-12-25）
+
+**声场标签被画布裁切（长尾取证补跑）**：4.1.0 交付时点明两处未验证——`auto` 与 4.0 / 6.1 等长尾布局缺机侧单图、`BypassChain` 窄窗压缩观感。补跑第一处即抓到两个真缺陷：14 档里 12 档的「FC」被画布上缘切掉（只剩上半、读起来像「HL」）、4.0 与 6.1 的「BC」被下缘切掉。① **标签位收进真值表**：`ChannelLayouts.js` 新增 `LABEL_OFFSET`（dx / dy / align），`ChannelField.paintLabel` 与门禁读同一份，不再各写一套；FC 由 −14 改 −11、BC 由 +21 改 +13。② **门禁补第五条判据**：按圆心 66、画布高 128、字号 10 复算每个标签的文字框，越出画布红、同布局内两个文字框相交也红；把旧值改回去一次报出 12 处，反证成立。③ **窄窗结案**：`BypassChain` 从 900 收到 320（内容列约 300）逐档过图始终单行完整，压到 300 以下需窗口 320px 以下，产品不可达。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `4.1.1` |
+| 上一版 | `4.1.0`（2026-12-25） |
+| 改动 | `qml/components/ChannelLayouts.js`（新增 `LABEL_OFFSET` + `labelOf()`）、`qml/components/ChannelField.qml`（`paintLabel` 改读表）、`tools/ci/check_audio_glyphs.py`（第五条判据：标签越界 + 文字框相交）、`docs/release-notes/4.1.1.md` / `.en.md` |
+| 门禁 | `check_audio_glyphs` 14/14/10/10 + 标签几何（圆心 66 / 画布高 128 / 字号 10 / 定值档 6 个）；`check_design_tokens` 41 文件 293 令牌；`check_layers` tokens=1 components=28 layouts=3 qml=42；`check_brand_terms` 1339 文件 0 命中；`check_hardcoded_text` 42 文件 0 命中；`check_i18n` 1040 条；`check_qml_imports` 42 文件；`check_action_parity` 各 12 + 7；`check_version` OK；`check_qml.ps1` 42 文件 0 结构性错误；`ctest -C Release --test-dir build-693 -j 1` 26/26（首跑 `subtitle_autoselect` flaky，单跑 Passed 后全量复跑 26/26） |
+| 机侧验证 | 1500×950 深色四张 + 640 宽一张：5.1（FC 完整）、4.0（FC + BC）、6.1（FC + BC + SL/SR）、auto（跟随片源）、640 宽 5.1（解码链单行）；左上显示 `Palune 4.1.1`；配置 `D:\palune-qa\g411b\n-51` / `n-40` / `n-61` / `n-auto` / `n-640` |
+| 发版 | main CI `51749117953` 五 job 全绿 → tag `4.1.1`（annotated，指向 `7bc240a`）→ Release run `51750226807` 六 job 全绿（版本号校验 · Windows 打包 · Linux 打包 · 生成清单 · 发布到本仓 Release · 匿名可访问断言），Release id `497084734` |
+| 资产 | win exe `Palune-4.1.1-win-x64.exe` 65,940,871 B（`ac5ed2cb…`）· msi 88,165,770 B（`dbf5e9f1…`）· AppImage 125,659,640 B（`4706ce1a…`）· deb 109,523,226 B（`04c12a0f…`）· rpm 133,683,382 B（`e264b154…`）；`latest.json` 3,254 B、`SHA256SUMS` 1,256 B |
+| 装-启-卸 | 本机对官方 exe 跑 `tools/release/verify_windows_install.ps1 -Installer D:\palune-qa\rel411\Palune-4.1.1-win-x64.exe -OutDir D:\palune-qa\rel411\verify`：`verdict` = `PASS`，`installExitCode` = 0，17 项文件/配置检查全 true（含 `bin\qml`、`libmpv-2.dll`、`libsodium.dll`、`installCheckLogAbsent`）；`launch` theme A/B 均 `PASS`、`version` = `4.1.1`、`windowReadyMs` 3260 / 2212（均不在 800ms 内，本机冷启动）、`playerAvailable` = true、`crashFiles` 空；卸载后 `installDirGone`/`startMenuGone`/`desktopGone` 全 true |
+| 交付包 | `Palune-4.1.1-windows.zip` 65,507,912 B（外 `56c1a35d…`，内 exe `ac5ed2cb…` 与 Release 资产一致），只含官方 exe 与 `SHA256SUMS.windows`；`https://aka.doubaocdn.com/s/Wgs1MbGa71`（GET 核验 200 / `application/zip` / 65,507,912 B / 下载后哈希复算相同） |
+| macOS | 首次补发 `51750226859` 的「macOS 打包」跑 15 分钟未出结果、job cancelled、后续 job skipped；重跑后补 dmg 并重写 `latest.json` |
+| 未验证 | 320px 宽（内容列 300）下 `SettingRow` 标签被下拉盖住、滑杆贴边——既有布局在极端宽度的表现，不在本轮修复范围 |

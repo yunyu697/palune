@@ -1600,3 +1600,16 @@ Get-Process tst_media_server -ErrorAction SilentlyContinue | Stop-Process -Force
 13. **命名撞门禁**：`ChannelField` 里 `readonly property int fieldRadius: 46` 被 D1 判成「圆角裸写」，改名 `speakerRing` 后清零——D1 按名字抓裸值，语义相近的几何量要避开 `radius` 字面（台账 DT-2148）。
 14. **本地回归**：`check_design_tokens` 自测 45/45、扫 41 文件 293 令牌；`check_audio_glyphs` 过（14/14/10/10）；`check_layers` tokens=1 components=28 layouts=3 qml=42；`check_brand_terms` 1340 文件 0 命中；`check_hardcoded_text` 42 文件 0 命中；`check_i18n` 1040 条 0 缺失；`check_qml_imports` 42 文件；`check_action_parity` 三布局各 12 必备 + 7 可选；`check_version` OK 4.1.0；`check_qml.ps1` 42 文件 0 结构性错误；`ctest -C Release --test-dir build-693 -j 1` 26/26（首次 `subtitle_autoselect` 偶发 failure，单跑与复跑均 Passed，记 flaky）。
 15. **机侧取证**：1500×950 四张（深色 5.1、浅色 5.1、深色响度段、深色 7.1(wide)），左上显示 `Palune 4.1.0`。
+
+### 3.4bx 4.1.1：声场标签被画布裁切（长尾取证补跑）（2026-12-25）
+
+4.1.0 交付时点明两处未验证：`auto` 与 4.0 / 6.1 等长尾布局缺机侧单图、`BypassChain` 在窄窗（内容列 <300）下的压缩观感。补跑第一处就抓到两个真缺陷：14 档里 **12 档的「FC」被画布上缘切掉**（只剩上半，读起来像「HL」）、**4.0 与 6.1 的「BC」被画布下缘切掉**。
+
+1. **判据全在问「画不画得出来」，没有一条问「字还在不在」**。4.1.0 的四条判据——布局齐不齐、喇叭数对不对、方位/几何有没有、两对同名不同位能不能分开——逐条都过了，14 档也逐一过图，两处裁切照样漏出去。补的第五判据把问题落到几何：按圆心 66、画布高 128、字号 10 复算每个标签的文字框，越界红、同布局内两个文字框相交也红。
+2. **标签位必须与门禁同源**。第一反应是在门禁里复刻 `paintLabel` 的 if/else，那等于养第二份真值，改了画忘了改判、裁切会一直挂着。改为把偏移搬进 `ChannelLayouts.js` 的 `LABEL_OFFSET`（dx / dy / align），`ChannelField.paintLabel` 与门禁脚本读同一张表；表里没有的声道（FL/FR/SL/SR）仍沿方位外推 14px。
+3. **反证要能点出问题，不是只跑绿**。把 FC 改回 −14、BC 改回 +21 再跑门禁，一次报出 12 处（FC 越界 12 档、BC 越界 2 档），才算判据真的覆盖到了；只跑一次绿说明不了任何事。
+4. **修正值**：FC 由 −14 改 −11（文字框 y 2–12），BC 由 +21 改 +13（y 114–124），都在 0–128 内且与块留出呼吸。当初把 BC 下推 21 是为了和 BL/BR 错开纵向，但余量只有 22px，错位直接错出画布——底边那族要按「还剩多少像素」定，不能只按「想错开多少」定。
+5. **窄窗那处不用改**：`BypassChain` 从 900 收到 320（内容列约 300）逐档过图，`AC3 原码流 → 本机解码 → PCM → 声卡` 始终单行完整，无压缩、无叠字、无溢出。要把内容列压到 300 以下得把窗口拉到 320px 以下，产品到不了这个尺寸，此项结案为「已核验、实际不可达」。附带看到的 320 宽下 `SettingRow` 标签被下拉盖住、滑杆贴边，属既有布局在极端宽度的表现，不在本轮范围。
+6. **机侧终态五张**（1500×950 深色 A 主题，左上显示 `Palune 4.1.1`）：5.1（FC 完整）、4.0（FC + BC）、6.1（FC + BC + SL/SR）、auto（跟随片源）、640 宽 5.1（解码链单行）；配置目录 `D:\palune-qa\g411b\n-*`（`[ui] appearance = "dark"` + `[audio] channels`）。
+7. **发版链**：`VERSION` 4.1.1 → 构建 → 五张机侧终态 → commit `7bc240a` → CI `51749117953` 五 job 全绿 → tag `4.1.1`（annotated → `7bc240a`）→ Release run `51750226807` 六 job 全绿、Release id `497084734`、16 资产 → 装-启-卸 PASS（17/17 文件、launch A/B 均 `4.1.1`、3260 / 2212 ms、卸载三项 true）→ 交付包上传核验 → 文档回填。
+8. **macOS 补发首次被 cancelled**（`51750226859` 的「macOS 打包」跑 15 分钟未出结果、job 状态 cancelled、后续 job skipped），重跑后补。dmg 未落地时 `latest.json` 只有 windows / linux 三条 artifacts。

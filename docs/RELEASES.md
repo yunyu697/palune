@@ -1149,3 +1149,30 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 - **面与面之间的可见性看 L\* 差，不看对比度**：浅色选中面第一版取 `#e6e9ee`，算对比度「够」，但它在 `#eceef2` 面板上 L\* 只差 2.1，肉眼等于没有选中态；改 `#dfe3e9` 后 L\* 差 4.2 才立住。白块落在白面板、深灰落在深灰底，都是同一类错误——这类「面贴面」不能用 WCAG 对比度判，要另立「面差 ≥4」的口径。台账 DT-2099。
 - **门禁自测片段必须与真实令牌区分开**：D26 自测里浅色 `switchOnTrackDefault` 一度被写成 `#7a3d0a`（与浅色 `accentDefault` 同值），自测把真实代码判红；顺着查下去发现真实代码里浅色开关轨道本来就是 `accentFill`——自测写错反而撞出了一个真违规。自测用例要么取刻意偏离的值，要么就用真实令牌的拷贝，不能手写「差不多」的新色值（台账 DT-2100）。
 - **版本号硬约束会在收口时才咬人**：本轮先按「MINOR 加一」写完了注释与稿源，`check_version.py` 才报 `MINOR 段不得超过 10`。3.10.0 之后只能是 4.0.0；改号时要连注释里的版本文档一起改（门禁会扫越界版本号字面量），稿源文件名也要随之重命名。
+
+## 11.42 4.1.0（2026-12-25）
+
+**音频页图形化（批 C）**：主线仍是「界面全是字、可视化太少」——音频页原先只有「声道 5.1」「下混归一化 开」这类字符串，看不出 5.1 与 5.1(side) 差在哪、也看不出归一化动了什么。① **俯视声场**（`ChannelField` + `ChannelLayouts.js` 真值表）：14 档布局 × 10 方位，实块 = 本布局真有、虚框 = 环绕族里「同名不同位」的另一边（最多两个），`auto` 不画喇叭、圆心写「跟随片源」；真值按 ffmpeg——`5.1` = FL FR FC LFE **BL BR**（±150°），`5.1(side)` 才是 SL SR（±110°），稿里画反的那一处按真值实现并固化成门禁回归。② **单图前后对比**（`DynamicsPreview`）：同一份柱形双层 Canvas，左中性灰半透明、右强调色满显，中间一条 `borderStrong` 实缝隔开，只过渡不透明度不改柱形；三档 mode = downmix（越 0 dBFS 削波折线）/ loudness（三段片源对齐同一目标线）/ night（动态范围收窄），0 dBFS 标签右对齐到中缝左侧避开红折线。③ **解码链两态**（`BypassChain`）：AC3 原码流 → 原样透传 → 功放解码 / 本机解码 → PCM → 声卡，当前档实线框 + 强调色、另一条虚线灰框，两态同屏。④ 音频页五处接线，图挂所属行之下、右缘对齐控件列、窄窗按可用宽度收缩；三条 hint 各追加「图左为…、右为开启后」。⑤ 新门禁 `tools/ci/check_audio_glyphs.py`（JS 真值表与下拉 `value` 双向比对 + 标称声道数 + 方位/几何完备性 + 两对同名不同位回归）；`check_qml.ps1` 增第三条判据「代码里出现 `Qt.application.font` 直接红」。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `4.1.0` |
+| 上一版 | `4.0.0`（2026-12-25） |
+| 改动 | 新建 `qml/components/ChannelLayouts.js`、`ChannelField.qml`、`DynamicsPreview.qml`、`BypassChain.qml`、`tools/ci/check_audio_glyphs.py`；`qml/SettingsPanel.qml`（音频页五处接线 + 三条 hint）、`qml/tokens/Tokens.qml`（`radiusChip` + 五个 `audio*`）、`src/window/SettingsWindow.cpp`（`shotSizePinned()`）、`tools/release/check_qml.ps1`（Qt.application.font 判据）、`i18n/palune_en_US.ts/.qm`、`CMakeLists.txt`、`.github/workflows/ci.yml`/`release.yml`、`docs/design/audio-graphics-4.1.0.html`、`docs/release-notes/4.1.0.md`/`.en.md`、`docs/RELEASES.md`、`docs/HANDOFF.md` |
+| 门禁 | `check_design_tokens` 自测 45/45、41 文件 293 令牌；`check_audio_glyphs` 14/14/10/10；`check_layers` tokens=1 components=28 layouts=3 qml=42；`check_brand_terms` 1340 文件 0 命中；`check_hardcoded_text` 42 文件 0 命中；`check_i18n` 1040 条；`check_qml_imports` 42 文件；`check_action_parity` 三布局各 12 必备 + 7 可选；`check_version` OK；`check_qml.ps1` 42 文件 0 结构性错误；`ctest -C Release --test-dir build-693 -j 1` 26/26 |
+| 机侧验证 | 1500×950 四张：深色 5.1、浅色 5.1、深色响度段（音量归一化 + 夜间模式）、深色 7.1(wide)；左上显示 `Palune 4.1.0`；配置 `D:\palune-qa\g411\cfg-d51` / `cfg-l51` / `cfg-d` / `cfg-d71` |
+| 发版 | main CI `51740160337` 五 job 全绿 → tag `4.1.0`（annotated `40b83715`，指向 `67f99b6`）→ Release run `51741261603` 六 job 全绿（版本号校验 · Windows 打包 · Linux 打包 · 生成 `latest.json` 与 `SHA256SUMS` · 发布到本仓 Release · 匿名可访问断言），Release id `497033703`；首次 CI `51738613209` 红在 Windows job 的 QML 门禁（`Qt.application.font`），修完 `67f99b6` 才绿 |
+| 资产 | win exe `Palune-4.1.0-win-x64.exe` 65,940,452 B（`882857f4…`）· msi 88,161,674 B（`45213677…`）· AppImage 125,659,640 B（`422f8aef…`）· deb 109,522,916 B（`add2c304…`）· rpm 133,683,105 B（`3ee19f7c…`）· dmg 70,389,185 B（`3f1cb4a2…`），共 17 资产 |
+| 装-启-卸 | 本机对官方 exe 跑 `tools/release/verify_windows_install.ps1 -Installer D:\palune-qa\rel410\Palune-4.1.0-win-x64.exe -OutDir D:\palune-qa\rel410\verify`：`verdict` = `PASS`，`installExitCode` = 0，18 项文件/配置检查全 true（含 `bin\qml`、`libmpv-2.dll`、`libsodium.dll`、`installCheckLogAbsent`）；`launch` theme A/B 均 `PASS`、`version` = `4.1.0`、`windowReadyMs` 2628 / 1874（均不在 800ms 内，本机冷启动）、`playerAvailable` = true、`crashFiles` 空；`qmlCheckExitCode` = 0 / 42 文件；卸载后 `installDirGone`/`startMenuGone`/`desktopGone` 全 true。CI 侧同一脚本产出的 `windows-install-evidence.json` 同样 `PASS` |
+| 交付包 | `Palune-4.1.0-windows.zip` 65,507,423 B（外 `b2f4339d…`，内 exe `882857f4…` 与 Release 资产一致），只含官方 exe 与 `SHA256SUMS.windows`；`https://aka.doubaocdn.com/s/hPU27iPvzc`（GET 核验 200 / `application/zip` / 65,507,423 B / 下载后哈希复算相同） |
+| macOS | 跟随 tag 的补发 `51741261622` 两个 job 全绿（macOS 打包 · 追加到 Release 并重写清单），dmg `Palune-4.1.0-macos-arm64.dmg` 70,389,185 B；`latest.json` 重写后 4,301 B，三条 artifacts 各带 ed25519 签名 |
+| 未验证 | `ChannelField` 的 `auto` 态与 4.0 / 6.1 等长尾布局的机侧单图；`BypassChain` 在窄窗（内容列 <300）下的压缩观感 |
+
+流程记录：
+
+- **稿子是示意，解码器才是事实**：设计稿把 5.1 画成 SL/SR 点亮、BL/BR 虚框，ffmpeg 的 `5.1` 恰恰是 BL/BR。图越像「技术示意」，越要先去查真值再画——否则实现照抄稿子，界面在说谎而门禁全绿。台账 DT-2145。
+- **只在 CI 复现的 qmllint 结论要立刻变成门禁**：`Qt.application.font` 在本机 qmllint 6.9.3 静默通过、在 CI 同版本 job 判 `missing-property`，一次发版白跑一轮。这类「同版本不同结论」的历史解法一直是往 `check_qml.ps1` 加静态判据（DT-1002 的 `.item` 同源），而不是靠记住。台账 DT-2147。
+- **Canvas 不继承 QML 字体**：`ctx.font` 不写族名就落到 `sans-serif`，与界面正文不同族；写 `Qt.application.font` 则在 Qt 6 不存在。正解是取一个隐藏 `Text` 的 `font.family`——它继承的正是同一条父链字体。台账 DT-2147。
+- **示意元素要按「关系」裁剪，不能按「全集」**：空位第一版按环绕族全集推，5.1 一次点出五个虚框，糊成一片。虚框的语义是「同名不同位」，那就只画那一对；语义一换，数量自然收敛。台账 DT-2143。
+- **门禁按名字抓裸值，命名要避开语义重叠**：`fieldRadius: 46` 被 D1 判成圆角裸写，改 `speakerRing` 即清零。台账 DT-2148。
+- **无显示器机器上取窗口截图必须钉尺寸**：系统只报 640×480，`fitToScreen` 把 1500×950 压成 592×384；`grabWindow()` 取的是窗口自身渲染表面，尺寸钉住后超屏也能完整。台账 DT-2144。

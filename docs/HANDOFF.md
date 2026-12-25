@@ -1580,3 +1580,23 @@ Get-Process tst_media_server -ErrorAction SilentlyContinue | Stop-Process -Force
 15. **未验证**：`TrackMenu` 章节菜单与 `PillButton` 高亮态需要点开才出现，`--ui-capture` 钩子不带自动开菜单能力，这两处只有代码改动 + 门禁结构断言，没有机侧截图。
 16. **发版链**：main CI `51716866485` 五 job 全绿（首次 `51715933835` 红在版本号校验 —— 文档叙述里写了越界版本号字面量，改成「MINOR 加一」后过）→ tag `4.0.0`（annotated `830d72f`，指向 `d49724c`）→ Release run `51718704062` 六 job 全绿，Release id `496905318`、资产 17；macOS 补发 `51718703827` **首次直接 success**（DP-33 连续四版 failure 后第一次不用手动 dispatch）。文档回填提交 `3965247` 的 `51721143235` 同样五 job 全绿。
 17. **装-启-卸与交付**：本机对官方 exe 跑 `tools/release/verify_windows_install.ps1`，`verdict` = `PASS`（`installExitCode` 0、17 项文件/配置全 true、theme A/B 均 `PASS` / `version` = `4.0.0`、`windowReadyMs` 2257 / 1710 均不在 800ms 内、`qmlCheckExitCode` 0 / 39 文件、`crashFiles` 空、卸载三项全 true）；交付包 `Palune-4.0.0-windows.zip` 65,499,504 B（外 `6d1d3626…`）只含官方 exe 与 `SHA256SUMS`。
+
+### 3.4bw 4.1.0：音频页图形化（声场 / 前后对比 / 解码链）（2026-12-25）
+
+批 C 的落点仍是那条主线：**界面全是字，可视化太少**。音频页当时只有「声道 5.1」「下混归一化 开」这类字符串，用户看不出 5.1 与 5.1(side) 差在哪、也看不出归一化到底动了什么。稿源 `docs/design/audio-graphics-4.1.0.html`（438 行，内联 SVG），稿侧渲染 2730×6453；比稿三选一由用户拍板：G1-B（俯视声场）+ G2-A（单图前后对比）+ G3（解码链两态），否决 G1-A 横排格、G1-C 方位尺、G2-B 双轨带。
+
+1. **先查真值，再画图**。C++ 侧只把声道布局字符串透传给 mpv，仓库里没有布局表，于是手写 `qml/components/ChannelLayouts.js`：14 档布局 × 10 个方位 + 几何表，全部作唯一真值。画图这一层不许出现「5.1 就画六个块」这种硬编码。
+2. **设计稿的示意图必须对 ffmpeg 真值**。稿里 5.1 画成 SL/SR 点亮、BL/BR 虚框，实际 `5.1` = FL FR FC LFE **BL BR**（±150°），`5.1(side)` 才是 SL SR（±110°）。实现按真值走，注释与门禁把这对差异固化成回归判据——稿子是示意，解码器才是事实（台账 DT-2145）。
+3. **新门禁 `tools/ci/check_audio_glyphs.py`**：解析 JS 真值表与设置页下拉的 `value` 集合双向比对（少一档、多一档都红）+ 标称声道数校验 + 方位/几何完备性 + 两对「同名不同位」回归；输出「布局映射：14 档；下拉：14 档；方位：10 个；几何：10 个」，接进 CI 与 release 两条流水。
+4. **空位只画「同名不同位」的另一边，最多两个**。第一版按「环绕族全集」推，5.1 一次点出 SL/SR/BC/FLC/FRC 五个虚框，糊成一片、标签互相压（机侧实测）。改查 `GHOSTS` 表后每图最多两个；虚框一律不标文字。标签避让另按族处理：FC 上推 14、BC 下移 21、BL/BR 下移 14、FLC/FRC 按左右对齐错开 3。
+5. **前后对比只过渡不透明度，不改柱形**。`DynamicsPreview` 双层 Canvas 同一份柱形，右半用强调色 + 满透明度、左半用中性灰 + 低透明度，中间一条实缝分开——柱形一变，读到的就是「两张图」而不是「同一段信号开了和没开」。三档 mode：downmix（越 0 dBFS 削波折线）、loudness（三段片源对齐同一目标线）、night（动态范围收窄）。
+6. **0 dBFS 标签与中缝都得让位**。红标签原压在削波折线上（不可读），改右对齐到中缝左侧；中缝原用 `selFill`，深色底上几乎不可见，改 `borderStrong`——分界一丢，「前后对比」就退回成一堆没关系的柱子。
+7. **归一化目标线要抬到柱顶之上**，否则被柱顶盖住，读不出「对齐到一条线」这件事。
+8. **解码链三块两态**（`BypassChain`）：AC3 原码流 → 原样透传 → 功放解码 / 本机解码 → PCM → 声卡，当前档位实线框 + 强调色，另一条虚线灰框。链路图的价值在于「走哪条线」，所以两态必须同时在画面里，不能只标当前档。
+9. **Canvas 里的 `ctx.font` 不继承 QML 字体**。族名原先写了 `Qt.application.font.family`——**Qt 6 没有这个成员**：本机 qmllint 6.9.3 不报，CI 的 Windows job 判 `missing-property`（结构性错误），整轮 QML 门禁红、一次发版白跑。改取一个隐藏 `Text` 的 `font.family`（继承父链字体，与界面同族），并在 `check_qml.ps1` 加第三条判据：代码里出现 `Qt.application.font` 直接红（注释行不计）。顺带修掉一个既有缺陷——此前落到 canvas 默认 `sans-serif`，与界面正文不同族（台账 DT-2147）。
+10. **QML 函数名不能大写开头**。`DynamicsPreview` 里 `function X(v)` 让整个 SettingsPanel 变 unavailable（运行时 `Method names cannot begin with an upper case letter`），第一次机侧取证全黑就是这么来的。改 `px`/`py`，与仓库其它组件一致。
+11. **无显示器机器上取证要钉尺寸**。本机当前无显示器，系统只报 640×480 可用区（work 640×432），`SettingsWindow::fitToScreen` 把 1500×950 压成 592×384，`EnumDisplaySettings` 返回 0 个模式。加 `shotSizePinned()`：`PALUNE_SHOT_SETTINGS_WIDTH/HEIGHT` 两者都显式给定时跳过 `fitToScreen` 与 `clampRectInto`（只影响取证档），三处 resize/reposition 各改一处，`grabWindow()` 取窗口自身渲染表面，超屏照样完整。
+12. **令牌与文案**：新增 `audioFigureW 300` / `audioFieldH 128` / `audioDynH 68` / `audioDynLoudH 62` / `audioChainH 48` / `radiusChip 6`；三条 hint 尾部各追加「图左为…、右为开启后」；i18n 补 3 条 hint 与 `ChannelField`/`BypassChain` 两个 context，qm 重编 1040 条。
+13. **命名撞门禁**：`ChannelField` 里 `readonly property int fieldRadius: 46` 被 D1 判成「圆角裸写」，改名 `speakerRing` 后清零——D1 按名字抓裸值，语义相近的几何量要避开 `radius` 字面（台账 DT-2148）。
+14. **本地回归**：`check_design_tokens` 自测 45/45、扫 41 文件 293 令牌；`check_audio_glyphs` 过（14/14/10/10）；`check_layers` tokens=1 components=28 layouts=3 qml=42；`check_brand_terms` 1340 文件 0 命中；`check_hardcoded_text` 42 文件 0 命中；`check_i18n` 1040 条 0 缺失；`check_qml_imports` 42 文件；`check_action_parity` 三布局各 12 必备 + 7 可选；`check_version` OK 4.1.0；`check_qml.ps1` 42 文件 0 结构性错误；`ctest -C Release --test-dir build-693 -j 1` 26/26（首次 `subtitle_autoselect` 偶发 failure，单跑与复跑均 Passed，记 flaky）。
+15. **机侧取证**：1500×950 四张（深色 5.1、浅色 5.1、深色响度段、深色 7.1(wide)），左上显示 `Palune 4.1.0`。

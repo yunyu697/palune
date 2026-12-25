@@ -57,14 +57,13 @@ Item {
     readonly property bool sheetMode: libraryPanel.mode === "A"
     readonly property bool drawerMode: libraryPanel.mode === "C"
     // 浮起式（B）：面板不是贴死窗缘，而是浮在压暗的画面上——所以留窗缘、切圆角、带描边。
-    readonly property bool floatEdge: libraryPanel.mode === "B"
+    readonly property bool bMode: libraryPanel.mode === "B"
     // railMode 只剩「挤压列」一种含义；媒体库不成列，恒为 false。
     readonly property bool railMode: false
     // 覆盖式面板宽度：9/10 窗宽（留 1/10 露主界面，点它就收起）。
     readonly property int coverWidth: Math.round(parent.width * 0.9)
     // 浮起式四边各留一道窗缘；另外两种贴死窗缘（0）。
-    readonly property int coverMargin: libraryPanel.floatEdge ? tokens.spaceL : 0
-    // 来源页签：全部 / 本地 / 服务器 / 最近。前三组由 C++ 分好，最近来自 win.recentFiles。
+        // 来源页签：全部 / 本地 / 服务器 / 最近。前三组由 C++ 分好，最近来自 win.recentFiles。
     property string sourceFilter: "all"
     readonly property bool hasServer: typeof library !== "undefined"
                                        && (library.serverConnected || library.serverUrl.length > 0)
@@ -481,7 +480,7 @@ Item {
     // C 是覆盖式抽屉，压暗背景。
     Rectangle {
         anchors.fill: parent
-        color: libraryPanel.floatEdge || libraryPanel.drawerMode ? tokens.scrim : "transparent"
+        color: libraryPanel.bMode || libraryPanel.drawerMode ? tokens.scrim : "transparent"
         MouseArea {
             anchors.fill: parent
             onClicked: libraryPanel.closeRequested()
@@ -497,12 +496,8 @@ Item {
     readonly property bool shortUi: libraryPanel.height < tokens.bpShort
     // 滑出进度：由 Main.qml 的 libraryLoader.reveal 绑定进来（0 = 在右缘外，1 = 到位）。
     property real sheetProgress: 1
-    // C 的抽屉是全高的，底部控制条胶囊画在它上层：内容列按胶囊带收底，末几行才不被压住。
-    // 胶囊显隐只认静置计时，所以这里的让位是常量——不做「胶囊藏了就回收内距」，
-    // 否则鼠标静置 2.5s 列表会整体往下跳一截（§13.6）。
-    readonly property int capsuleReserve: tokens.capsuleBandAt(libraryPanel.compactUi || libraryPanel.shortUi)
-    // 没有文件在播时 C 根本不画胶囊（LayoutC 的 capsule 绑 hasFile），这时不该留那条空带。
-    readonly property bool hasFile: typeof player !== "undefined" && player.filePath !== ""
+    // 4.3.0：媒体库打开时 C 的胶囊一起隐藏（LayoutC 的 capsule 绑 drawerCovering），
+    // 所以这里不再为胶囊收底——收底就等于在面板底部留一条没有东西的空带。
 
     Rectangle {
         id: card
@@ -510,21 +505,21 @@ Item {
         width: libraryPanel.coverWidth
         // 高度吃满窗高（浮起式再扣掉上下两道窗缘）：面板显示时 chrome 已让位，
         // 没有「让开顶栏与控制条」这回事，所以不再按 dockTopAt/dockBottomAt 算。
-        height: Math.max(0, parent.height - libraryPanel.coverMargin * 2)
+        height: parent.height
         // 滑出：x 由 loader 的 reveal 驱动 0→1，面板从右缘外滑到位（关的时候原路滑回去）。
         x: libraryPanel.sheetMode ? parent.width - width * Math.max(0, Math.min(1, libraryPanel.sheetProgress))
-                                  : parent.width - width - libraryPanel.coverMargin
-        y: libraryPanel.coverMargin
-        radius: libraryPanel.floatEdge ? tokens.radiusL : 0
+                                  : parent.width - width
+        y: 0
+        radius: 0
         // 与队列浮窗同一口径：面板底必须不透明。layerCard 带 95% 透明度，
         // 亮画面（以及启动遮罩的「正在打开视频…」）会从面板下面透上来，字叠字。
         color: tokens.layerSolid
-        border.width: libraryPanel.floatEdge ? tokens.stroke : 0
+        border.width: 0
         border.color: tokens.border
 
         // 滑出面板与画面之间只留一条竖线（4.2.0 起 B 的整窗唯一竖线口径）。
         Rectangle {
-            visible: libraryPanel.sheetMode
+            visible: libraryPanel.sheetMode || libraryPanel.bMode
             anchors.left: parent.left
             width: tokens.stroke
             height: parent.height
@@ -539,10 +534,8 @@ Item {
             // 滑出面板与抽屉同一套内距（space3XL）。
             anchors.leftMargin: tokens.space3XL
             anchors.rightMargin: anchors.leftMargin
-            // 抽屉形态把胶囊带算进来（胶囊带 + 一个间隔），其余形态按普通内边距收底。
-            anchors.bottomMargin: libraryPanel.drawerMode && libraryPanel.hasFile
-                                  ? libraryPanel.capsuleReserve + tokens.spaceL
-                                  : anchors.leftMargin
+            // 三形态同一套收底：胶囊在媒体库打开时不显示，底部不再有需要让位的带。
+            anchors.bottomMargin: anchors.leftMargin
             anchors.topMargin: anchors.leftMargin
             spacing: tokens.spaceM
 

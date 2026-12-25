@@ -8,10 +8,11 @@
 这张门禁钉「形态」与「让位」，不钉皮肤几何：
 D1 媒体库不成列：不许出现 railColumnWidth / 旧令牌 libraryRailW；
 D2 宽度 = 9/10 窗宽（coverWidth 用 parent.width * 0.9）；
-D3 高度吃满窗高（parent.height 减掉浮起式的两道窗缘）；
+D3 三皮肤都贴死窗缘、吃满窗高（height == parent.height，不许再有任何外缘间隙）；
 D4 面板打开时 chrome 让位：A 与 B 的顶栏/底栏都要排除媒体库；
 D5 让位判定只服务队列：squeezePanel 无 library 分支，panelColumn 对 library 返回 0；
-D6 海报格比例跟数据类型走：tileHeight 不许写死 2:3，必须走 tileAspect。
+D6 海报格比例跟数据类型走：tileHeight 不许写死 2:3，必须走 tileAspect；
+D7 C 的控制条胶囊在媒体库打开时隐藏（面板底不留没有内容的空带）。
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 LIB = ROOT / "qml" / "LibraryPanel.qml"
 LAYOUT_A = ROOT / "qml" / "layouts" / "LayoutA" / "LayoutA.qml"
 LAYOUT_B = ROOT / "qml" / "layouts" / "LayoutB" / "LayoutB.qml"
+LAYOUT_C = ROOT / "qml" / "layouts" / "LayoutC" / "LayoutC.qml"
 DOCK = ROOT / "qml" / "components" / "Dock.js"
 TOKENS = ROOT / "qml" / "tokens" / "Tokens.qml"
 
@@ -60,9 +62,13 @@ def main() -> int:
     if not re.search(r"coverWidth:\s*Math\.round\(parent\.width\s*\*\s*0\.9\)", lib):
         failures.append("D2 coverWidth 不是 9/10 窗宽（要求 Math.round(parent.width * 0.9)）")
 
-    # D3 全高（浮起式只扣两道窗缘）
-    if not re.search(r"height:\s*Math\.max\(0, parent\.height - libraryPanel\.coverMargin \* 2\)", lib):
-        failures.append("D3 面板高度不是「窗高 − 两道窗缘」：覆盖式面板必须吃满窗高")
+    # D3 三皮肤贴死窗缘、吃满窗高：外缘间隙一律不许有（B 也不再浮起一道窗缘）
+    if "coverMargin" in lib:
+        failures.append("D3 LibraryPanel 仍有 coverMargin：媒体库面板必须贴死窗缘，不许留外缘间隙")
+    if not re.search(r"height:\s*parent\.height\b", lib):
+        failures.append("D3 面板高度不是 parent.height：覆盖式面板必须吃满窗高")
+    if re.search(r"y:\s*libraryPanel\.", lib):
+        failures.append("D3 面板 y 仍按库内属性偏移：应贴死窗缘（y: 0）")
 
     # D4 面板打开时 chrome 让位：A 与 B 的顶栏/底栏都要排除媒体库
     for name, text, flag in (("LayoutA", layout_a, "!layoutA.librarySheetOpen"),
@@ -92,13 +98,25 @@ def main() -> int:
     if not re.search(r"tileAspect:", lib):
         failures.append("D6 缺 tileAspect（封面比例应跟数据类型走）")
 
+    # D7 C 的控制条胶囊在媒体库打开时隐藏，且面板底不再为它收底
+    layout_c = read(LAYOUT_C)
+    capsule_rows = [line for line in layout_c.splitlines()
+                    if re.search(r"visible: layoutC\.hasFile", line)]
+    if not capsule_rows:
+        failures.append("D7 LayoutC 找不到胶囊可见行")
+    for line in capsule_rows:
+        if "drawerCovering" not in line:
+            failures.append("D7 C 的胶囊没有在媒体库打开时隐藏：面板底会留一条没有内容的空带")
+    if "capsuleReserve" in lib:
+        failures.append("D7 LibraryPanel 仍在为胶囊收底（capsuleReserve）：胶囊已不再与面板共存")
+
     if failures:
         print(f"媒体库形态判据未通过 {len(failures)} 条：")
         for item in failures:
             print("  " + item)
         return 1
     print("媒体库形态判据通过：三皮肤覆盖式 9:10 宽 / 吃满窗高 / A·B 打开时 chrome 让位 / "
-          "不成列 / 封面比例跟数据走")
+          "不成列 / 封面比例跟数据走 / C 胶囊随面板隐藏")
     return 0
 
 

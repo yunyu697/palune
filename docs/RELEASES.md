@@ -1122,3 +1122,22 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 - **给「空槽」找色不能按语义名挑**：`layerSunken` 深色支 = `#0b0c10` = `bg`，槽整个消失；`track`（`#33ffffff`）是「已填」语义，空条看着像填满。新增专用 `segTrack` 并在 D21 里断言。台账 DT-2081。
 - **`GridLayout` 换 `flow: TopToBottom` 后 `fillWidth` 不再等分列宽**：右列停在内容列一半偏左、右侧留参差边；同一份 delegate 在默认 `LeftToRight` 下看起来是齐的，容易误判成取整问题。改为 GridLayout 上算 `cellW = (width - columnSpacing) / 2`、delegate 用 `Layout.preferredWidth: cellW`。台账 DT-2082。
 - **设计稿要跟着实现回填**：稿面原先「跟随系统」画成三色（与「深色」完全相同）、浅色底用示意值、条上是「余量段占满 94%」、圆角写 5、图例断点写 700。实现定稿后逐条改写（跟随系统改左浅右深双色、浅色底改真值 `#eceef2`、余量改为底槽露出、圆角改 4、断点改 620 并新增 `bpLegendTwoCol` 令牌），再重渲染稿侧图。交付的稿与机侧两张原图必须是同一版形态，否则「按稿验收」这件事就失去意义。
+
+## 11.41 4.0.0（2026-12-25）
+
+**强调色降档 + 面线分离**：不改色相、不换默认主色——「难看」不是色值错，是面积错。① 数值降档：`accentDefault` 深 `#e7b27c`→`#cfa06a`（对 `bg` 10.29→8.27:1，原先过亮，冷灰底上成荧光金），浅 `#8a4a12`→`#7a3d0a`（5.89→7.23:1，压在 20% `accentSoft` 混合面上 4.39→5.27:1）；`accentSoft/Faint/Fill/Hover/Border`、`floatAccent` 与明暗小样同步。② 淡字回到 4.5 档：`textFaint` 深 `#6b7076`→`#7d8288`（对 `bg`/`bgElevated` 3.91/3.69→5.05/4.75），浅 `#767d89`→`#5f6673`（3.57/4.15→4.97/5.78）。③ 面线分离：新增中性选中面 `selFill`（深 `#2b3038` / 浅 `#dfe3e9`）+ `selMarkerW 2` / `selMarkerInset 8`；`chipActiveFill` 深色改中性面、浅色留白（底槽里的选中块要比槽亮，白块落在白面板上不可见，所以面板内的选中面走 `selFill` 而不是白），`chipActiveBorder` 收到 1px（`#72cfa06a` / `#807a3d0a`），`chipActiveInk` 回 `text`；开关「开」态不再整颗上色——轨道回中性（深 `#414348` / 浅 `#a06a3d`），只有滑块带强调色。④ 用点铺开：设置页左栏当前页与窄窗页签、`ViewModeToggle`、`PillButton`（highlighted）、`QueuePanel` 当前行、`TrackMenu` 章节与音色当前项全换 `selFill`；设置页左栏与章节当前项各加 2px 左缘竖条（`selMarkerW` 宽、`selMarkerInset` 内缩、全圆头）；`SettingSegments` 底槽 `layerSunken`→`segTrack`（深色支不再等于 `bg`）。⑤ 门禁 D25（`textFaint` 对 `bg`/`bgElevated` 两表面 × 两主题共 4 组 ≥4.5，缺令牌不得静默通过）+ D26（强调色压在混合面上 ≥4.5；结构断言 `chipActiveFill` 派生分支不得读 `accent`、`switchOnTrackDefault` 不得与 `accentDefault` 同值），各带 3 条自测，自测 39→45 条。⑥ 版本号进 MAJOR：MINOR 段上限 10（`tools/version/check_version.py` 硬约束），3.10.0 之后只能是 4.0.0。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `4.0.0`（MAJOR 进位；MINOR 段不得超过 10） |
+| 上一版 | `3.10.0`（2026-12-25） |
+| 改动 | `qml/tokens/Tokens.qml`（accent 家族降档 + `textFaint` 提亮 + `selFill`/`selMarkerW`/`selMarkerInset` + `chipActive*` 转中性面 + `switchOn*` 拆分 + `floatAccent`/`swatch*` 同步）、`qml/components/SettingSegments.qml`（底槽 `segTrack`）、`qml/components/ViewModeToggle.qml`、`qml/components/PillButton.qml`、`qml/SettingsPanel.qml`（左栏当前页 + 窄窗页签）、`qml/QueuePanel.qml`（当前行）、`qml/TrackMenu.qml`（章节 + 音色当前项）、`tools/ci/check_design_tokens.py`（D25/D26 + 自测 6 条，total 45）、`docs/design/accent-4.0.0.html`、`docs/release-notes/4.0.0.md`/`.en.md`、`docs/RELEASES.md`、`docs/HANDOFF.md`、`VERSION` |
+| 门禁 | 八项 `tools/ci/` 全绿（`check_design_tokens` 自测 45/45、扫 38 文件 287 令牌；`check_layers` tokens=1 components=25 layouts=3 qml=39；`check_brand_terms` 1329 文件 0 命中；`check_hardcoded_text` 39 文件 0 命中；i18n 936 qsTr / 1034 条 / 0 缺失 0 未完成；`check_qml_imports` 39 文件；`check_action_parity` 三布局各 12 项）；`check_qml.ps1` 39 文件 0 结构性错误 |
+| 机侧验证 | 深色/浅色 2000×1250（1600×1000@125%）：设置页通用页终态（左栏当前页中性面 + 2px 金条、底槽三档分隔、开关轨道中性），浅色同页（白面 + 2px 棕条、选中块白面棕边），媒体库面板分段选中态，队列侧栏当前行（左缘 2px 金条 + 中性面，与相邻行可辨）；配置 `D:\palune-qa\g311\cfg` |
+流程记录：
+
+- **「难看」先量面积，不要先调色值**：深色 `accent` 对 `bg` 已经 10.29:1（远超文字 4.5、大色块 3:1 两档要求），问题不在「不够深」而在「到处都是」——选中项同时用了淡底 + 描边 + 强调字三重，开关又是轨道与滑块同色两处，一屏看下来强调从「提示」变成「装饰」。先做面线分离（面回中性、只有 1px 边与 2px 竖条跟色相），再把强调色本身降一档，两步缺一不可；只调色值只会把「荧光金」换成「暗金」，难看照旧。台账 DT-2098。
+- **淡字不是「自由档」**：`textFaint` 被当成「可以更淡」的语义用了很久（量程刻字、说明行），量下来深色 3.91 / 浅色 3.57，全在 4.5 以下。它在这些位置承载的是「读得懂就不需要强调」的信息，不是装饰。D25 把「对两个表面 × 两主题」四组一起卡，并要求缺令牌直接红——缺令牌静默通过是最容易复发的形态。台账 DT-2098。
+- **面与面之间的可见性看 L\* 差，不看对比度**：浅色选中面第一版取 `#e6e9ee`，算对比度「够」，但它在 `#eceef2` 面板上 L\* 只差 2.1，肉眼等于没有选中态；改 `#dfe3e9` 后 L\* 差 4.2 才立住。白块落在白面板、深灰落在深灰底，都是同一类错误——这类「面贴面」不能用 WCAG 对比度判，要另立「面差 ≥4」的口径。台账 DT-2099。
+- **门禁自测片段必须与真实令牌区分开**：D26 自测里浅色 `switchOnTrackDefault` 一度被写成 `#7a3d0a`（与浅色 `accentDefault` 同值），自测把真实代码判红；顺着查下去发现真实代码里浅色开关轨道本来就是 `accentFill`——自测写错反而撞出了一个真违规。自测用例要么取刻意偏离的值，要么就用真实令牌的拷贝，不能手写「差不多」的新色值（台账 DT-2100）。
+- **版本号硬约束会在收口时才咬人**：本轮按 3.11.0 写完了注释与稿源，`check_version.py` 才报 `MINOR 段不得超过 10`。3.10.0 之后只能是 4.0.0，改号时要连注释里的版本文档一起改（否则门禁扫到 `3.11.0` 字面量同样违规），并且稿源文件名随之重命名。

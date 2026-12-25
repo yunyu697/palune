@@ -1558,3 +1558,23 @@ Get-Process tst_media_server -ErrorAction SilentlyContinue | Stop-Process -Force
 ## 9. 一句话总结
 
 > Palune 于 **2026-12-17 发布 1.0.0 正式版**（tag `1.0.0` → `b873429`，Release run `49992699417` 7/7，`prerelease=false`，`releases/latest` 接管，`SHA256SUMS` 6/6 与资产 digest 一致）。内容线 = RC12 的 B2 海报墙固定 2:3 + 三态骨架 / B5 扫描进度与取消，加 RC11 的 B4 服务器逐台状态，冻结期未加新功能。发版后发现并修好一条 Linux 单测假红（`1be650c`，DT-935），main 现 6/6 全绿；`release.yml` 从此跑全量单测。**仍未取证的是纯实机项**（11 项人工验收、关库进程级三条、宽屏截图）；**1.1 才做**的是画面比例、在线字幕搜索、A5 动作收敛、UI-02 层级归属、B3 续集闭环、`sub-ass-override` 开关。
+
+### 3.4bv 4.0.0：强调色降档 + 面线分离（2026-12-25）
+
+用户原话是「强调色方案感觉很难看，有些可读性也不太好」。拆成两个独立缺陷：**难看是面积问题**（强调色铺得太多，从「提示」变「装饰」），**读不清是档位问题**（淡字长期低于 4.5:1）。色相一律不动——换主色是换产品气质，不是修缺陷。稿源 `docs/design/accent-4.0.0.html`，稿侧渲染 2730×5473。
+
+1. **先量再改，别凭目测调色**。用 WCAG 2.1 相对亮度公式逐条复算，得到三条硬事实：深色 `textFaint` 对 `bg` 3.91、对 `bgElevated` 3.69；浅色 `textFaint` 对 `bg` 3.57、对白 4.15；浅色 `accent` 压在 20% `accentSoft` 混合面 `#d8cdc5` 上 4.39（差 0.11 不达 4.5）。同时深色 `accent` 对 `bg` 是 10.29:1——已经远超要求，说明「难看」不是它不够深（台账 DT-2098）。
+2. **降档只降一档，别降成暗金**。`accentDefault` 深 `#e7b27c`→`#cfa06a`（10.29→8.27:1）、浅 `#8a4a12`→`#7a3d0a`（5.89→7.23:1，压混合面 5.27:1）；`accentSoft/Faint/Fill/Hover/Border`、`floatAccent`、`swatchLightAccent`/`swatchDarkAccent` 全部同步（D20 逐字比对，手抄必走偏）。降完仍然是明确的强调色，只是不再自发光。
+3. **淡字回到 4.5 档**。`textFaint` 深 `#6b7076`→`#7d8288`（5.05 / 4.75）、浅 `#767d89`→`#5f6673`（4.97 / 5.78）。它在量程刻字、说明行这类位置承载的是「读得懂就不需要强调」的信息，不是装饰，所以不能按「可以更淡」处理（台账 DT-2098）。
+4. **真正治「难看」的是面线分离，不是色值**。新增中性选中面 `selFill`（深 `#2b3038` / 浅 `#dfe3e9`）+ `selMarkerW 2` / `selMarkerInset 8`；选中项不再「淡底 + 描边 + 强调字」三重着色——面回中性、字回 `text`、只留 1px 强调边（需要位置感的地方再加 2px 左缘竖条）。
+5. **浅色选中面不能取白，也不能只「够对比度」**。第一版取 `#e6e9ee`，对比度算下来「够」，但它在 `#eceef2` 面板上 L\* 只差 2.1，肉眼等于没有选中态；改 `#dfe3e9`（L\* 差 4.2）才立住。底槽里的选中块是另一回事：它要比槽亮，所以浅色留白 `#ffffff`。面板内用 `selFill`、槽内用 `chipActiveFill`，两套不许互相顶替（台账 DT-2099）。
+6. **`chipActiveFill` 派生分支不许读强调色**。原先深色是透明金底、派生分支也跟 `accent` 走，种子色一变整块面就变色。改成中性面固定，只有 `chipActiveBorder` 跟 `accent`（`Qt.rgba(accent…, dark ? 0.45 : 0.50)`），D26 用结构断言卡住「派生分支不得出现 `accent`」。`chipActiveInk` 一并回 `text`。
+7. **开关「开」态不再整颗上色**。轨道回中性（深 `#414348` = track 压 `bgElevated` 的合成值；浅 `#a06a3d` = 强调朝白推 30%，不能取 `accentFill` 否则整颗仍是亮面），只有滑块带强调色（深 `#cfa06a` / 浅 `#ffffff`）。D26 断言 `switchOnTrackDefault` 与 `accentDefault` 不同值。
+8. **用点铺开**：设置页左栏当前页、窄窗页签、`ViewModeToggle`、`PillButton`（highlighted）、`QueuePanel` 当前行、`TrackMenu` 章节与音色当前项全部换 `selFill`；设置页左栏与 `TrackMenu` 章节当前项各加 2px 左缘竖条（`selMarkerW` 宽、`height - selMarkerInset*2`、全圆头、贴左内缘）；`IconButton` 的小圆点激活底保留 `accentSoft` 不动——面积小，属「点」级，不是面块。
+9. **`SettingSegments` 底槽 `layerSunken`→`segTrack`**：深色支 `layerSunken` 等于 `bg`，槽会整个消失（与 3.10.0 存储页同源问题），这次一并改掉。
+10. **门禁补两条**。D25：`textFaint` 对 `bg`/`bgElevated` 两表面 × 两主题共 4 组必须 ≥4.5，**缺令牌不得静默通过**。D26：① `accentDefault` 压在 `accentSoft` 混合面上 ≥4.5（alpha 从 8 位 ARGB 前两字节解析）；② 结构断言 `chipActiveFill` 派生分支不得读 `accent`；③ 结构断言 `switchOnTrackDefault` 与 `accentDefault` 不同值。各带 3 条自测（真值 0 / 旧值或同值命中 1 / 缺令牌 1），自测 39→45 条，横幅改「D11–D26」。
+11. **自测片段不能手写「差不多」的色值**。D26 自测里浅色 `switchOnTrackDefault` 一度被写成 `#7a3d0a`（与浅色 `accentDefault` 同值），自测把真实代码判红；顺着查下去发现真实代码里浅色开关轨道本来就是 `accentFill`——自测写错反而撞出一个真违规。改成 `#a06a3d` 后双绿。
+12. **版本号硬约束在收口时才咬人**。本轮按 3.11.0 写完全部注释与稿源，`check_version.py` 才报 `MINOR 段不得超过 10`；3.10.0 之后只能进 MAJOR = 4.0.0。改号时要连注释里的版本文档一起改（门禁会扫 `3.11.0` 字面量），稿源文件名随之重命名。
+13. **本地回归**：八项 `tools/ci/` 全绿（`check_design_tokens` 自测 45/45、扫 38 文件 287 令牌；`check_layers` 25 组件；`check_brand_terms` 1329 文件 0 命中；`check_hardcoded_text` 39 文件 0 命中；i18n 1034 条 / 0 缺失）；`check_qml.ps1` 39 文件 0 结构性错误。中途一次 `D14 selFill 缺少深/浅两套值` 红，原因是写成 `selFill: selFillDefault`（派生不满足双值判据），改直接双值后通过。
+14. **机侧取证**：深色/浅色 2000×1250（1600×1000@125%）设置页通用页终态、媒体库面板分段选中态、队列侧栏当前行（左缘 2px 金条 + 中性面），配置 `D:\palune-qa\g311\cfg`。队列取证用仓库里 `build\qa\p0-media\*.mkv` 作条目来源，本机对该 fixture 报 `loading failed`（既有 QA 素材的解码限制，与本轮令牌改动无关，界面层取证不受影响）。
+15. **未验证**：`TrackMenu` 章节菜单与 `PillButton` 高亮态需要点开才出现，`--ui-capture` 钩子不带自动开菜单能力，这两处只有代码改动 + 门禁结构断言，没有机侧截图。

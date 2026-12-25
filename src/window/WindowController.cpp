@@ -43,7 +43,9 @@
 #include <QFileDialog>
 #include <QFile>
 #include <QFileInfo>
+#include <QAbstractNativeEventFilter>
 #include <QGuiApplication>
+#include <QCursor>
 #include <QCryptographicHash>
 #include <QImage>
 #include <QKeyEvent>
@@ -69,6 +71,44 @@ namespace palune {
 
 namespace {
 const QStringList &kMediaSuffixes = mediaSuffixes();
+
+#if defined(Q_OS_WIN)
+// 宽窗截图取证：本机主屏只有 640×480 时，Windows 用 WM_GETMINMAXINFO 把可跟踪尺寸
+// 钉死在「屏幕 + 边框」，Qt 的 setMaximumSize(QWIDGETSIZE_MAX) 管不到这一层，
+// 于是 --ui-size 1600x900 永远只出 660×500（640+20 / 480+20），宽窗形态根本拍不到，
+// 「宽窗下底条有没有让位」只能靠想象。
+// 这里只在截图模式（PALUNE_SHOT_UNCLAMP=1，由 --ui-capture 置位）装一个原生过滤器，
+// 把这批窗口的 ptMaxTrackSize 放宽；正常启动不装，产品行为一点不变。
+class ShotMinMaxFilter : public QAbstractNativeEventFilter
+{
+public:
+    QSet<quintptr> handles;
+
+    bool nativeEventFilter(const QByteArray &eventType, void *message, qintptr *result) override
+    {
+        if (eventType != QByteArrayLiteral("windows_generic_MSG"))
+            return false;
+        auto *msg = static_cast<MSG *>(message);
+        if (!msg || msg->message != WM_GETMINMAXINFO)
+            return false;
+        if (!handles.contains(reinterpret_cast<quintptr>(msg->hwnd)))
+            return false;
+        auto *info = reinterpret_cast<MINMAXINFO *>(msg->lParam);
+        if (!info)
+            return false;
+        constexpr LONG kRoom = 16384;
+        info->ptMaxTrackSize.x = kRoom;
+        info->ptMaxTrackSize.y = kRoom;
+        info->ptMaxSize.x = kRoom;
+        info->ptMaxSize.y = kRoom;
+        info->ptMaxPosition.x = -kRoom / 2;
+        info->ptMaxPosition.y = -kRoom / 2;
+        if (result)
+            *result = 0;
+        return true;
+    }
+};
+#endif
 
 // 设置窗打开时主窗的压暗量（mpv brightness 单位，-100..100）。
 // -22 与设计稿的「压暗 8–12%」对齐：再深就变成「主窗不可用」，再浅就看不出前后关系。
@@ -1503,6 +1543,27 @@ void WindowController::setVideoInsets(double left, double top, double right, dou
                   .arg(m_insetLeft).arg(m_insetTop).arg(m_insetRight).arg(m_insetBottom));
 }
 
+bool WindowController::cursorInChromeBand(int topBand, int bottomBand) const
+{
+    if (!m_overlay)
+        return false;
+    const QRect wr = m_overlay->geometry();
+    if (wr.isEmpty())
+        return false;
+    QPoint lp = QCursor::pos() - wr.topLeft();
+    // 走查钩子：PALUNE_SHOT_CURSOR=x,y 把「光标在哪」替换成给定点（窗口坐标）。
+    // 只替换输入，不绕过规则——隐藏计时器的几何复核照常真跑，拍出来的是真规则的结果。
+    // 用它才能在不抢前台、不动用户鼠标的前提下验证「光标停在底条上不隐藏」。
+    if (const QString fake = qEnvironmentVariable("PALUNE_SHOT_CURSOR"); !fake.isEmpty()) {
+        const QStringList parts = fake.split(QLatin1Char(','), Qt::SkipEmptyParts);
+        if (parts.size() == 2)
+            lp = QPoint(parts.at(0).trimmed().toInt(), parts.at(1).trimmed().toInt());
+    }
+    if (lp.x() < 0 || lp.x() >= wr.width() || lp.y() < 0 || lp.y() >= wr.height())
+        return false;
+    return lp.y() < topBand || lp.y() >= wr.height() - bottomBand;
+}
+
 bool WindowController::shotPin(const QString &token) const
 {
     // 一次读环境：PALUNE_SHOT_PIN 用逗号分隔多个 token，空 token 按未命中处理。
@@ -1530,6 +1591,19 @@ void WindowController::setWindowSize(int width, int height)
     m_overlay->setMaximumSize(QSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX));
     if (m_video)
         m_video->setMaximumSize(QSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX));
+#if defined(Q_OS_WIN)
+    // 光放宽 Qt 的 maximumSize 不够：Windows 那一层还有 WM_GETMINMAXINFO（见 ShotMinMaxFilter）。
+    if (qEnvironmentVariableIsSet("PALUNE_SHOT_UNCLAMP")) {
+        static ShotMinMaxFilter *shotMinMax = nullptr;
+        if (!shotMinMax) {
+            shotMinMax = new ShotMinMaxFilter;
+            QCoreApplication::instance()->installNativeEventFilter(shotMinMax);
+        }
+        shotMinMax->handles.insert(reinterpret_cast<quintptr>(m_overlay->winId()));
+        if (m_video)
+            shotMinMax->handles.insert(reinterpret_cast<quintptr>(m_video->winId()));
+    }
+#endif
     const QRect current = m_overlay->geometry();
     applyGeometry(QRect(current.topLeft(), QSize(width, height)));
     // 钉住的尺寸必须终局：贴合视频比例是 150ms 一次的异步重试，谁先跑完不确定，

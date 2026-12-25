@@ -791,6 +791,10 @@ void AppController::startNormal()
             }
             // 抓图前把窗口钉到固定尺寸：否则截图会跟着上次记忆的窗口大小（或 DPI）
             // 忽大忽小，同一批证据里三张图尺寸都不一样，比对失效。
+            // 宽窗取证前置条件：Windows 会把可跟踪尺寸钉在屏幕尺寸上（本机主屏 640×480），
+            // 必须让窗口层知道「这是抓图，放宽系统上限」，否则 1600×900 一律被压成 660×500。
+            if (!m_options.uiCapture.isEmpty())
+                qputenv("PALUNE_SHOT_UNCLAMP", "1");
             if (m_options.uiSize.isValid() && m_windows)
                 m_windows->setWindowSize(m_options.uiSize.width(), m_options.uiSize.height());
             if (m_windows && !m_options.uiTheme.isEmpty())

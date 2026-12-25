@@ -43,10 +43,10 @@ Item {
     // 技术条是纯信息条（解码/硬解/帧率），矮窗里第一个让位：它不承担任何操作。
     readonly property int techBarHeight: layoutB.denseChrome ? 0 : tokens.techBarB
     readonly property int controlBarHeight: layoutB.denseChrome ? tokens.controlBarBCompact : tokens.controlBarB
-    // 视频区右侧让给常驻检查器的宽度（含 12 的安全间距）。空态卡居中与视频内缩
-    // 都从这里取，避免两处各算一遍、改一处忘另一处。
-    // 检查器让位时（面板打开）若走挤压档，右缘让给队列列宽；悬浮档画面回到整幅。
-    // 判定与 A/C 同一份（components/Dock.js）：B 的队列也是同一张浮窗，能成列。
+    // 右列几何的唯一定义处（4.2.0）。视频内缩、底条右端、顶栏右端、容量账本、
+    // 空态卡居中全部从下面这几个值派生，任何一处都不许自己再算一遍。
+    // 4.1.5 的病根就在这里：底条让位用的是 columnOpen（只在挤压档为真），而检查器是
+    // 常驻列、默认 float 档，于是它恒 false，条一路压到列底上，同一条出现两截色。
     readonly property string overlayName: typeof uiState !== "undefined" ? uiState.overlayName : ""
     readonly property int columnWidth: Dock.panelColumn(tokens, layoutB.overlayName, layoutB.width, layoutB.compact)
     readonly property bool columnOpen: Dock.squeezePanel("B",
@@ -56,8 +56,15 @@ Item {
                                                           layoutB.columnWidth,
                                                           layoutB.width) !== ""
     readonly property int columnReserve: Dock.chromeReserve(tokens, layoutB.width, layoutB.compact, layoutB.overlayName)
-    readonly property int videoInsetRight: dock.visible ? dock.width + 12
-                                                         : (layoutB.columnOpen ? layoutB.columnWidth : 0)
+    // 面板盖住整页时右列让位归零；否则常驻检查器占 dockWidth，挤压档面板占 columnReserve。
+    readonly property bool columnShown: !layoutB.overlayAny
+    readonly property int columnW: layoutB.columnShown
+                                   ? layoutB.dockWidth
+                                   : (layoutB.columnOpen ? layoutB.columnReserve : 0)
+    // 条与列之间、条与窗缘之间共用同一个缝，宽窗 12、紧凑 8。
+    readonly property int barGap: layoutB.denseChrome ? tokens.spaceM : tokens.spaceL
+    // 视频右内缩 = 列占位：视频右缘正好贴住右列的分栏线，安全缝留给底条（条再内缩一个 barGap）。
+    readonly property int videoInsetRight: layoutB.columnW
 
     // 技术条按宽度分档：字段全摆出来时窗口一窄就互相挤，最后两个字直接被截掉
     // （实机表现为「时长 00:0…」「工作台」贴边）。宁可少显示两栏，也不要显示半截。
@@ -83,7 +90,7 @@ Item {
     TransportCapacity {
         id: capacity
         compact: layoutB.compact
-        freeWidth: Math.max(0, layoutB.width - (layoutB.columnOpen ? layoutB.columnReserve : 0)
+        freeWidth: Math.max(0, layoutB.width - layoutB.columnW
                                - (layoutB.compact ? tokens.spaceM : tokens.spaceXL) * 2
                                - (tokens.seekLabelW * 2 + tokens.spaceM * 2 + tokens.seekTrackMin)
                                - ((tokens.ctrlH + 8) + tokens.ctrlH * 5 + tokens.spaceM * 6))
@@ -102,38 +109,23 @@ Item {
         onOpenRequested: win.action("openFile")
     }
 
-    // 右列不透明底：B 的视频窗按检查器宽度向右内缩（dockWidth + 12），检查器上下留白
-    // 与底部的右列区域没有视频；而 topBar/techBar/controlBar 都是半透明玻璃，
-    // 桌面/上一个窗口会直接透上来（实机表现为「右侧变透明」）。
-    // 先在整个右列铺一层不透明底，宽度与 WindowController::setVideoInsets 的右内缩完全一致。
-    Rectangle {
-        id: sideBackdrop
-        // 与 dock 同步让位：这层是不透明底，留在面板之上会把面板右侧整块盖住。
-        // 这层刻意保持硬切：它是垫子不是控件，跟着淡入淡出会在过渡里露出半透的洞，
-        // 真正在动的是压在它上面的 topBar 与 dock。
-        visible: uiState.chromeVisible && !layoutB.overlayAny
-        anchors { top: parent.top; right: parent.right; bottom: parent.bottom }
-        anchors.topMargin: layoutB.topBarHeight + 8
-        width: layoutB.dockWidth + 12
-        // 4.1.3：这层必须**撑到窗口底**，不能跟着 dock 的高度走。
-        // 原来写 `height: dock.height`，而 dock 是内容自适应高（满高时只有 5～6 行），
-        // 于是面板下方那一整片右列没有任何底——主窗是透明 QQuickView、视频窗只盖视频区，
-        // 那块就直接透出桌面壁纸。浅色主题下壁纸是蓝灰的，整窗看起来又脏又泛蓝。
-        color: tokens.layerSolidAlt
-    }
+    // 4.2.0：右列自己就是「窗口的一块面」（chromeSurface、通高、不透明），
+    // 4.1.3 那层单独的 sideBackdrop 垫子因此取消——它和检查器卡片叠成两层，
+    // 卡片只有 5~6 行高、垫子却撑到底，下面那 675px 就成了「一张白纸垫在卡片下」。
+    // 视频窗按 columnW 向右内缩，右列整片由 dock 自己铺满，不会再透出桌面壁纸。
 
-    // 顶部扁平栏：U-01 合并后只留「品牌 + 面板入口 + 窗控」。
-    // 三枚页签搬进检查器头部（它们切的是面板自己的页），设置与全屏搬进控制条右端
-    // （与 A/C 同位置）。顶栏因此从 52 收到 36，只做导航归属、不再承担播放动作。
+    // 顶部扁平栏：U-01 合并后只留「品牌 + 面板入口」。
+    // 4.2.0：窗控三键从这里搬出去，变成独立常驻的一层（windowZone），
+    // 顶栏右端只负责给右列让位。
     Rectangle {
         id: topBar
         visible: uiState.chromeReveal > 0.004
         opacity: uiState.chromeReveal
         transform: Translate { y: (1 - uiState.chromeReveal) * -6 }
         height: layoutB.topBarHeight
-        // 挤压档：右端让出队列列宽，窗控停在画面右缘（否则系统控件会画在面板底色上）。
+        // 4.2.0：顶栏止于右列左缘，整窗只剩一条竖线，不再有「顶栏与右列之间的 8px 缝」。
         anchors { top: parent.top; left: parent.left; right: parent.right
-                  rightMargin: layoutB.columnOpen ? layoutB.columnReserve : 0 }
+                  rightMargin: layoutB.columnW }
         // 4.1.3：顶栏是「窗口自己的面」，不是「压在画面上的控制条」。
         // 用 chromePlate 会跟着控制条不透明度一起变透明，浅色档下一透就露出视频黑场/桌面，
         // 整条变灰。表面恒定不透明（chromeSurface），控制条自己保留可调 alpha。
@@ -177,14 +169,29 @@ Item {
             }
 
             Item { Layout.fillWidth: true }
-
-            WindowButtons {
-                Layout.alignment: Qt.AlignVCenter
-                // 顶栏有 glass 底板，不是直接压画面：走界面色，浅色下才是深字浅底。
-                overVideo: false
-                compact: layoutB.compact
-            }
         }
+    }
+
+    // 4.2.0：窗控常驻层。三个键锚的是**窗口右上角**，不是顶栏右端：
+    // 右列开合、拖宽、挤压动画都不会移动它，列收起时它落在顶栏上、列展开时落在列头上，
+    // 两种状态下像素位置完全一致（右 12、上 2、112×32）。
+    // 这样也避免「列一开合三键就横移」这种看起来像 bug 的行为。
+    WindowButtons {
+        id: windowZone
+        anchors {
+            right: parent.right
+            top: parent.top
+            rightMargin: tokens.spaceL
+            // 顶栏 36 与按钮 32 的中线对齐：上 2。
+            topMargin: Math.round((layoutB.topBarHeight - height) / 2)
+        }
+        // 顶栏与右列都是界面色的面，不是压画面，取界面色描边与字形。
+        overVideo: false
+        compact: layoutB.compact
+        opacity: uiState.chromeReveal
+        visible: uiState.chromeReveal > 0.004
+        // 压在右列（z 2）之上，列表页签与列内容不会盖住它。
+        z: 6
     }
 
     // 右侧检查器
@@ -199,42 +206,47 @@ Item {
         // 检查器是从右边收进来的那一列，所以位移走 x（+8）而不是 y。
         transform: Translate { x: (1 - uiState.chromeReveal) * 8 }
         width: layoutB.dockWidth
-        radius: tokens.radiusS
+        // 4.2.0：右列是通高的一条竖带（从窗口顶到底），不再是「浮在画面上的卡片」。
+        // 去掉圆角、描边与内缩：卡片 + 垫子两层叠在一起，就是「右上留 8px 缝、下面垫一整片
+        // 同色空带」的来源。现在列自己铺满，只留左缘一条 1px 分栏线。
+        radius: 0
         anchors {
             right: parent.right
             top: parent.top
-            rightMargin: tokens.spaceL
-            topMargin: layoutB.topBarHeight + 8
+            bottom: parent.bottom
+            rightMargin: 0
         }
-        // 高按内容自适应（方案 A）：满高时只有 5～6 行内容，下面整片是空壳，
-        // 看起来像「没加载完」。内容再多也只长到技术条之上的安全线。
-        readonly property real maxDockHeight: parent.height - (layoutB.topBarHeight + 8)
-                                             - (layoutB.techBarHeight + layoutB.controlBarHeight + 16)
-        height: Math.min(maxDockHeight, contentColumn.implicitHeight + tokens.spaceM * 2)
         // 不透明底：alpha 0xf2 会让视频透上来，实机表现为「点击后右栏变透明」。
-        color: tokens.layerSolidAlt
-        border.width: tokens.stroke
-        border.color: tokens.border
-        // 内容再多也不许画到卡片外：矮窗口里宁可列表短一截，也不要半行字压在卡片边缘外。
+        // 与顶栏同一种材料（chromeSurface）：两者在 x 处分栏，交接处不做第二块颜色。
+        color: tokens.chromeSurface
+        border.width: 0
+        // 内容再多也不许画到列外：矮窗口里宁可列表短一截，也不要半行字压在列边外。
         clip: true
         // 显式压在控制条之上、且留 16px 安全间距，避免任何状态（主题切换/紧凑切换）
         // 下与控制条重叠（alpha10 问题 4）。
         z: 2
 
-        ColumnLayout {
-            id: contentColumn
-            anchors {
-                left: parent.left
-                right: parent.right
-                top: parent.top
-                margins: tokens.spaceM
-            }
-            spacing: tokens.spaceS
+        // 左缘分栏线：整窗只有这一条竖线，从窗口顶一直到窗口底。
+        Rectangle {
+            objectName: "dockDividerB"
+            width: tokens.stroke
+            height: parent.height
+            anchors.left: parent.left
+            color: tokens.border
+        }
 
-            // 页签组（U-01）：原来在顶栏，现在收进检查器头部——它们切的是这个面板里的页，
-            // 是面板自身状态，不该占窗口那层常驻高度。选中态仍用图标底色，不加粗文字。
+        // 列头 36：与顶栏同高，左边是列内页签，右边让给常驻窗控层。
+        // 全高等高不等于多一条空带——这 36px 就是页签的位置，原来它们挤在卡片内距里。
+        Item {
+            id: columnHeader
+            height: layoutB.topBarHeight
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+
             RowLayout {
-                Layout.fillWidth: true
+                anchors.fill: parent
+                anchors.leftMargin: tokens.spaceM
+                // 让位给 windowZone（112 + 12），列头内容不会钻到三键底下。
+                anchors.rightMargin: tokens.spaceL + tokens.windowButtonsReserve
                 spacing: tokens.spaceXS
 
                 IconButton {
@@ -254,6 +266,17 @@ Item {
                 }
                 Item { Layout.fillWidth: true }
             }
+        }
+
+        ColumnLayout {
+            id: contentColumn
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: columnHeader.bottom
+                margins: tokens.spaceM
+            }
+            spacing: tokens.spaceS
 
             // 媒体页
             ColumnLayout {
@@ -443,118 +466,32 @@ Item {
         }
     }
 
-    // 底部技术信息条（设计稿 §4：字段来自播放器门面 player 暴露的技术属性；空态隐藏）
-    Rectangle {
-        id: techBar
-        // 面板打开时收起：这层是纯信息条（解码/帧率/时长），留在面板上会糊住面板底部，
-        // 而底部控制条属于可操作控件，必须留着。
-        visible: !layoutB.denseChrome && layoutB.hasFile
-                 && layoutB.techHasAny && !layoutB.overlayAny
-                 && uiState.chromeReveal > 0.004
-        opacity: uiState.chromeReveal
-        transform: Translate { y: (1 - uiState.chromeReveal) * 6 }
-        height: layoutB.techBarHeight
-        // 4.1.4：跟控制条成一纵列（同宽、同左缘），不再横贯整幅。
-        // 这条是实色表面，铺到右列上时与右列同色粘成一片，等于把右列底部「吃掉」一块，
-        // 加上下面那条半宽的控制条，底部就出现两套宽度、两种底色的错位。
-        width: controlBar.width
-        anchors {
-            left: parent.left
-            leftMargin: controlBar.barGap
-            bottom: controlBar.top
-            bottomMargin: tokens.spaceS
-        }
-        radius: tokens.radiusM
-        // 4.1.3：技术条与顶栏同属「窗口表面」，不透明；layerOverlay 的 0xF2 也在黑场上
-        // 掉一档，浅色主题下会跟画面糊成一层灰。
-        color: tokens.chromeSurface
-        border.width: tokens.stroke
-        border.color: tokens.border
-
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: tokens.spaceXL
-            anchors.rightMargin: tokens.spaceXL
-            spacing: tokens.spaceXL
-            // 每栏只在真有值时才出现：以前没数据也照样摆一排「—」，整条 34px 的信息条
-            // 实际信息量为零，还混着 ASCII「-」和「—」两种横线（2026-12-18 截图复现）。
-            Text {
-                visible: layoutB.hasTech(player.videoCodec)
-                text: qsTr("解码 ") + layoutB.codecShort(player.videoCodec)
-                color: tokens.textFaint
-                font.pixelSize: tokens.fontS
-                // 整条信息栏都用等宽：栏内既有代号（H.264/d3d11va）也有数字（25.000 fps），
-                // 混着两族字体时同一行的基线宽窄不一，看起来像两套字号。
-                font.family: tokens.fontMono
-                elide: Text.ElideRight
-                Layout.maximumWidth: 260
-            }
-            Text {
-                visible: layoutB.hasTech(player.hwdec)
-                text: qsTr("硬解 ") + player.hwdec
-                color: tokens.textFaint
-                font.pixelSize: tokens.fontS
-                font.family: tokens.fontMono
-            }
-            Text {
-                visible: layoutB.techMid && player.videoFps > 0
-                text: player.videoFps.toFixed(3) + " fps"
-                color: tokens.textFaint
-                font.pixelSize: tokens.fontS
-                font.family: tokens.fontMono
-            }
-            Text {
-                visible: layoutB.techMid && player.videoBitrate > 0
-                text: layoutB.bitrateText(player.videoBitrate)
-                color: tokens.textFaint
-                font.pixelSize: tokens.fontS
-                font.family: tokens.fontMono
-            }
-            // 宽屏才摆 HDR / 音轨数 / 字幕数：这三栏是补充信息，挤掉时长与状态更不划算。
-            Text {
-                visible: layoutB.techFull && layoutB.hasTech(player.hdrMode)
-                text: qsTr("HDR ") + player.hdrMode
-                color: tokens.textFaint
-                font.pixelSize: tokens.fontS
-                font.family: tokens.fontMono
-            }
-            Text {
-                visible: layoutB.techFull && player.audioTracks.length > 0
-                text: qsTr("音轨 ") + player.audioTracks.length
-                color: tokens.textFaint
-                font.pixelSize: tokens.fontS
-                font.family: tokens.fontMono
-            }
-            Text {
-                visible: layoutB.techFull && player.subtitleTracks.length > 0
-                text: qsTr("字幕 ") + player.subtitleTracks.length
-                color: tokens.textFaint
-                font.pixelSize: tokens.fontS
-                font.family: tokens.fontMono
-            }
-        }
-    }
-
-    // 底部控制条
+    // 底部：技术行 + 控制行合成**一块**底板（4.2.0）。
+    // 4.1.4/4.1.5 是上下两个 Rectangle：技术条 chromeSurface（恒不透明）、
+    // 控制条 chromePlate（可调 alpha），两条紧贴时差 19~29 阶，加上中间 6px 黑缝，
+    // 一条底边看起来有三种底色。现在一块底板、一条分隔线、一种材料。
     Rectangle {
         id: controlBar
         visible: uiState.chromeReveal > 0.004
         opacity: uiState.chromeReveal
         transform: Translate { y: (1 - uiState.chromeReveal) * 6 }
-        height: layoutB.controlBarHeight
-        // 4.1.5：底条横向铺满「视频区」，只在右列处让位，条与列之间不留空白。
-        // 4.1.4 把它压成固定 720 宽的短条来避开「一条两种底」，结果宽窗下条右侧空出一大片，
-        // 反而更难看——用户的意图是「给右侧面板让位」，不是「做一根短条」。
-        // 现在：左 12、右 = 列宽 + 12（列收起时 = 12），宽度随视频区自适应，整条仍然只在黑场上，
-        // 所以「两种底色」不会回来。
-        readonly property int barGap: layoutB.denseChrome ? tokens.spaceM : tokens.spaceL
+
+        // 技术行是否在场：纯信息条（解码/帧率/时长），矮窗或没有数据时整行不占高度。
+        readonly property bool techVisible: !layoutB.denseChrome && layoutB.hasFile
+                                            && layoutB.techHasAny && !layoutB.overlayAny
+        // 技术行占的那一段（行高 + 行后间距），没有技术行时为 0。
+        readonly property int techBand: controlBar.techVisible ? layoutB.techBarHeight + tokens.spaceS : 0
+        height: techBand + layoutB.controlBarHeight
+
+        // 4.2.0：左 12、右 = 列占位 + 12（列收起时 = 12）。宽度随视频区自适应，
+        // 与顶栏、视频内缩共用 layoutB.columnW 这一个来源。
         anchors {
             left: parent.left
             right: parent.right
             bottom: parent.bottom
-            leftMargin: barGap
-            rightMargin: (layoutB.columnOpen ? layoutB.columnReserve : 0) + barGap
-            bottomMargin: barGap
+            leftMargin: layoutB.barGap
+            rightMargin: layoutB.columnW + layoutB.barGap
+            bottomMargin: layoutB.barGap
         }
         color: tokens.chromePlate
         radius: tokens.radiusM
@@ -563,6 +500,106 @@ Item {
 
         // 4.1.4：底板有了圆角，玻璃档那道光必须跟着圆，否则四个角上会露出直角高光
         ChromeSheen { anchors.fill: parent; cornerRadius: tokens.radiusM; reach: 0.22 }
+
+        // 技术行（原 techBar，4.2.0 收进底板，不再单独成条）
+        Item {
+            id: techRow
+            visible: controlBar.techVisible
+            height: layoutB.techBarHeight
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: tokens.spaceXL
+                anchors.rightMargin: tokens.spaceXL
+                spacing: tokens.spaceXL
+                // 每栏只在真有值时才出现：以前没数据也照样摆一排「—」，整条 34px 的信息条
+                // 实际信息量为零，还混着 ASCII「-」和「—」两种横线（2026-12-18 截图复现）。
+                Text {
+                    visible: layoutB.hasTech(player.videoCodec)
+                    text: qsTr("解码 ") + layoutB.codecShort(player.videoCodec)
+                    color: tokens.textFaint
+                    font.pixelSize: tokens.fontS
+                    // 整条信息栏都用等宽：栏内既有代号（H.264/d3d11va）也有数字（25.000 fps），
+                    // 混着两族字体时同一行的基线宽窄不一，看起来像两套字号。
+                    font.family: tokens.fontMono
+                    // 显式均分：条宽 1256 时五栏靠左挤成一段反而失衡；均分后每栏等宽，窄窗自动收。
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    elide: Text.ElideRight
+                    Layout.maximumWidth: 260
+                }
+                Text {
+                    visible: layoutB.hasTech(player.hwdec)
+                    text: qsTr("硬解 ") + player.hwdec
+                    color: tokens.textFaint
+                    font.pixelSize: tokens.fontS
+                    font.family: tokens.fontMono
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                }
+                Text {
+                    visible: layoutB.techMid && player.videoFps > 0
+                    text: player.videoFps.toFixed(3) + " fps"
+                    color: tokens.textFaint
+                    font.pixelSize: tokens.fontS
+                    font.family: tokens.fontMono
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                }
+                Text {
+                    visible: layoutB.techMid && player.videoBitrate > 0
+                    text: layoutB.bitrateText(player.videoBitrate)
+                    color: tokens.textFaint
+                    font.pixelSize: tokens.fontS
+                    font.family: tokens.fontMono
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                }
+                // 宽屏才摆 HDR / 音轨数 / 字幕数：这三栏是补充信息，挤掉时长与状态更不划算。
+                Text {
+                    visible: layoutB.techFull && layoutB.hasTech(player.hdrMode)
+                    text: qsTr("HDR ") + player.hdrMode
+                    color: tokens.textFaint
+                    font.pixelSize: tokens.fontS
+                    font.family: tokens.fontMono
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                }
+                Text {
+                    visible: layoutB.techFull && player.audioTracks.length > 0
+                    text: qsTr("音轨 ") + player.audioTracks.length
+                    color: tokens.textFaint
+                    font.pixelSize: tokens.fontS
+                    font.family: tokens.fontMono
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                }
+                Text {
+                    visible: layoutB.techFull && player.subtitleTracks.length > 0
+                    text: qsTr("字幕 ") + player.subtitleTracks.length
+                    color: tokens.textFaint
+                    font.pixelSize: tokens.fontS
+                    font.family: tokens.fontMono
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                }
+            }
+        }
+
+        // 技术行与控制行之间的一条分隔线：同一块底板内部的分界，不再靠两种材料分。
+        Rectangle {
+            visible: controlBar.techVisible
+            height: tokens.stroke
+            anchors {
+                left: parent.left
+                right: parent.right
+                leftMargin: tokens.spaceXL
+                rightMargin: tokens.spaceXL
+                top: techRow.bottom
+            }
+            color: tokens.border
+        }
 
         // 4.1.3：底条本体上报悬停，走 uiState（C++ 单例），Main.qml 的 chromeHideTimer 取
         // 「底部热区 ∪ 本条」并集。4.1.2 写的 `Window.window.chromeBarHovered` 落在 QQuickView
@@ -582,7 +619,8 @@ Item {
             anchors.rightMargin: layoutB.denseChrome ? tokens.spaceM : tokens.spaceXL
             // 条高 52 是照着「播放键 40 + 上下各 6」定的：这里的内距必须跟着条高走，
             // 继续用 spaceM(8) 会把 40 高的播放键挤出条外（被裁掉上下各 2px）。
-            anchors.topMargin: layoutB.denseChrome ? tokens.spaceXS : tokens.spaceS
+            // 4.2.0：上面可能还压着技术行，整行必须再让出 techBand 那一段。
+            anchors.topMargin: controlBar.techBand + (layoutB.denseChrome ? tokens.spaceXS : tokens.spaceS)
             anchors.bottomMargin: layoutB.denseChrome ? tokens.spaceXS : tokens.spaceS
             spacing: tokens.spaceM
 

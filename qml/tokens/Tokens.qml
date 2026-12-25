@@ -634,7 +634,9 @@ QtObject {
         if (themeId === "C")
             // 紧凑/矮窗的胶囊底边距也从 space3XL 收到 spaceL，和 capsuleBandAt 同一口径。
             return isShort ? compactCapsuleH + spaceL : capsuleHeight + space3XL
-        return (isShort ? compactBarH : transportHeight) + spaceM
+        // 4.2.0：A 的窗缘统一到 spaceL 之后，浮卡收底 = 条高 + 窗缘 12 + 间隔 8；
+        // 原来只加 spaceM(8)，卡底正好压在条顶（1600×900 实测卡底 800、条顶 796）。
+        return (isShort ? compactBarH : transportHeight) + spaceL + spaceL
     }
 
     // C 的底部胶囊画在抽屉上层（抽屉是全高的），抽屉里的内容列必须按「胶囊带」收底，

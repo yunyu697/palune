@@ -74,6 +74,12 @@ def main() -> int:
         problems.append("D2 找不到 chromeHideTimer")
     elif "chromeBarHovered" not in timer:
         problems.append("D2 chromeHideTimer.running 不再读 chromeBarHovered（鼠标在条上也会照常隐藏 → 闪烁）")
+    elif "cursorInChromeBand" not in timer:
+        # 4.2.0：hover 判定有四方在抢独占（底热区、顶热区、底条本体、条内按钮），
+        # 任何一方在某个子控件上判成「不在」，2.5s 后就闪一次。到点时按光标与
+        # 两条界面带的几何关系再核一遍，是这条闪烁链上的最后一道闸，不许被删。
+        problems.append("D2 chromeHideTimer 到点没有做几何复核（cursorInChromeBand）"
+                        "：只信 hover 判定时，光标停在条上仍会 2.5s 闪一次")
 
     for theme, (path, bar_id) in BAR_FILES.items():
         if not path.exists():

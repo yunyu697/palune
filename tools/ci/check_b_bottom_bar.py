@@ -1,21 +1,30 @@
 #!/usr/bin/env python3
-"""B 布局底条：横向铺满「视频区」，只在右列处让位，条与列之间不留空白。
+"""B 布局底栏：视频区铺满、右列让位、技术行与控制行合成一块底板（4.2.0）。
 
-两个版本的教训叠在一起：
+三版教训叠在一起：
 
 * 4.1.3 之前底条铺到窗口右缘。同一根条横跨两种底（左段压黑场、右段压不透明的右列），
   alpha 叠出两截色，在列边界硬接。
 * 4.1.4 把条压成固定 720 宽的短条来躲这个坑，宽窗下条右边空出一大片。
   用户的意图是「给右侧面板让位」，不是「做一根短条」。
+* 4.1.5 让位量写成 `columnOpen ? columnReserve : 0`。可 B 的检查器是**常驻列**，
+  `columnOpen` 只在挤压档为真，于是它恒 false，让位量恒 0，条照样压到列底上。
+  旧版门禁只查「源码里有没有 columnReserve 字样」，正好被这行骗过去。
 
-现在的正确形态：左让 `barGap`、右让 `columnReserve + barGap`，宽度跟视频区走。
-整条仍只落在黑场上（不会两截色），也不会留下空白。
+现在的形态（4.2.0，双栏拓扑）：
+  * 右列通高、贴窗右缘；顶栏止于列左缘；整窗只有一条 1px 竖线。
+  * 底栏左让 `barGap`、右让 `columnW + barGap`，`columnW` 是列占位的**唯一来源**
+    （视频内缩、顶栏右端、容量账本、底栏右端都从它派生）。
+  * 技术行（解码/帧率/时长）不再是独立的一条，收进底栏同一块底板，靠一条分隔线分层。
 
 判据（结构层）：
-  D1 controlBar 若锚 right，则必须有 rightMargin 且其中含 columnReserve（让位给右列）
-  D2 controlBar 不许写死像素宽度上限（barMaxWidth 这类）——那会退回 4.1.4 的短条
-  D3 techBar 的 width 必须绑 controlBar.width（同宽）
-  D4 两者都必须锚左并带 leftMargin
+  D1 controlBar 锚 right 时 rightMargin 必须含 columnW；不许再出现 columnReserve/columnOpen
+     （那正是 4.1.5 「让位恒 0」的病根）
+  D2 controlBar 不许写死像素宽度（会退回 4.1.4 的短条）
+  D3 技术行必须在 controlBar 块**内部**（同一块底板），且不许再有顶层 `id: techBar`
+  D4 controlBar 必须锚左并带 leftMargin
+  D5 不许再有 sideBackdrop（右列通高后它只会在卡片下垫出一整片同色空带）
+  D6 columnW 只能定义一次，且 videoInsetRight 必须等于它
 """
 from __future__ import annotations
 
@@ -61,32 +70,49 @@ def main() -> int:
     text = TARGET.read_text(encoding="utf-8")
     problems: list[str] = []
 
+    for gone, why in (
+        ("techBar", "D3 技术行不许再是独立的一条（4.2.0 收进底栏同一块底板）"),
+        ("sideBackdrop", "D5 右列通高后不许再有垫子层"),
+    ):
+        if re.search(rf"\bid:\s*{gone}\s*$", text, re.M):
+            problems.append(why)
+
     try:
         ctrl = code_only(block(text, "controlBar"))
-        tech = code_only(block(text, "techBar"))
     except SystemExit as exc:
         print(f"FAIL {exc}")
         return 1
 
-    # D1：铺满可以，但右缘必须让位给列
+    # D1：铺满可以，但右缘必须按 columnW 让位，且不许退回「看挤压档」的写法
     if re.search(r"\bright\s*:\s*parent\.right\b", ctrl):
-        if not re.search(r"\brightMargin\s*:[^\n]*columnReserve", ctrl):
-            problems.append("D1 controlBar 锚了 right 却没按 columnReserve 让位（压到右列上，两截色回来）")
+        if not re.search(r"\brightMargin\s*:[^\n]*\bcolumnW\b", ctrl):
+            problems.append("D1 controlBar 锚了 right 却没按 columnW 让位（压到右列上，两截色回来）")
+        if re.search(r"columnReserve|columnOpen", ctrl):
+            problems.append("D1 controlBar 的让位量又看挤压档了（常驻列的 columnOpen 恒 false）")
 
-    # D2：不许又退回固定像素宽度的短条
+    # D2
     if re.search(r"barMaxWidth|\bwidth\s*:\s*\d{3,}\b", ctrl):
-        problems.append("D1 controlBar 写死了像素宽度上限（宽窗下会在条与列之间留一大片空白）")
+        problems.append("D2 controlBar 写死了像素宽度（宽窗下会在条与列之间留一大片空白）")
 
-    # D3
-    if not re.search(r"\bwidth\s*:\s*controlBar\.width\b", tech):
-        problems.append("D1 techBar 的 width 没绑 controlBar.width（两套宽度错位）")
+    # D3：技术行在底板内部
+    if not re.search(r"\bid:\s*techRow\s*$", ctrl, re.M):
+        problems.append("D3 controlBar 里没有技术行（techRow）：技术条没并进底板")
+    if re.search(r"\bcolor\s*:\s*tokens\.chromeSurface\b", ctrl):
+        problems.append("D3 底板里出现 chromeSurface：一块底板只许一种材料（两支颜色就是两种底色）")
 
     # D4
-    for name, body in (("controlBar", ctrl), ("techBar", tech)):
-        if not re.search(r"\bleft\s*:\s*parent\.left\b", body):
-            problems.append(f"D1 {name} 没锚左")
-        if not re.search(r"\bleftMargin\s*:", body):
-            problems.append(f"D1 {name} 没有 leftMargin（贴边）")
+    if not re.search(r"\bleft\s*:\s*parent\.left\b", ctrl):
+        problems.append("D4 controlBar 没锚左")
+    if not re.search(r"\bleftMargin\s*:", ctrl):
+        problems.append("D4 controlBar 没有 leftMargin（贴边）")
+
+    # D6：列宽单一来源
+    defs = re.findall(r"readonly\s+property\s+int\s+columnW\s*:", text)
+    if len(defs) != 1:
+        problems.append(f"D6 columnW 定义了 {len(defs)} 次（右列占位必须只有一处来源）")
+    inset = re.findall(r"readonly\s+property\s+int\s+videoInsetRight\s*:\s*([^\n]+)", text)
+    if len(inset) != 1 or "columnW" not in inset[0]:
+        problems.append("D6 videoInsetRight 没绑 columnW（视频内缩与列占位各算一遍就会错位）")
 
     if problems:
         print("FAIL")
@@ -94,7 +120,7 @@ def main() -> int:
             print("  " + p)
         return 1
 
-    print("  通过：B 底条 4 条结构判据全绿（铺满视频区、右列让位、不留空白）")
+    print("  通过：B 底栏 6 条结构判据全绿（单一列宽来源、让位、合块、无垫子）")
     return 0
 
 

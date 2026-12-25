@@ -141,14 +141,16 @@ Item {
         visible: layoutA.hasFile && uiState.chromeReveal > 0.004
         opacity: uiState.chromeReveal
         transform: Translate { y: (1 - uiState.chromeReveal) * 6 }
+        // 4.2.0：A 的窗缘只留一种缝 12（spaceL）。以前底条 8、媒体库卡 12，
+        // 同一块画面上两种边距：卡右缘 1588 与条右缘 1592 差 4px，看着像没对齐。
         anchors {
             bottom: parent.bottom
             left: parent.left
             right: parent.right
             topMargin: 0
-            bottomMargin: tokens.spaceM
-            leftMargin: tokens.spaceM
-            rightMargin: layoutA.squeezeReserve ? layoutA.dockReserve : tokens.spaceM
+            bottomMargin: tokens.spaceL
+            leftMargin: tokens.spaceL
+            rightMargin: layoutA.squeezeReserve ? layoutA.dockReserve : tokens.spaceL
         }
         height: (layoutA.compact || layoutA.shortLayout) ? tokens.compactBarH : tokens.transportHeight
         radius: tokens.radiusL

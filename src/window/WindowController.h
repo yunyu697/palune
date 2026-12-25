@@ -151,6 +151,12 @@ public:
     // 它只替换输入本身（鼠标在不在），不绕过由该输入驱动的规则，所以拍出来的仍是真规则的结果。
     // 注：别用它代替动作——「钉住 hovered」不能当「把面板打开」用，那是两件事。
     Q_INVOKABLE bool shotPin(const QString &token) const;
+    // 4.2.0：光标是否落在窗口上下两条「界面带」里（顶栏/三键那条 + 底条那条）。
+    // 四条 hover 判定（底热区、顶热区、底条本体、按钮）互相抢独占 hover，任何一条
+    // 在某个子控件上失效都会让控制条「隐藏 → 光标落回热区 → 再亮」。这里退化成
+    // 纯几何判断：只问「光标在不在窗口的这两条带内」，与谁抢到 hover 无关。
+    // 参数单位与 QML 一致（逻辑像素）；窗口外一律 false。
+    Q_INVOKABLE bool cursorInChromeBand(int topBand, int bottomBand) const;
     double resumeNoticePosition() const { return m_resumeNoticePos; }
     QString resumeNoticeText() const { return m_resumeNoticeText; }
     // 设置页开关直接写这里；落盘与后台停止都在 MediaLibraryService 内部完成。

@@ -60,6 +60,14 @@ Item {
                                                : (root.compactUi ? tokens.compactCapsuleH : tokens.capsuleHeight)
     readonly property int controlZoneMargin: root.themeId === "A" ? tokens.spaceM
                                              : (root.themeId === "C" ? (root.compactUi ? tokens.spaceL : tokens.space3XL) : 0)
+    // 4.2.0：底部「界面带」的实际高度——控制条本体 + 它的外边距 + B 的技术行。
+    // 隐藏计时器到点时会用这个值做一次几何复核（见 chromeHideTimer），不再只信 hover 判定：
+    // 底热区、顶热区、底条本体、条内按钮四方抢独占 hover，任何一方在某个子控件上失效，
+    // 都会演出「隐藏 → 光标落回热区 → 再亮」的闪。几何判断不参与这场抢夺。
+    readonly property int chromeBottomBand: root.themeId === "B"
+        ? (root.controlZoneHeight + (root.compactUi ? 0 : tokens.techBarB + tokens.spaceS)
+           + (root.compactUi ? tokens.spaceM : tokens.spaceL) + tokens.spaceS)
+        : (root.controlZoneHeight + root.controlZoneMargin + tokens.spaceS)
     // 顶部热区高度：三主题的标题条与三键不在同一个位置，取各自的真实几何，不写一个通用值。
     // A 的浮动标题条自带外边距（8 + 84）；B 的顶栏 36 之后三键再下一格（8 + 32）；
     // C 的三键在 16 边距里、圆钮 32（= spaceXL + ctrlH + spaceXL 的一半余量）。
@@ -532,7 +540,17 @@ Item {
         running: tokens.chromeHideDelay > 0 && root.hasFile && !player.paused && uiState.chromeVisible
                  && !controlZone.hovered && !topZone.hovered && !root.chromeBarHovered
                  && root.overlayPanel === ""
-        onTriggered: uiState.chromeVisible = false
+        // 4.2.0：到点先做一次几何复核，光标还在上下两条界面带里就不隐藏（重新计时）。
+        // 4.1.2~4.1.5 只信 hover 判定，四处 hover 逻辑互相抢独占，只要有一处在
+        // 某个子控件上判成「不在」，就会 2.5s 一闪：条隐藏 → 光标落回热区 → 又亮。
+        onTriggered: {
+            if (typeof win !== "undefined"
+                    && win.cursorInChromeBand(root.chromeTopZoneHeight, root.chromeBottomBand)) {
+                restart()
+                return
+            }
+            uiState.chromeVisible = false
+        }
     }
 
     // 控制条亮相进度：chromeVisible 只表达「该不该在」，这里把它变成 0..1 的连续量。

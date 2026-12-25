@@ -1210,7 +1210,7 @@ tag 推上去第一轮就红了，而且是「本地全绿、CI 全红」那种�
 13. **设计稿要跟着实现回填**：稿面原先「跟随系统」画成三色、浅色底用示意值、条上是「余量段占满」、圆角写 5、图例断点写 700；实现定稿后逐条改写并重渲染，交付的两张原图必须是同一版形态。这条以前吃过亏——稿与机侧不一致时「按稿验收」等于没有验收。
 14. **本地回归**：七项 `tools/ci/` 全绿；`ctest` 26/26（`-j 1`）；`check_qml.ps1` 39 文件 0 结构性错误；i18n 加 7 条后重编 1034 条 / 118,388 B。
 15. **发版**：main CI `51703528947` 五 job 全绿 → tag `3.10.0`（annotated `3cc5348`，指向 `80c4b23`）→ Release run `51704814003` 六 job 全绿，Release id `496826033`。装-启-卸对本机官方 exe 跑 `verify_windows_install.ps1` 得 `PASS`（`version` 3.10.0、`windowReadyMs` 2066、`qmlCheckExitCode` 0 / 39 文件、`crashFiles` 空、卸载后三处全清）。交付包 `Palune-3.10.0-windows.zip` 65,498,496 B（外 `706423f9…`，内 exe `a1dac7d3…` 与资产一致）。
-16. **dmg 补发（DP-33 第四版）**：跟随 tag 的补发 `51704813892` 仍 failure；Release 绿后手动 dispatch `51706868386` 补回，流程已固化为「Release 绿 → 立刻 dispatch 一次」，不再当偶发故障排查。
+16. **dmg 补发（DP-33 第四版）**：跟随 tag 的补发 `51704813892` 仍 failure；Release 绿后手动 dispatch `51706868386` 成功、资产 16→17（dmg 70,356,415 B / `13aeebe0…`；`latest.json` 4,014 B、`SHA256SUMS` 1,357 B 同步重写，artifacts 三条三平台齐全），流程已固化为「Release 绿 → 立刻 dispatch 一次」，不再当偶发故障排查。
 ---
 
 ## 4. 未完成 / 待办 / 已知问题

@@ -76,6 +76,14 @@ void UiStateStore::setOverlayName(const QString &name)
     setOverlayOpen(!name.isEmpty());
 }
 
+void UiStateStore::setBarHovered(bool hovered)
+{
+    if (m_barHovered == hovered)
+        return;
+    m_barHovered = hovered;
+    emit barHoveredChanged();
+}
+
 int UiStateStore::panelWidth(const QString &themeId) const
 {
     const int width = m_panelWidths.value(themeId).toInt();

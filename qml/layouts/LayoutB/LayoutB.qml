@@ -112,10 +112,13 @@ Item {
         // 这层刻意保持硬切：它是垫子不是控件，跟着淡入淡出会在过渡里露出半透的洞，
         // 真正在动的是压在它上面的 topBar 与 dock。
         visible: uiState.chromeVisible && !layoutB.overlayAny
-        anchors { top: parent.top; right: parent.right }
+        anchors { top: parent.top; right: parent.right; bottom: parent.bottom }
         anchors.topMargin: layoutB.topBarHeight + 8
-        height: dock.height
         width: layoutB.dockWidth + 12
+        // 4.1.3：这层必须**撑到窗口底**，不能跟着 dock 的高度走。
+        // 原来写 `height: dock.height`，而 dock 是内容自适应高（满高时只有 5～6 行），
+        // 于是面板下方那一整片右列没有任何底——主窗是透明 QQuickView、视频窗只盖视频区，
+        // 那块就直接透出桌面壁纸。浅色主题下壁纸是蓝灰的，整窗看起来又脏又泛蓝。
         color: tokens.layerSolidAlt
     }
 
@@ -131,7 +134,10 @@ Item {
         // 挤压档：右端让出队列列宽，窗控停在画面右缘（否则系统控件会画在面板底色上）。
         anchors { top: parent.top; left: parent.left; right: parent.right
                   rightMargin: layoutB.columnOpen ? layoutB.columnReserve : 0 }
-        color: tokens.chromePlate
+        // 4.1.3：顶栏是「窗口自己的面」，不是「压在画面上的控制条」。
+        // 用 chromePlate 会跟着控制条不透明度一起变透明，浅色档下一透就露出视频黑场/桌面，
+        // 整条变灰。表面恒定不透明（chromeSurface），控制条自己保留可调 alpha。
+        color: tokens.chromeSurface
 
         ChromeSheen { anchors.fill: parent }
 
@@ -453,7 +459,9 @@ Item {
             right: parent.right
             bottom: controlBar.top
         }
-        color: tokens.layerOverlay
+        // 4.1.3：技术条与顶栏同属「窗口表面」，不透明；layerOverlay 的 0xF2 也在黑场上
+        // 掉一档，浅色主题下会跟画面糊成一层灰。
+        color: tokens.chromeSurface
         border.width: tokens.stroke
         border.color: tokens.border
 
@@ -535,16 +543,15 @@ Item {
 
         ChromeSheen { anchors.fill: parent }
 
-        // 4.1.2：底条本体也上报悬停，Main.qml 的 chromeHideTimer 取「底部热区 ∪ 本条」并集。
-        // 只让热区作数时，控制条压在热区之上、抢走 hover，热区就判成「鼠标离开」，
-        // 2.5s 后照常隐藏、光标落回热区又亮起——用户看到的就是「鼠标停在控制条上一直闪」。
-        readonly property var shellWindow: Window.window
+        // 4.1.3：底条本体上报悬停，走 uiState（C++ 单例），Main.qml 的 chromeHideTimer 取
+        // 「底部热区 ∪ 本条」并集。4.1.2 写的 `Window.window.chromeBarHovered` 落在 QQuickView
+        // 窗口对象上，属性不在那里，赋值被静默丢弃，判定恒 false，闪烁照旧。
         HoverHandler {
             // 不消费 hover：条内的按钮/滑杆还要各自拿悬停态。
             blocking: false
             onHoveredChanged: {
-                if (controlBar.shellWindow)
-                    controlBar.shellWindow.chromeBarHovered = hovered
+                if (typeof uiState !== "undefined")
+                    uiState.barHovered = hovered
             }
         }
 

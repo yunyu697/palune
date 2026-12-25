@@ -9,11 +9,13 @@
 Palune），真实鼠标注入进不了 QML，所以这条回路只能靠结构判据钉住，不靠一次截图。
 
 判定（全部结构判据，改回任一形态即红）：
-  D1  Main.qml 有 `property bool chromeBarHovered`（跨布局上报口）
+  D1  Main.qml 的 chromeBarHovered 读 uiState.barHovered（不是自己养一份 bool）
   D2  chromeHideTimer.running 含 `!root.chromeBarHovered`
-  D3  三套布局的控制条根项里各有一个 HoverHandler 往 chromeBarHovered 写值
+  D3  三套布局的控制条根项里各有一个 HoverHandler 往 uiState.barHovered 写值
   D4  底部热区 controlZone 与顶部热区 topZone 的 HoverHandler 都是 blocking: false
       （任一为 true 都会把下层/条内控件的悬停吃掉）
+  D5  任何地方都不许把状态写到 `Window.window` 上（4.1.2 的写法：属性不在窗口对象上，
+      赋值被静默丢弃，判定恒 false，所以「修了照样闪」，且 qmllint 不报错）
 """
 from __future__ import annotations
 
@@ -61,8 +63,11 @@ def main() -> int:
     problems: list[str] = []
     main = MAIN_QML.read_text(encoding="utf-8", errors="replace")
 
-    if not re.search(r"property\s+bool\s+chromeBarHovered\b", main):
-        problems.append("D1 Main.qml 里没有 property bool chromeBarHovered（跨布局上报口被删）")
+    if not re.search(r"property\s+bool\s+chromeBarHovered\s*:", main):
+        problems.append("D1 Main.qml 里没有 chromeBarHovered（跨布局上报口被删）")
+    elif not re.search(r"chromeBarHovered\s*:[^\n]*uiState\.barHovered", main):
+        problems.append("D1 chromeBarHovered 不再读 uiState.barHovered"
+                        "（自己养一份 bool 就没人写它，判定恒 false → 照旧闪）")
 
     timer = block(main, r"id:\s*chromeHideTimer")
     if not timer:
@@ -79,8 +84,8 @@ def main() -> int:
         if not bar:
             problems.append(f"D3 {path.name} 里找不到控制条根项 id: {bar_id}")
             continue
-        if not re.search(r"chromeBarHovered\s*=\s*hovered", bar):
-            problems.append(f"D3 {theme} 布局控制条（{bar_id}）没有把 hover 上报到 chromeBarHovered")
+        if not re.search(r"uiState\.barHovered\s*=\s*hovered", bar):
+            problems.append(f"D3 {theme} 布局控制条（{bar_id}）没有把 hover 上报到 uiState.barHovered")
 
     for zone_id in ("controlZone", "topZone"):
         zone = block(main, r"id:\s*%s\b" % zone_id)
@@ -90,12 +95,23 @@ def main() -> int:
         if not re.search(r"blocking\s*:\s*false", zone):
             problems.append(f"D4 {zone_id} 的 HoverHandler 不是 blocking: false（会吃掉条内控件的悬停）")
 
+    # D5：往 Window.window 写状态。属性不在 QQuickView 上，赋值静默丢弃，qmllint 也不报。
+    # 只认「取属性再赋值」的形状；`const w = Window.window` 这种读取不算。
+    write_re = re.compile(r"(?:Window\.window|shellWindow)\.\w+\s*=(?!=)")
+    for path in sorted(QML.rglob("*.qml")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for line_no, line in enumerate(text.splitlines(), start=1):
+            code = line.split("//")[0]
+            if write_re.search(code):
+                problems.append(f"D5 {path.relative_to(ROOT)}:{line_no} 往 Window.window 写状态"
+                                "（属性不在窗口对象上，赋值被静默丢弃）")
+
     print("控制条自动隐藏：判定 = 热区 ∪ 控制条本体（三套布局各自上报）")
     if problems:
         for p in problems:
             print(f"  ✗ {p}")
         return 1
-    print("  通过：4 条结构判据全绿（鼠标停在条上不会判成离开，无自反馈闪烁）")
+    print("  通过：5 条结构判据全绿（鼠标停在条上不会判成离开，无自反馈闪烁）")
     return 0
 
 

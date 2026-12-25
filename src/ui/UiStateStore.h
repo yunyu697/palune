@@ -23,6 +23,11 @@ class UiStateStore : public QObject
     // 三套布局只读它来算 opacity / 位移，避免每个布局各自养一份过渡状态。
     Q_PROPERTY(qreal chromeReveal READ chromeReveal WRITE setChromeReveal NOTIFY chromeRevealChanged)
     Q_PROPERTY(bool overlayOpen READ overlayOpen WRITE setOverlayOpen NOTIFY overlayOpenChanged)
+    // 控制条本体是否被悬停（4.1.3）。三套布局的底条各挂一个 HoverHandler 往这里报。
+    // 4.1.2 把同一个值写在 `Window.window` 上——`Window.window` 是 QQuickView 那个窗口，
+    // 而 chromeBarHovered 定义在 Main.qml 的根 Item 上，写 Window 等于写了一个不存在的属性，
+    // 静默丢弃，判定始终为 false，「鼠标停在控制条上照旧闪」。放到 uiState 才跨布局可达。
+    Q_PROPERTY(bool barHovered READ barHovered WRITE setBarHovered NOTIFY barHoveredChanged)
     // 当前打开的面板名（library / settings / queue，空串 = 无）。
     // 布局靠它区分「媒体库侧栏需要让位」和「整窗设置/队列不需要让位」。
     Q_PROPERTY(QString overlayName READ overlayName WRITE setOverlayName NOTIFY overlayNameChanged)
@@ -47,6 +52,8 @@ public:
     void setChromeReveal(qreal progress);
     bool overlayOpen() const { return m_overlayOpen; }
     void setOverlayOpen(bool open);
+    bool barHovered() const { return m_barHovered; }
+    void setBarHovered(bool hovered);
     QString overlayName() const { return m_overlayName; }
     void setOverlayName(const QString &name);
 
@@ -62,6 +69,7 @@ signals:
     void chromeRevealChanged();
     void overlayOpenChanged();
     void overlayNameChanged();
+    void barHoveredChanged();
 
 private:
     Settings *m_settings = nullptr;
@@ -73,6 +81,7 @@ private:
     qreal m_chromeReveal = 1.0;
     bool m_overlayOpen = false;
     QString m_overlayName;
+    bool m_barHovered = false;
 };
 
 } // namespace palune

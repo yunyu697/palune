@@ -412,13 +412,15 @@ Item {
     // 档位 0 / 150 / 300 ms，默认 0 = 立刻，与旧行为一致；延迟期间离开热区则撤销。
     property int chromeRevealDelayMs: typeof prefs !== "undefined" ? prefs.chromeRevealDelayMs : 0
 
-    // 控制条本体是否被悬停（4.1.2）：三套布局的底条各挂一个 HoverHandler 往这里报。
+    // 控制条本体是否被悬停（4.1.3）：三套布局的底条各挂一个 HoverHandler，写 uiState.barHovered。
     // 为什么不能只靠底部的 controlZone：鼠标停在控制条上时，控制条是比热区更上层的
     // hover 目标，热区那一层一旦没收/hover 被上层 handler 吃掉，就会判定成「鼠标不在」，
     // 2500ms 后照常隐藏；隐藏后光标又落回热区里，于是再亮起来——用户看到的是
-    // 「鼠标停在控制条上，控制条一直闪」。判定改成「热区 ∪ 控制条本体」之后，
-    // 只要鼠标真在条上就一定不隐藏，与哪一层抢到 hover 无关。
-    property bool chromeBarHovered: false
+    // 「鼠标停在控制条上，控制条一直闪」。
+    // 4.1.2 曾把这个值写到 `Window.window` 上：那是 QQuickView 窗口对象，而本属性定义在
+    // 根 Item 上，赋值被静默丢弃，判定恒为 false，闪烁照旧。4.1.3 改走 uiState（C++ 单例，
+    // 三套布局都可达），并在门禁里禁止再出现「往 Window 写状态」的写法。
+    readonly property bool chromeBarHovered: typeof uiState !== "undefined" && uiState.barHovered
 
     function requestChromeReveal() {
         if (uiState.chromeVisible)
@@ -450,6 +452,10 @@ Item {
         id: controlZone
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: root.controlZoneHeight + root.controlZoneMargin
+        // 4.1.3：抬到布局槽位之上。热区是「只读悬停」的一层（下面 blocking: false，不消费点击），
+        // 压在布局上面不会抢走任何点击；反过来留在布局下面时，控制条一旦就位就把它挡成
+        // 「鼠标不在热区」，隐藏计时器照跑，于是隐藏→光标落回热区→又亮，来回闪。
+        z: 2
         // 「鼠标在这条热区里」只在这里算一次。下面 Timer 与亮相逻辑都读 controlZone.hovered，
         // 与 miniShell 同一形状——两处各读一次 HoverHandler.hovered，就会出现「一处钉得住、
         // 另一处照旧」的裂缝，而裂缝在截图上表现为"规则时灵时不灵"。
@@ -458,9 +464,15 @@ Item {
         readonly property bool hovered: hoverLocked || hoveredRaw
         HoverHandler {
             // 不消费 hover：这条热区在整个底部，压在控制条下面。4.1.2 起就算它漏了
-            // 控制条本体也会经 root.chromeBarHovered 报上来，这里再 blocking 只会
+            // 控制条本体也会经 uiState.barHovered 报上来，这里再 blocking 只会
             // 让控制条自己的按钮拿不到悬停态（图标 hover 变色会整条失效）。
             blocking: false
+            // 4.1.3：控制条隐藏后光标仍停在这条带里，hovered 从头到尾是 true、不再变化，
+            // 于是「鼠标在条上移动」唤不出控制条。带内一动就点亮，与主流播放器一致。
+            onPointChanged: {
+                if (hovered)
+                    root.requestChromeReveal()
+            }
             onHoveredChanged: {
                 controlZone.hoveredRaw = hovered
                 if (hovered) {

@@ -81,12 +81,21 @@ QtObject {
     readonly property color chromePlateBase: dark ? "#101216" : "#f7f8fa"
     readonly property color chromeEdgeBase: dark ? "#1affffff" : "#80ffffff"
     // 不透明度下限不是偏好：控制条压在画面上，透明度一低，正文与图标就会跟画面混色。
-    // 这两个数是「最坏情况是纯白画面」算出来的（D17 按同一口径复算），低于它就抬回来。
-    readonly property real chromeOpacityFloor: dark ? 0.75 : 0.55
+    // 4.1.3 修了这条算式的方向：0.55 是按「最坏情况是纯白画面」算的，那是<深色底板>的算式。
+    // 浅色底板压的是黑场（播放时舞台恒为 #0b0c10），白 alpha 0.55 叠黑 = #8D8E91，
+    // 整窗当场变成一块灰。浅色档按「最坏情况是纯黑画面」重算，下限取 0.88（#DCDCDE），
+    // 图标与 12px 正文在该底上仍过 4.5:1。
+    readonly property real chromeOpacityFloor: dark ? 0.75 : 0.88
     readonly property real chromeOpacity: chromeStyleTier === "solid"
                                           ? 1.0 : Math.max(chromeOpacityFloor, chromeOpacityPref)
     readonly property color chromePlate: Qt.rgba(chromePlateBase.r, chromePlateBase.g,
                                                 chromePlateBase.b, chromeOpacity)
+    // 窗口表面（4.1.3）：顶栏、技术条、检查器这类「窗口自己的面」，恒定不透明。
+    // 不能跟控制条共用 chromePlate——控制条的 alpha 是「压在画面上」的让步，
+    // 表面一旦也半透明，下面是谁就画成什么样：主窗是透明 QQuickView，视频窗只盖住视频区，
+    // 表面就会直接透出桌面壁纸（浅色档尤其明显），整窗看起来「脏」。
+    // 与 chromePlateBase 同值、不同义：那个是「底板的基色」，这个必须是实色。
+    readonly property color chromeSurface: dark ? "#101216" : "#f7f8fa"
     readonly property color chromePlateEdge: Qt.rgba(chromeEdgeBase.r, chromeEdgeBase.g,
                                                     chromeEdgeBase.b,
                                                     chromeStyleTier === "glass" ? 1.0 : 0.0)

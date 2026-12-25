@@ -1574,7 +1574,7 @@ Get-Process tst_media_server -ErrorAction SilentlyContinue | Stop-Process -Force
 9. **`SettingSegments` 底槽 `layerSunken`→`segTrack`**：深色支 `layerSunken` 等于 `bg`，槽会整个消失（与 3.10.0 存储页同源问题），这次一并改掉。
 10. **门禁补两条**。D25：`textFaint` 对 `bg`/`bgElevated` 两表面 × 两主题共 4 组必须 ≥4.5，**缺令牌不得静默通过**。D26：① `accentDefault` 压在 `accentSoft` 混合面上 ≥4.5（alpha 从 8 位 ARGB 前两字节解析）；② 结构断言 `chipActiveFill` 派生分支不得读 `accent`；③ 结构断言 `switchOnTrackDefault` 与 `accentDefault` 不同值。各带 3 条自测（真值 0 / 旧值或同值命中 1 / 缺令牌 1），自测 39→45 条，横幅改「D11–D26」。
 11. **自测片段不能手写「差不多」的色值**。D26 自测里浅色 `switchOnTrackDefault` 一度被写成 `#7a3d0a`（与浅色 `accentDefault` 同值），自测把真实代码判红；顺着查下去发现真实代码里浅色开关轨道本来就是 `accentFill`——自测写错反而撞出一个真违规。改成 `#a06a3d` 后双绿。
-12. **版本号硬约束在收口时才咬人**。本轮按 3.11.0 写完全部注释与稿源，`check_version.py` 才报 `MINOR 段不得超过 10`；3.10.0 之后只能进 MAJOR = 4.0.0。改号时要连注释里的版本文档一起改（门禁会扫 `3.11.0` 字面量），稿源文件名随之重命名。
+12. **版本号硬约束在收口时才咬人**。本轮先按「MINOR 加一」写完全部注释与稿源，`check_version.py` 才报 `MINOR 段不得超过 10`；3.10.0 之后只能进 MAJOR = 4.0.0。改号时要连注释里的版本文档一起改（门禁会扫越界版本号字面量），稿源文件名随之重命名。
 13. **本地回归**：八项 `tools/ci/` 全绿（`check_design_tokens` 自测 45/45、扫 38 文件 287 令牌；`check_layers` 25 组件；`check_brand_terms` 1329 文件 0 命中；`check_hardcoded_text` 39 文件 0 命中；i18n 1034 条 / 0 缺失）；`check_qml.ps1` 39 文件 0 结构性错误。中途一次 `D14 selFill 缺少深/浅两套值` 红，原因是写成 `selFill: selFillDefault`（派生不满足双值判据），改直接双值后通过。
 14. **机侧取证**：深色/浅色 2000×1250（1600×1000@125%）设置页通用页终态、媒体库面板分段选中态、队列侧栏当前行（左缘 2px 金条 + 中性面），配置 `D:\palune-qa\g311\cfg`。队列取证用仓库里 `build\qa\p0-media\*.mkv` 作条目来源，本机对该 fixture 报 `loading failed`（既有 QA 素材的解码限制，与本轮令牌改动无关，界面层取证不受影响）。
 15. **未验证**：`TrackMenu` 章节菜单与 `PillButton` 高亮态需要点开才出现，`--ui-capture` 钩子不带自动开菜单能力，这两处只有代码改动 + 门禁结构断言，没有机侧截图。

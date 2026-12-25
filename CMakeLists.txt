@@ -230,6 +230,7 @@ qt_add_resources(Palune "app_resources"
     qml/components/ListColumns.js
     qml/components/PosterGrid.js
     qml/components/TimeText.js
+        qml/components/ChannelLayouts.js
         qml/components/IconButton.qml
             qml/components/TintedIcon.qml
         qml/components/SpeedMenu.qml
@@ -252,6 +253,9 @@ qt_add_resources(Palune "app_resources"
         qml/components/SettingStepper.qml
         qml/components/StackBar.qml
         qml/components/RangeRail.qml
+        qml/components/ChannelField.qml
+        qml/components/DynamicsPreview.qml
+        qml/components/BypassChain.qml
         qml/components/OutlinedText.qml
         qml/shell/VideoHost.qml
         qml/layouts/LayoutA/LayoutA.qml

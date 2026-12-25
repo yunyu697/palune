@@ -2946,13 +2946,40 @@ ColumnLayout {
                                 onPicked: function (v) { prefs.audioChannels = v }
                             }
                         }
+                        // 4.1.0：声道图。放在行下、右缘与控件列对齐——
+                        // 控件列只有 320 宽，声场要读角度，塞进控件槽里会和下拉抢地方；
+                        // 跨整行又会被标签列截断，所以挂在行下、右对齐，视觉上仍属于这一行。
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: tokens.audioFieldH
+                            // 收紧一档：图属于上面那一行，不该按「两个独立行」的间距摆开。
+                            Layout.topMargin: -tokens.spaceXS
+                            ChannelField {
+                                width: Math.min(tokens.audioFigureW, parent.width)
+                                height: tokens.audioFieldH
+                                anchors.right: parent.right
+                                layout: prefs.audioChannels
+                            }
+                        }
                         SettingRow {
                             label: qsTr("下混归一化")
-                            hint: qsTr("默认关。把 5.1 / 7.1 压成立体声耳机听时打开，mpv 会按功率归一而不是直接相加，避免人声一起就爆音；上混和原样直出不受影响。")
+                            hint: qsTr("默认关。把 5.1 / 7.1 压成立体声耳机听时打开，mpv 会按功率归一而不是直接相加，避免人声一起就爆音；上混和原样直出不受影响。图左为处理前、右为开启后。")
                             tech: "[audio] normalizeDownmix → mpv audio-normalize-downmix"
                             SettingSwitch {
                                 checked: prefs.audioNormalizeDownmix
                                 onToggled: function (v) { prefs.audioNormalizeDownmix = v }
+                            }
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: tokens.audioDynH
+                            Layout.topMargin: -tokens.spaceXS
+                            DynamicsPreview {
+                                width: Math.min(tokens.audioFigureW, parent.width)
+                                height: tokens.audioDynH
+                                anchors.right: parent.right
+                                mode: "downmix"
+                                active: prefs.audioNormalizeDownmix
                             }
                         }
                         SettingRow {
@@ -2962,6 +2989,17 @@ ColumnLayout {
                             SettingSwitch {
                                 checked: prefs.audioSpdif
                                 onToggled: function (v) { prefs.audioSpdif = v }
+                            }
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: tokens.audioChainH
+                            Layout.topMargin: -tokens.spaceXS
+                            BypassChain {
+                                width: Math.min(tokens.audioFigureW, parent.width)
+                                height: tokens.audioChainH
+                                anchors.right: parent.right
+                                active: prefs.audioSpdif
                             }
                         }
                         SettingRow {
@@ -2998,20 +3036,44 @@ ColumnLayout {
                         Text { text: qsTr("响度"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
                         SettingRow {
                             label: qsTr("音量归一化")
-                            hint: qsTr("默认关。把忽大忽小的响度拉到同一水平，连播和混装片源时不用来回调音量；代价是极安静处的细节会被抬起来一点。")
+                            hint: qsTr("默认关。把忽大忽小的响度拉到同一水平，连播和混装片源时不用来回调音量；代价是极安静处的细节会被抬起来一点。图左为片源原样、右为开启后。")
                             tech: "[audio] normalize → mpv af lavfi dynaudnorm"
                             SettingSwitch {
                                 checked: prefs.audioNormalize
                                 onToggled: function (v) { prefs.audioNormalize = v }
                             }
                         }
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: tokens.audioDynLoudH
+                            Layout.topMargin: -tokens.spaceXS
+                            DynamicsPreview {
+                                width: Math.min(tokens.audioFigureW, parent.width)
+                                height: tokens.audioDynLoudH
+                                anchors.right: parent.right
+                                mode: "loudness"
+                                active: prefs.audioNormalize
+                            }
+                        }
                         SettingRow {
                             label: qsTr("夜间模式")
-                            hint: qsTr("默认关。压缩动态范围：突发巨响被压低、对白相对抬起，夜里看片不吵人；音乐片和讲究原味动态的片源别开。与归一化同开时先归一化再压缩。")
+                            hint: qsTr("默认关。压缩动态范围：突发巨响被压低、对白相对抬起，夜里看片不吵人；音乐片和讲究原味动态的片源别开。与归一化同开时先归一化再压缩。图左为原始动态、右为开启后。")
                             tech: "[audio] night → mpv af lavfi acompressor"
                             SettingSwitch {
                                 checked: prefs.audioNightMode
                                 onToggled: function (v) { prefs.audioNightMode = v }
+                            }
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: tokens.audioDynLoudH
+                            Layout.topMargin: -tokens.spaceXS
+                            DynamicsPreview {
+                                width: Math.min(tokens.audioFigureW, parent.width)
+                                height: tokens.audioDynLoudH
+                                anchors.right: parent.right
+                                mode: "night"
+                                active: prefs.audioNightMode
                             }
                         }
 

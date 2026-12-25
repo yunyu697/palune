@@ -102,6 +102,10 @@ jobs:
         shell: pwsh
         run: python tools/ci/check_design_tokens.py
 
+      - name: 声道布局映射完备性
+        shell: pwsh
+        run: python tools/ci/check_audio_glyphs.py
+
       - name: 三主题动作一致性检查
         shell: pwsh
         run: python tools/ci/check_action_parity.py

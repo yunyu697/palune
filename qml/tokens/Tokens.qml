@@ -327,6 +327,9 @@ QtObject {
 
     // ---------- 圆角 ----------
     readonly property int radiusXS: 4
+    // 链路节点（BypassChain 的三个块）：6 是「一眼看出是节点、又不像按钮」的档位，
+    // 与 radiusS(8) 的按钮区分开。
+    readonly property int radiusChip: 6
     readonly property int radiusS: 8
     readonly property int radiusM: 12
     readonly property int radiusL: 18
@@ -345,6 +348,20 @@ QtObject {
     // 「比可拖控件细」本身就是只读的信号，不要为了统一把它们拉成一样粗。
     readonly property int railH: 3
     readonly property int railKnob: 9
+
+    // ---------- 音频页图形（4.1.0） ----------
+    // 图宽取 300：比控件列（320）窄一档，右缘与开关同一条线，左边留出的 20
+    // 刚好让「标签列 → 图」之间有一点气，不贴到标签上。
+    readonly property int audioFigureW: 300
+    // 声场 128 = 半径 46 + 圆内圆心 + 上下各 20 的标签带。设计稿是 124 / 半径 48，
+    // 落地时半径收到 46：C 的标签与底部 BL/BR 的标签都要落在画布里，48 会把字切掉。
+    readonly property int audioFieldH: 128
+    // 下混对比 68：柱底 62 + 顶部 0 dBFS 那条线的位置（12）之间的留白。
+    readonly property int audioDynH: 68
+    // 响度 / 夜间 62：没有上限线，比下混矮一档。
+    readonly property int audioDynLoudH: 62
+    // 解码链 48：块 22 + 上下各 13。
+    readonly property int audioChainH: 48
 
     // ---------- 字号阶梯 ----------
     // 基准值是标准档（与 2.0.0 一致），实际像素 = 基准 × fontScale，取整避免 11.96 这类半像素。

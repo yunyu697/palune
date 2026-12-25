@@ -3441,8 +3441,8 @@ Log: </translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="1548"/>
-        <source>默认关。把忽大忽小的响度拉到同一水平，连播和混装片源时不用来回调音量；代价是极安静处的细节会被抬起来一点。</source>
-        <translation>Off by default. Evens out loud and quiet passages to one level, so you do not reach for the volume between episodes or across mixed sources; the cost is that very quiet detail gets lifted a little.</translation>
+        <source>默认关。把忽大忽小的响度拉到同一水平，连播和混装片源时不用来回调音量；代价是极安静处的细节会被抬起来一点。图左为片源原样、右为开启后。</source>
+        <translation>Off by default. Evens out loud and quiet passages to one level, so you do not reach for the volume between episodes or across mixed sources; the cost is that very quiet detail gets lifted a little. In the chart, the left half is the source as-is and the right half is after switching it on.</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="1555"/>
@@ -3451,8 +3451,8 @@ Log: </translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="1556"/>
-        <source>默认关。压缩动态范围：突发巨响被压低、对白相对抬起，夜里看片不吵人；音乐片和讲究原味动态的片源别开。与归一化同开时先归一化再压缩。</source>
-        <translation>Off by default. Compresses dynamic range: sudden loud hits are pushed down and dialogue comes up, so late-night viewing stays quiet; keep it off for music films and sources whose dynamics you want intact. When both are on, normalization runs first, then compression.</translation>
+        <source>默认关。压缩动态范围：突发巨响被压低、对白相对抬起，夜里看片不吵人；音乐片和讲究原味动态的片源别开。与归一化同开时先归一化再压缩。图左为原始动态、右为开启后。</source>
+        <translation>Off by default. Compresses dynamic range: sudden loud hits are pushed down and dialogue comes up, so late-night viewing stays quiet; keep it off for music films and sources whose dynamics you want intact. When both are on, normalization runs first, then compression. In the chart, the left half is the original dynamics and the right half is after switching it on.</translation>
     </message>    <message>
         <location filename="../qml/SettingsPanel.qml" line="1493"/>
         <source>默认原样输出。耳机用「立体声」，接功放或回音壁按实际摆位选；把 5.1 压成立体声会丢环绕信息，反过来把立体声拆成 5.1 只是把声音分到更多喇叭。</source>
@@ -4106,8 +4106,8 @@ Log: </translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml"/>
-        <source>默认关。把 5.1 / 7.1 压成立体声耳机听时打开，mpv 会按功率归一而不是直接相加，避免人声一起就爆音；上混和原样直出不受影响。</source>
-        <translation>Off by default. Turn it on when listening to 5.1 / 7.1 downmixed to stereo on headphones: mpv normalizes by power instead of summing, so dialogue doesn't clip. Upmixing and passthrough are unaffected.</translation>
+        <source>默认关。把 5.1 / 7.1 压成立体声耳机听时打开，mpv 会按功率归一而不是直接相加，避免人声一起就爆音；上混和原样直出不受影响。图左为处理前、右为开启后。</source>
+        <translation>Off by default. Turn it on when listening to 5.1 / 7.1 downmixed to stereo on headphones: mpv normalizes by power instead of summing, so dialogue doesn't clip. Upmixing and passthrough are unaffected. In the chart, the left half is before and the right half is after switching it on.</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml"/>
@@ -5006,6 +5006,42 @@ Log: </translation>
         <location filename="../qml/components/SeekBar.qml" line="57"/>
         <source>直播</source>
         <translation>LIVE</translation>
+    </message>
+</context>
+<context>
+    <name>ChannelField</name>
+    <message>
+        <location filename="../qml/components/ChannelField.qml"/>
+        <source>跟随片源</source>
+        <translation>Follows source</translation>
+    </message>
+</context>
+<context>
+    <name>BypassChain</name>
+    <message>
+        <location filename="../qml/components/BypassChain.qml"/>
+        <source>AC3 原码流</source>
+        <translation>AC3 bitstream</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/BypassChain.qml"/>
+        <source>本机解码</source>
+        <translation>Decoded here</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/BypassChain.qml"/>
+        <source>PCM → 声卡</source>
+        <translation>PCM → sound card</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/BypassChain.qml"/>
+        <source>原样透传</source>
+        <translation>Passed through</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/BypassChain.qml"/>
+        <source>功放解码</source>
+        <translation>Decoded by receiver</translation>
     </message>
 </context>
 </TS>

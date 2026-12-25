@@ -40,6 +40,8 @@ jobs:
         run: python tools/ci/check_i18n.py
       - name: 设计令牌检查（禁裸数值/状态色/断点，控件命中区达标）
         run: python tools/ci/check_design_tokens.py
+      - name: 声道布局映射完备性（声场图 14 档逐一位）
+        run: python tools/ci/check_audio_glyphs.py
       - name: 三主题动作一致性检查（动作映射表 vs 布局实现）
         run: python tools/ci/check_action_parity.py
       - name: QML 控件导入检查（用 Controls 类型必须 import）

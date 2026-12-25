@@ -52,6 +52,16 @@ QSize fitToScreen(QSize target, const QScreen *screen)
     const int maxH = qMax(320, available.height() - kScreenMargin * 2);
     return QSize(qMin(target.width(), maxW), qMin(target.height(), maxH));
 }
+
+// 取证用的尺寸钉住：宽高都显式给了 PALUNE_SHOT_SETTINGS_WIDTH/HEIGHT 时不再按屏幕收缩。
+// 本机无显示器时系统只报 640×480，fitToScreen 会把 1500×950 压成 592×384——长页只能分屏
+// 滚着拍，图宽、右缘对齐这类形状判据就量不准（2026-12-25 实测）。grabWindow() 取的是窗口
+// 自己的渲染表面，超屏照样完整，所以这一档只跳过收缩，不动产品默认路径。
+bool shotSizePinned()
+{
+    return qEnvironmentVariableIntValue("PALUNE_SHOT_SETTINGS_WIDTH") > 0
+           && qEnvironmentVariableIntValue("PALUNE_SHOT_SETTINGS_HEIGHT") > 0;
+}
 } // namespace
 
 SettingsWindow::SettingsWindow(WindowController *controller,
@@ -117,7 +127,7 @@ SettingsWindow::SettingsWindow(WindowController *controller,
         shotWidth > 0) {
         windowSize.setWidth(shotWidth);
     }
-    resize(fitToScreen(windowSize, screen()));
+    resize(shotSizePinned() ? windowSize : fitToScreen(windowSize, screen()));
     // 首帧之前就把系统窗框属性（圆角偏好 / 暗色模式 / 边框色）下发下去：
     // 以前要等 showEvent，窗口已经可见一次才会拿到这些属性，第一次合成时用的是
     // 系统默认（浅色）边框，圆角处就闪一下亮边。
@@ -176,13 +186,15 @@ void SettingsWindow::reposition(const QRect &ownerLogical)
     // 独立窗口：只按当前屏幕居中一次，不再贴着主窗右下角或随主窗移动。
     // 目标尺寸必须走同一条 fitToScreen：setGeometry 会覆盖前面 resize 的结果，
     // 这里再按设计尺寸算一遍就等于把"截到屏幕内"作废了。
-    target = fitToScreen(target, scr);
+    target = shotSizePinned() ? target : fitToScreen(target, scr);
     QRect rect = scr ? scr->availableGeometry() : QRect(0, 0, target.width(), target.height());
     rect = QRect(rect.x() + (rect.width() - target.width()) / 2,
                  rect.y() + (rect.height() - target.height()) / 2,
                  target.width(), target.height());
     // 四边统一收敛（不再只夹右下两条边）：居中之后的负坐标也要兜住。
-    rect = clampRectInto(rect, scr ? scr->availableGeometry() : rect);
+    // 钉住尺寸的取证档不夹：夹回屏幕就又把超屏尺寸改回去了。
+    if (!shotSizePinned())
+        rect = clampRectInto(rect, scr ? scr->availableGeometry() : rect);
     setGeometry(rect);
 }
 
@@ -206,7 +218,7 @@ void SettingsWindow::refreshForTheme(const QRect &ownerLogical)
         shotWidth > 0) {
         windowSize.setWidth(shotWidth);
     }
-    resize(fitToScreen(windowSize, screen()));
+    resize(shotSizePinned() ? windowSize : fitToScreen(windowSize, screen()));
     applyNativeRegion();
     reposition(ownerLogical);
 }

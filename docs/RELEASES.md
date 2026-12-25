@@ -1096,3 +1096,29 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 - **`& $exe` 调 GUI 子系统立即返回**：`--ui-capture` 秒回、退出码 0、PNG 却不存在（进程还在后台跑）。取证一律 `Start-Process -Wait -PassThru`，且 `-ArgumentList` 不给含空格路径自动加引号。台账 WT-713。
 - **`motionTier` 与系统闸必须同一条换算链**：`motionScale` 是唯一入口（`off || systemReduceMotion ? 0 : reduced ? 0.55 : 1`），七档时长全部 `Math.round(*motionScale)` 派生；布局侧只读 `chromeReveal` 一个实数，不各自判「显不显示」，否则三套布局的位移量与时长会分叉。
 - **不透明垫子不能跟 chrome 一起淡**：`LayoutB` 的 `sideBackdrop` 刻意保持硬切——它是不透明面，跟着淡会在后面露出一个半透的洞。这类「垫子」与「内容」在动效里必须分开处理。
+
+## 11.40 3.10.0（2026-12-25）
+
+**设置页图形化三件**：不加播放能力，把设置页里「必须读懂文字才知道什么情况」的三处改成图形。① 令牌层新增存储段色 `storageSeg1…5` + `storageSegRest`（缩略图/封面/索引/日志/配置，明暗各一套，色相固定琥珀/暖褐/冷蓝/松绿/中性灰，紫不进）+ 专用槽色 `segTrack`（深 `#1c1f26` / 浅 `#dfe3e9`，不能复用 `layerSunken`——深色支等于 `bg`，槽会消失）+ `segBarH 10` / `segGap 2` / `segMinW 2` / `railH 3` / `railKnob 9` + 明暗小样静态色板 `swatchLight*` / `swatchDark*`（值必须与 `bg`/`text`/`accentDefault` 对应分支逐字一致）。② 新组件 `StackBar.qml`：`segments` + `budget` 分母，最小段宽两轮分配兜底，底槽全宽、**余量不画段**（靠底槽露出），`bytes <= 0` 项不进条。③ 新组件 `RangeRail.qml`：只读刻度轨，轨 3px / 点 9px / 默认位 1px 竖线 / 两端刻字，无任何 MouseArea。④ `SettingSegments` 支持 `swatch`（1 色 / 2 色左右分半 / 3 色上中下三横带，14×14，`anySwatch` 让整槽等宽加宽）；`SettingRow.applyControlColumn()` 先扣同排定宽控件再平分余量；`SettingsPanel` 存储页一行六项文字整段换成 `StackBar` + 「合计 %1 · 上限 %2」+ 两列图例（色点/名称/数值/占比，余量格空心圈），新增 `buildUsageGraph()`（段序＝图例序＝实占按字节降序 → 上限余量殿后），缩略图上限与日志天数两处改 `RangeRail` + `SettingStepper` 同排，外观三档加小样（跟随系统＝左浅右深双色）。⑤ `Preferences::storageUsage()` 追加 `thumbsLimitBytes/coversLimitBytes/spareBytes/spareText/budgetBytes/budgetText`，余量 = `max(0, thumbLimit-thumbs) + max(0, coverLimit-covers)`。⑥ 门禁 D20（小样色值与真实令牌逐字比对）+ D21（存储页不得退回一行文字、必须有 StackBar 与「上限余量」、StackBar 必须有最小段宽兜底、RangeRail 必须有默认位且不得出现 MouseArea），自测 36→39 条。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `3.10.0`（MINOR，加能力：设置页图形化） |
+| 上一版 | `3.9.0`（2026-12-25） |
+| 改动 | `qml/tokens/Tokens.qml`（存储段色 + `segTrack` + 尺寸 + 明暗小样色板 + `bpLegendTwoCol`=620）、`qml/components/StackBar.qml`（新建）、`qml/components/RangeRail.qml`（新建）、`qml/components/SettingSegments.qml`（`swatch`）、`qml/components/SettingRow.qml`（控件列扣定宽）、`qml/SettingsPanel.qml`（存储页 `StackBar`+图例+`buildUsageGraph()`、两处 `RangeRail`、明暗小样、图例 `flow: TopToBottom` + `cellW` 等分）、`src/settings/Preferences.cpp`（`storageUsage()` 六字段 + `<algorithm>`）、`tools/ci/check_design_tokens.py`（D20/D21 + 自测 3 条 + `FIXED_COLORS` 放行 6 个 swatch）、`CMakeLists.txt`（资源登记两个新组件）、`i18n/palune_en_US.ts`（+7 条）/`.qm`/`.qm.stamp`、`docs/design/settings-graphics-3.10.0.html`、`docs/release-notes/3.10.0.md`/`.en.md`、`docs/RELEASES.md`、`docs/HANDOFF.md`、`VERSION` |
+| 门禁 | 七项 `tools/ci/` 全绿（`check_design_tokens` 自测 39/39，扫 38 文件 284 令牌；`check_brand_terms` 1326 文件 0 命中；`check_hardcoded_text` 39 文件 0 命中；i18n 0 缺失 0 未完成，1034 条 / 118,388 B）；`check_qml.ps1` 39 文件 0 结构性错误；`ctest -C Release --test-dir build-693 -j 1` 26/26（`subtitle_autoselect` 本轮未复现 flaky） |
+| 机侧验证 | 深色/浅色 2000×1250（1600×1000@125%）：存储页终态（条 + 两列图例 + 上限余量空心圈）、浅色存储页、通用页明暗三色小样、浅色通用页、980×860 窄窗存储页、字幕页、音频页、鼠标页；配置 `D:\palune-qa\g310\cfg`（含 60 个 5 MB 假缩略图共 314,572,800 B，专为让条有内容而造）。四轮迭代修掉三个真缺陷：余量段被最小段宽压扁、0 B 项各画 2px 色块、`widths` 第二轮按 `freeRatio` 归一化把实占拉满 88% |
+| 发版 | main CI `51703528947` 五 job 全绿 → tag `3.10.0`（annotated `3cc5348`，指向 `80c4b23`）→ Release run `51704814003` 六 job 全绿（版本号校验 · Linux 打包 · Windows 打包 · 生成 `latest.json` 与 `SHA256SUMS` · 发布到本仓 Release · 匿名可访问断言），Release id `496826033` |
+| macOS | 跟随 tag 的补发 `51704813892` 再次 failure（DP-33 连续第四版）；Release 绿后手动 dispatch `51706868386` 补 dmg |
+| 资产 | win exe `Palune-3.10.0-win-x64.exe` 65,931,000 B（`a1dac7d3…`）· msi 88,153,483 B（`e98c6a4b…`）· AppImage 125,647,352 B（`b7c37aeb…`）· deb 109,519,540 B（`4844e13f…`）· rpm 133,663,125 B（`1745790122…`） |
+| 清单 | `latest.json`（3,489 B）`notes.zh-CN` 与 `notes.en` 双通道都有内容（英文首段 235 字符 < 280 上限）；`SHA256SUMS`（1,261 B）本机对 win exe 复算 `a1dac7d372ee05185a460b2047faf016a8b5f928a1eb08652fa4a10884f2974b` 一致 |
+| 装-启-卸 | 本机对官方 exe 跑 `tools/release/verify_windows_install.ps1 -Installer D:\palune-qa\rel310\Palune-3.10.0-win-x64.exe`：`verdict` = `PASS`，`version` = `3.10.0`、`windowReadyMs` = 2066、`qmlCheckExitCode` = 0 / 39 文件、`crashFiles` 空、卸载后 `installDirGone`/`startMenuGone`/`desktopGone` 全 true |
+| 交付包 | `Palune-3.10.0-windows.zip` 65,498,496 B（外 `706423f912cc669e1e6e9dd0cebff233ac0cc0f9d0bd0e1620593a75bf598b64`，内 exe `a1dac7d3…` 与 Release 资产一致），只含官方 exe 与 `SHA256SUMS`；`https://aka.doubaocdn.com/s/5or3vBHwV2`（GET 200 / 65,498,496 B / 远端哈希复算相同） |
+| 未验证 | 系统「跟随系统」档在真实系统切浅色时的观感（改系统主题需接管桌面）；`SettingRow` 定宽扣减的副作用——`SettingSlider` 与文本同排时滑杆由 320 变 265（音频页机侧看过正常，未与用户单独确认该宽度变化） |
+
+流程记录：
+
+- **比例条的分母必须是预算，不是「各项之和」**：按已用切分时几段永远加起来 100%，条永远满的，余量读不出来；余量再参与归一化 + 最小段宽兜底，比例被两次篡改。修法是 `budget` 当唯一分母、余量靠底槽露出不画段，且只有 `freeRatio > freeAvail`（确实不够、必须压缩）时才归一化。台账 DT-2077。
+- **给「空槽」找色不能按语义名挑**：`layerSunken` 深色支 = `#0b0c10` = `bg`，槽整个消失；`track`（`#33ffffff`）是「已填」语义，空条看着像填满。新增专用 `segTrack` 并在 D21 里断言。台账 DT-2078。
+- **`GridLayout` 换 `flow: TopToBottom` 后 `fillWidth` 不再等分列宽**：右列停在内容列一半偏左、右侧留参差边；同一份 delegate 在默认 `LeftToRight` 下看起来是齐的，容易误判成取整问题。改为 GridLayout 上算 `cellW = (width - columnSpacing) / 2`、delegate 用 `Layout.preferredWidth: cellW`。台账 DT-2079。
+- **设计稿要跟着实现回填**：稿面原先「跟随系统」画成三色（与「深色」完全相同）、浅色底用示意值、条上是「余量段占满 94%」、圆角写 5、图例断点写 700。实现定稿后逐条改写（跟随系统改左浅右深双色、浅色底改真值 `#eceef2`、余量改为底槽露出、圆角改 4、断点改 620 并新增 `bpLegendTwoCol` 令牌），再重渲染稿侧图。交付的稿与机侧两张原图必须是同一版形态，否则「按稿验收」这件事就失去意义。

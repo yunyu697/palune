@@ -12,7 +12,9 @@ D3 三皮肤都贴死窗缘、吃满窗高（height == parent.height，不许再
 D4 面板打开时 chrome 让位：A 与 B 的顶栏/底栏都要排除媒体库；
 D5 让位判定只服务队列：squeezePanel 无 library 分支，panelColumn 对 library 返回 0；
 D6 海报格比例跟数据类型走：tileHeight 不许写死 2:3，必须走 tileAspect；
-D7 C 的控制条胶囊在媒体库打开时隐藏（面板底不留没有内容的空带）。
+D7 C 的控制条胶囊在媒体库打开时隐藏（面板底不留没有内容的空带）；
+D8 媒体库不做皮肤差异化（皮肤只在设置里切换，形态几何三皮肤同值）；
+D9 滚轮语义只有一个写者（WheelAction.js，画面与媒体库露出区共用）。
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ LIB = ROOT / "qml" / "LibraryPanel.qml"
 LAYOUT_A = ROOT / "qml" / "layouts" / "LayoutA" / "LayoutA.qml"
 LAYOUT_B = ROOT / "qml" / "layouts" / "LayoutB" / "LayoutB.qml"
 LAYOUT_C = ROOT / "qml" / "layouts" / "LayoutC" / "LayoutC.qml"
+MAIN = ROOT / "qml" / "Main.qml"
 DOCK = ROOT / "qml" / "components" / "Dock.js"
 TOKENS = ROOT / "qml" / "tokens" / "Tokens.qml"
 
@@ -109,6 +112,24 @@ def main() -> int:
             failures.append("D7 C 的胶囊没有在媒体库打开时隐藏：面板底会留一条没有内容的空带")
     if "capsuleReserve" in lib:
         failures.append("D7 LibraryPanel 仍在为胶囊收底（capsuleReserve）：胶囊已不再与面板共存")
+
+    # D8 媒体库不做皮肤差异化：皮肤只在设置里切换，为「在媒体库上认皮肤」牺牲面积不划算。
+    #    形态几何三皮肤同值（贴死窗缘 + 直角 + 无描边），只允许「压暗层 / 左缘竖线」按皮肤分。
+    if re.search(r"radius:\s*libraryPanel\.", lib):
+        failures.append("D8 面板半径按皮肤分叉：媒体库不做皮肤差异化（半径恒 0）")
+    if re.search(r"border\.width:\s*libraryPanel\.", lib):
+        failures.append("D8 面板描边按皮肤分叉：媒体库不做皮肤差异化（无描边）")
+
+    # D9 滚轮语义只有一个写者：画面与媒体库露出区都调 WheelAction.js
+    wheel = read(ROOT / "qml" / "components" / "WheelAction.js")
+    if "function apply" not in wheel:
+        failures.append("D9 WheelAction.js 缺 apply()")
+    for name, text in (("Main", read(MAIN)), ("LibraryPanel", lib)):
+        if "WheelAction.apply(" not in text:
+            failures.append(f"D9 {name} 没有走 WheelAction.apply：滚轮语义会分叉")
+    main_text = read(MAIN)
+    if "angleDelta" in main_text:
+        failures.append("D9 Main.qml 仍在本地算滚轮增量：语义应只留在 WheelAction.js")
 
     if failures:
         print(f"媒体库形态判据未通过 {len(failures)} 条：")

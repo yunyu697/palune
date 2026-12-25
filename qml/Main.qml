@@ -6,6 +6,7 @@ import "tokens"
 import "components"
 import "components/NameText.js" as NameText
 import "components/Dock.js" as Dock
+import "components/WheelAction.js" as WheelAction
 
 // shell：视频承载 + 布局槽位 + 覆盖层。
 // 布局由 C++ LayoutHost 挂到 layoutSlot；VideoHost 永远在布局树外。
@@ -254,22 +255,8 @@ Item {
             root.fireMouseAction(doubleAction === "fullscreen" ? "toggleFullscreen" : doubleAction)
         }
         onWheel: function (wheel) {
-            // 方向只翻「画面上滚轮」这一路的符号：Ctrl+滚轮仍是固定 +10/-10 秒（3.1 口径，
-            // 有意不跟 wheelInverted，也不跟 wheelSeekStepSec 走）。
-            const inverted = typeof prefs !== "undefined" ? prefs.wheelInverted : false
-            const delta = inverted ? -wheel.angleDelta.y : wheel.angleDelta.y
-            if (wheel.modifiers & Qt.ControlModifier) {
-                win.action("seekBy", wheel.angleDelta.y > 0 ? 10 : -10)
-                return
-            }
-            const wheelAction = typeof prefs !== "undefined" ? prefs.wheelAction : "volume"
-            if (wheelAction === "seek") {
-                const seekStep = typeof prefs !== "undefined" ? prefs.wheelSeekStepSec : 10
-                win.action("seekBy", (delta / 120) * seekStep)
-            } else {
-                const step = typeof prefs !== "undefined" ? prefs.wheelVolumeStep : 5
-                win.action("volumeBy", (delta / 120) * step)
-            }
+            // 语义在 WheelAction.js 里只有一份：媒体库打开时左缘露出的 1/10 也调它。
+            WheelAction.apply(wheel, win, typeof prefs !== "undefined" ? prefs : null)
         }
     }
 

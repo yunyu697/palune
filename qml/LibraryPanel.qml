@@ -5,6 +5,7 @@ import "tokens"
 import "components"
 import "library"
 import "components/Dock.js" as Dock
+import "components/WheelAction.js" as WheelAction
 import "components/ListColumns.js" as ListColumns
 import "components/PosterGrid.js" as PosterGrid
 import "components/TimeText.js" as TimeText
@@ -484,6 +485,12 @@ Item {
         MouseArea {
             anchors.fill: parent
             onClicked: libraryPanel.closeRequested()
+            // 露出的 1/10 是唯一还能碰到画面的地方：点它收起面板，滚轮仍然操作播放
+            // （音量/进度，语义与画面上滚轮同一份，见 WheelAction.js）。OSD 由 C++ 出。
+            onWheel: function (wheel) {
+                wheel.accepted = true
+                WheelAction.apply(wheel, win, typeof prefs !== "undefined" ? prefs : null)
+            }
         }
     }
 

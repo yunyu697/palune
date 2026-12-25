@@ -231,6 +231,7 @@ qt_add_resources(Palune "app_resources"
     qml/components/PosterGrid.js
     qml/components/TimeText.js
         qml/components/ChannelLayouts.js
+        qml/components/WheelAction.js
         qml/components/IconButton.qml
             qml/components/TintedIcon.qml
         qml/components/SpeedMenu.qml

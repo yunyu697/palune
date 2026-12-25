@@ -8,35 +8,18 @@
 // 而这在 B/C 主题上真的发生过：Main 按队列让了画面，QueuePanel 却把挤压限死在 A。
 // 所以「面板能不能成列」只在这里判一次，谁要用谁来问。
 //
-// 规则：挤压档要求面板**本身是右侧通高列**。
-//   - 队列：三个主题是同一份浮窗（`QueuePanel.qml`），都能成列 → 三主题都挤压。
-//   - 媒体库：只有 A 是右侧整列；B 是居中模态面板、C 是抽屉，压成列会推翻各自骨架，
-//     所以这两个主题下「挤压」对媒体库不成立（设置页文案已写明）。
-//   - 媒体库还多两道门槛：列宽要 ≥ 352（列表里「预览 96 + 名称 140 + 格式 52」加两
-//     道间距与内距），且让出列之后画面还得剩下 420（`queueDockMinVideo`）。
-//     窗口窄到 660 时 352 的列只给画面剩 300，媒体库的工具行（两排筛选胶囊 + 三个
-//     按钮）本身也挤不下——实测直接溢出到窗口右缘外，「最近」「重新扫描」「格式」
-//     全被切断。宁可退回滑出栏，也不给一条装不下的列。
-var libraryMinColumn = 352
-var libraryMinVideo = 420
-var libraryGap = 8
+// 规则（4.3.0 起）：**只有播放队列能成列**。
+//   - 队列：三主题同一份浮窗（`QueuePanel.qml`），都能成列 → 三主题都能挤压。
+//   - 媒体库：4.3.0 起三主题都是覆盖式面板（A 右侧滑出 9/10、B 居中、C 抽屉 0.76），
+//     它要的是「从一大堆里找」的大面积，压成 352 的列一屏只剩 4 个海报格。
+//     所以「媒体库不成列」不再是按主题的特例，而是这条判定的全部含义：
+//     设置项 `[ui] panelDock` 从此只作用于播放队列。
 
-function squeezePanel(themeId, mode, overlayName, queueDockOpen, columnW, winWidth) {
+function squeezePanel(themeId, mode, overlayName, queueDockOpen) {
     if (mode !== "squeeze")
         return ""
     if (queueDockOpen)
         return "queue"
-    if (overlayName === "library" && themeId === "A") {
-        // columnW 缺省时按「够用」处理：调用方还没算出列宽的老代码不至于静默退化成悬浮。
-        var col = (typeof columnW === "undefined") ? libraryMinColumn : columnW
-        if (col < libraryMinColumn)
-            return ""
-        // winWidth 缺省时不判画面下限（老调用方），给了就按真实窗口判。
-        if (typeof winWidth === "number"
-                && winWidth - col - libraryGap < libraryMinVideo)
-            return ""
-        return "library"
-    }
     return ""
 }
 
@@ -46,18 +29,19 @@ function columnWidth(tokens, winWidth, compact) {
     return tokens.queueDockWidthAt(winWidth, compact)
 }
 
-// 某一侧栏的列宽 = 面板自身宽度，也是它让位时画面与控制条要让出的宽度。
-// 媒体库跟队列不是同一把尺子：队列是浮窗（360/300/240 随窗口夹取），媒体库是列表，
-// 列宽只有「装得下」一个口径（352，窗口更窄才按窗口收）。两者混用会让媒体库在
-// 660 窄窗里被压成 240 的列——工具行超出面板右缘，行内「大小时长」列也被切掉。
+// 面板列宽 = 面板自身宽度，也是它让位时画面与控制条要让出的宽度。
+// 4.3.0 起只有队列会成列，媒体库不再参与（它覆盖在画面上，画面一点不让）。
 function panelColumn(tokens, overlayName, winWidth, compact) {
     if (overlayName === "library")
-        return Math.max(0, Math.min(tokens.libraryRailW, winWidth - tokens.spaceL * 2))
+        return 0
     return columnWidth(tokens, winWidth, compact)
 }
 
 // 控制条 / 顶栏要让出的宽度：列宽 + 一道缝（缝留在 chrome 那一侧，
 // 面板与画面之间严丝合缝，否则列边上会多出一条比画面亮的细线）。
 function chromeReserve(tokens, winWidth, compact, overlayName) {
-    return panelColumn(tokens, overlayName, winWidth, compact) + tokens.spaceM
+    var col = panelColumn(tokens, overlayName, winWidth, compact)
+    if (col <= 0)
+        return 0
+    return col + tokens.spaceM
 }

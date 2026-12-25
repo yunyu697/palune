@@ -3861,13 +3861,13 @@ Log: </translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="2530"/>
-        <source>侧栏打开方式</source>
-        <translation>Side panel mode</translation>
+        <source>播放队列打开方式</source>
+        <translation>Play queue mode</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="2531"/>
-        <source>悬浮＝面板浮在画面上，视频不动；挤压＝面板贴右缘成一列，视频与控制条一起收窄。媒体库的挤压仅经典布局生效（工作台是居中面板、沉浸是抽屉）；窗口宽度不足 %1 时自动回到悬浮（列要 %2、画面还得剩 %3）</source>
-        <translation>Float = the panel hovers over the picture and the video stays put; Squeeze = the panel docks to the right edge as a column and the video and control bar narrow together. For the library, squeeze applies to the Classic layout only (Workbench uses a centered panel, Immersive a drawer); below %1 px of width it falls back to float (the column needs %2 px and the picture still %3 px)</translation>
+        <source>只作用于播放队列：悬浮＝队列浮在画面上，视频不动；挤压＝队列贴右缘成一列，视频与控制条一起收窄。媒体库不受这一项影响——它是覆盖式大面板（经典为右侧滑出、工作台居中、沉浸抽屉）。</source>
+        <translation>Applies to the play queue only: Float = the queue hovers over the picture and the video stays put; Squeeze = the queue docks to the right edge as a column and the video and control bar narrow together. The library is unaffected: it is a covering panel (a right-hand slide-out in Classic, centered in Workbench, a drawer in Immersive).</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="2536"/>

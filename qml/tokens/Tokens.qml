@@ -523,7 +523,6 @@ QtObject {
     readonly property int queueDockMinVideo: 420
     // 侧栏最多占窗口 30%：1000 宽下 360 会吃掉 36%，画面只剩 628，读起来像"半屏"。
     readonly property real queueDockMaxRatio: 0.3
-    readonly property int libraryRailW: 352
     readonly property int libraryPanelW: 1120
     readonly property int libraryPanelH: 640
     readonly property int settingsCardW: 1020

@@ -153,55 +153,29 @@ private slots:
         }
     }
 
-    // 媒体库只有 A 有挤压列；B/C 是模态与抽屉，压成列会推翻骨架。
-    void librarySqueezesOnlyInThemeA()
+    // 4.3.0：媒体库在任何主题下都不成列——它是覆盖式大面板（A 右侧滑出 9/10、
+    // B 居中、C 抽屉）。设置项 ui.panelDock 只作用于播放队列。
+    void libraryNeverSqueezes()
     {
-        for (const char *theme : { "B", "C" }) {
-            const QJSValue result = call(m_engine, "squeezePanel",
-                                         { QJSValue(QString::fromLatin1(theme)),
-                                           QJSValue(QStringLiteral("squeeze")),
-                                           QJSValue(QStringLiteral("library")), QJSValue(false),
-                                           QJSValue(352), QJSValue(1440) });
-            QCOMPARE(result.toString(), QString());
+        for (const char *theme : { "A", "B", "C" }) {
+            for (int width : { 660, 1440, 2560 }) {
+                const QJSValue result = call(m_engine, "squeezePanel",
+                                             { QJSValue(QString::fromLatin1(theme)),
+                                               QJSValue(QStringLiteral("squeeze")),
+                                               QJSValue(QStringLiteral("library")), QJSValue(false),
+                                               QJSValue(352), QJSValue(width) });
+                QVERIFY2(result.toString().isEmpty(),
+                         qPrintable(QStringLiteral("主题 %1 宽 %2 下媒体库仍被判成列")
+                                        .arg(QString::fromLatin1(theme)).arg(width)));
+            }
         }
-        const QJSValue ok = call(m_engine, "squeezePanel",
-                                 { QJSValue(QStringLiteral("A")),
-                                   QJSValue(QStringLiteral("squeeze")),
-                                   QJSValue(QStringLiteral("library")), QJSValue(false),
-                                   QJSValue(352), QJSValue(1440) });
-        QCOMPARE(ok.toString(), QStringLiteral("library"));
     }
 
-    // 两道门：列宽不足 352，或让位后画面不足 420 —— 都回退悬浮（而不是给一条装不下的列）。
-    void libraryFallsBackWhenColumnOrVideoTooSmall()
-    {
-        const QJSValue narrowColumn = call(m_engine, "squeezePanel",
-                                           { QJSValue(QStringLiteral("A")),
-                                             QJSValue(QStringLiteral("squeeze")),
-                                             QJSValue(QStringLiteral("library")), QJSValue(false),
-                                             QJSValue(240), QJSValue(1440) });
-        QCOMPARE(narrowColumn.toString(), QString());
-
-        const QJSValue narrowVideo = call(m_engine, "squeezePanel",
-                                          { QJSValue(QStringLiteral("A")),
-                                            QJSValue(QStringLiteral("squeeze")),
-                                            QJSValue(QStringLiteral("library")), QJSValue(false),
-                                            QJSValue(352), QJSValue(660) });
-        QCOMPARE(narrowVideo.toString(), QString()); // 660 - 352 - 8 = 300 < 420
-
-        const QJSValue justFits = call(m_engine, "squeezePanel",
-                                       { QJSValue(QStringLiteral("A")),
-                                         QJSValue(QStringLiteral("squeeze")),
-                                         QJSValue(QStringLiteral("library")), QJSValue(false),
-                                         QJSValue(352), QJSValue(780) });
-        QCOMPARE(justFits.toString(), QStringLiteral("library")); // 780 - 352 - 8 = 420
-    }
-
-    // 两把尺子：队列按窗口夹取，媒体库只认「装得下」（352），窗口更窄才按窗口收。
+    // 两把尺子：队列按窗口夹取；媒体库不参与让位（列宽 0），chrome 一点都不收。
     void panelColumnUsesDifferentRulers()
     {
         const QJSValue tokens = m_engine.evaluate(QStringLiteral(
-            "({ libraryRailW: 352, spaceL: 12, spaceM: 8,"
+            "({ spaceL: 12, spaceM: 8,"
             "   queueDockWidthAt: function (w, compact) { return compact ? 240 : Math.min(360, Math.max(240, w - 420)); } })"));
         QVERIFY(!tokens.isError());
 
@@ -209,25 +183,26 @@ private slots:
                                     { tokens, QJSValue(QString()), QJSValue(1440), QJSValue(false) });
         QCOMPARE(queue.toInt(), 360);
 
-        const QJSValue library = call(m_engine, "panelColumn",
-                                      { tokens, QJSValue(QStringLiteral("library")),
-                                        QJSValue(1440), QJSValue(false) });
-        QCOMPARE(library.toInt(), 352);
-
-        // 660 窄窗：队列被夹到 240，媒体库仍然是 352 —— 这正是本轮修掉的那处混用。
         const QJSValue queueNarrow = call(m_engine, "panelColumn",
                                           { tokens, QJSValue(QString()), QJSValue(660), QJSValue(true) });
         QCOMPARE(queueNarrow.toInt(), 240);
-        const QJSValue libraryNarrow = call(m_engine, "panelColumn",
-                                            { tokens, QJSValue(QStringLiteral("library")),
-                                              QJSValue(660), QJSValue(false) });
-        QCOMPARE(libraryNarrow.toInt(), 352);
 
-        // 窗口窄到连 352 都放不下时按窗口收（两侧各留 spaceL），不出负数。
-        const QJSValue tiny = call(m_engine, "panelColumn",
-                                   { tokens, QJSValue(QStringLiteral("library")),
-                                     QJSValue(340), QJSValue(false) });
-        QCOMPARE(tiny.toInt(), 316);
+        // 媒体库在任何窗宽下都不让位；chromeReserve 也不许再给它加上那道 spaceM。
+        for (int width : { 340, 660, 1440 }) {
+            const QJSValue library = call(m_engine, "panelColumn",
+                                          { tokens, QJSValue(QStringLiteral("library")),
+                                            QJSValue(width), QJSValue(false) });
+            QCOMPARE(library.toInt(), 0);
+            const QJSValue reserve = call(m_engine, "chromeReserve",
+                                          { tokens, QJSValue(width), QJSValue(false),
+                                            QJSValue(QStringLiteral("library")) });
+            QCOMPARE(reserve.toInt(), 0);
+        }
+        // 队列的 chromeReserve 仍是列宽 + 一道缝。
+        const QJSValue queueReserve = call(m_engine, "chromeReserve",
+                                           { tokens, QJSValue(1440), QJSValue(false),
+                                             QJSValue(QStringLiteral("queue")) });
+        QCOMPARE(queueReserve.toInt(), 368);
     }
 
     // 时长文本：三处（媒体库、播放内菜单、队列）共用一份，格式不许分叉。

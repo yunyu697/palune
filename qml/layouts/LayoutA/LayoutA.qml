@@ -20,6 +20,10 @@ Item {
     // 控制条容量按「控制条自身可用宽度」判断，不按窗口宽度：
     // 挤压方式下侧栏把控制条缩短，用窗口宽度判断会把按钮挤到被裁掉（体验走查 EX-01）。
     readonly property bool libraryOpen: typeof uiState !== "undefined" && uiState.overlayName === "library"
+    // 4.3.0：媒体库是 9/10 宽的滑出面板，打开时 chrome 全部退出（用户口径：
+    // 「媒体库面板显示的时候不显示标题栏和控制条，因为这个时候没有必要显示」）。
+    // 退出方式只有两个：面板上的关闭按钮，或点左侧露出的 1/10 画面。
+    readonly property bool librarySheetOpen: layoutA.libraryOpen
     readonly property bool queueOpen: typeof uiState !== "undefined" && uiState.overlayName === "queue"
     // 悬浮方式不推画面、也不缩控制条；挤压方式才让出侧栏列宽（列宽 + 一道缝）。
     // 判定统一走 components/Dock.js（队列三主题可挤压、媒体库只有 A 可挤压）。
@@ -82,7 +86,7 @@ Item {
         id: topBar
         // 控条族统一看 chromeReveal：这里不能再用 chromeVisible——
         // 它一翻 false 就把 visible 关掉，淡出动画连第一帧都画不出来。
-        visible: layoutA.hasFile && uiState.chromeReveal > 0.004
+        visible: layoutA.hasFile && uiState.chromeReveal > 0.004 && !layoutA.librarySheetOpen
         opacity: uiState.chromeReveal
         // 顶栏从上方收，底栏从下方收：同一个 reveal 值，靠符号表达"从哪来"。
         transform: Translate { y: (1 - uiState.chromeReveal) * -6 }
@@ -138,7 +142,8 @@ Item {
     // 底部双行控制栏
     Rectangle {
         id: bottomBar
-        visible: layoutA.hasFile && uiState.chromeReveal > 0.004
+        // 媒体库滑出面板打开时整条 chrome 退出：面板占 9/10，底条只会在面板下缘露出一截。
+        visible: layoutA.hasFile && uiState.chromeReveal > 0.004 && !layoutA.librarySheetOpen
         opacity: uiState.chromeReveal
         transform: Translate { y: (1 - uiState.chromeReveal) * 6 }
         // 4.2.0：A 的窗缘只留一种缝 12（spaceL）。以前底条 8、媒体库卡 12，

@@ -45,10 +45,16 @@ Item {
 
     readonly property string mode: typeof themeRegistry !== "undefined"
                                    ? themeRegistry.currentTheme : "A"
-    readonly property bool railMode: libraryPanel.mode === "A"
+    // 4.3.0：媒体库与播放列表分形态。媒体库要「从一大堆里找」，所以它是覆盖式大面板
+    // （A 右侧滑出、全高、9/10 宽），不再是 352 的侧栏列——352 的列里一屏只装得下 4 个。
+    // 播放列表是「已确定的内容」，继续用窄列（QueuePanel），两者不再共用一套列宽。
+    readonly property bool sheetMode: libraryPanel.mode === "A"
+    // railMode 只剩「挤压列」一种含义；A 不再是列，恒为 false。
+    readonly property bool railMode: false
     readonly property bool drawerMode: libraryPanel.mode === "C"
-    readonly property int railWidth: 352
     readonly property int drawerWidth: Math.round(parent.width * 0.76)
+    // 滑出面板宽度：9/10 窗宽（留 1/10 露主界面，点它就收起）。
+    readonly property int sheetWidth: Math.round(parent.width * 0.9)
     // 来源页签：全部 / 本地 / 服务器 / 最近。前三组由 C++ 分好，最近来自 win.recentFiles。
     property string sourceFilter: "all"
     readonly property bool hasServer: typeof library !== "undefined"
@@ -384,16 +390,10 @@ Item {
     readonly property bool listTooShort: typeof library !== "undefined"
                                         && library.viewMode === "list" && !libraryPanel.listFits
     // 两种「不是你选的那个形态」合成一行说明，不各占一行：矮窗里每行 chrome 都从内容区扣。
-    // 1) 选了列表但窗口太矮 → 本次按海报显示；2) 选了挤压但列宽/画面不够 → 本次按悬浮显示。
-    readonly property string fallbackNote: {
-        const bits = []
-        if (libraryPanel.listTooShort)
-            bits.push(qsTr("已按海报显示（窗口过矮）"))
-        if (libraryPanel.railMode && typeof prefs !== "undefined" && prefs.panelDock === "squeeze"
-                && !libraryPanel.squeezeRail)
-            bits.push(qsTr("已按悬浮显示（窗口不足）"))
-        return bits.join("；")
-    }
+    // 1) 选了列表但窗口太矮 → 本次按海报显示。媒体库 4.3.0 起是覆盖式大面板，不再有挤压形态，
+    //    所以「选了挤压但装不下」这条说明随挤压分支一起退休。
+    readonly property string fallbackNote: libraryPanel.listTooShort
+                                          ? qsTr("已按海报显示（窗口过矮）") : ""
     readonly property bool posterMode: typeof library === "undefined"
                                        || library.viewMode !== "list" || !libraryPanel.listFits
     // 有没有可筛的东西：一个目录都没有、也一条素材都没有时，先别把 8 个筛选控件摆出来
@@ -468,35 +468,26 @@ Item {
         }
     }
 
-    // A 是滑出侧栏、不压暗画面；C 是覆盖式抽屉，压暗背景。
+    // 点击关闭层：A 的滑出面板不压暗（左侧 1/10 要露出画面，点它就收起）；
+    // C 是覆盖式抽屉，压暗背景。
     Rectangle {
         anchors.fill: parent
-        color: libraryPanel.railMode ? "transparent" : tokens.scrim
+        color: libraryPanel.drawerMode ? tokens.scrim : "transparent"
         MouseArea {
             anchors.fill: parent
             onClicked: libraryPanel.closeRequested()
         }
     }
 
-    // 滑出栏的两种打开方式（设置项 ui.panelDock）：
-    //   悬浮 = 卡片浮在画面上，纵向让开顶栏与控制条（与播放队列同一槽位）；
-    //   挤压 = 贴右缘整列通高，视频与控制条让出列宽（画面不出现空带）。
-    // 判定走 components/Dock.js：媒体库只有 A 是「右侧整列」，B 居中模态 / C 抽屉不成列，
-    // 那两个主题下即使选了挤压也按悬浮渲染（设置页文案已写明）。
+    // 形态口径（4.3.0）：媒体库是覆盖式大面板，不进右侧列、不挤压画面。
+    // 设置项 ui.panelDock（挤压/悬浮）从此只管播放队列，媒体库在任何主题下都不看它。
     readonly property string themeId: typeof themeRegistry !== "undefined" ? themeRegistry.currentTheme : "A"
     readonly property bool compactUi: typeof compactMode !== "undefined" && compactMode.compact
     // 矮窗（1.8.0）：面板铺满窗口，所以「窗口矮」就是面板矮。控制条带与上下边界
-    // 都要按紧凑档算，否则矮窗里抽屉底部会多留 8～18px、挤压列顶部多扣一条技术条。
+    // 都要按紧凑档算，否则矮窗里抽屉底部会多留 8～18px。
     readonly property bool shortUi: libraryPanel.height < tokens.bpShort
-    // 列宽走 Dock.js 的同一把尺子：媒体库是列表，宽度按「装得下」算（352），
-    // 不跟随队列的紧凑档缩到 240——那样工具行会伸出面板右缘。
-    readonly property int railColumnWidth: Dock.panelColumn(tokens, "library", parent.width, libraryPanel.compactUi)
-    readonly property bool squeezeRail: libraryPanel.railMode
-                                        && Dock.squeezePanel(libraryPanel.themeId,
-                                                             typeof prefs !== "undefined" ? prefs.panelDock : "float",
-                                                             "library", false,
-                                                             libraryPanel.railColumnWidth,
-                                                             parent.width) === "library"
+    // 滑出进度：由 Main.qml 的 libraryLoader.reveal 绑定进来（0 = 在右缘外，1 = 到位）。
+    property real sheetProgress: 1
     // C 的抽屉是全高的，底部控制条胶囊画在它上层：内容列按胶囊带收底，末几行才不被压住。
     // 胶囊显隐只认静置计时，所以这里的让位是常量——不做「胶囊藏了就回收内距」，
     // 否则鼠标静置 2.5s 列表会整体往下跳一截（§13.6）。
@@ -506,51 +497,56 @@ Item {
 
     Rectangle {
         id: card
-        width: libraryPanel.railMode ? libraryPanel.railColumnWidth
+        // 4.3.0 三种形态各有各的宽度口径：A 滑出面板 = 9/10 窗宽、C 抽屉 = 0.76、B 居中浮层 ≤1120。
+        width: libraryPanel.sheetMode ? libraryPanel.sheetWidth
               : libraryPanel.drawerMode ? libraryPanel.drawerWidth
               : Math.min(1120, parent.width - 96)
         // 悬浮卡片的高度按「顶栏下沿 → 控制条上沿」这一段算，不再用 parent.height - 96：
         // 96 是个与 chrome 无关的常数，660×420 实测卡片底压进控制条 24px（660×500 压 46px），
         // 末排海报被控制条盖住一半。同一条口径写在 DESIGN-SYSTEM §11.1d（设置浮层）。
-        height: libraryPanel.railMode
-                ? (libraryPanel.squeezeRail ? parent.height
-                                            : parent.height - tokens.dockTopAt(libraryPanel.themeId) - tokens.dockBottomAt(libraryPanel.themeId, { short: libraryPanel.shortUi }))
-              : libraryPanel.drawerMode ? parent.height
-              : Math.min(640, Math.max(0, parent.height - tokens.dockTopAt(libraryPanel.themeId)
+        // 滑出面板与抽屉都吃满窗高：面板显示时 chrome 整体隐藏，没有「让开顶栏底条」这回事。
+        height: libraryPanel.sheetMode || libraryPanel.drawerMode
+                ? parent.height
+                : Math.min(640, Math.max(0, parent.height - tokens.dockTopAt(libraryPanel.themeId)
                                           - tokens.dockBottomAt(libraryPanel.themeId, { short: libraryPanel.shortUi })
                                           - tokens.spaceL))
-        x: libraryPanel.railMode || libraryPanel.drawerMode
-           ? parent.width - width - (libraryPanel.railMode && !libraryPanel.squeezeRail ? tokens.spaceL : 0)
+        // 滑出：x 由 loader 的 reveal 驱动 0→1，面板从右缘外滑到位（关的时候原路滑回去）。
+        x: libraryPanel.sheetMode ? parent.width - width * Math.max(0, Math.min(1, libraryPanel.sheetProgress))
+           : libraryPanel.drawerMode ? parent.width - width
            : (parent.width - width) / 2
-        y: libraryPanel.railMode
-           ? (libraryPanel.squeezeRail ? 0 : tokens.dockTopAt(libraryPanel.themeId))
-           : (libraryPanel.drawerMode ? 0
-              : Math.max(tokens.dockTopAt(libraryPanel.themeId),
-                         Math.round((parent.height - height) / 2)))
-        radius: libraryPanel.drawerMode || libraryPanel.squeezeRail ? 0 : tokens.radiusL
+        y: libraryPanel.sheetMode || libraryPanel.drawerMode
+           ? 0
+           : Math.max(tokens.dockTopAt(libraryPanel.themeId),
+                      Math.round((parent.height - height) / 2))
+        radius: libraryPanel.sheetMode || libraryPanel.drawerMode ? 0 : tokens.radiusL
         // 与队列浮窗同一口径：卡片底必须不透明。layerCard 带 95% 透明度，
         // 亮画面（以及启动遮罩的「正在打开视频…」）会从卡片下面透上来，字叠字。
-        color: libraryPanel.drawerMode ? tokens.layerSolid : tokens.layerPopover
-        border.width: libraryPanel.drawerMode || libraryPanel.squeezeRail ? 0 : tokens.stroke
+        color: libraryPanel.sheetMode || libraryPanel.drawerMode ? tokens.layerSolid : tokens.layerPopover
+        border.width: libraryPanel.sheetMode || libraryPanel.drawerMode ? 0 : tokens.stroke
         border.color: tokens.border
+
+        // 滑出面板与画面之间只留一条竖线（4.2.0 起 B 的整窗唯一竖线口径）。
+        Rectangle {
+            visible: libraryPanel.sheetMode
+            anchors.left: parent.left
+            width: tokens.stroke
+            height: parent.height
+            color: tokens.border
+        }
 
         // 卡片自身的点击不关闭面板（只处理边距区域的点击）。
         MouseArea { anchors.fill: parent }
 
         ColumnLayout {
             anchors.fill: parent
-            // 挤压列通高：内容从顶栏下沿开始（避开右上角窗控），其余按 spaceL 收边；
-            // 悬浮卡片维持原有内边距。
-            anchors.leftMargin: libraryPanel.squeezeRail ? tokens.spaceL
-                                                         : (libraryPanel.railMode ? tokens.spaceXL : tokens.space3XL)
+            // 滑出面板与抽屉同一套内距（space3XL）。
+            anchors.leftMargin: tokens.space3XL
             anchors.rightMargin: anchors.leftMargin
             // 抽屉形态把胶囊带算进来（胶囊带 + 一个间隔），其余形态按普通内边距收底。
             anchors.bottomMargin: libraryPanel.drawerMode && libraryPanel.hasFile
                                   ? libraryPanel.capsuleReserve + tokens.spaceL
                                   : anchors.leftMargin
-            anchors.topMargin: libraryPanel.squeezeRail
-                               ? tokens.dockTopAt(libraryPanel.themeId) + tokens.spaceM
-                               : anchors.leftMargin
+            anchors.topMargin: anchors.leftMargin
             spacing: tokens.spaceM
 
             RowLayout {
@@ -1032,7 +1028,12 @@ Item {
                                                       + tokens.spaceXS + tokens.lineCaption
                                                       + tokens.spaceXS
                     readonly property real tileWidth: cellWidth - tileMargin * 2
-                    readonly property real tileHeight: Math.round(tileWidth * 3 / 2)
+                    // 封面比例跟「这批数据的形状」走（4.3.0）：服务器/剧集给的是竖版海报（2:3），
+                    // 本地影片的缩略图是抓帧出来的 16:9。以前一律 2:3 + Fit，每格上下各留一条灰底。
+                    readonly property bool posterTiles: libraryPanel.sourceFilter === "server"
+                                                       || libraryPanel.seriesTitle !== ""
+                    readonly property real tileAspect: posterTiles ? 1.5 : 9 / 16
+                    readonly property real tileHeight: Math.round(tileWidth * tileAspect)
                     cellWidth: {
                         // 列预算走 PosterGrid.columns：窄抽屉补列，宽窗读数不变。
                         // 见 components/PosterGrid.js 的注释与 tst_docklayout 的钉子。
@@ -1068,8 +1069,8 @@ Item {
                                 source: tile.hasPoster ? modelData.poster : ""
                                 opacity: status === Image.Ready ? 1 : 0
                                 visible: opacity > 0
-                                fillMode: modelData.remote === true ? Image.PreserveAspectCrop
-                                                                    : Image.PreserveAspectFit
+                                // 格子比例已经和缩略图一致，一律 Crop 铺满（Fit 会留边）。
+                                fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
                                 cache: false
                                 // 图出来的时候淡入，避免「空块 → 硬切一张图」。

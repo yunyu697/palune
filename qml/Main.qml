@@ -1249,12 +1249,15 @@ Item {
     Loader {
         id: libraryLoader
         anchors.fill: parent
-        // 与设置面板同款：媒体库也是整页覆盖，进 dur-5 / 出 dur-4，位移 10 / 6px。
+        // 4.3.0：媒体库与设置面板分家——媒体库在 A 是「从右侧滑出的 9/10 通高面板」，
+        // 所以 A 走横向位移（面板自己按 sheetProgress 滑），不再叠一层整页淡入；
+        // B（居中浮层）/ C（抽屉）维持原来的整页淡入 + 10/6px 纵向位移。
         readonly property bool want: root.overlayPanel === "library"
+        readonly property bool slideFromRight: root.themeId === "A"
         property real reveal: want ? 1 : 0
         visible: reveal > 0.004
-        opacity: reveal
-        transform: Translate { y: (1 - libraryLoader.reveal) * (libraryLoader.want ? 10 : 6) }
+        opacity: slideFromRight ? 1 : reveal
+        transform: Translate { y: libraryLoader.slideFromRight ? 0 : (1 - libraryLoader.reveal) * (libraryLoader.want ? 10 : 6) }
         Behavior on reveal {
             NumberAnimation {
                 duration: libraryLoader.want ? tokens.motionDur5 : tokens.motionDur4
@@ -1270,6 +1273,9 @@ Item {
                 win.panelOpenMeasured("library", Date.now() - root.panelTimingStart)
                 root.panelTimingName = ""
             }
+            // 面板的滑出进度跟着 loader 的 reveal 走：一次绑定，之后每次开关都联动。
+            if (libraryLoader.item)
+                libraryLoader.item.sheetProgress = Qt.binding(function () { return libraryLoader.reveal })
         }
     }
     Connections {

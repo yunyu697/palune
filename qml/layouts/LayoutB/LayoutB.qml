@@ -48,6 +48,9 @@ Item {
     // 4.1.5 的病根就在这里：底条让位用的是 columnOpen（只在挤压档为真），而检查器是
     // 常驻列、默认 float 档，于是它恒 false，条一路压到列底上，同一条出现两截色。
     readonly property string overlayName: typeof uiState !== "undefined" ? uiState.overlayName : ""
+    // 4.3.0：媒体库在 B 也是覆盖式大面板（9/10 窗宽、圆角浮起），打开时 chrome 全部让位——
+    // 顶栏、右上三键、控制条整条退出。让位口径与 A 一致，差别只在面板的材料与边缘。
+    readonly property bool libraryCover: layoutB.overlayName === "library"
     readonly property int columnWidth: Dock.panelColumn(tokens, layoutB.overlayName, layoutB.width, layoutB.compact)
     readonly property bool columnOpen: Dock.squeezePanel("B",
                                                           typeof prefs !== "undefined" ? prefs.panelDock : "float",
@@ -119,7 +122,7 @@ Item {
     // 顶栏右端只负责给右列让位。
     Rectangle {
         id: topBar
-        visible: uiState.chromeReveal > 0.004
+        visible: uiState.chromeReveal > 0.004 && !layoutB.libraryCover
         opacity: uiState.chromeReveal
         transform: Translate { y: (1 - uiState.chromeReveal) * -6 }
         height: layoutB.topBarHeight
@@ -189,7 +192,7 @@ Item {
         overVideo: false
         compact: layoutB.compact
         opacity: uiState.chromeReveal
-        visible: uiState.chromeReveal > 0.004
+        visible: uiState.chromeReveal > 0.004 && !layoutB.libraryCover
         // 压在右列（z 2）之上，列表页签与列内容不会盖住它。
         z: 6
     }
@@ -472,7 +475,8 @@ Item {
     // 一条底边看起来有三种底色。现在一块底板、一条分隔线、一种材料。
     Rectangle {
         id: controlBar
-        visible: uiState.chromeReveal > 0.004
+        // 媒体库覆盖面板打开时整条退出（与 A 同一口径）。
+        visible: uiState.chromeReveal > 0.004 && !layoutB.libraryCover
         opacity: uiState.chromeReveal
         transform: Translate { y: (1 - uiState.chromeReveal) * 6 }
 

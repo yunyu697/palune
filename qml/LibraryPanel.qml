@@ -45,16 +45,25 @@ Item {
 
     readonly property string mode: typeof themeRegistry !== "undefined"
                                    ? themeRegistry.currentTheme : "A"
-    // 4.3.0：媒体库与播放列表分形态。媒体库要「从一大堆里找」，所以它是覆盖式大面板
-    // （A 右侧滑出、全高、9/10 宽），不再是 352 的侧栏列——352 的列里一屏只装得下 4 个。
-    // 播放列表是「已确定的内容」，继续用窄列（QueuePanel），两者不再共用一套列宽。
+    // 4.3.0：媒体库与播放列表分形态。媒体库要「从一大堆里找」，所以三皮肤统一成
+    // **覆盖式大面板**（9/10 窗宽），不再是 352 的侧栏列——列里一屏只装得下 4 个。
+    // 播放列表是「已确定的内容」，继续用窄列（QueuePanel），两者不共用一套列宽。
+    //
+    // 「覆盖式」是形态，皮肤身份只体现在材料与边缘上（4.3.0 口径：身份按材料与让位
+    // 关系定，不按几何位置定——A 的身份是「浮」，但浮不等于必须居中卡片）：
+    //   A（浮）  ：直角、通高、四边贴窗、左缘一条竖线，chrome 全隐，右侧滑出；
+    //   B（分栏）：圆角、四边各留一道窗缘、描边，压在压暗层上，chrome 全隐；
+    //   C（岛）  ：直角、通高、四边贴窗，浮岛常驻、内容按胶囊带收底。
     readonly property bool sheetMode: libraryPanel.mode === "A"
-    // railMode 只剩「挤压列」一种含义；A 不再是列，恒为 false。
-    readonly property bool railMode: false
     readonly property bool drawerMode: libraryPanel.mode === "C"
-    readonly property int drawerWidth: Math.round(parent.width * 0.76)
-    // 滑出面板宽度：9/10 窗宽（留 1/10 露主界面，点它就收起）。
-    readonly property int sheetWidth: Math.round(parent.width * 0.9)
+    // 浮起式（B）：面板不是贴死窗缘，而是浮在压暗的画面上——所以留窗缘、切圆角、带描边。
+    readonly property bool floatEdge: libraryPanel.mode === "B"
+    // railMode 只剩「挤压列」一种含义；媒体库不成列，恒为 false。
+    readonly property bool railMode: false
+    // 覆盖式面板宽度：9/10 窗宽（留 1/10 露主界面，点它就收起）。
+    readonly property int coverWidth: Math.round(parent.width * 0.9)
+    // 浮起式四边各留一道窗缘；另外两种贴死窗缘（0）。
+    readonly property int coverMargin: libraryPanel.floatEdge ? tokens.spaceL : 0
     // 来源页签：全部 / 本地 / 服务器 / 最近。前三组由 C++ 分好，最近来自 win.recentFiles。
     property string sourceFilter: "all"
     readonly property bool hasServer: typeof library !== "undefined"
@@ -472,7 +481,7 @@ Item {
     // C 是覆盖式抽屉，压暗背景。
     Rectangle {
         anchors.fill: parent
-        color: libraryPanel.drawerMode ? tokens.scrim : "transparent"
+        color: libraryPanel.floatEdge || libraryPanel.drawerMode ? tokens.scrim : "transparent"
         MouseArea {
             anchors.fill: parent
             onClicked: libraryPanel.closeRequested()
@@ -497,32 +506,20 @@ Item {
 
     Rectangle {
         id: card
-        // 4.3.0 三种形态各有各的宽度口径：A 滑出面板 = 9/10 窗宽、C 抽屉 = 0.76、B 居中浮层 ≤1120。
-        width: libraryPanel.sheetMode ? libraryPanel.sheetWidth
-              : libraryPanel.drawerMode ? libraryPanel.drawerWidth
-              : Math.min(1120, parent.width - 96)
-        // 悬浮卡片的高度按「顶栏下沿 → 控制条上沿」这一段算，不再用 parent.height - 96：
-        // 96 是个与 chrome 无关的常数，660×420 实测卡片底压进控制条 24px（660×500 压 46px），
-        // 末排海报被控制条盖住一半。同一条口径写在 DESIGN-SYSTEM §11.1d（设置浮层）。
-        // 滑出面板与抽屉都吃满窗高：面板显示时 chrome 整体隐藏，没有「让开顶栏底条」这回事。
-        height: libraryPanel.sheetMode || libraryPanel.drawerMode
-                ? parent.height
-                : Math.min(640, Math.max(0, parent.height - tokens.dockTopAt(libraryPanel.themeId)
-                                          - tokens.dockBottomAt(libraryPanel.themeId, { short: libraryPanel.shortUi })
-                                          - tokens.spaceL))
+        // 三皮肤同一宽度口径：9/10 窗宽。差的只有边缘——贴死窗缘（A/C）还是浮起一道窗缘（B）。
+        width: libraryPanel.coverWidth
+        // 高度吃满窗高（浮起式再扣掉上下两道窗缘）：面板显示时 chrome 已让位，
+        // 没有「让开顶栏与控制条」这回事，所以不再按 dockTopAt/dockBottomAt 算。
+        height: Math.max(0, parent.height - libraryPanel.coverMargin * 2)
         // 滑出：x 由 loader 的 reveal 驱动 0→1，面板从右缘外滑到位（关的时候原路滑回去）。
         x: libraryPanel.sheetMode ? parent.width - width * Math.max(0, Math.min(1, libraryPanel.sheetProgress))
-           : libraryPanel.drawerMode ? parent.width - width
-           : (parent.width - width) / 2
-        y: libraryPanel.sheetMode || libraryPanel.drawerMode
-           ? 0
-           : Math.max(tokens.dockTopAt(libraryPanel.themeId),
-                      Math.round((parent.height - height) / 2))
-        radius: libraryPanel.sheetMode || libraryPanel.drawerMode ? 0 : tokens.radiusL
-        // 与队列浮窗同一口径：卡片底必须不透明。layerCard 带 95% 透明度，
-        // 亮画面（以及启动遮罩的「正在打开视频…」）会从卡片下面透上来，字叠字。
-        color: libraryPanel.sheetMode || libraryPanel.drawerMode ? tokens.layerSolid : tokens.layerPopover
-        border.width: libraryPanel.sheetMode || libraryPanel.drawerMode ? 0 : tokens.stroke
+                                  : parent.width - width - libraryPanel.coverMargin
+        y: libraryPanel.coverMargin
+        radius: libraryPanel.floatEdge ? tokens.radiusL : 0
+        // 与队列浮窗同一口径：面板底必须不透明。layerCard 带 95% 透明度，
+        // 亮画面（以及启动遮罩的「正在打开视频…」）会从面板下面透上来，字叠字。
+        color: tokens.layerSolid
+        border.width: libraryPanel.floatEdge ? tokens.stroke : 0
         border.color: tokens.border
 
         // 滑出面板与画面之间只留一条竖线（4.2.0 起 B 的整窗唯一竖线口径）。

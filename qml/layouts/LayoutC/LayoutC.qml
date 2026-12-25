@@ -78,7 +78,7 @@ Item {
     }
 
     // 左上标题胶囊
-    // 媒体库抽屉打开时收起：抽屉宽 = 窗口 × 0.76，左缘落在画面里，而胶囊最宽 392，
+    // 媒体库覆盖面板打开时收起：面板宽 = 窗口 × 0.9，左缘落在画面里，而胶囊最宽 392，
     // 任何实用窗宽下都会与抽屉标题撞在一起（660 窄窗实测「媒体库」被胶囊压住一半）。
     // 抽屉盖住画面时，画面上的信息胶囊本来也就没有价值，让位比叠着更好读。
     readonly property bool drawerCovering: typeof uiState !== "undefined" && uiState.overlayName === "library"
@@ -113,7 +113,7 @@ Item {
         opacity: uiState.chromeReveal
         transform: Translate { y: (1 - uiState.chromeReveal) * -6 }
         // 有画面才压在画面上；空态时舞台是界面底色，三个键要跟着变浅。
-        // 媒体库抽屉宽 = 窗口 × 0.76，盖住右上角，三键此时压在抽屉上，
+        // 媒体库覆盖面板宽 = 窗口 × 0.9，盖住右上角，三键此时压在面板上，
         // 必须跟抽屉一起走界面色（否则浅色下是三个深灰圆钮压在白抽屉上）。
         // 挤压列不算：下面 rightMargin 已经把三键让进画面里。
         overVideo: layoutC.hasFile && !layoutC.drawerCovering

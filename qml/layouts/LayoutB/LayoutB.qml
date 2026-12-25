@@ -454,11 +454,17 @@ Item {
         opacity: uiState.chromeReveal
         transform: Translate { y: (1 - uiState.chromeReveal) * 6 }
         height: layoutB.techBarHeight
+        // 4.1.4：跟控制条成一纵列（同宽、同左缘），不再横贯整幅。
+        // 这条是实色表面，铺到右列上时与右列同色粘成一片，等于把右列底部「吃掉」一块，
+        // 加上下面那条半宽的控制条，底部就出现两套宽度、两种底色的错位。
+        width: controlBar.width
         anchors {
             left: parent.left
-            right: parent.right
+            leftMargin: controlBar.barGap
             bottom: controlBar.top
+            bottomMargin: tokens.spaceS
         }
+        radius: tokens.radiusM
         // 4.1.3：技术条与顶栏同属「窗口表面」，不透明；layerOverlay 的 0xF2 也在黑场上
         // 掉一档，浅色主题下会跟画面糊成一层灰。
         color: tokens.chromeSurface
@@ -536,12 +542,26 @@ Item {
         opacity: uiState.chromeReveal
         transform: Translate { y: (1 - uiState.chromeReveal) * 6 }
         height: layoutB.controlBarHeight
-        // 挤压档：控制条与画面一起左收，右端停在列左缘（缝留在这里）。
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom
-                  rightMargin: layoutB.columnOpen ? layoutB.columnReserve : 0 }
+        // 4.1.4：底部条改成靠左的浮动短条，不再横贯整幅。
+        // 原来它铺满到窗口右缘（列开时收到列左缘），于是同一条水平带上出现两种底色：
+        // 左段是 chromePlate 压黑场（0.8 白 → #dadbde），右段是同一层压在不透明的右列上
+        // （更白），两者在列边界处硬接；右列本身是一根到底的白柱，条又被它截断，
+        // 看起来就是「控制栏底下有两种底」。压成短条后两段都在黑场上，单色，右列保持完整。
+        readonly property int barGap: layoutB.denseChrome ? tokens.spaceM : tokens.spaceL
+        readonly property int barMaxWidth: 720
+        width: layoutB.denseChrome
+               ? Math.max(0, parent.width - barGap * 2)
+               : Math.min(barMaxWidth,
+                          Math.max(320, parent.width - (layoutB.columnOpen ? layoutB.columnReserve : 0) - barGap * 2))
+        anchors { left: parent.left; bottom: parent.bottom
+                  leftMargin: barGap; bottomMargin: barGap }
         color: tokens.chromePlate
+        radius: tokens.radiusM
+        border.width: tokens.stroke
+        border.color: tokens.border
 
-        ChromeSheen { anchors.fill: parent }
+        // 4.1.4：底板有了圆角，玻璃档那道光必须跟着圆，否则四个角上会露出直角高光
+        ChromeSheen { anchors.fill: parent; cornerRadius: tokens.radiusM; reach: 0.22 }
 
         // 4.1.3：底条本体上报悬停，走 uiState（C++ 单例），Main.qml 的 chromeHideTimer 取
         // 「底部热区 ∪ 本条」并集。4.1.2 写的 `Window.window.chromeBarHovered` 落在 QQuickView

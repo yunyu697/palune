@@ -76,30 +76,35 @@ Item {
                                               : root.themeId === "B" ? (tokens.topBarB + tokens.spaceM + tokens.ctrlHL)
                                               : (tokens.spaceXL + tokens.ctrlH + tokens.spaceM)
 
-    // ---------- 右侧侧栏：悬浮 / 挤压（设置项 ui.panelDock） ----------
-    // float   = 悬浮：面板是浮在画面上的卡片，纵向让开顶栏与控制条，视频与控制条尺寸不变。
-    // squeeze = 挤压：面板贴右缘成一整列，视频画面与控制条一起左移，让出列宽。
-    // 「哪个面板能成列」只由 Dock.js 判一次：队列三主题都能，媒体库只有 A（B 居中 / C 抽屉）。
-    // 这三行以前各自抄一份判定，B/C 上抄漏一处就是「画面让了、面板还浮着」。
-    readonly property bool dockSqueeze: typeof prefs !== "undefined" && prefs.panelDock === "squeeze"
-    // 列宽也算进判定：媒体库要 352 才装得下（Dock.js 的 libraryMinColumn），
-    // 且让出列后画面还得剩 420；窄窗口两条都满足不了就退回滑出栏，不给一条装不下的列。
+    // ---------- 右侧队列列（设置项 ui.panelDock：auto / float / squeeze） ----------
+    // 4.3.0 起**两档都让位**：队列一打开，顶栏与控制条右侧一律收窄，队列落在自己的列里。
+    // 以前「悬浮」= 面板压在控制条上，同一块画面上并排两块不透明底，接缝处就是两种底色。
+    // 档位只决定材料：float = 浮起卡片（四周 spaceM、圆角 L、描边）；squeeze = 贴窗通高列。
+    // 「哪个面板能成列」只由 Dock.js 判一次：队列能，媒体库是 9/10 覆盖面板不让位。
+    readonly property string queueMode: Dock.queueMode(typeof prefs !== "undefined" ? prefs.panelDock : "auto",
+                                                       root.themeId)
     readonly property int dockColumnWidth: Dock.panelColumn(tokens, root.overlayPanel, width, root.compactUi)
     readonly property bool dockColumnOpen: Dock.squeezePanel(root.themeId,
-                                                             typeof prefs !== "undefined" ? prefs.panelDock : "float",
+                                                             root.queueMode,
                                                              root.overlayPanel,
-                                                             root.queueDockOpen,
-                                                             root.dockColumnWidth,
-                                                             width) !== ""
-    readonly property bool dockSqueezing: root.dockSqueeze && root.dockColumnOpen
-    // 视频让位：右缘让出列宽（不留缝，列与画面严丝合缝；挤出的缝在控制条那一侧留）。
+                                                             root.queueDockOpen) !== ""
+    readonly property bool dockSqueezing: root.dockColumnOpen
+    // 视频让位宽度：两档都让位。卡片还要把自己的右侧外边距（spaceM）算进去，
+    // 否则卡片右缘会伸到窗口外 8px、左边压住画面 8px（那 8px 正是「边距透底」的来源）。
+    // chrome（顶栏/控制条/三键/C 胶囊）的让位另算：LayoutA/B/C 各自调 Dock.chromeReserve，
+    // 它比这个数多一道 spaceM 的缝，别合并成一个——合并就会让缝落在画面里。
+    readonly property int dockInsetRight: root.dockSqueezing
+                                          ? root.dockColumnWidth + (root.queueMode === "float" ? tokens.spaceM : 0)
+                                          : 0
+    // 让位带的不透明底：原生视频窗在覆盖窗**下方**，覆盖窗没被不透明元素盖住的像素会直接
+    // 露出桌面。卡片四周的外边距、列左边的缝都属于这种像素，于是「面板边距变透明」。
+    // 这里给整条让位带铺一层舞台底色（有片=黑边色，无片=空态色），边距区域不再是洞。
     function syncDockInsets() {
         if (typeof win === "undefined" || typeof win.setVideoInsets !== "function")
             return
-        win.setVideoInsets(0, 0, root.dockSqueezing ? root.dockColumnWidth : 0, 0)
+        win.setVideoInsets(0, 0, root.dockInsetRight, 0)
     }
-    onDockSqueezingChanged: syncDockInsets()
-    onDockColumnWidthChanged: syncDockInsets()
+    onDockInsetRightChanged: syncDockInsets()
     Component.onCompleted: syncDockInsets()
 
     Tokens { id: tokens }
@@ -193,6 +198,19 @@ Item {
         anchors.fill: parent
     }
 
+    // 队列让位带的不透明底（4.3.0）。原生视频窗只覆盖画面那部分，覆盖窗其余像素是透明的；
+    // 卡片的外边距、列与画面之间的缝都落在这种像素上，实机就是「边距区域露出桌面」。
+    // 只铺让位带这一条（不铺整窗：整窗铺一层会盖住下面的原生视频窗）。
+    Rectangle {
+        objectName: "dockBand"
+        visible: root.dockInsetRight > 0
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.right: parent.right
+        width: root.dockInsetRight
+        color: root.hasFile ? tokens.stageVideo : tokens.stageIdle
+    }
+
     // 视频区鼠标定义（docs/MOUSE-INTERACTION.md，2.10.0 起全部可配，见设置·鼠标）：
     // 单击 / 双击 / 滚轮 / 侧键 / 右键菜单五项各自读偏好，出厂值保持老行为。
     // 本层位于 layoutSlot **之下**：布局/控制条上的点击优先，不会穿透到视频。
@@ -250,6 +268,10 @@ Item {
             clickGate.stop()
             root.pendingClickAction = ""
             if (mouse.button !== Qt.LeftButton)
+                return
+            // 面板打开时画面上的双击不做任何事：这一下本来是想点面板/关面板，
+            // 顺手退出全屏是最容易被骂的那种「连锁反应」。
+            if (root.overlayPanel !== "" || root.queueDockOpen)
                 return
             const doubleAction = typeof prefs !== "undefined" ? prefs.doubleClickAction : "fullscreen"
             root.fireMouseAction(doubleAction === "fullscreen" ? "toggleFullscreen" : doubleAction)
@@ -1274,10 +1296,16 @@ Item {
             const panel = libraryLoader.item as LibraryPanel
             const sequence = panel ? panel.episodeSequence(path) : []
             root.closePanel()
-            if (sequence.length > 1)
+            if (sequence.length > 1) {
                 win.openSequence(sequence, sequence.indexOf(path))
-            else
+                // 队列在这条路上是「这一串」的镜像：顺序归剧集所有，增删排序全锁掉，
+                // 要改顺序得在队列面板里点「转为可编辑队列」显式接管（4.3.0）。
+                const title = panel && panel.seriesTitle ? String(panel.seriesTitle) : ""
+                if (typeof queue !== "undefined" && typeof queue.setSource === "function")
+                    queue.setSource("library", title)
+            } else {
                 win.openPath(path)
+            }
         }
         function onSettingsRequested() {
             root.closePanel()
@@ -1377,6 +1405,13 @@ Item {
                     drill()
                 else
                     Qt.callLater(drill)
+            } else if (name === "queueSourceShot") {
+                // 截图用：把队列标成「来自媒体库的剧集」，拍只读来源条与接管出口。
+                // 真实的剧集序列要连媒体服务器才有（本地单集不成序列），这台机上只能注入状态——
+                // 拍的是形态与文案，不是「序列识别逻辑」的证据（那部分由 tst_playqueue 与 C++ 负责）。
+                if (typeof queue !== "undefined")
+                    queue.setSource("library", String(value || qsTr("示例剧集")))
+                root.openPanel("queue")
             } else if (name === "openSeason") {
                 // 截图用：打开季菜单，拍下拉形态。
                 const seasonPanel = libraryLoader.item as LibraryPanel

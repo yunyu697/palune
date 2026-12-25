@@ -46,6 +46,12 @@ jobs:
         run: python tools/ci/check_action_parity.py
       - name: QML 控件导入检查（用 Controls 类型必须 import）
         run: python tools/ci/check_qml_imports.py qml
+      - name: QML 资源注册检查（磁盘上的 qml/js 必须在 qrc 清单内）
+        run: python tools/ci/check_qml_registered.py
+      - name: 媒体库形态判据（覆盖式 9:10 面板 / chrome 让位 / 不成列）
+        run: python tools/ci/check_library_sheet.py
+      - name: 播放队列形态判据（两档都让位 / 材料只分卡片与通高列 / 只读来源）
+        run: python tools/ci/check_queue_dock.py
 
   coverage:
     name: 单测覆盖率

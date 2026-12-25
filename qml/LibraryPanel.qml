@@ -491,6 +491,31 @@ Item {
                 wheel.accepted = true
                 WheelAction.apply(wheel, win, typeof prefs !== "undefined" ? prefs : null)
             }
+
+            // 露出区（1/10）既是关闭出口也是唯一还看得见画面的地方：全屏时给一句话。
+            Rectangle {
+                objectName: "libraryBackHint"
+                visible: libraryPanel.fullscreenNow && libraryPanel.backHintShown
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(0, parent.width - libraryPanel.coverWidth)
+                height: hintText.implicitHeight + tokens.spaceM * 2
+                radius: tokens.radiusM
+                color: tokens.layerPopover
+                border.width: tokens.stroke
+                border.color: tokens.border
+
+                Text {
+                    id: hintText
+                    anchors.centerIn: parent
+                    width: parent.width - tokens.spaceM * 2
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    text: qsTr("点击此处返回播放")
+                    color: tokens.text
+                    font.pixelSize: tokens.fontSmall
+                }
+            }
         }
     }
 
@@ -503,6 +528,23 @@ Item {
     readonly property bool shortUi: libraryPanel.height < tokens.bpShort
     // 滑出进度：由 Main.qml 的 libraryLoader.reveal 绑定进来（0 = 在右缘外，1 = 到位）。
     property real sheetProgress: 1
+    // 全屏下露出区的出口提示（4.3.0）：全屏里单击本来是「播放/暂停」，面板打开时这一下
+    // 被面板接管成「收起」，不写一句话没人猜得到。每次打开只浮 1.2s，之后让画面干净。
+    property bool backHintShown: false
+    readonly property bool fullscreenNow: typeof win !== "undefined" && win.fullscreen
+    onVisibleChanged: {
+        if (visible && libraryPanel.fullscreenNow) {
+            libraryPanel.backHintShown = true
+            backHintTimer.restart()
+        } else {
+            libraryPanel.backHintShown = false
+        }
+    }
+    Timer {
+        id: backHintTimer
+        interval: 1200
+        onTriggered: libraryPanel.backHintShown = false
+    }
     // 4.3.0：媒体库打开时 C 的胶囊一起隐藏（LayoutC 的 capsule 绑 drawerCovering），
     // 所以这里不再为胶囊收底——收底就等于在面板底部留一条没有东西的空带。
 

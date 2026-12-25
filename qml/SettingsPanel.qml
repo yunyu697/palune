@@ -4656,14 +4656,15 @@ ColumnLayout {
                         }
 
                         SettingRow {
-                            label: qsTr("播放队列打开方式")
-                            hint: qsTr("只作用于播放队列：悬浮＝队列浮在画面上，视频不动；挤压＝队列贴右缘成一列，视频与控制条一起收窄。媒体库不受这一项影响——它是覆盖式大面板（经典为右侧滑出、工作台居中、沉浸抽屉）。")
+                            label: qsTr("播放队列形态")
+                            hint: qsTr("只作用于播放队列，且两档都会给队列让出右侧列（顶栏与控制条收窄）。跟随皮肤＝经典用卡片、工作台与沉浸用通高列；卡片＝浮起带圆角与描边；通高列＝贴死窗口右缘。媒体库不受这一项影响——它是覆盖式大面板。")
                             tech: "[ui] panelDock"
                             SettingSegments {
                                 current: prefs.panelDock
                                 options: [
-                                    { label: qsTr("悬浮"), value: "float" },
-                                    { label: qsTr("挤压"), value: "squeeze" }
+                                    { label: qsTr("跟随皮肤"), value: "auto" },
+                                    { label: qsTr("卡片"), value: "float" },
+                                    { label: qsTr("通高列"), value: "squeeze" }
                                 ]
                                 onPicked: function (v) { prefs.panelDock = v }
                             }

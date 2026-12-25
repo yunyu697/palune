@@ -20,6 +20,13 @@ class PlayQueue : public QObject
     Q_PROPERTY(int currentIndex READ currentIndex NOTIFY changed)
     Q_PROPERTY(bool empty READ empty NOTIFY changed)
     Q_PROPERTY(int count READ count NOTIFY changed)
+    // 队列来源（4.3.0）："manual" = 用户自己攒的片单；"library" = 由媒体库一部剧的
+    // 整条集数序列灌进来的。后者顺序由剧集决定，**队列只读**——详情页里的集数网格
+    // 已经承担了「挑哪一集、下一集是什么」，队列再让人拖一遍就会出现两份互相打架的顺序。
+    // 只读只锁「编辑权」，不锁可见性与播放：仍能看下一集、仍能点着换集。
+    Q_PROPERTY(QString source READ source NOTIFY changed)
+    Q_PROPERTY(QString sourceTitle READ sourceTitle NOTIFY changed)
+    Q_PROPERTY(bool readOnly READ readOnly NOTIFY changed)
 
 public:
     explicit PlayQueue(QObject *parent = nullptr);
@@ -28,6 +35,9 @@ public:
     int currentIndex() const { return m_current; }
     bool empty() const { return m_items.isEmpty(); }
     int count() const { return m_items.size(); }
+    QString source() const { return m_source; }
+    QString sourceTitle() const { return m_sourceTitle; }
+    bool readOnly() const { return m_source != QStringLiteral("manual"); }
 
     void setPersistPath(const QString &path);
     QString persistPath() const { return m_persistPath; }
@@ -49,6 +59,10 @@ public:
     Q_INVOKABLE void sortByName();
     Q_INVOKABLE void clear();
     Q_INVOKABLE void setCurrentIndex(int index);
+    // 标记来源。kind 只有两个合法值："manual" / "library"；其它值按 manual 处理。
+    Q_INVOKABLE void setSource(const QString &kind, const QString &title = QString());
+    // 「转为可编辑队列」：条目与当前集原样保留，只把顺序的所有权交还给用户。
+    Q_INVOKABLE void adoptManual() { setSource(QStringLiteral("manual")); }
 
     bool save(const QString &path, QString *error = nullptr) const;
     bool load(const QString &path, QString *error = nullptr);
@@ -66,6 +80,8 @@ private:
 
     QVariantList m_items;
     int m_current = -1;
+    QString m_source = QStringLiteral("manual");
+    QString m_sourceTitle;
     QString m_persistPath;
     std::function<QString(const QString &)> m_pathNormalizer;
 };

@@ -51,14 +51,16 @@ Item {
     // 4.3.0：媒体库在 B 也是覆盖式大面板（9/10 窗宽、圆角浮起），打开时 chrome 全部让位——
     // 顶栏、右上三键、控制条整条退出。让位口径与 A 一致，差别只在面板的材料与边缘。
     readonly property bool libraryCover: layoutB.overlayName === "library"
+    // 4.3.0：队列两档都让位（B 出厂走通高列），媒体库是覆盖面板不让位。
+    readonly property string queueMode: Dock.queueMode(typeof prefs !== "undefined" ? prefs.panelDock : "auto",
+                                                       "B")
     readonly property int columnWidth: Dock.panelColumn(tokens, layoutB.overlayName, layoutB.width, layoutB.compact)
     readonly property bool columnOpen: Dock.squeezePanel("B",
-                                                          typeof prefs !== "undefined" ? prefs.panelDock : "float",
+                                                          layoutB.queueMode,
                                                           layoutB.overlayName,
-                                                          layoutB.overlayName === "queue",
-                                                          layoutB.columnWidth,
-                                                          layoutB.width) !== ""
-    readonly property int columnReserve: Dock.chromeReserve(tokens, layoutB.width, layoutB.compact, layoutB.overlayName)
+                                                          layoutB.overlayName === "queue") !== ""
+    readonly property int columnReserve: Dock.chromeReserve(tokens, layoutB.width, layoutB.compact,
+                                                            layoutB.overlayName, layoutB.queueMode)
     // 面板盖住整页时右列让位归零；否则常驻检查器占 dockWidth，挤压档面板占 columnReserve。
     readonly property bool columnShown: !layoutB.overlayAny
     readonly property int columnW: layoutB.columnShown

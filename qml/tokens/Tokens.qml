@@ -38,14 +38,16 @@ QtObject {
                      ? "2.5s" : prefs.chromeAutoHide
         return tier === "never" ? 0 : tier === "5s" ? 5000 : tier === "10s" ? 10000 : 2500
     }
-    // 播放队列列宽档：窄 300 / 标准 360 / 宽 420（紧凑档同步给 220/240/280）。
+    // 播放队列列宽档：窄 320 / 标准 380 / 宽 440（紧凑档同步给 240/260/300）。
+    // 4.3.0 把标准档从 360 抬到 380：卡片形态自己还要吃掉左右各 12 的内距与 8 的外边距，
+    // 360 时内容区只剩 336，两列海报放不下；380 是「两列 + 时长列」的最小值。
     // 仍受 queueDockMaxRatio 与 queueDockMinVideo 两道夹取——宽档在小窗里不会吃掉画面。
     readonly property string queueDockTier: (typeof prefs === "undefined" || prefs === null)
                                             ? "standard" : prefs.queueDockWidthTier
-    readonly property int queueDockWidthTierValue: queueDockTier === "narrow" ? 300
-                                                  : queueDockTier === "wide" ? 420 : 360
-    readonly property int queueDockWidthCompactTierValue: queueDockTier === "narrow" ? 220
-                                                         : queueDockTier === "wide" ? 280 : 240
+    readonly property int queueDockWidthTierValue: queueDockTier === "narrow" ? 320
+                                                  : queueDockTier === "wide" ? 440 : 380
+    readonly property int queueDockWidthCompactTierValue: queueDockTier === "narrow" ? 240
+                                                         : queueDockTier === "wide" ? 300 : 260
 
     // ---------- 强调色种子（2.2 可自定义）----------
     // 配置里只存一个「种子色」，亮/暗两套强调色都由它算出来：浅色要压深、深色要提亮，

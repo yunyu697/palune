@@ -12,7 +12,9 @@ import "components/TimeText.js" as TimeText
 // A/B/C 共用同一个入口：右键菜单「播放队列…」、Ctrl+Shift+Q、A/C 工具栏「队列」按钮。
 // 数据源：PlayQueue（configDir/queue.json 自动持久化）。
 //
-// 形态：右侧**浮窗**（默认）或**贴右缘通高列**（设置 `[ui] panelDock` = squeeze）。
+// 形态（4.3.0）：右侧**浮起卡片**或**贴右缘通高列**，两档**都让位**——
+// 打开时顶栏与控制条右侧一律收窄，队列永远落在自己的列里，不再压在播放控制上。
+// 档位判定在 components/Dock.js（`ui.panelDock`：auto / float / squeeze）。
     // 悬浮时盖在画面之上、不挤压视频；挤压时列宽由壳层统一下发，视频与控制条一起左收。
 // 演进记录：1.0.0 是"整窗 scrim + 居中 760×620 卡"（用户：弹窗挡在视频前面，坏设计）；
 // 1.0.1 改成"停靠侧栏 + 挤压画面"，但面板本身不是全高，让位之后画面右缘多出一条
@@ -36,27 +38,19 @@ Item {
     readonly property int watchFolders: typeof prefs !== "undefined" && prefs.queueWatchFolders
                                        ? prefs.queueWatchFolders.length : 0
 
-    // 浮窗宽度：单列读感 360 封顶，窄窗里最多占窗口一半（再窄就压住整幅画面了）。
-    readonly property int floatWidth: Math.min(tokens.queueDockWidth,
-                                               width - tokens.spaceXL * 2,
-                                               Math.round(width * 0.5))
-
-    // 只让出顶栏与控制条那一带：浮窗再怎么浮也不该盖住播放控制。
+    // 列宽一律走令牌（不在这里夹窗口比）：chrome 让位、画面内缩、面板宽度三处
+    // 必须用同一个数，任何一处自己夹就会在列边上多出一条错位带。
     readonly property string themeId: typeof themeRegistry !== "undefined" ? themeRegistry.currentTheme : "A"
-    // 打开方式（设置项 ui.panelDock）：悬浮 = 卡片浮在画面上；挤压 = 贴右缘整列推画面。
-    // 判定在 components/Dock.js 里只写一次：队列三个主题是同一份浮窗，所以三个主题都能成列。
-    // 以前这里多一道 `themeId === "A"`，而 Main.qml 的画面内缩没这道门 —— B/C 上就变成
-    // 「画面让出 360，面板还是浮的」，右缘空出一条带。
-    readonly property bool squeeze: Dock.squeezePanel(queuePanel.themeId,
-                                                      typeof prefs !== "undefined" ? prefs.panelDock : "float",
-                                                      "", true, queuePanel.columnWidth, width) === "queue"
+    readonly property string dockMode: Dock.queueMode(typeof prefs !== "undefined" ? prefs.panelDock : "auto",
+                                                      queuePanel.themeId)
+    readonly property bool cardMode: queuePanel.dockMode === "float"
+    // 只读来源（4.3.0）：从媒体库的剧集/夹序列起播时队列就是「这一串」，顺序归剧集所有，
+    // 队列只当镜像，不许在这里增删排序；要改顺序得点「转为可编辑队列」显式接管。
+    readonly property bool locked: typeof queue !== "undefined" && queue.readOnly
+    readonly property string lockedTitle: typeof queue !== "undefined" ? queue.sourceTitle : ""
     readonly property int columnWidth: Dock.columnWidth(tokens, width, queuePanel.compact)
-    // 上下边界由令牌统一给（顶栏下沿 / 控制条上沿），媒体库滑出栏读同一对函数。
-    // 矮窗（窗口高 < bpShort）里三套控制条压到紧凑档，下边界跟着压，这里把标记传进去。
-    readonly property int topReserve: tokens.dockTopAt(queuePanel.themeId)
-    readonly property int bottomReserve: tokens.dockBottomAt(queuePanel.themeId,
-                                                             { short: queuePanel.height < tokens.bpShort })
-    readonly property int usableHeight: Math.max(0, height - topReserve - bottomReserve)
+    // 两档都通高（chrome 已让开，队列不再需要躲顶栏与控制条）；卡片再扣掉自己上下各 8。
+    readonly property int usableHeight: Math.max(0, height - (queuePanel.cardMode ? tokens.spaceM * 2 : 0))
     // 矮窗口里「最近打开」会把队列本体挤没：低于 520（≈4 行队列 + 组头 + 最近区标题）
     // 就先让位给队列条目。320 / 420 两档都实测过：640 高的窗口里队列只剩三行多，
     // 末行被裁成半截、还多出一条几乎不动的滑块，比看不到"最近打开"更难看。
@@ -137,30 +131,30 @@ Item {
         return list
     }
 
-    // 浮窗卡片：悬浮时右缘贴齐（留 spaceL 外边距），纵向落在顶栏与控制条之间；
-    // 挤压时贴右缘成一整列（通高、无圆角），视频与控制条让出列宽。
+    // 两档都是「通高的列」：卡片 = 四周留 spaceM 的浮起卡片（圆角 + 描边），
+    // 通高列 = 贴死窗缘（直角 + 左缘一条分隔线）。让位口径两档相同，差的只是材料。
     Rectangle {
         id: dock
         objectName: "queueDock"
-        width: queuePanel.squeeze ? queuePanel.columnWidth : queuePanel.floatWidth
-        height: queuePanel.squeeze ? parent.height : queuePanel.usableHeight
+        width: queuePanel.columnWidth
+        height: queuePanel.usableHeight
         anchors.right: parent.right
-        anchors.rightMargin: queuePanel.squeeze ? 0 : tokens.spaceL
-        y: queuePanel.squeeze ? 0 : queuePanel.topReserve
-        radius: queuePanel.squeeze ? 0 : tokens.radiusM
+        anchors.rightMargin: queuePanel.cardMode ? tokens.spaceM : 0
+        y: queuePanel.cardMode ? tokens.spaceM : 0
+        radius: queuePanel.cardMode ? tokens.radiusL : 0
         // 必须不透明：layerCard 带 95% 透明度，视频亮部会从下面透上来，
-        // 实机表现为条目文字后面有影子、长列表整体发花。浮窗改走 layerPopover（不透明）。
+        // 实机表现为条目文字后面有影子、长列表整体发花。队列走 layerPopover（不透明）。
         color: tokens.layerPopover
-        // 挤压列贴窗沿，画外框会多出一条贴边的线，只在左缘留一条分隔。
-        border.width: queuePanel.squeeze ? 0 : tokens.stroke
+        // 贴窗沿的列画外框会多出一条贴边的线，只在左缘留一条分隔。
+        border.width: queuePanel.cardMode ? tokens.stroke : 0
         border.color: tokens.borderStrong
 
         // 卡片自身吃掉点击：不吃的话单击会落到下层视频层，变成"点队列却暂停了播放"。
         MouseArea { anchors.fill: parent }
 
         Rectangle {
-            // 挤压列与画面之间的分隔线：面板没有描边时靠它把两层分开。
-            visible: queuePanel.squeeze
+            // 通高列与画面之间的分隔线：面板没有描边时靠它把两层分开。
+            visible: !queuePanel.cardMode
             width: tokens.stroke
             height: parent.height
             color: tokens.border
@@ -168,8 +162,8 @@ Item {
 
         ColumnLayout {
             anchors.fill: parent
-            // 挤压列通高：内容从顶栏下沿开始，避开右上角窗控，其余按 spaceL 收边。
-            anchors.topMargin: queuePanel.squeeze ? queuePanel.topReserve : tokens.spaceL
+            // 两档同一套内距（chrome 已让位，不再需要躲顶栏）。
+            anchors.topMargin: tokens.spaceL
             anchors.leftMargin: tokens.spaceL
             anchors.rightMargin: tokens.spaceL
             anchors.bottomMargin: tokens.spaceL
@@ -206,10 +200,60 @@ Item {
                 }
             }
 
-            // 动作行：加/排序/存/取 + （启用监控时）同步。
+            // 来源条（只读态）：队列是哪来的、为什么改不了、从哪儿接管，都写在这一条里。
+            // 从媒体库逐集看剧时用户要的是「下一集是什么」，不是「编辑播放队列」。
+            Rectangle {
+                objectName: "queueSourceBar"
+                visible: queuePanel.locked
+                Layout.fillWidth: true
+                implicitHeight: sourceRow.implicitHeight + tokens.spaceS * 2
+                radius: tokens.radiusM
+                color: tokens.stateRow
+
+                RowLayout {
+                    id: sourceRow
+                    anchors.fill: parent
+                    anchors.leftMargin: tokens.spaceS
+                    anchors.rightMargin: tokens.spaceS
+                    spacing: tokens.spaceS
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Text {
+                            Layout.fillWidth: true
+                            text: queuePanel.lockedTitle.length > 0
+                                  ? qsTr("来自媒体库 · %1").arg(queuePanel.lockedTitle)
+                                  : qsTr("来自媒体库")
+                            color: tokens.text
+                            font.pixelSize: tokens.fontS
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: qsTr("顺序由剧集决定，队列只读")
+                            color: tokens.textMuted
+                            font.pixelSize: tokens.fontSmall
+                            elide: Text.ElideRight
+                        }
+                    }
+                    IconButton {
+                        objectName: "queueAdopt"
+                        label: qsTr("转为可编辑队列（顺序交给队列，之后可以增删排序）")
+                        icon: queuePanel.iconBase + "edit.svg"
+                        actionId: "queueAdopt"
+                        onClicked: queue.adoptManual()
+                    }
+                }
+            }
+
+            // 动作行：加/排序/存/取 + （启用监控时）同步。只读来源下增删排序整行隐掉，
+            // 不留灰按钮——灰按钮既不能点也没告诉人「为什么不能点」，来源条已经把出口说明白了。
             RowLayout {
                 Layout.fillWidth: true
                 spacing: tokens.spaceXS
+                visible: !queuePanel.locked
 
                 IconButton {
                     label: qsTr("添加文件到队列")
@@ -412,7 +456,7 @@ Item {
                             anchors.rightMargin: tokens.spaceXS
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: tokens.spaceHair
-                            visible: queueHover.containsMouse
+                            visible: queueHover.containsMouse && !queuePanel.locked
 
                             IconButton {
                                 buttonSize: tokens.ctrlHS

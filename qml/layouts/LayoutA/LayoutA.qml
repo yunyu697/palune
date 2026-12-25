@@ -25,17 +25,18 @@ Item {
     // 退出方式只有两个：面板上的关闭按钮，或点左侧露出的 1/10 画面。
     readonly property bool librarySheetOpen: layoutA.libraryOpen
     readonly property bool queueOpen: typeof uiState !== "undefined" && uiState.overlayName === "queue"
-    // 悬浮方式不推画面、也不缩控制条；挤压方式才让出侧栏列宽（列宽 + 一道缝）。
-    // 判定统一走 components/Dock.js（队列三主题可挤压、媒体库只有 A 可挤压）。
+    // 4.3.0：队列两档都让位（卡片 / 通高列只是材料不同），媒体库是覆盖面板不让位。
+    // 判定统一走 components/Dock.js，布局里不再各算一套。
     readonly property string overlayName: typeof uiState !== "undefined" ? uiState.overlayName : ""
+    readonly property string queueMode: Dock.queueMode(typeof prefs !== "undefined" ? prefs.panelDock : "auto",
+                                                       "A")
     readonly property int columnWidth: Dock.panelColumn(tokens, layoutA.overlayName, layoutA.width, layoutA.compact)
     readonly property bool squeezeReserve: Dock.squeezePanel("A",
-                                                              typeof prefs !== "undefined" ? prefs.panelDock : "float",
+                                                              layoutA.queueMode,
                                                               layoutA.overlayName,
-                                                              layoutA.queueOpen,
-                                                              layoutA.columnWidth,
-                                                              layoutA.width) !== ""
-    readonly property int dockReserve: Dock.chromeReserve(tokens, layoutA.width, layoutA.compact, layoutA.overlayName)
+                                                              layoutA.queueOpen) !== ""
+    readonly property int dockReserve: Dock.chromeReserve(tokens, layoutA.width, layoutA.compact,
+                                                          layoutA.overlayName, layoutA.queueMode)
     readonly property bool overlayAny: typeof uiState !== "undefined" && uiState.overlayOpen
     readonly property real barWidth: width - tokens.spaceM * 2
                                        - (layoutA.squeezeReserve ? layoutA.dockReserve : 0)

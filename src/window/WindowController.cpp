@@ -3265,8 +3265,12 @@ void WindowController::openFile(const QUrl &url)
         // 单条打开（拖入、最近、命令行）：退出剧集连播态，别把上一部剧的顺序
         // 当成这一条文件的后续。
         m_playingSequence = false;
-        if (m_queue)
+        if (m_queue) {
             m_queue->setUrls(QVariantList{persistPath}, 0);
+            // 单条打开：队列回到手动态。否则上一部剧留下的「只读」会粘在这条新片单上，
+            // 表现为「只开了一个文件，队列却拖不动」。
+            m_queue->setSource(QStringLiteral("manual"));
+        }
     }
     rememberFile(persistPath);
     CrashBreadcrumb::record(QStringLiteral("打开媒体：%1").arg(persistPath));

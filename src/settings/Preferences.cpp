@@ -464,10 +464,11 @@ void Preferences::reload()
     if (m_language != QLatin1String("zh_CN") && m_language != QLatin1String("en_US"))
         m_language = QStringLiteral("system");
 
-    m_panelDock = stringValue(kPanelDock, QStringLiteral("float"));
-    // 只认这两档；写坏的值一律按悬浮，与 1.6.x 之前的行为一致（面板不推视频）。
-    if (m_panelDock != QLatin1String("float") && m_panelDock != QLatin1String("squeeze"))
-        m_panelDock = QStringLiteral("float");
+    m_panelDock = stringValue(kPanelDock, QStringLiteral("auto"));
+    // 认 auto/float/squeeze 三档；写坏的值回 auto（按皮肤身份取，最不容易出怪形态）。
+    if (m_panelDock != QLatin1String("auto") && m_panelDock != QLatin1String("float")
+        && m_panelDock != QLatin1String("squeeze"))
+        m_panelDock = QStringLiteral("auto");
 
     m_appearance = stringValue(kAppearance, QStringLiteral("auto"));
     // 写坏的值按 auto：宁可跟系统，也不要停在一套谁也不认识的配色上。
@@ -1701,7 +1702,8 @@ void Preferences::setLanguage(const QString &value)
 void Preferences::setPanelDock(const QString &value)
 {
     const QString mode = value == QLatin1String("squeeze") ? QStringLiteral("squeeze")
-                                                          : QStringLiteral("float");
+                        : value == QLatin1String("float")   ? QStringLiteral("float")
+                                                            : QStringLiteral("auto");
     if (mode == m_panelDock)
         return;
     m_panelDock = mode;

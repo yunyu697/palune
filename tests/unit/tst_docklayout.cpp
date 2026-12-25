@@ -8,7 +8,7 @@
 // 这里直接把 QML 侧的两个判据源（components/ListColumns.js、components/Dock.js）
 // 交给 QJSEngine 求值，按界面上的真实读数钉住：
 //   - ListColumns.plan 的列集合（表头与行共用，算错就是「列头写着、格子对不上」）；
-//   - Dock.squeezePanel 的三道门（档位 / 主题 / 列宽 + 画面下限）；
+//   - Dock 的队列形态判定（auto/float/squeeze）与 chrome 让位宽度；
 //   - TimeText 的时长格式（队列时长列与播放内菜单同一份）。
 #include <QtTest>
 #include <QFile>
@@ -129,44 +129,69 @@ private slots:
         }
     }
 
-    // 悬浮档永远不成列。
-    void floatModeNeverSqueezes()
-    {
-        const QJSValue result = call(m_engine, "squeezePanel",
-                                     { QJSValue(QStringLiteral("A")),
-                                       QJSValue(QStringLiteral("float")),
-                                       QJSValue(QStringLiteral("library")), QJSValue(false),
-                                       QJSValue(352), QJSValue(1440) });
-        QCOMPARE(result.toString(), QString());
-    }
-
-    // 队列三个主题都成列（同一份浮窗，没有「只有 A 能挤压」这回事）。
-    void queueSqueezesInEveryTheme()
+    // 4.3.0：**两档都成列**。档位只决定材料（卡片 / 通高列），不再决定「要不要让位」——
+    // 「悬浮 = 面板压在控制条上」正是并列双底与边距透底的根。
+    void bothDockModesGiveTheQueueAColumn()
     {
         for (const char *theme : { "A", "B", "C" }) {
-            const QJSValue result = call(m_engine, "squeezePanel",
+            for (const char *mode : { "float", "squeeze", "auto" }) {
+                const QJSValue result = call(m_engine, "squeezePanel",
+                                             { QJSValue(QString::fromLatin1(theme)),
+                                               QJSValue(QString::fromLatin1(mode)),
+                                               QJSValue(QString()), QJSValue(true) });
+                QVERIFY2(result.toString() == QStringLiteral("queue"),
+                         qPrintable(QStringLiteral("主题 %1 档位 %2 下队列没拿到列")
+                                        .arg(QString::fromLatin1(theme),
+                                             QString::fromLatin1(mode))));
+            }
+            // 队列没开就没有列。
+            const QJSValue closed = call(m_engine, "squeezePanel",
                                          { QJSValue(QString::fromLatin1(theme)),
-                                           QJSValue(QStringLiteral("squeeze")),
-                                           QJSValue(QString()), QJSValue(true),
-                                           QJSValue(360), QJSValue(1440) });
-            QCOMPARE(result.toString(), QStringLiteral("queue"));
+                                           QJSValue(QStringLiteral("auto")),
+                                           QJSValue(QString()), QJSValue(false) });
+            QCOMPARE(closed.toString(), QString());
         }
     }
 
-    // 4.3.0：媒体库在任何主题下都不成列——它是覆盖式大面板（A 右侧滑出 9/10、
-    // B 居中、C 抽屉）。设置项 ui.panelDock 只作用于播放队列。
+    // auto 按皮肤身份取：经典（浮）= 卡片，工作台/沉浸 = 通高列；显式档位直接生效。
+    void autoModeFollowsThemeIdentity()
+    {
+        QCOMPARE(call(m_engine, "queueMode", { QJSValue(QStringLiteral("auto")),
+                                               QJSValue(QStringLiteral("A")) }).toString(),
+                 QStringLiteral("float"));
+        QCOMPARE(call(m_engine, "queueMode", { QJSValue(QStringLiteral("auto")),
+                                               QJSValue(QStringLiteral("B")) }).toString(),
+                 QStringLiteral("squeeze"));
+        QCOMPARE(call(m_engine, "queueMode", { QJSValue(QStringLiteral("auto")),
+                                               QJSValue(QStringLiteral("C")) }).toString(),
+                 QStringLiteral("squeeze"));
+        // 显式档位压过皮肤身份（用户在设置里点过就不该被皮肤改回去）。
+        QCOMPARE(call(m_engine, "queueMode", { QJSValue(QStringLiteral("squeeze")),
+                                               QJSValue(QStringLiteral("A")) }).toString(),
+                 QStringLiteral("squeeze"));
+        QCOMPARE(call(m_engine, "queueMode", { QJSValue(QStringLiteral("float")),
+                                               QJSValue(QStringLiteral("C")) }).toString(),
+                 QStringLiteral("float"));
+        // 脏值按 auto 处理。
+        QCOMPARE(call(m_engine, "queueMode", { QJSValue(QStringLiteral("docked")),
+                                               QJSValue(QStringLiteral("A")) }).toString(),
+                 QStringLiteral("float"));
+    }
+
+    // 4.3.0：媒体库在任何主题下都不成列——它是覆盖式大面板（9/10 窗宽）。
+    // 设置项 ui.panelDock 只作用于播放队列。
     void libraryNeverSqueezes()
     {
         for (const char *theme : { "A", "B", "C" }) {
-            for (int width : { 660, 1440, 2560 }) {
+            for (const char *mode : { "float", "squeeze", "auto" }) {
                 const QJSValue result = call(m_engine, "squeezePanel",
                                              { QJSValue(QString::fromLatin1(theme)),
-                                               QJSValue(QStringLiteral("squeeze")),
-                                               QJSValue(QStringLiteral("library")), QJSValue(false),
-                                               QJSValue(352), QJSValue(width) });
+                                               QJSValue(QString::fromLatin1(mode)),
+                                               QJSValue(QStringLiteral("library")), QJSValue(false) });
                 QVERIFY2(result.toString().isEmpty(),
-                         qPrintable(QStringLiteral("主题 %1 宽 %2 下媒体库仍被判成列")
-                                        .arg(QString::fromLatin1(theme)).arg(width)));
+                         qPrintable(QStringLiteral("主题 %1 档位 %2 下媒体库仍被判成列")
+                                        .arg(QString::fromLatin1(theme),
+                                             QString::fromLatin1(mode))));
             }
         }
     }
@@ -195,14 +220,21 @@ private slots:
             QCOMPARE(library.toInt(), 0);
             const QJSValue reserve = call(m_engine, "chromeReserve",
                                           { tokens, QJSValue(width), QJSValue(false),
-                                            QJSValue(QStringLiteral("library")) });
+                                            QJSValue(QStringLiteral("library")),
+                                            QJSValue(QStringLiteral("squeeze")) });
             QCOMPARE(reserve.toInt(), 0);
         }
-        // 队列的 chromeReserve 仍是列宽 + 一道缝。
+        // 队列的 chromeReserve：通高列 = 列宽 + 一道缝；卡片 = 列宽 + 两道（缝 + 卡片自身右侧外边距）。
         const QJSValue queueReserve = call(m_engine, "chromeReserve",
                                            { tokens, QJSValue(1440), QJSValue(false),
-                                             QJSValue(QStringLiteral("queue")) });
+                                             QJSValue(QStringLiteral("queue")),
+                                             QJSValue(QStringLiteral("squeeze")) });
         QCOMPARE(queueReserve.toInt(), 368);
+        const QJSValue cardReserve = call(m_engine, "chromeReserve",
+                                          { tokens, QJSValue(1440), QJSValue(false),
+                                            QJSValue(QStringLiteral("queue")),
+                                            QJSValue(QStringLiteral("float")) });
+        QCOMPARE(cardReserve.toInt(), 376);
     }
 
     // 时长文本：三处（媒体库、播放内菜单、队列）共用一份，格式不许分叉。

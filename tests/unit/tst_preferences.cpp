@@ -289,17 +289,22 @@ private slots:
         Settings probe(path);
         Preferences prefs(&settings, nullptr, nullptr, nullptr, nullptr);
 
-        // 默认悬浮：未配置时面板浮在画面上，不让位视频。
-        QCOMPARE(prefs.panelDock(), QStringLiteral("float"));
+        // 默认 auto：未配置时按皮肤身份取（经典=卡片、工作台/沉浸=通高列），两档都让位。
+        QCOMPARE(prefs.panelDock(), QStringLiteral("auto"));
 
         prefs.setPanelDock(QStringLiteral("squeeze"));
         QCOMPARE(prefs.panelDock(), QStringLiteral("squeeze"));
         QVERIFY(probe.load());
         QCOMPARE(probe.value(QStringLiteral("ui.panelDock")).toString(), QStringLiteral("squeeze"));
 
-        // 只认 float / squeeze：写坏回落悬浮，不能让脏配置把面板几何搞成第三种形态。
-        prefs.setPanelDock(QStringLiteral("docked"));
+        prefs.setPanelDock(QStringLiteral("float"));
         QCOMPARE(prefs.panelDock(), QStringLiteral("float"));
+        prefs.setPanelDock(QStringLiteral("auto"));
+        QCOMPARE(prefs.panelDock(), QStringLiteral("auto"));
+
+        // 只认 auto / float / squeeze：写坏回落 auto，不能让脏配置把面板几何搞成第四种形态。
+        prefs.setPanelDock(QStringLiteral("docked"));
+        QCOMPARE(prefs.panelDock(), QStringLiteral("auto"));
     }
 
     void settersClampAndPersist()

@@ -896,6 +896,11 @@
         <source>已按悬浮显示（窗口不足）</source>
         <translation>Showing as floating instead (window too small)</translation>
     </message>
+    <message>
+        <location filename="../qml/LibraryPanel.qml" line="0"/>
+        <source>点击此处返回播放</source>
+        <translation>Click here to return to playback</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -1169,6 +1174,11 @@
         <location filename="../qml/Main.qml" line="278"/>
         <source>音色…</source>
         <translation>Tone…</translation>
+    </message>
+    <message>
+        <location filename="../qml/Main.qml" line="0"/>
+        <source>示例剧集</source>
+        <translation>Sample series</translation>
     </message>
 </context>
 <context>
@@ -1706,6 +1716,26 @@
         <location filename="../qml/QueuePanel.qml" line="419"/>
         <source>清空最近打开</source>
         <translation>Clear recent items</translation>
+    </message>
+    <message>
+        <location filename="../qml/QueuePanel.qml" line="0"/>
+        <source>来自媒体库 · %1</source>
+        <translation>From library · %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/QueuePanel.qml" line="0"/>
+        <source>来自媒体库</source>
+        <translation>From library</translation>
+    </message>
+    <message>
+        <location filename="../qml/QueuePanel.qml" line="0"/>
+        <source>顺序由剧集决定，队列只读</source>
+        <translation>Order comes from the series; the queue is read-only</translation>
+    </message>
+    <message>
+        <location filename="../qml/QueuePanel.qml" line="0"/>
+        <source>转为可编辑队列（顺序交给队列，之后可以增删排序）</source>
+        <translation>Make queue editable (order moves to the queue; adding, removing and sorting come back)</translation>
     </message>
 </context>
 <context>
@@ -3860,16 +3890,6 @@ Log: </translation>
         <translation> s</translation>
     </message>
     <message>
-        <location filename="../qml/SettingsPanel.qml" line="2530"/>
-        <source>播放队列打开方式</source>
-        <translation>Play queue mode</translation>
-    </message>
-    <message>
-        <location filename="../qml/SettingsPanel.qml" line="2531"/>
-        <source>只作用于播放队列：悬浮＝队列浮在画面上，视频不动；挤压＝队列贴右缘成一列，视频与控制条一起收窄。媒体库不受这一项影响——它是覆盖式大面板（经典为右侧滑出、工作台居中、沉浸抽屉）。</source>
-        <translation>Applies to the play queue only: Float = the queue hovers over the picture and the video stays put; Squeeze = the queue docks to the right edge as a column and the video and control bar narrow together. The library is unaffected: it is a covering panel (a right-hand slide-out in Classic, centered in Workbench, a drawer in Immersive).</translation>
-    </message>
-    <message>
         <location filename="../qml/SettingsPanel.qml" line="2536"/>
         <source>悬浮</source>
         <translation>Float</translation>
@@ -4639,6 +4659,31 @@ Log: </translation>
     <message>
         <source>合计 %1 · 上限合计 %2</source>
         <translation>Total %1 · Budget %2</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="0"/>
+        <source>播放队列形态</source>
+        <translation>Queue panel style</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="0"/>
+        <source>只作用于播放队列，且两档都会给队列让出右侧列（顶栏与控制条收窄）。跟随皮肤＝经典用卡片、工作台与沉浸用通高列；卡片＝浮起带圆角与描边；通高列＝贴死窗口右缘。媒体库不受这一项影响——它是覆盖式大面板。</source>
+        <translation>Applies to the play queue only. Both styles give the queue a column on the right (the top bar and the control bar get narrower). Follow theme: Classic uses a card, Workbench and Immersive use a full-height column. Card floats with rounded corners and a border; full-height column sits flush against the window edge. The library is not affected (it is a large overlay panel).</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="0"/>
+        <source>跟随皮肤</source>
+        <translation>Follow theme</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="0"/>
+        <source>卡片</source>
+        <translation>Card</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="0"/>
+        <source>通高列</source>
+        <translation>Full-height column</translation>
     </message>
 </context>
 <context>

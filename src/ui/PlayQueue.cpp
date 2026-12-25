@@ -99,6 +99,9 @@ int PlayQueue::appendPath(const QString &path)
 
 int PlayQueue::append(const QVariantList &urls)
 {
+    // 只读队列不接受用户追加：来源是媒体库的一条序列，插一条进来就破坏了集序。
+    if (readOnly())
+        return -1;
     int first = -1;
     for (const QVariant &value : urls) {
         const QString path = normalizedPath(normalizePath(value).trimmed());
@@ -134,6 +137,8 @@ void PlayQueue::setUrls(const QVariantList &urls, int startIndex)
 
 void PlayQueue::removeAt(int index)
 {
+    if (readOnly())
+        return;
     if (index < 0 || index >= m_items.size())
         return;
     m_items.removeAt(index);
@@ -149,6 +154,8 @@ void PlayQueue::removeAt(int index)
 
 void PlayQueue::moveUp(int index)
 {
+    if (readOnly())
+        return;
     if (index <= 0 || index >= m_items.size())
         return;
     m_items.swapItemsAt(index, index - 1);
@@ -161,6 +168,8 @@ void PlayQueue::moveUp(int index)
 
 void PlayQueue::moveDown(int index)
 {
+    if (readOnly())
+        return;
     if (index < 0 || index + 1 >= m_items.size())
         return;
     m_items.swapItemsAt(index, index + 1);
@@ -215,6 +224,9 @@ bool naturalLess(const QString &lhs, const QString &rhs)
 
 void PlayQueue::sortByName()
 {
+    // 剧集序列按季/集排好了，按文件名重排只会打乱它（E10 排到 E2 前面那种）。
+    if (readOnly())
+        return;
     if (m_items.size() < 2)
         return;
     const QString currentPath = (m_current >= 0 && m_current < m_items.size())
@@ -239,10 +251,26 @@ void PlayQueue::sortByName()
 
 void PlayQueue::clear()
 {
+    if (readOnly())
+        return;
     if (m_items.isEmpty() && m_current < 0)
         return;
     m_items.clear();
     m_current = -1;
+    notifyChanged();
+}
+
+void PlayQueue::setSource(const QString &kind, const QString &title)
+{
+    const QString next = kind == QStringLiteral("library") ? QStringLiteral("library")
+                                                           : QStringLiteral("manual");
+    const QString nextTitle = next == QStringLiteral("library") ? title : QString();
+    if (next == m_source && nextTitle == m_sourceTitle)
+        return;
+    m_source = next;
+    m_sourceTitle = nextTitle;
+    // 只读是「队列的属性」，不是「队列的内容」：改来源不变条目，所以不走 autoSave
+    // 之外的写盘——写一次是为了让重启后队列状态与界面对得上。
     notifyChanged();
 }
 
@@ -310,6 +338,8 @@ bool PlayQueue::load(const QString &path, QString *error)
             items.append(makeItem(itemPath));
     }
     m_items = items;
+    m_source = QStringLiteral("manual");
+    m_sourceTitle.clear();
     const int current = root.value(QStringLiteral("current")).toInt(-1);
     m_current = m_items.isEmpty() ? -1 : qBound(-1, current, int(m_items.size()) - 1);
     // 启动时读取 app 自己的 queue.json：顺手把历史版本留下的明文令牌重写掉。

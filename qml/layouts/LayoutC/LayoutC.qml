@@ -30,14 +30,16 @@ Item {
     // 挤压档下胶囊只能在画面里居中：宽度扣掉列宽，中心左移半个列宽，
     // 否则胶囊右半截会钻到面板底下（A/B 的对应处理分别是收控制条、收顶栏与走带行）。
     readonly property string overlayName: typeof uiState !== "undefined" ? uiState.overlayName : ""
+    // 4.3.0：队列两档都让位（C 出厂走通高列），媒体库是覆盖面板不让位。
+    readonly property string queueMode: Dock.queueMode(typeof prefs !== "undefined" ? prefs.panelDock : "auto",
+                                                       "C")
     readonly property int columnWidth: Dock.panelColumn(tokens, layoutC.overlayName, layoutC.width, layoutC.compact)
     readonly property bool columnOpen: Dock.squeezePanel("C",
-                                                          typeof prefs !== "undefined" ? prefs.panelDock : "float",
+                                                          layoutC.queueMode,
                                                           layoutC.overlayName,
-                                                          layoutC.overlayName === "queue",
-                                                          layoutC.columnWidth,
-                                                          layoutC.width) !== ""
-    readonly property int columnReserve: Dock.chromeReserve(tokens, layoutC.width, layoutC.compact, layoutC.overlayName)
+                                                          layoutC.overlayName === "queue") !== ""
+    readonly property int columnReserve: Dock.chromeReserve(tokens, layoutC.width, layoutC.compact,
+                                                            layoutC.overlayName, layoutC.queueMode)
     readonly property real capsuleW: Math.min(width - (compact ? 24 : 48)
                                              - (columnOpen ? columnReserve : 0),
                                              compact ? 720 : 980)

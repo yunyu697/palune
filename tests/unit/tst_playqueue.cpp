@@ -40,7 +40,58 @@ private slots:
     void windowsDrivePathNotPercentEncoded();
     void windowsUncPathKeptLocal();
     void pathNormalizerRedactsBeforePersist();
+    void sourceLocksEditingUntilAdopted();
 };
+
+// 剧集来源的队列是「这一串」的镜像：增删排序一律不生效，只能换集；
+// 用户点「转为可编辑队列」后回到 manual，增删排序恢复。
+void TstPlayQueue::sourceLocksEditingUntilAdopted()
+{
+    PlayQueue queue;
+    QCOMPARE(queue.readOnly(), false);
+    QCOMPARE(queue.source(), QStringLiteral("manual"));
+
+    queue.setUrls({QStringLiteral("e01.mkv"), QStringLiteral("e02.mkv"), QStringLiteral("e03.mkv")}, 0);
+    queue.setSource(QStringLiteral("library"), QStringLiteral("示例剧集"));
+    QCOMPARE(queue.source(), QStringLiteral("library"));
+    QCOMPARE(queue.sourceTitle(), QStringLiteral("示例剧集"));
+    QCOMPARE(queue.readOnly(), true);
+
+    // 只读态：追加/删除/移动/排序/清空全部无效，且不发变更信号。
+    QSignalSpy spy(&queue, &PlayQueue::changed);
+    QCOMPARE(queue.append({QStringLiteral("extra.mkv")}), -1);
+    queue.removeAt(0);
+    queue.moveDown(0);
+    queue.moveUp(1);
+    queue.sortByName();
+    queue.clear();
+    QCOMPARE(queue.count(), 3);
+    QCOMPARE(paths(queue), QStringList({QStringLiteral("e01.mkv"), QStringLiteral("e02.mkv"),
+                                        QStringLiteral("e03.mkv")}));
+    QCOMPARE(spy.count(), 0);
+
+    // 换集不受限：只读锁的是「队列结构」，不是「播哪一集」。
+    queue.setCurrentIndex(2);
+    QCOMPARE(queue.currentIndex(), 2);
+
+    // 显式接管：回到 manual，编辑恢复。
+    queue.adoptManual();
+    QCOMPARE(queue.source(), QStringLiteral("manual"));
+    QCOMPARE(queue.readOnly(), false);
+    QCOMPARE(queue.append({QStringLiteral("extra.mkv")}), 3);
+    QCOMPARE(queue.count(), 4);
+
+    // 载入队列文件等于换成另一份队列，来源随之复位（不能残留「来自媒体库」）。
+    QTemporaryDir dir;
+    const QString file = dir.filePath(QStringLiteral("queue.json"));
+    QVERIFY(queue.save(file));
+    queue.setSource(QStringLiteral("library"), QStringLiteral("另一部剧"));
+    QCOMPARE(queue.readOnly(), true);
+    QVERIFY(queue.load(file));
+    QCOMPARE(queue.source(), QStringLiteral("manual"));
+    QCOMPARE(queue.sourceTitle(), QString());
+    QCOMPARE(queue.readOnly(), false);
+}
 
 void TstPlayQueue::appendDeduplicates()
 {

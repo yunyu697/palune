@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""播放队列形态门禁（4.3.0）。
+
+判据来源：队列面板在 4.3.0 之前有两套写法——「悬浮」时压在控制条上，「挤压」时才成列。
+悬浮态在实机上表现为两块不透明底并排（控制条底 + 面板底），接缝处就是两种底色；
+卡片四周的外边距又落在覆盖窗的透明像素上，所以「面板边距露出桌面」这个老毛病一直没断。
+
+本批口径：**两档都让位**，档位只决定材料。
+Q1 形态判定只有一处（Dock.queueMode / squeezePanel），且两档都返回队列列；
+Q2 队列宽度只用 Dock.columnWidth（不许再自己夹窗口比，三处数字必须同源）；
+Q3 卡片 = 四周 spaceM + radiusL；通高列 = 0 边距 + 直角（材料分叉只允许在这一处）；
+Q4 让位带必须有底色：Main 里 dockInsetRight 驱动 setVideoInsets，且 dockBand 铺 stage 色；
+Q5 只读来源：cardMode 与 locked 都在用，来源条 + 接管出口 + 增删排序按 locked 隐藏；
+Q6 偏好层认 auto（默认 auto，写坏回 auto）。
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DOCK = ROOT / "qml" / "components" / "Dock.js"
+QUEUE = ROOT / "qml" / "QueuePanel.qml"
+MAIN = ROOT / "qml" / "Main.qml"
+PREFS_H = ROOT / "src" / "settings" / "Preferences.h"
+PREFS_CPP = ROOT / "src" / "settings" / "Preferences.cpp"
+
+failures: list[str] = []
+
+
+def read(path: Path) -> str:
+    if not path.exists():
+        failures.append(f"Q0 缺文件：{path.relative_to(ROOT)}")
+        return ""
+    return path.read_text(encoding="utf-8")
+
+
+def main() -> int:
+    dock = read(DOCK)
+    queue = read(QUEUE)
+    main = read(MAIN)
+    prefs_h = read(PREFS_H)
+    prefs_cpp = read(PREFS_CPP)
+
+    # Q1 形态判定只有一处，且两档都成列
+    if not re.search(r"function queueMode\(pref, themeId\)", dock):
+        failures.append("Q1 Dock.js 缺 queueMode(pref, themeId)：档位判定会重新分叉到三处")
+    squeeze = re.search(r"function squeezePanel\((?P<args>[^)]*)\)\s*\{(?P<body>.*?)\n\}",
+                        dock, re.S)
+    if squeeze is None:
+        failures.append("Q1 找不到 squeezePanel")
+    else:
+        if "queueDockOpen" not in squeeze.group("body"):
+            failures.append("Q1 squeezePanel 不再看队列开关")
+        if "themeId" in squeeze.group("body"):
+            failures.append("Q1 squeezePanel 又按主题分叉成列：两档两主题都该成列")
+        if "mode" in squeeze.group("body"):
+            failures.append("Q1 squeezePanel 又按档位决定「要不要成列」：档位只管材料")
+    for layout in ("A", "B", "C"):
+        path = ROOT / "qml" / "layouts" / f"Layout{layout}" / f"Layout{layout}.qml"
+        text = read(path)
+        if 'Dock.queueMode(' not in text:
+            failures.append(f"Q1 Layout{layout} 没有走 Dock.queueMode：档位判定分叉了")
+
+    # Q2 宽度同源
+    if "Dock.columnWidth(" not in queue:
+        failures.append("Q2 QueuePanel 没走 Dock.columnWidth")
+    for bad, why in (("floatWidth", "队列仍在用 floatWidth 自己夹宽度"),
+                     ("Math.round(width * 0.5)", "队列仍按窗宽一半自己夹宽度")):
+        if bad in queue:
+            failures.append(f"Q2 QueuePanel 出现 `{bad}`：{why}；三处数字必须同源")
+
+    # Q3 材料分叉只在卡片/通高列
+    if "queuePanel.cardMode" not in queue:
+        failures.append("Q3 QueuePanel 缺 cardMode：卡片与通高列的材料分不出来")
+    for pattern, why in (
+        (r"anchors\.rightMargin:\s*queuePanel\.cardMode\s*\?\s*tokens\.spaceM\s*:\s*0",
+         "卡片没有右侧 spaceM 外边距"),
+        (r"radius:\s*queuePanel\.cardMode\s*\?\s*tokens\.radiusL\s*:\s*0",
+         "卡片没有 radiusL / 通高列不是直角"),
+        (r"border\.width:\s*queuePanel\.cardMode\s*\?\s*tokens\.stroke\s*:\s*0",
+         "描边没有按材料分叉（卡片有、通高列无）"),
+    ):
+        if not re.search(pattern, queue):
+            failures.append(f"Q3 {why}")
+
+    # Q4 让位带不透明底
+    if "dockInsetRight" not in main:
+        failures.append("Q4 Main 缺 dockInsetRight：视频内缩与 chrome 让位不是同一个数")
+    if not re.search(r"win\.setVideoInsets\(0, 0, root\.dockInsetRight, 0\)", main):
+        failures.append("Q4 setVideoInsets 没用 dockInsetRight：卡片模式会露 8px 桌面")
+    if 'objectName: "dockBand"' not in main:
+        failures.append("Q4 缺 dockBand：卡片边距/列缝会直接露出桌面")
+    else:
+        band = main.split('objectName: "dockBand"', 1)[1][:600]
+        if "stageVideo" not in band or "stageIdle" not in band:
+            failures.append("Q4 dockBand 没铺 stage 色：边距区域仍是透明的")
+
+    # Q5 只读来源
+    if 'objectName: "queueSourceBar"' not in queue:
+        failures.append("Q5 队列缺来源条：用户看不出「这串是哪来的、为什么改不了」")
+    if "queue.adoptManual()" not in queue:
+        failures.append("Q5 队列缺「转为可编辑队列」出口：只读态没有接管路径")
+    if "queuePanel.locked" not in queue:
+        failures.append("Q5 QueuePanel 没用 locked：只读来源下增删排序还能点")
+    if "queue.setSource(" not in main:
+        failures.append("Q5 Main 起播时没标记来源：剧集序列不会锁队列")
+
+    # Q6 偏好层 auto
+    if not re.search(r'QString m_panelDock = QStringLiteral\("auto"\)', prefs_h):
+        failures.append('Q6 偏好默认值不是 "auto"')
+    if 'QLatin1String("auto")' not in prefs_cpp:
+        failures.append('Q6 Preferences.cpp 不认 auto：档位只能在两档间来回')
+
+    if failures:
+        print(f"播放队列形态判据未通过 {len(failures)} 条：")
+        for item in failures:
+            print("  " + item)
+        return 1
+    print("播放队列形态判据通过：两档都成列 / 宽度同源 / 材料只在卡片与通高列之间分叉 / "
+          "让位带有不透明底 / 只读来源有出口 / 偏好认 auto")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

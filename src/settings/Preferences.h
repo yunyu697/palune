@@ -202,10 +202,12 @@ class Preferences : public QObject
     // 界面语言（P0）：system / zh_CN / en_US，默认跟随系统，重启生效。
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY preferencesChanged)
 
-    // 右侧侧栏（媒体库滑出栏 / 播放队列）的打开方式：
-    //   float  = 悬浮：面板浮在画面上，纵向让开顶栏与控制条，视频与控制条尺寸不变；
-    //   squeeze= 挤压：面板贴右缘成一整列，视频画面与控制条按列宽左移收窄。
-    // 两种方式都保留（1.6.x 界面打磨），默认悬浮——挤压会让画面随开合跳尺寸。
+    // 播放队列的形态（4.3.0 起只管队列，媒体库是覆盖式大面板不受它影响）：
+    //   auto   = 跟随皮肤身份：经典（浮）→ 卡片；工作台/沉浸 → 通高列；
+    //   float  = 卡片：四周留 8 的浮起卡片（圆角 + 描边）；
+    //   squeeze= 通高列：贴死右缘（直角 + 左缘一条分隔线）。
+    // 两档**都让位**：队列打开时顶栏与控制条右侧一律收窄，队列不再压着播放控制。
+    // 档位只决定材料，不决定"要不要让位"——那是 4.3.0 修掉的并列双底问题的根。
     Q_PROPERTY(QString panelDock READ panelDock WRITE setPanelDock NOTIFY preferencesChanged)
 
     // 界面明暗（1.7 外观）：auto=跟随系统深浅色 / light / dark，即时生效。
@@ -745,7 +747,7 @@ private:
     // 音频页的导入/导出结果一行（与存储页的 storageNotice 同一种用法：只显示最近一次）。
     QString m_audioEqNotice;
     QString m_language = QStringLiteral("system");
-    QString m_panelDock = QStringLiteral("float");
+    QString m_panelDock = QStringLiteral("auto");
     QString m_appearance = QStringLiteral("auto");
     QString m_fontTier = QStringLiteral("standard");
     QString m_motionTier = QStringLiteral("full");

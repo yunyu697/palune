@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Palune 4.1.0 · 音频页图形化比稿</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 56px 64px 80px; background: #0b0c10; color: #e8eaee;
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 13px; line-height: 1.6; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1480px; margin: 0 auto; }
+  .kicker { font-size: 11px; letter-spacing: .16em; color: #7d8288; text-transform: uppercase; }
+  h1 { font-size: 30px; line-height: 1.25; margin: 10px 0 8px; font-weight: 600; letter-spacing: -.01em; }
+  .sub { font-size: 14px; color: #9aa0a6; margin: 0 0 6px; max-width: 960px; }
+  .meta { font-size: 11px; color: #7d8288; letter-spacing: .04em; }
+  h2 { font-size: 15px; margin: 0 0 4px; font-weight: 600; letter-spacing: .01em; }
+  .h2note { font-size: 12px; color: #9aa0a6; margin: 0 0 18px; max-width: 960px; }
+  section { margin-top: 48px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid #1c1f26; vertical-align: middle; }
+  th { font-size: 11px; color: #7d8288; font-weight: 500; letter-spacing: .06em; }
+  td.num { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .warn { color: #d9a441; }
+  .ok { color: #7fbf8a; }
+
+  .plan { border: 1px solid #1c1f26; border-radius: 14px; background: #0e1015; padding: 22px 24px 24px; margin-top: 18px; }
+  .plan.rec { border-color: #3a3527; background: #10110f; box-shadow: inset 0 0 0 1px rgba(207,160,106,.10); }
+  .planhead { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+  .planname { font-size: 14px; font-weight: 600; }
+  .planbadge { font-size: 10px; letter-spacing: .08em; padding: 2px 8px; border-radius: 999px; background: #1c1f26; color: #9aa0a6; }
+  .planbadge.rec { background: rgba(207,160,106,.14); color: #cfa06a; }
+  .plandesc { font-size: 12px; color: #9aa0a6; margin: 0 0 16px; max-width: 1020px; }
+
+  .bits { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; }
+  .cell { display: flex; flex-direction: column; }
+  .capt { font-size: 10px; letter-spacing: .04em; margin-top: 8px; text-align: center; color: #9aa0a6; }
+
+  .panel { border-radius: 12px; padding: 16px 18px 18px; width: 660px; }
+  .panel.dark { background: #12141a; border: 1px solid #26ffffff; }
+  .panel.light { background: #ffffff; border: 1px solid #26000000; }
+  .frow { display: flex; align-items: center; gap: 14px; min-height: 48px; }
+  .frow + .frow { border-top: 1px solid #1c1f26; }
+  .panel.light .frow + .frow { border-top-color: rgba(0,0,0,.10); }
+  .flabel { font-size: 13px; width: 150px; flex: none; }
+  .dark .flabel { color: #e8eaee; }
+  .light .flabel { color: #1b1f26; }
+  .fctrl { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .fhead { font-size: 14px; font-weight: 600; margin: 2px 0 8px; }
+  .dark .fhead { color: #e8eaee; }
+  .light .fhead { color: #1b1f26; }
+
+  .params { display: flex; gap: 14px; flex-wrap: wrap; }
+  .pcard { border: 1px solid #1c1f26; border-radius: 12px; padding: 14px 16px; width: 224px; background: #0e1015; }
+  .pcard .k { font-size: 11px; color: #7d8288; letter-spacing: .04em; }
+  .pcard .v { font-family: ui-monospace, Consolas, monospace; font-size: 15px; margin-top: 4px; }
+  .pcard .n { font-size: 11px; color: #9aa0a6; margin-top: 6px; line-height: 1.5; }
+
+  .rule { border-left: 2px solid #2a2d34; padding-left: 14px; font-size: 12px; color: #9aa0a6; margin-top: 22px; }
+  .rule b { color: #e8eaee; font-weight: 600; }
+  footer { margin-top: 44px; padding-top: 18px; border-top: 1px solid #1c1f26; font-size: 11px; color: #7d8288; line-height: 1.8; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #cfa06a; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="kicker">Palune · 4.1.0 · 设计比稿</div>
+    <h1>音频页：把「看不见的声音」画出来</h1>
+    <p class="sub">整页 13 行里 11 行是「标签 + 开关 / 下拉 / 步进器」，看图读不出正在发生什么。这一版只做三件事：声道怎么摆、动态被怎么处理、直通时谁在解码。三组各给两到三个形态，选一组好落地。</p>
+    <div class="meta">依 DPP-1.0（标准 1.70.0，HEAD 7a8262d）· 2026-12-25 · 色值与尺寸取自 <code>qml/tokens/Tokens.qml</code> 现值</div>
+  </header>
+
+  <section>
+    <h2>现状：音频页有多少东西是「只能读字」的</h2>
+    <p class="h2note">按 <code>SettingsPanel.qml</code> 2830–3403 行清点。图形已有的两处是音量条与 EQ 十段滑杆，其余全是文字。</p>
+    <table>
+      <thead><tr><th style="width:140px">分组</th><th style="width:300px">行</th><th style="width:140px">控件</th><th>状态能不能看出来</th></tr></thead>
+      <tbody>
+        <tr><td>音量与静音</td><td>音量 / 静音</td><td>滑条 + 开关</td><td class="ok">音量条已可视</td></tr>
+        <tr><td>音频轨道</td><td>轨道列表（● 标当前项）</td><td>文字列表</td><td class="warn">只有文字与圆点，看不出这一轨是几个声道</td></tr>
+        <tr><td rowspan="4">输出</td><td>输出设备</td><td>下拉</td><td class="warn">文字</td></tr>
+        <tr><td>声道（14 种布局）</td><td>下拉</td><td class="warn">「5.1」到底是哪六个方位，读字要背</td></tr>
+        <tr><td>下混归一化</td><td>开关</td><td class="warn">开了会发生什么，全靠 hint</td></tr>
+        <tr><td>音频直通（SPDIF / HDMI）</td><td>开关</td><td class="warn">谁在解码，看不出</td></tr>
+        <tr><td rowspan="4">响度 / 均衡</td><td>延迟 / 增益</td><td>步进器</td><td class="warn">只有数字</td></tr>
+        <tr><td>音量归一化</td><td>开关</td><td class="warn">「拉到同一水平」是过程，不是状态</td></tr>
+        <tr><td>夜间模式</td><td>开关</td><td class="warn">动态被压了多少，看不出</td></tr>
+        <tr><td>音色预设 / 十段 EQ</td><td>下拉 + 滑杆</td><td class="ok">滑杆已有形，但十段之间连不起来，读不出曲线</td></tr>
+      </tbody>
+    </table>
+    <div class="rule"><b>结论</b>：不是「再补个图标」的事。真正缺的是三类量——<b>方位</b>（声道在哪儿）、<b>动态</b>（峰值被怎么动过）、<b>链路</b>（信号经过谁）。图形只画这三类，其余行保持文字，不做装饰性图形。</div>
+  </section>
+
+  <section>
+    <h2>G1 · 声道布局：14 种布局怎么一眼分辨</h2>
+    <p class="h2note">「5.1 与 5.1（侧环绕）差在哪」「7.1 与 7.1（宽）差在哪」现在是纯文字，从别的播放器换过来的用户第一次见会卡住。三个形态都能读，区别是方位感与占多少高度。</p>
+
+    <div class="plan">
+      <div class="planhead"><span class="planname">G1-A · 横排格</span><span class="planbadge">信息量最小</span></div>
+      <p class="plandesc">一排格子按「前 / 低音 / 环绕」分区点亮，高度只要 24。实现最便宜，但 5.1 与 7.1 只差右端多两格，方位仍然读不出来。</p>
+      <div class="bits">
+        <div class="cell">
+          <div class="panel dark">
+            <div class="fhead">输出</div>
+            <div class="frow"><span class="flabel">声道</span><span class="fctrl">
+              <svg width="320" height="30" viewBox="0 0 320 30" aria-label="5.1 横排格">
+                <g fill="none" stroke="#cfa06a" stroke-width="1" stroke-opacity=".65">
+                  <rect x="1" y="3" width="34" height="24" rx="5"/><rect x="41" y="3" width="34" height="24" rx="5"/>
+                  <rect x="81" y="3" width="34" height="24" rx="5"/><rect x="121" y="3" width="34" height="24" rx="5"/>
+                  <rect x="161" y="3" width="34" height="24" rx="5"/><rect x="201" y="3" width="34" height="24" rx="5"/>
+                </g>
+                <g fill="none" stroke="#3a3f47" stroke-width="1" stroke-dasharray="3 3">
+                  <rect x="241" y="3" width="34" height="24" rx="5"/><rect x="281" y="3" width="34" height="24" rx="5"/>
+                </g>
+                <g fill="#cfa06a" font-family="Segoe UI" font-size="10" text-anchor="middle">
+                  <text x="18" y="19">FL</text><text x="58" y="19">FR</text><text x="98" y="19">C</text>
+                  <text x="138" y="19">LFE</text><text x="178" y="19">SL</text><text x="218" y="19">SR</text>
+                </g>
+                <g fill="#5f6673" font-family="Segoe UI" font-size="10" text-anchor="middle">
+                  <text x="258" y="19">BL</text><text x="298" y="19">BR</text>
+                </g>
+              </svg>
+            </span></div>
+          </div>
+          <div class="capt">深色 · 5.1（右端两格虚线＝本布局没有）</div>
+        </div>
+        <div class="cell">
+          <div class="panel light">
+            <div class="fhead">输出</div>
+            <div class="frow"><span class="flabel">声道</span><span class="fctrl">
+              <svg width="320" height="30" viewBox="0 0 320 30" aria-label="7.1 横排格">
+                <g fill="none" stroke="#7a3d0a" stroke-width="1" stroke-opacity=".6">
+                  <rect x="1" y="3" width="34" height="24" rx="5"/><rect x="41" y="3" width="34" height="24" rx="5"/>
+                  <rect x="81" y="3" width="34" height="24" rx="5"/><rect x="121" y="3" width="34" height="24" rx="5"/>
+                  <rect x="161" y="3" width="34" height="24" rx="5"/><rect x="201" y="3" width="34" height="24" rx="5"/>
+                  <rect x="241" y="3" width="34" height="24" rx="5"/><rect x="281" y="3" width="34" height="24" rx="5"/>
+                </g>
+                <g fill="#7a3d0a" font-family="Segoe UI" font-size="10" text-anchor="middle">
+                  <text x="18" y="19">FL</text><text x="58" y="19">FR</text><text x="98" y="19">C</text>
+                  <text x="138" y="19">LFE</text><text x="178" y="19">SL</text><text x="218" y="19">SR</text>
+                  <text x="258" y="19">BL</text><text x="298" y="19">BR</text>
+                </g>
+              </svg>
+            </span></div>
+          </div>
+          <div class="capt">浅色 · 7.1（八格全实线）</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="plan rec">
+      <div class="planhead"><span class="planname">G1-B · 俯视声场</span><span class="planbadge rec">建议</span></div>
+      <p class="plandesc">听众在圆心，喇叭按真实方位角摆；「侧环绕 / 后环绕 / 宽」的差别是角度差，画出来就是一眼的事。高度 124，比横排格多用 94px，但这一行本来就在「输出」组里，换掉的是一段读不完的 hint。</p>
+      <div class="bits">
+        <div class="cell">
+          <div class="panel dark">
+            <div class="fhead">输出</div>
+            <div class="frow" style="min-height:136px"><span class="flabel">声道</span><span class="fctrl">
+              <svg width="330" height="128" viewBox="0 0 330 128" aria-label="5.1 俯视声场">
+                <circle cx="165" cy="62" r="48" fill="none" stroke="#2b3038" stroke-width="1" stroke-dasharray="2 4"/>
+                <circle cx="165" cy="62" r="3.5" fill="#7d8288"/>
+                <g fill="#cfa06a">
+                  <rect x="158" y="13" width="14" height="9" rx="2"/>
+                  <rect x="129" y="20" width="14" height="9" rx="2" transform="rotate(-30 136 24.5)"/>
+                  <rect x="187" y="20" width="14" height="9" rx="2" transform="rotate(30 194 24.5)"/>
+                  <rect x="108" y="74" width="14" height="9" rx="2" transform="rotate(-110 115 78.5)"/>
+                  <rect x="208" y="74" width="14" height="9" rx="2" transform="rotate(110 215 78.5)"/>
+                  <circle cx="165" cy="70" r="4" fill="#cfa06a"/>
+                </g>
+                <g fill="none" stroke="#3a3f47" stroke-width="1" stroke-dasharray="2 2">
+                  <rect x="129" y="99" width="14" height="9" rx="2"/><rect x="187" y="99" width="14" height="9" rx="2"/>
+                </g>
+                <g fill="#9aa0a6" font-family="Segoe UI" font-size="10">
+                  <text x="165" y="8" text-anchor="middle">C</text>
+                  <text x="122" y="28" text-anchor="end">FL</text><text x="208" y="28">FR</text>
+                  <text x="101" y="82" text-anchor="end">SL</text><text x="229" y="82">SR</text>
+                  <text x="176" y="74">LFE</text>
+                </g>
+                <g fill="#5f6673" font-family="Segoe UI" font-size="10">
+                  <text x="136" y="120" text-anchor="middle">BL</text><text x="194" y="120" text-anchor="middle">BR</text>
+                </g>
+              </svg>
+            </span></div>
+          </div>
+          <div class="capt">深色 · 5.1（SL/SR 在 ±110°，BL/BR 虚线画「7.1 才有」）</div>
+        </div>
+        <div class="cell">
+          <div class="panel dark">
+            <div class="fhead">输出</div>
+            <div class="frow" style="min-height:136px"><span class="flabel">声道</span><span class="fctrl">
+              <svg width="330" height="128" viewBox="0 0 330 128" aria-label="7.1 俯视声场">
+                <circle cx="165" cy="62" r="48" fill="none" stroke="#2b3038" stroke-width="1" stroke-dasharray="2 4"/>
+                <circle cx="165" cy="62" r="3.5" fill="#7d8288"/>
+                <g fill="#cfa06a">
+                  <rect x="158" y="13" width="14" height="9" rx="2"/>
+                  <rect x="129" y="20" width="14" height="9" rx="2" transform="rotate(-30 136 24.5)"/>
+                  <rect x="187" y="20" width="14" height="9" rx="2" transform="rotate(30 194 24.5)"/>
+                  <rect x="114" y="58" width="14" height="9" rx="2"/>
+                  <rect x="202" y="58" width="14" height="9" rx="2"/>
+                  <rect x="129" y="99" width="14" height="9" rx="2" transform="rotate(-150 136 103.5)"/>
+                  <rect x="187" y="99" width="14" height="9" rx="2" transform="rotate(150 194 103.5)"/>
+                  <circle cx="165" cy="70" r="4" fill="#cfa06a"/>
+                </g>
+                <g fill="#9aa0a6" font-family="Segoe UI" font-size="10">
+                  <text x="165" y="8" text-anchor="middle">C</text>
+                  <text x="122" y="28" text-anchor="end">FL</text><text x="208" y="28">FR</text>
+                  <text x="110" y="66" text-anchor="end">SL</text><text x="220" y="66">SR</text>
+                  <text x="176" y="74">LFE</text>
+                  <text x="136" y="120" text-anchor="middle">BL</text><text x="194" y="120" text-anchor="middle">BR</text>
+                </g>
+              </svg>
+            </span></div>
+          </div>
+          <div class="capt">深色 · 7.1（侧环绕推到 ±90°，后环绕出现在下方）</div>
+        </div>
+      </div>
+      <div class="rule"><b>为什么推荐它</b>：三种「同名人不同布局」（5.1 / 5.1 侧环绕 / 7.1 宽）的差别落在角度与外圈位置上，而这正是换片源时最容易被卡住的地方；横排格只能数个数，数的还是同一批判字。</div>
+    </div>
+
+    <div class="plan">
+      <div class="planhead"><span class="planname">G1-C · 方位尺</span><span class="planbadge">高度最省</span></div>
+      <p class="plandesc">把方位角摊成一条水平轴（左 −180° … 右 +180°），喇叭是轴上的刻度，高度只要 42。但前后关系被压掉了——立体声与四方声在这条轴上看着几乎一样。</p>
+      <div class="bits">
+        <div class="cell">
+          <div class="panel dark">
+            <div class="fhead">输出</div>
+            <div class="frow"><span class="flabel">声道</span><span class="fctrl">
+              <svg width="320" height="46" viewBox="0 0 320 46" aria-label="方位尺">
+                <line x1="8" y1="26" x2="312" y2="26" stroke="#2b3038" stroke-width="2" stroke-linecap="round"/>
+                <g stroke="#3a3f47" stroke-width="1">
+                  <line x1="8" y1="20" x2="8" y2="32"/><line x1="160" y1="20" x2="160" y2="32"/><line x1="312" y1="20" x2="312" y2="32"/>
+                </g>
+                <g fill="#cfa06a">
+                  <rect x="155" y="21" width="10" height="10" rx="2"/>
+                  <rect x="88" y="21" width="10" height="10" rx="2"/><rect x="232" y="21" width="10" height="10" rx="2"/>
+                </g>
+                <g fill="#7d8288" font-family="Segoe UI" font-size="9">
+                  <text x="8" y="15">−180°</text><text x="160" y="15" text-anchor="middle">0° 正前</text><text x="312" y="15" text-anchor="end">+180°</text>
+                </g>
+                <g fill="#9aa0a6" font-family="Segoe UI" font-size="9" text-anchor="middle">
+                  <text x="93" y="42">SL</text><text x="160" y="42">C</text><text x="237" y="42">SR</text>
+                </g>
+              </svg>
+            </span></div>
+          </div>
+          <div class="capt">深色 · 5.1 压成一条轴（只标 C / SL / SR）</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>G2 · 动态处理：三个开关在动什么</h2>
+    <p class="h2note">下混归一化、音量归一化、夜间模式——三个 hint 都在讲过程（「按功率归一而不是直接相加」「把忽大忽小拉到同一水平」），而用户要的是「开了之后我这片子会变成什么样」。</p>
+
+    <div class="plan rec">
+      <div class="planhead"><span class="planname">G2-A · 单图内对比（前 / 后同框）</span><span class="planbadge rec">建议</span></div>
+      <p class="plandesc">一张图里左半是「处理前」的峰值、右半是「处理后」，顶上一根虚线是 0 dBFS 上限。开关只切换右半张，眼睛不用记上一屏。</p>
+      <div class="bits">
+        <div class="cell">
+          <div class="panel dark">
+            <div class="fhead">输出</div>
+            <div class="frow" style="min-height:74px"><span class="flabel">下混归一化</span><span class="fctrl">
+              <svg width="330" height="68" viewBox="0 0 330 68" aria-label="下混峰值">
+                <line x1="6" y1="12" x2="324" y2="12" stroke="#e8735c" stroke-width="1" stroke-dasharray="3 3" opacity=".65"/>
+                <text x="6" y="9" fill="#e8735c" font-family="Segoe UI" font-size="8">0 dBFS</text>
+                <g fill="#7d8288">
+                  <rect x="10" y="36" width="9" height="26" rx="1"/><rect x="24" y="26" width="9" height="36" rx="1"/>
+                  <rect x="38" y="44" width="9" height="18" rx="1"/><rect x="52" y="20" width="9" height="42" rx="1"/>
+                  <rect x="66" y="41" width="9" height="21" rx="1"/><rect x="80" y="31" width="9" height="31" rx="1"/>
+                </g>
+                <path d="M14 8 L28 4 L42 11 L56 6 L70 9 L84 7" fill="none" stroke="#e8735c" stroke-width="1.5"/>
+                <line x1="164" y1="8" x2="164" y2="52" stroke="#2b3038" stroke-width="1"/>
+                <g fill="#cfa06a">
+                  <rect x="178" y="38" width="9" height="24" rx="1"/><rect x="192" y="33" width="9" height="29" rx="1"/>
+                  <rect x="206" y="42" width="9" height="20" rx="1"/><rect x="220" y="30" width="9" height="32" rx="1"/>
+                  <rect x="234" y="40" width="9" height="22" rx="1"/><rect x="248" y="35" width="9" height="27" rx="1"/>
+                </g>
+                <path d="M182 30 L196 26 L210 31 L224 25 L238 28 L252 27" fill="none" stroke="#cfa06a" stroke-width="1.5"/>
+              </svg>
+            </span></div>
+          </div>
+          <div class="capt">深色 · 下混归一化：左＝六声道直接相加越线，右＝按功率归一压回线内</div>
+        </div>
+      </div>
+      <div class="bits" style="margin-top:16px">
+        <div class="cell">
+          <div class="panel dark">
+            <div class="fhead">响度</div>
+            <div class="frow" style="min-height:70px"><span class="flabel">音量归一化</span><span class="fctrl">
+              <svg width="330" height="62" viewBox="0 0 330 62" aria-label="响度拉平">
+                <text x="8" y="9" fill="#7d8288" font-family="Segoe UI" font-size="8">三段片源响度不一</text>
+                <g fill="#7d8288" opacity=".5">
+                  <rect x="8" y="18" width="52" height="38" rx="2"/><rect x="68" y="30" width="52" height="26" rx="2"/>
+                  <rect x="128" y="40" width="52" height="16" rx="2"/>
+                </g>
+                <line x1="196" y1="12" x2="196" y2="56" stroke="#2b3038" stroke-width="1"/>
+                <text x="206" y="9" fill="#9aa0a6" font-family="Segoe UI" font-size="8">统一目标响度</text>
+                <line x1="206" y1="20" x2="324" y2="20" stroke="#cfa06a" stroke-width="1" stroke-dasharray="3 2" opacity=".6"/>
+                <g fill="#cfa06a" opacity=".75">
+                  <rect x="206" y="20" width="36" height="36" rx="2"/><rect x="246" y="20" width="36" height="36" rx="2"/>
+                  <rect x="286" y="20" width="36" height="36" rx="2"/>
+                </g>
+              </svg>
+            </span></div>
+            <div class="frow" style="min-height:70px"><span class="flabel">夜间模式</span><span class="fctrl">
+              <svg width="330" height="62" viewBox="0 0 330 62" aria-label="夜间压缩">
+                <text x="8" y="9" fill="#7d8288" font-family="Segoe UI" font-size="8">原始动态</text>
+                <path d="M10 52 L10 16 L34 16 L34 30 L58 30 L58 12 L82 12 L82 34 L106 34 L106 46 L130 46 L130 52"
+                      fill="none" stroke="#7d8288" stroke-width="1.5"/>
+                <text x="140" y="54" fill="#7d8288" font-family="Segoe UI" font-size="9">突发巨响 + 轻声对白</text>
+                <line x1="196" y1="12" x2="196" y2="56" stroke="#2b3038" stroke-width="1"/>
+                <text x="206" y="9" fill="#9aa0a6" font-family="Segoe UI" font-size="8">压缩后</text>
+                <path d="M206 52 L206 26 L230 26 L230 32 L254 32 L254 22 L278 22 L278 34 L302 34 L302 40 L324 40"
+                      fill="none" stroke="#cfa06a" stroke-width="1.5"/>
+              </svg>
+            </span></div>
+          </div>
+          <div class="capt">深色 · 音量归一化与夜间模式共用「响度」组</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="plan">
+      <div class="planhead"><span class="planname">G2-B · 双轨带（原始 / 处理后上下两条）</span><span class="planbadge">更准但更高</span></div>
+      <p class="plandesc">上下两条同宽的包络带，中间对齐，读的是「同一段时间被怎么改」。高度 96，三行下来比 G2-A 多占约 100px。</p>
+      <div class="bits">
+        <div class="cell">
+          <div class="panel dark">
+            <div class="fhead">响度</div>
+            <div class="frow" style="min-height:104px"><span class="flabel">夜间模式</span><span class="fctrl">
+              <svg width="330" height="96" viewBox="0 0 330 96" aria-label="双轨带">
+                <rect x="6" y="6" width="316" height="34" rx="4" fill="none" stroke="#1c1f26"/>
+                <path d="M14 36 L14 14 L44 14 L44 28 L74 28 L74 11 L104 11 L104 30 L134 30 L134 36 L164 36 L164 16 L194 16 L194 30 L224 30 L224 36 L254 36 L254 36 L284 36 L284 36 L314 36"
+                      fill="none" stroke="#7d8288" stroke-width="1.2"/>
+                <text x="8" y="52" fill="#7d8288" font-family="Segoe UI" font-size="9">原始</text>
+                <rect x="6" y="56" width="316" height="34" rx="4" fill="none" stroke="#1c1f26"/>
+                <path d="M14 86 L14 70 L44 70 L44 76 L74 76 L74 68 L104 68 L104 78 L134 78 L134 84 L164 84 L164 72 L194 72 L194 78 L224 78 L224 84 L254 84 L254 84 L284 84 L284 84 L314 84"
+                      fill="none" stroke="#cfa06a" stroke-width="1.2"/>
+                <text x="8" y="94" fill="#9aa0a6" font-family="Segoe UI" font-size="9">压缩后</text>
+              </svg>
+            </span></div>
+          </div>
+          <div class="capt">深色 · 上下同轴（形态示意，不追精度）</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>G3 · 直通：谁在解码</h2>
+    <p class="h2note">直通开关现在只有一句 hint。这一组把「信号经过谁」画成一段链，高度 44，一行就够。</p>
+    <div class="plan rec">
+      <div class="planhead"><span class="planname">G3 · 解码链两态</span><span class="planbadge rec">建议</span></div>
+      <p class="plandesc">同一条链，开与关只是中间那一段换了执行者。节点只有三种画法：当前执行者用强调色描边，其余中性，原码流用虚线边。</p>
+      <div class="bits">
+        <div class="cell">
+          <div class="panel dark">
+            <div class="fhead">输出</div>
+            <div class="frow" style="min-height:56px"><span class="flabel">音频直通</span><span class="fctrl">
+              <svg width="330" height="48" viewBox="0 0 330 48" aria-label="直通关">
+                <rect x="2" y="14" width="76" height="22" rx="6" fill="none" stroke="#3a3f47"/>
+                <text x="40" y="29" fill="#9aa0a6" font-family="Segoe UI" font-size="9" text-anchor="middle">AC3 原码流</text>
+                <line x1="80" y1="25" x2="104" y2="25" stroke="#7d8288" stroke-width="1.5"/>
+                <rect x="106" y="14" width="76" height="22" rx="6" fill="none" stroke="#cfa06a"/>
+                <text x="144" y="29" fill="#cfa06a" font-family="Segoe UI" font-size="9" text-anchor="middle">本机解码</text>
+                <line x1="184" y1="25" x2="208" y2="25" stroke="#7d8288" stroke-width="1.5"/>
+                <rect x="210" y="14" width="76" height="22" rx="6" fill="none" stroke="#3a3f47"/>
+                <text x="248" y="29" fill="#9aa0a6" font-family="Segoe UI" font-size="9" text-anchor="middle">PCM → 声卡</text>
+              </svg>
+            </span></div>
+            <div class="frow" style="min-height:56px"><span class="flabel">音频直通</span><span class="fctrl">
+              <svg width="330" height="48" viewBox="0 0 330 48" aria-label="直通开">
+                <rect x="2" y="14" width="76" height="22" rx="6" fill="none" stroke="#3a3f47"/>
+                <text x="40" y="29" fill="#9aa0a6" font-family="Segoe UI" font-size="9" text-anchor="middle">AC3 原码流</text>
+                <line x1="80" y1="25" x2="104" y2="25" stroke="#cfa06a" stroke-width="1.5"/>
+                <rect x="106" y="14" width="76" height="22" rx="6" fill="none" stroke="#3a3f47" stroke-dasharray="3 2"/>
+                <text x="144" y="29" fill="#9aa0a6" font-family="Segoe UI" font-size="9" text-anchor="middle">原样透传</text>
+                <line x1="184" y1="25" x2="208" y2="25" stroke="#cfa06a" stroke-width="1.5"/>
+                <rect x="210" y="14" width="76" height="22" rx="6" fill="none" stroke="#cfa06a"/>
+                <text x="248" y="29" fill="#cfa06a" font-family="Segoe UI" font-size="9" text-anchor="middle">功放解码</text>
+              </svg>
+            </span></div>
+          </div>
+          <div class="capt">深色 · 关（本机解码）/ 开（原样透传 → 功放解码）</div>
+        </div>
+        <div class="cell">
+          <div class="panel light">
+            <div class="fhead">输出</div>
+            <div class="frow" style="min-height:56px"><span class="flabel">音频直通</span><span class="fctrl">
+              <svg width="330" height="48" viewBox="0 0 330 48" aria-label="直通开浅色">
+                <rect x="2" y="14" width="76" height="22" rx="6" fill="none" stroke="rgba(0,0,0,.26)"/>
+                <text x="40" y="29" fill="#5b6270" font-family="Segoe UI" font-size="9" text-anchor="middle">AC3 原码流</text>
+                <line x1="80" y1="25" x2="104" y2="25" stroke="#7a3d0a" stroke-width="1.5"/>
+                <rect x="106" y="14" width="76" height="22" rx="6" fill="none" stroke="rgba(0,0,0,.26)" stroke-dasharray="3 2"/>
+                <text x="144" y="29" fill="#5b6270" font-family="Segoe UI" font-size="9" text-anchor="middle">原样透传</text>
+                <line x1="184" y1="25" x2="208" y2="25" stroke="#7a3d0a" stroke-width="1.5"/>
+                <rect x="210" y="14" width="76" height="22" rx="6" fill="none" stroke="#7a3d0a"/>
+                <text x="248" y="29" fill="#7a3d0a" font-family="Segoe UI" font-size="9" text-anchor="middle">功放解码</text>
+              </svg>
+            </span></div>
+          </div>
+          <div class="capt">浅色 · 开</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>参数与判据</h2>
+    <p class="h2note">以下数值实现时直接进令牌，不是目测。</p>
+    <div class="params">
+      <div class="pcard"><div class="k">图形区高</div><div class="v">124 / 68 / 48</div><div class="n">声场 / 动态 / 链路。声场 124 = 半径 48 + 上下标签</div></div>
+      <div class="pcard"><div class="k">声场半径</div><div class="v">48 px</div><div class="n">喇叭块 14×9、圆角 2；圆心点 3.5；LFE 小圆 4</div></div>
+      <div class="pcard"><div class="k">方位角</div><div class="v">0 / ±30 / ±90 / ±110 / ±150</div><div class="n">C / FL FR / 7.1 宽侧环 / SL SR / BL BR；LFE 走圆心下方</div></div>
+      <div class="pcard"><div class="k">点亮 / 未点亮</div><div class="v">accent / textFaint</div><div class="n">深 #cfa06a / #7d8288；浅 #7a3d0a / #5f6673</div></div>
+      <div class="pcard"><div class="k">上限虚线</div><div class="v">#e8735c</div><div class="n">danger 族，只用于 0 dBFS 越线，不作装饰</div></div>
+      <div class="pcard"><div class="k">切换动效</div><div class="v">motionDur2</div><div class="n">120ms × motionScale；只过渡颜色与不透明度</div></div>
+    </div>
+    <div class="rule">
+      <b>判据一</b>：图形必须由真值驱动——声道集合从 <code>prefs.audioChannels</code> 映射出喇叭方位，不许按「5.1 就画六个格子」写死；14 种布局逐一有方位映射，缺一种不得静默画空。<br>
+      <b>判据二</b>：开关类图形只表达「开之后的状态」，不表达动画过程；关态与开态同位置、同尺寸，切换只走颜色过渡，不得位移。<br>
+      <b>判据三</b>：强调色只出现在「当前生效的那一处」——声场里点亮的是当前布局的喇叭，链路里高亮的是真正执行解码的那一段；两处不得对同一语义同时高亮。
+    </div>
+  </section>
+
+  <footer>
+    数据来源：<code>qml/tokens/Tokens.qml</code> 105（bg）/ 115（bgElevated）/ 133（segTrack）/ 160（accentDefault）/ 161（accentSoftDefault）/ 162（accentFaintDefault）/ 169（accentBorderDefault）/ 200（text）/ 201（textMuted）/ 205（textFaint）/ 206（border）/ 243（selFill）/ 319–326（space）/ 329–336（radius、stroke）/ 351–357（font）/ 530–537（motionDur 族）；行结构与文案取自 <code>qml/SettingsPanel.qml</code> 2830–3403。<br>
+    本稿只比形态；方案确认后按选定形态改 <code>SettingsPanel.qml</code> 并新增组件，同时补门禁（声道映射完备性 + 图形存在性）。
+  </footer>
+
+</div>
+</body>
+</html>

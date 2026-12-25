@@ -30,6 +30,14 @@ Item {
 
     Tokens { id: tokens }
 
+    // 与 ChannelField 同一条理由：Canvas 不继承 QML 字体，族名取隐藏 Text 的（Qt 6 没有 Qt.application.font）。
+    Text {
+        id: fontProbe
+        visible: false
+        text: ""
+    }
+    readonly property string textFamily: fontProbe.font.family
+
     onModeChanged: {
         base.requestPaint()
         overlayCanvas.requestPaint()
@@ -79,7 +87,7 @@ Item {
         // 标签压在那里会被红折线穿过（2026-12-25 机侧实测），读到的是乱码。
         ctx.textAlign = "right"
         ctx.textBaseline = "alphabetic"
-        ctx.font = Math.max(8, tokens.fontCaption - 2) + "px " + Qt.application.font.family
+        ctx.font = Math.max(8, tokens.fontCaption - 2) + 'px "' + textFamily + '"'
         ctx.fillText("0 dBFS", px(192), py(10))
     }
 

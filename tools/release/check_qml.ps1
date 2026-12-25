@@ -105,5 +105,27 @@ if ($itemHits.Count -gt 0) {
     exit 3
 }
 
+# 第三条判据：Qt.application.font 在 Qt 6 不存在。
+# 背景（4.1.0）：Canvas 里拼 ctx.font 时写了 `Qt.application.font.family`，
+# 本机 qmllint 不报，CI 的 Windows job 判 missing-property（结构性错误），一次发版白跑一轮。
+# 族名改取隐藏 Text 的 font.family（继承父链字体，与界面一致）。
+$appFontHits = @()
+foreach ($f in $files) {
+    $lineNo = 0
+    foreach ($line in [IO.File]::ReadAllLines($f)) {
+        $lineNo++
+        # 只看代码部分：注释里提到这个写法（说明为什么禁用）不算违规。
+        $code = ($line -replace '//.*$', '')
+        if ($code -match 'Qt\.application\.font') {
+            $appFontHits += "$(Split-Path $f -Leaf):$($lineNo) $($line.Trim())"
+        }
+    }
+}
+if ($appFontHits.Count -gt 0) {
+    $appFontHits | ForEach-Object { Write-Output $_ }
+    Write-Output "Qt.application.font：$($appFontHits.Count) 处（Qt 6 无此成员，改用隐藏 Text 的 font.family）"
+    exit 4
+}
+
 Write-Output "qmllint：$($files.Count) 个文件，未发现结构性错误（Loader.item 成员访问均已显式转换）"
 exit 0

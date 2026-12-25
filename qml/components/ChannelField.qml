@@ -25,6 +25,17 @@ Item {
 
     Tokens { id: tokens }
 
+    // Canvas 的 ctx.font 不继承 QML 字体：不写族名就落到 canvas 默认 sans-serif，
+    // 与界面正文不同族（4.1.0 机侧对比可见字重不一致）。Qt.application.font 在 Qt 6
+    // 的 qmllint 里是 missing-property（CI 判结构性错误），所以取一个隐藏 Text 的族名，
+    // 它继承的是同一条父链字体，与界面完全一致。
+    Text {
+        id: fontProbe
+        visible: false
+        text: ""
+    }
+    readonly property string textFamily: fontProbe.font.family
+
     // 圆心与喇叭环半径：128 高的画布里上下都要留出标签位（顶部 C、底部 BL/BR）。
     // 46 是「圆 + 上下各 20 的标签带」在 128 里能取到的最大值，再大标签就贴边。
     readonly property int centerY: 66
@@ -140,7 +151,7 @@ Item {
         ctx.fillStyle = color
         ctx.textAlign = align
         ctx.textBaseline = "middle"
-        ctx.font = tokens.fontCaption + "px " + Qt.application.font.family
+        ctx.font = tokens.fontCaption + 'px "' + textFamily + '"'
         ctx.fillText(key, lx, ly)
     }
 
@@ -169,7 +180,7 @@ Item {
             ctx.fillStyle = tokens.textMuted
             ctx.textAlign = "center"
             ctx.textBaseline = "middle"
-            ctx.font = tokens.fontCaption + "px " + Qt.application.font.family
+            ctx.font = tokens.fontCaption + 'px "' + textFamily + '"'
             ctx.fillText(qsTr("跟随片源"), cx, centerY - speakerRing - 2)
             return
         }
@@ -208,7 +219,7 @@ Item {
             ctx.fillStyle = tokens.textMuted
             ctx.textAlign = "left"
             ctx.textBaseline = "middle"
-            ctx.font = tokens.fontCaption + "px " + Qt.application.font.family
+            ctx.font = tokens.fontCaption + 'px "' + textFamily + '"'
             ctx.fillText("LFE", cx + 8, centerY + 17)
         }
     }

@@ -28,7 +28,7 @@ Rectangle {
     color: danger && enabled
            ? (hoverArea.containsMouse ? tokens.dangerHover : tokens.stateRest)
            : (highlighted && enabled
-              ? tokens.chipActiveFill
+              ? tokens.selFill
               : (hoverArea.containsMouse && enabled ? tokens.stateHover : tokens.stateRest))
     // 底色/描边/字色三件一起用 dur-2 过渡：只动底色会看到"底淡进去、字硬跳"。
     Behavior on color {
@@ -58,7 +58,7 @@ Rectangle {
         text: btn.label
         color: btn.danger && btn.enabled
                ? (hoverArea.containsMouse ? tokens.dangerHoverText : tokens.danger)
-               : (btn.highlighted && btn.enabled ? tokens.chipActiveInk : tokens.text)
+               : tokens.text
         font.pixelSize: tokens.fontM
         Behavior on color {
             enabled: tokens.motionScale > 0

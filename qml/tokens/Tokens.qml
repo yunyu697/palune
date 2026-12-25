@@ -143,10 +143,10 @@ QtObject {
     //   4) 只读展示，不得拿去做任何控件的实际配色。
     readonly property color swatchLightBg: "#eceef2"
     readonly property color swatchLightInk: "#1b1f26"
-    readonly property color swatchLightAccent: "#8a4a12"
+    readonly property color swatchLightAccent: "#7a3d0a"
     readonly property color swatchDarkBg: "#0b0c10"
     readonly property color swatchDarkInk: "#e8eaee"
-    readonly property color swatchDarkAccent: "#e7b27c"
+    readonly property color swatchDarkAccent: "#cfa06a"
     // 浅色的 accent 是「墨」不是「砂」：它只用来写字、画图标、填进度，
     // 上一版把强调色压到 #a45f1c 再拿去当描边和淡底，白底上就成了米黄+焦糖三重叠加。
     // 2.2 起这一组改成「默认值 + 派生值」两段：
@@ -157,16 +157,16 @@ QtObject {
     //   accentFill= 选中块、开关轨道这类大色块，按 3:1 收敛（块只要看得见，不必压成墨）；
     //   accentFillInk = 压在那块底色上的字，回到 4.5:1 另算。
     // 2.2.0 只用 4.5 一档时，浅色选蓝得到 #467084、选绿得到 #4e714a——色相还在，辨识度没了。
-    readonly property color accentDefault: dark ? "#e7b27c" : "#8a4a12"
-    readonly property color accentSoftDefault: dark ? "#33e7b27c" : "#33e6a253"
-    readonly property color accentFaintDefault: dark ? "#22e7b27c" : "#1fe6a253"
+    readonly property color accentDefault: dark ? "#cfa06a" : "#7a3d0a"
+    readonly property color accentSoftDefault: dark ? "#33cfa06a" : "#337a3d0a"
+    readonly property color accentFaintDefault: dark ? "#22cfa06a" : "#1f7a3d0a"
     readonly property color accentOnDefault: dark ? "#15110c" : "#ffffff"
     // 大色块用的两档：accentFill 是按 3:1 收敛的「底色级」强调色，
     // accentFillInk 是压在这块底色上的字。默认档逐字沿用 2.1 的值。
-    readonly property color accentFillDefault: dark ? "#e7b27c" : "#8a4a12"
+    readonly property color accentFillDefault: dark ? "#cfa06a" : "#7a3d0a"
     readonly property color accentFillInkDefault: dark ? "#15110c" : "#ffffff"
-    readonly property color accentHoverDefault: dark ? "#f0c394" : "#6f3a0c"
-    readonly property color accentBorderDefault: dark ? "#66e7b27c" : "#3de6a253"
+    readonly property color accentHoverDefault: dark ? "#dcb07d" : "#66330a"
+    readonly property color accentBorderDefault: dark ? "#66cfa06a" : "#3d7a3d0a"
     readonly property color accent: accentSeedValid
                                     ? _accentTone(accentSeedColor, bg, accentMinContrast + accentToneMargin)
                                     : accentDefault
@@ -199,7 +199,10 @@ QtObject {
     ]
     readonly property color text: dark ? "#e8eaee" : "#1b1f26"
     readonly property color textMuted: dark ? "#9aa0a6" : "#5b6270"
-    readonly property color textFaint: dark ? "#6b7076" : "#767d89"
+    // 4.0.0：淡字回到 4.5 档。它原先被当「视觉上可以更淡」的自由档用（量程刻字、
+    // 配置路径、时间码、版本副标都是 11px 小字），实测深 3.91 / 浅 3.57 双双不达标。
+    // 现在两套都在 4.5 以上，判据 D25 守这条线——想再淡就先改判据。
+    readonly property color textFaint: dark ? "#7d8288" : "#5f6673"
     readonly property color border: dark ? "#26ffffff" : "#26000000"
     readonly property color borderStrong: dark ? "#40ffffff" : "#40000000"
     readonly property color danger: dark ? "#ef8f7a" : "#b93b2a"
@@ -214,29 +217,49 @@ QtObject {
     // 上一版浅色是棕边 + 米底 + 棕钮，看着像一块焦糖。off 态给一条能看出边界的灰轨。
     // 2.2 起这两行跟随强调色种子：改了强调色、开关还是金棕，等于只改了一半界面。
     // 浅色的「开」是实心色块，走 3:1 那档（accentFill），块上的滑块按 4.5 另取（accentFillInk）。
-    readonly property color switchOnTrackDefault: dark ? "#33e7b27c" : "#8a4a12"
-    readonly property color switchOnKnobDefault: dark ? "#e7b27c" : "#ffffff"
+    // 4.0.0 起「开」态不再整颗上色：轨道回中性、只有滑块带强调色。
+    // 深色把轨道做到 #414348（track 压 bgElevated 的合成值）——轨道与滑块同色时，
+    // 整颗开关就是一块 42×24 的亮色，比它要表达的「开/关」大得多。
+    // 浅色的轨道取「强调色朝白推 30%」的一档，不直接用 accentFill：
+    // 轨道与强调色同值时，整颗开关仍然是一块亮面，只是换了个明度。
+    readonly property color switchOnTrackDefault: dark ? "#414348" : "#a06a3d"
+    readonly property color switchOnKnobDefault: dark ? "#cfa06a" : "#ffffff"
     readonly property color switchOnTrack: accentSeedValid
-                                          ? (dark ? Qt.rgba(accent.r, accent.g, accent.b, 0.20)
-                                                  : accentFill)
+                                          ? (dark ? "#414348"
+                                                  : _accentMix(accentFill, Qt.rgba(1, 1, 1, 1), 0.30))
                                           : switchOnTrackDefault
     readonly property color switchOnKnob: accentSeedValid
                                          ? (dark ? accent : accentFillInk) : switchOnKnobDefault
     readonly property color switchOffTrack: dark ? "#14ffffff" : "#2e000000"
+    // ---------- 选中态（4.0.0 面线分离）----------
+    // 强调色只做「线」：指示条、滑块、进度、焦点环保留 accent；所有「面」回中性。
+    // 选中项由原来的「淡强调底 + 强调描边 + 强调字」三重，收成「中性面 + 一处记号」：
+    //   * 矮块（底槽 chip、视图切换、PillButton、窄窗页签）→ 中性面 + 1px 强调边；
+    //   * 高项（左栏当前页、队列当前行、菜单当前项）→ 中性面 + 2px 左侧竖条。
+    // 为什么面不跟种子色走：面是「位置信息」，色相是「状态信息」，两者叠在一起时
+    // 用户既读不出选的是哪个，也读不出界面主色是什么——一屏看下来全是黄就是这个。
+    // 浅色取 #dfe3e9：它比 bg 的 L* 低 4.2，刚好过「面与面差 ≥4」的口径；
+    // 再淡一点（#e6e9ee 只差 2.1）选中项就与面板糊在一起，等于没有选中态。
+    readonly property color selFill: dark ? "#2b3038" : "#dfe3e9"
+    // 竖条几何：宽 2，上下各让 8（项高 34 时留出 18 的可见段）。
+    readonly property int selMarkerW: 2
+    readonly property int selMarkerInset: 8
     // 选中项（筛选 chip、设置左栏当前页）：浅色用实心色块 + 深字，不再「描边 + 淡底 + 棕字」三件套。
     // 2.2.1 起这块底色是 accentFill（3:1 档），字是 accentFillInk（回到 4.5 档）——
     // 2.2.0 用 4.5 一档填块，浅色下蓝绿粉全被压成灰调，等于没选色。
-    readonly property color chipActiveFillDefault: dark ? "#33e7b27c" : "#8a4a12"
-    readonly property color chipActiveInkDefault: dark ? "#e7b27c" : "#ffffff"
-    readonly property color chipActiveBorderDefault: dark ? "#e7b27c" : "#8a4a12"
+    // 4.0.0：底色改中性（selFill），字回到 text，只有 1px 边跟强调色——「选中的是哪块」
+    // 靠位置与边，不再靠一层强调色的底。浅色仍取白：它压在 segTrack 槽里，比槽亮才看得出来。
+    readonly property color chipActiveFillDefault: dark ? "#2b3038" : "#ffffff"
+    readonly property color chipActiveInkDefault: dark ? "#e8eaee" : "#1b1f26"
+    readonly property color chipActiveBorderDefault: dark ? "#72cfa06a" : "#807a3d0a"
     readonly property color chipActiveFill: accentSeedValid
-                                           ? (dark ? Qt.rgba(accent.r, accent.g, accent.b, 0.20)
-                                                   : accentFill)
+                                           ? (dark ? "#2b3038" : "#ffffff")
                                            : chipActiveFillDefault
     readonly property color chipActiveInk: accentSeedValid
-                                          ? (dark ? accent : accentFillInk) : chipActiveInkDefault
+                                          ? (dark ? "#e8eaee" : "#1b1f26") : chipActiveInkDefault
     readonly property color chipActiveBorder: accentSeedValid
-                                             ? (dark ? accent : accentFill) : chipActiveBorderDefault
+                                             ? Qt.rgba(accent.r, accent.g, accent.b, dark ? 0.45 : 0.50)
+                                             : chipActiveBorderDefault
 
     // ---------- 颜色：层次/遮罩（阴影用透明层模拟，不引 DropShadow） ----------
     readonly property color scrim: dark ? "#99000000" : "#59000000"
@@ -271,7 +294,7 @@ QtObject {
     readonly property color floatOnMuted: "#9aa0a6"
     // 徽标上的强调色：深底上用浅琥珀。界面里的 accent 在浅色主题会变深，
     // 直接套到徽标上就只剩 2.3:1。种子色有效时按「黑底」收敛一版，追随强调色但不跟着变暗。
-    readonly property color floatAccentDefault: "#e7b27c"
+    readonly property color floatAccentDefault: "#cfa06a"
     readonly property color floatAccent: accentSeedValid
                                          ? _accentTone(accentSeedColor, Qt.rgba(0, 0, 0, 1), 4.5)
                                          : floatAccentDefault

@@ -393,6 +393,76 @@ def d21_failures(root: Path) -> list[str]:
     return failures
 
 
+def d25_failures(source: str) -> list[str]:
+    """D25：textFaint 与任何表面的组合都必须 ≥ 4.5:1（4.0.0）。
+
+    这个令牌长期被当「视觉上可以更淡」的自由档用：量程刻字、配置路径、时间码、
+    版本副标全是 11px 小字压在上面，实测深 3.91 / 浅 3.57，全部不合格。
+    小字不达标不是「有点淡」，是读不出来——凡是拿它当字色，就必须守住 4.5。
+    """
+    failures: list[str] = []
+    faint = _parse_literal_pair(source, "textFaint")
+    if faint is None:
+        return ["D25 读不到 textFaint 的深/浅两值（判据无法复核）"]
+    for idx, side in ((0, "深色"), (1, "浅色")):
+        for surface in ("bg", "bgElevated"):
+            sp = _parse_literal_pair(source, surface)
+            if sp is None:
+                failures.append(f"D25 读不到 {surface} 的深/浅两值")
+                continue
+            ratio = contrast_ratio(faint[idx].lower(), sp[idx].lower())
+            if ratio < 4.5 - 1e-9:
+                failures.append(
+                    f"D25 {side} textFaint={faint[idx]} 压在 {surface}={sp[idx]} 上只有 "
+                    f"{ratio:.2f}:1（小字门槛 4.5）")
+    return failures
+
+
+def d26_failures(source: str) -> list[str]:
+    """D26：强调色压在混合面上要达标，且选中态不许「底 + 边 + 字」三重着色（4.0.0）。
+
+    两件事同一条判据，因为它们出自同一个毛病：把「位置信息」和「色相信息」叠在一层上。
+    三重着色时，浅色的 accent 压在自己 20% 的软底上只有 4.39:1——差 0.11 不达标，
+    而这一层叠色本身也不传递任何额外信息。面回中性、只留一处记号，两件事一起解决。
+    """
+    failures: list[str] = []
+    accent = _parse_literal_pair(source, "accentDefault")
+    soft = _parse_literal_pair(source, "accentSoftDefault")
+    bg = _parse_literal_pair(source, "bg")
+    if accent is None or soft is None or bg is None:
+        return ["D26 读不到 accentDefault / accentSoftDefault / bg，判据无法复核"]
+    for idx, side in ((0, "深色"), (1, "浅色")):
+        soft_lit = soft[idx].lower()
+        if len(soft_lit) != 9:  # #AARRGGBB
+            failures.append(f"D26 accentSoftDefault {side} 必须是 8 位 #AARRGGBB")
+            continue
+        alpha = int(soft_lit[1:3], 16) / 255.0
+        surface = mix_hex(bg[idx].lower(), "#" + soft_lit[3:], alpha)
+        ratio = contrast_ratio(accent[idx].lower(), surface)
+        if ratio < 4.5 - 1e-9:
+            failures.append(
+                f"D26 {side} accent={accent[idx]} 压在 accentSoft 混合面 {surface} 上只有 "
+                f"{ratio:.2f}:1（门槛 4.5）")
+
+    # 结构断言：选中块的底色不得再读强调色种子（面回中性）。
+    m = re.search(r"readonly\s+property\s+color\s+chipActiveFill\s*:\s*(.+?)\n\s*readonly", source, re.S)
+    if m is None:
+        failures.append("D26 读不到 chipActiveFill 的派生式（面线分离无法校验）")
+    elif re.search(r"accent\b", m.group(1)):
+        failures.append("D26 chipActiveFill 派生分支又去读 accent（选中面必须回中性）")
+
+    # 结构断言：开关轨道与强调色不得同值（整颗上色就是一块 42×24 的亮面）。
+    accent_lit = _parse_literal_pair(source, "accentDefault")
+    track_lit = _parse_literal_pair(source, "switchOnTrackDefault")
+    if accent_lit and track_lit:
+        for idx, side in ((0, "深色"), (1, "浅色")):
+            if accent_lit[idx].lower() == track_lit[idx].lower():
+                failures.append(
+                    f"D26 {side} switchOnTrackDefault 与 accentDefault 同值"
+                    f"（{track_lit[idx]}）：开关轨道回到中性，只有滑块带强调色")
+    return failures
+
+
 def d17_failures(source: str) -> list[str]:
     """强调色与控制条底板的对比度：两套主题 × 预设与边界种子全算一遍。"""
     failures: list[str] = []
@@ -598,6 +668,85 @@ def d20_self_test() -> int:
     return failed
 
 
+# D25 自测：(Tokens 源码片段, 期望违规条数)。
+D25_SELF_TEST = [
+    # 真值：两套主题 × 两个表面全部达标 → 0
+    ("""
+    readonly property color bg: dark ? "#0b0c10" : "#eceef2"
+    readonly property color bgElevated: dark ? "#12141a" : "#ffffff"
+    readonly property color textFaint: dark ? "#7d8288" : "#5f6673"
+    """, 0),
+    # 4.0.0 之前的值：深 3.91 / 3.69、浅 3.57 / 4.15，四个组合全红 → 4
+    ("""
+    readonly property color bg: dark ? "#0b0c10" : "#eceef2"
+    readonly property color bgElevated: dark ? "#12141a" : "#ffffff"
+    readonly property color textFaint: dark ? "#6b7076" : "#767d89"
+    """, 4),
+    # 缺令牌不得静默通过 → 1
+    ("""
+    readonly property color bg: dark ? "#0b0c10" : "#eceef2"
+    """, 1),
+]
+
+# D26 自测（同上口径）。
+D26_SELF_TEST = [
+    # 真值：软底上 5.97 / 5.27，轨道≠强调、选中面不读 accent → 0
+    ("""
+    readonly property color bg: dark ? "#0b0c10" : "#eceef2"
+    readonly property color accentDefault: dark ? "#cfa06a" : "#7a3d0a"
+    readonly property color accentSoftDefault: dark ? "#33cfa06a" : "#337a3d0a"
+    readonly property color switchOnTrackDefault: dark ? "#414348" : "#a06a3d"
+    readonly property color chipActiveFill: accentSeedValid
+                                           ? (dark ? "#2b3038" : "#ffffff")
+                                           : chipActiveFillDefault
+    readonly property color chipActiveInk: "#e8eaee"
+    """, 0),
+    # 轨道与强调色同值（整颗上色）→ 1
+    ("""
+    readonly property color bg: dark ? "#0b0c10" : "#eceef2"
+    readonly property color accentDefault: dark ? "#cfa06a" : "#7a3d0a"
+    readonly property color accentSoftDefault: dark ? "#33cfa06a" : "#337a3d0a"
+    readonly property color switchOnTrackDefault: dark ? "#cfa06a" : "#a06a3d"
+    readonly property color chipActiveFill: accentSeedValid
+                                           ? (dark ? "#2b3038" : "#ffffff")
+                                           : chipActiveFillDefault
+    readonly property color chipActiveInk: "#e8eaee"
+    """, 1),
+    # 选中面又去读 accent（面线分离被推翻）→ 1
+    ("""
+    readonly property color bg: dark ? "#0b0c10" : "#eceef2"
+    readonly property color accentDefault: dark ? "#cfa06a" : "#7a3d0a"
+    readonly property color accentSoftDefault: dark ? "#33cfa06a" : "#337a3d0a"
+    readonly property color switchOnTrackDefault: dark ? "#414348" : "#a06a3d"
+    readonly property color chipActiveFill: accentSeedValid
+                                           ? (dark ? Qt.rgba(accent.r, accent.g, accent.b, 0.20)
+                                                   : accentFill)
+                                           : chipActiveFillDefault
+    readonly property color chipActiveInk: "#e8eaee"
+    """, 1),
+]
+
+
+def d25_self_test() -> int:
+    failed = 0
+    for src, want in D25_SELF_TEST:
+        got = len(d25_failures(src))
+        if got != want:
+            failed += 1
+            print(f"FAIL D25 self-test: 期望 {want} 实得 {got}（{src.strip()[:40]}…）")
+    return failed
+
+
+def d26_self_test() -> int:
+    failed = 0
+    for src, want in D26_SELF_TEST:
+        got = len(d26_failures(src))
+        if got != want:
+            failed += 1
+            print(f"FAIL D26 self-test: 期望 {want} 实得 {got}（{src.strip()[:40]}…）")
+    return failed
+
+
 def self_test() -> int:
     failed = 0
     for line, want in SELF_TEST:
@@ -613,17 +762,20 @@ def self_test() -> int:
     failed += block_self_test()
     failed += bezier_self_test()
     failed += d20_self_test()
+    failed += d25_self_test()
+    failed += d26_self_test()
     d17_fails = self_test_d17()
     if d17_fails:
         failed += len(d17_fails)
         for msg in d17_fails:
             print(f"FAIL {msg}")
     total = (len(SELF_TEST) + len(COLOR_SELF_TEST) + len(ICON_IMAGE_SELF_TEST)
-             + len(BEZIER_SELF_TEST) + len(D20_SELF_TEST) + 4)
+             + len(BEZIER_SELF_TEST) + len(D20_SELF_TEST)
+             + len(D25_SELF_TEST) + len(D26_SELF_TEST) + 4)
     if failed:
         print(f"check_design_tokens: self-test {total - failed}/{total} 通过，{failed} 条不符")
         return 1
-    print(f"check_design_tokens: self-test {total}/{total} 通过（D11–D20 命中与豁免口径）")
+    print(f"check_design_tokens: self-test {total}/{total} 通过（D11–D26 命中与豁免口径）")
     return 0
 
 
@@ -767,6 +919,12 @@ def main() -> int:
         failures.append(msg)
     # D21：图形化结构不得回退（存储页堆叠条 / 最小段宽 / 只读轨）。
     for msg in d21_failures(ROOT):
+        failures.append(msg)
+    # D25：淡字必须 ≥ 4.5（11px 小字压在上面是读不读得出来的问题）。
+    for msg in d25_failures(token_source):
+        failures.append(msg)
+    # D26：强调色压在混合面上 ≥ 4.5，且选中态不许三重着色。
+    for msg in d26_failures(token_source):
         failures.append(msg)
 
     # D8 窗口圆角只有一个来源（QML 令牌阶梯），三套主题只能在这个阶梯里选值。

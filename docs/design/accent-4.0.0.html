@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Palune 4.0.0 · 强调色与可读性比稿</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 56px 64px 80px; background: #0b0c10; color: #e8eaee;
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 13px; line-height: 1.6; -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1480px; margin: 0 auto; }
+  .kicker { font-size: 11px; letter-spacing: .16em; color: #7d8288; text-transform: uppercase; }
+  h1 { font-size: 30px; line-height: 1.25; margin: 10px 0 8px; font-weight: 600; letter-spacing: -.01em; }
+  .sub { font-size: 14px; color: #9aa0a6; margin: 0 0 6px; max-width: 900px; }
+  .meta { font-size: 11px; color: #7d8288; letter-spacing: .04em; }
+  h2 { font-size: 15px; margin: 0 0 4px; font-weight: 600; letter-spacing: .01em; }
+  .h2note { font-size: 12px; color: #9aa0a6; margin: 0 0 18px; }
+  section { margin-top: 48px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid #1c1f26; vertical-align: middle; }
+  th { font-size: 11px; color: #7d8288; font-weight: 500; letter-spacing: .06em; }
+  td.num { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .bad { color: #e8735c; font-weight: 600; }
+  .ok { color: #7fbf8a; }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 7px; border: 1px solid rgba(255,255,255,.14); }
+
+  .plan { border: 1px solid #1c1f26; border-radius: 14px; background: #0e1015; padding: 22px 24px 24px; margin-top: 18px; }
+  .plan.rec { border-color: #3a3527; background: #10110f; box-shadow: inset 0 0 0 1px rgba(231,178,124,.10); }
+  .planhead { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+  .planname { font-size: 14px; font-weight: 600; }
+  .planbadge { font-size: 10px; letter-spacing: .08em; padding: 2px 8px; border-radius: 999px; background: #1c1f26; color: #9aa0a6; }
+  .planbadge.rec { background: rgba(231,178,124,.14); color: #e7b27c; }
+  .plandesc { font-size: 12px; color: #9aa0a6; margin: 0 0 14px; }
+
+  .rowlabel { font-size: 10px; letter-spacing: .1em; color: #6b7076; margin: 14px 0 8px; text-transform: uppercase; }
+  .bits { display: flex; gap: 14px; flex-wrap: wrap; }
+  .cell { display: flex; flex-direction: column; }
+  .cell .box { border-radius: 10px; width: 296px; height: 100px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: center; }
+  .capt { font-size: 10px; letter-spacing: .04em; margin-top: 7px; text-align: center; }
+
+  .nav { display: flex; align-items: center; height: 36px; padding: 0 12px; border-radius: 8px; font-size: 13px; }
+  .nav.on { position: relative; }
+
+  .swi { width: 42px; height: 24px; border-radius: 999px; position: relative; }
+  .swi i { position: absolute; top: 3px; width: 18px; height: 18px; border-radius: 50%; }
+
+  .rail { position: relative; height: 22px; display: flex; align-items: center; }
+  .rail .tr { position: absolute; left: 0; right: 0; height: 3px; border-radius: 99px; }
+  .rail .kn { position: absolute; width: 10px; height: 10px; border-radius: 50%; }
+
+  .chips { display: flex; gap: 2px; border-radius: 8px; padding: 2px; }
+  .chip { font-size: 12px; padding: 4px 11px; border-radius: 6px; }
+
+  .prog { position: relative; height: 20px; display: flex; align-items: center; }
+  .prog .tr { position: absolute; left: 0; right: 0; height: 3px; border-radius: 99px; }
+  .prog .kn { position: absolute; width: 9px; height: 9px; border-radius: 50%; }
+  .tcode { font-size: 11px; font-family: ui-monospace, Consolas, monospace; margin-top: 8px; display: flex; gap: 6px; }
+
+  .hues { display: flex; gap: 16px; flex-wrap: wrap; }
+  .hue { width: 320px; border: 1px solid #1c1f26; border-radius: 12px; overflow: hidden; }
+  .huebar { height: 54px; }
+  .huebody { padding: 12px 14px; }
+  .huename { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+  .huehex { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: #9aa0a6; }
+  .hueratio { font-family: ui-monospace, Consolas, monospace; font-size: 11px; margin-top: 6px; }
+
+  .params { display: flex; gap: 14px; flex-wrap: wrap; }
+  .pcard { border: 1px solid #1c1f26; border-radius: 12px; padding: 14px 16px; width: 210px; background: #0e1015; }
+  .pcard .k { font-size: 11px; color: #7d8288; letter-spacing: .04em; }
+  .pcard .v { font-family: ui-monospace, Consolas, monospace; font-size: 15px; margin-top: 4px; }
+  .pcard .n { font-size: 11px; color: #9aa0a6; margin-top: 6px; line-height: 1.5; }
+
+  .rule { border-left: 2px solid #2a2d34; padding-left: 14px; font-size: 12px; color: #9aa0a6; margin-top: 22px; }
+  .rule b { color: #e8eaee; font-weight: 600; }
+  footer { margin-top: 44px; padding-top: 18px; border-top: 1px solid #1c1f26; font-size: 11px; color: #7d8288; line-height: 1.8; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="kicker">Palune · 4.0.0 · 设计比稿</div>
+    <h1>强调色：从「一大片亮色」收回成「一条记号」</h1>
+    <p class="sub">同一批构件横向对照，每组深色与浅色各一行。所有色值为令牌真值，可直接照抄。</p>
+    <div class="meta">依 DPP-1.0（标准 1.70.0，HEAD 7a8262d）· 2026-12-25</div>
+  </header>
+
+  <section>
+    <h2>一、实测：两处可读性不达标、一处面积过度</h2>
+    <p class="h2note">对比度按 WCAG 2.1 相对亮度复算，不是目测。</p>
+    <table>
+      <thead>
+        <tr><th style="width:30%">对象</th><th style="width:22%">当前值</th><th style="width:14%">实测</th><th style="width:10%">门槛</th><th>结论</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="sw" style="background:#6b7076"></span>深色 <code>textFaint</code> 压在 <code>bg</code> 上</td>
+          <td class="num">#6b7076 / #0b0c10</td><td class="num bad">3.91:1</td><td class="num">4.5</td>
+          <td>11px 小字（量程刻字、配置路径、版本副标）读不清</td>
+        </tr>
+        <tr>
+          <td><span class="sw" style="background:#767d89"></span>浅色 <code>textFaint</code> 压在 <code>bg</code> 上</td>
+          <td class="num">#767d89 / #eceef2</td><td class="num bad">3.57:1</td><td class="num">4.5</td>
+          <td>同上，浅色更差</td>
+        </tr>
+        <tr>
+          <td><span class="sw" style="background:#8a4a12"></span>浅色 <code>accent</code> 压在 20% <code>accentSoft</code> 面</td>
+          <td class="num">#8a4a12 / #d8cdc5</td><td class="num bad">4.39:1</td><td class="num">4.5</td>
+          <td>所有「淡强调底 + 强调字」的选中态，差 0.11</td>
+        </tr>
+        <tr>
+          <td><span class="sw" style="background:#e7b27c"></span>深色 <code>accent</code> 压在 <code>bg</code> 上</td>
+          <td class="num">#e7b27c / #0b0c10</td><td class="num">10.29:1</td><td class="num">4.5</td>
+          <td>不达标的反面：过亮。冷灰底 + 荧光金，刺眼感的来源</td>
+        </tr>
+        <tr>
+          <td><span class="sw" style="background:#e7b27c"></span>强调色叠加处数（选中项 / 开关）</td>
+          <td class="num">底 + 描边 + 字 / 轨 + 滑块</td><td class="num">3 + 2 = 5</td><td class="num">1 + 1</td>
+          <td>强调从「提示」变成「装饰」，一屏看下来全是黄</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>二、四组对照</h2>
+    <p class="h2note">四列依次为：侧栏选中项、开关、数值轨与底槽选中、控制条进度与时间码。</p>
+
+    <!-- 现状 -->
+    <div class="plan">
+      <div class="planhead"><span class="planname">现状</span><span class="planbadge">基准</span></div>
+      <p class="plandesc">琥珀最亮档；选中项同时给淡底、描边、强调字；开关整颗一色。</p>
+
+      <div class="rowlabel">深色主题</div>
+      <div class="bits">
+        <div class="cell"><div class="box" style="background:#0b0c10">
+          <div class="nav" style="color:#9aa0a6">存储</div>
+          <div class="nav on" style="background:rgba(231,178,124,.12);border:1px solid rgba(231,178,124,.40);color:#e7b27c">存储</div>
+        </div><div class="capt" style="color:#e7b27c">底 12% + 描边 40% + 字 = 三重</div></div>
+
+        <div class="cell"><div class="box" style="background:#0b0c10">
+          <div class="swi" style="background:#e7b27c"><i style="background:#e7b27c;right:3px;box-shadow:0 0 0 1px rgba(0,0,0,.22)"></i></div>
+        </div><div class="capt" style="color:#e7b27c">轨道与滑块同一色</div></div>
+
+        <div class="cell"><div class="box" style="background:#0b0c10">
+          <div class="rail">
+            <div class="tr" style="background:rgba(255,255,255,.20)"></div>
+            <div class="tr" style="right:auto;width:62%;background:#e7b27c"></div>
+            <div class="kn" style="background:#e7b27c;left:60%"></div>
+          </div>
+          <div class="chips" style="background:#1c1f26;margin-top:10px">
+            <div class="chip" style="background:rgba(231,178,124,.20);color:#e7b27c">5%</div>
+            <div class="chip" style="color:#9aa0a6">10%</div>
+            <div class="chip" style="color:#9aa0a6">20%</div>
+          </div>
+        </div><div class="capt" style="color:#e7b27c">淡底 + 强调字</div></div>
+
+        <div class="cell"><div class="box" style="background:#0b0c10">
+          <div class="prog">
+            <div class="tr" style="background:rgba(255,255,255,.20)"></div>
+            <div class="tr" style="right:auto;width:38%;background:#e7b27c"></div>
+            <div class="kn" style="background:#e7b27c;left:36%"></div>
+          </div>
+          <div class="tcode" style="color:#6b7076">12:04 <span style="color:#3a3d44">/</span> 48:31</div>
+        </div><div class="capt" style="color:#e8735c">时间码 3.91:1</div></div>
+      </div>
+
+      <div class="rowlabel">浅色主题</div>
+      <div class="bits">
+        <div class="cell"><div class="box" style="background:#eceef2">
+          <div class="nav" style="color:#5b6270">存储</div>
+          <div class="nav on" style="background:rgba(138,74,18,.20);border:1px solid rgba(138,74,18,.24);color:#8a4a12">存储</div>
+        </div><div class="capt" style="color:#e8735c">4.39:1 不达标</div></div>
+
+        <div class="cell"><div class="box" style="background:#eceef2">
+          <div class="swi" style="background:#8a4a12"><i style="background:#ffffff;right:3px"></i></div>
+        </div><div class="capt" style="color:#9aa0a6">—</div></div>
+
+        <div class="cell"><div class="box" style="background:#eceef2">
+          <div class="rail">
+            <div class="tr" style="background:rgba(0,0,0,.14)"></div>
+            <div class="tr" style="right:auto;width:62%;background:#8a4a12"></div>
+            <div class="kn" style="background:#8a4a12;left:60%"></div>
+          </div>
+          <div class="chips" style="background:#dfe3e9;margin-top:10px">
+            <div class="chip" style="background:rgba(138,74,18,.20);color:#8a4a12">5%</div>
+            <div class="chip" style="color:#5b6270">10%</div>
+            <div class="chip" style="color:#5b6270">20%</div>
+          </div>
+        </div><div class="capt" style="color:#e8735c">4.39:1 不达标</div></div>
+
+        <div class="cell"><div class="box" style="background:#eceef2">
+          <div class="prog">
+            <div class="tr" style="background:rgba(0,0,0,.14)"></div>
+            <div class="tr" style="right:auto;width:38%;background:#8a4a12"></div>
+            <div class="kn" style="background:#8a4a12;left:36%"></div>
+          </div>
+          <div class="tcode" style="color:#767d89">12:04 <span style="color:#b9bec8">/</span> 48:31</div>
+        </div><div class="capt" style="color:#e8735c">时间码 3.57:1</div></div>
+      </div>
+    </div>
+
+    <!-- A -->
+    <div class="plan">
+      <div class="planhead"><span class="planname">方案 A · 只降档</span><span class="planbadge">改动最小</span></div>
+      <p class="plandesc">结构不动，把三个数收到及格线以上。刺眼感减轻，但「整片色」的问题还在。</p>
+
+      <div class="rowlabel">深色主题</div>
+      <div class="bits">
+        <div class="cell"><div class="box" style="background:#0b0c10">
+          <div class="nav" style="color:#9aa0a6">存储</div>
+          <div class="nav on" style="background:rgba(207,160,106,.12);border:1px solid rgba(207,160,106,.40);color:#cfa06a">存储</div>
+        </div><div class="capt" style="color:#9aa0a6">仍是三重</div></div>
+
+        <div class="cell"><div class="box" style="background:#0b0c10">
+          <div class="swi" style="background:#cfa06a"><i style="background:#cfa06a;right:3px;box-shadow:0 0 0 1px rgba(0,0,0,.22)"></i></div>
+        </div><div class="capt" style="color:#9aa0a6">仍是整颗</div></div>
+
+        <div class="cell"><div class="box" style="background:#0b0c10">
+          <div class="rail">
+            <div class="tr" style="background:rgba(255,255,255,.20)"></div>
+            <div class="tr" style="right:auto;width:62%;background:#cfa06a"></div>
+            <div class="kn" style="background:#cfa06a;left:60%"></div>
+          </div>
+          <div class="chips" style="background:#1c1f26;margin-top:10px">
+            <div class="chip" style="background:rgba(207,160,106,.20);color:#cfa06a">5%</div>
+            <div class="chip" style="color:#9aa0a6">10%</div>
+            <div class="chip" style="color:#9aa0a6">20%</div>
+          </div>
+        </div><div class="capt" style="color:#9aa0a6">—</div></div>
+
+        <div class="cell"><div class="box" style="background:#0b0c10">
+          <div class="prog">
+            <div class="tr" style="background:rgba(255,255,255,.20)"></div>
+            <div class="tr" style="right:auto;width:38%;background:#cfa06a"></div>
+            <div class="kn" style="background:#cfa06a;left:36%"></div>
+          </div>
+          <div class="tcode" style="color:#7d8288">12:04 <span style="color:#3a3d44">/</span> 48:31</div>
+        </div><div class="capt" style="color:#7fbf8a">时间码 5.05:1 过线</div></div>
+      </div>
+
+      <div class="rowlabel">浅色主题</div>
+      <div class="bits">
+        <div class="cell"><div class="box" style="background:#eceef2">
+          <div class="nav" style="color:#5b6270">存储</div>
+          <div class="nav on" style="background:rgba(122,61,10,.20);border:1px solid rgba(122,61,10,.24);color:#7a3d0a">存储</div>
+        </div><div class="capt" style="color:#7fbf8a">5.27:1 过线</div></div>
+
+        <div class="cell"><div class="box" style="background:#eceef2">
+          <div class="swi" style="background:#7a3d0a"><i style="background:#ffffff;right:3px"></i></div>
+        </div><div class="capt" style="color:#9aa0a6">—</div></div>
+
+        <div class="cell"><div class="box" style="background:#eceef2">
+          <div class="rail">
+            <div class="tr" style="background:rgba(0,0,0,.14)"></div>
+            <div class="tr" style="right:auto;width:62%;background:#7a3d0a"></div>
+            <div class="kn" style="background:#7a3d0a;left:60%"></div>
+          </div>
+          <div class="chips" style="background:#dfe3e9;margin-top:10px">
+            <div class="chip" style="background:rgba(122,61,10,.20);color:#7a3d0a">5%</div>
+            <div class="chip" style="color:#5b6270">10%</div>
+            <div class="chip" style="color:#5b6270">20%</div>
+          </div>
+        </div><div class="capt" style="color:#7fbf8a">5.27:1 过线</div></div>
+
+        <div class="cell"><div class="box" style="background:#eceef2">
+          <div class="prog">
+            <div class="tr" style="background:rgba(0,0,0,.14)"></div>
+            <div class="tr" style="right:auto;width:38%;background:#7a3d0a"></div>
+            <div class="kn" style="background:#7a3d0a;left:36%"></div>
+          </div>
+          <div class="tcode" style="color:#5f6673">12:04 <span style="color:#b9bec8">/</span> 48:31</div>
+        </div><div class="capt" style="color:#7fbf8a">时间码 4.97:1 过线</div></div>
+      </div>
+    </div>
+
+    <!-- B -->
+    <div class="plan rec">
+      <div class="planhead"><span class="planname">方案 B · 面线分离</span><span class="planbadge rec">推荐</span></div>
+      <p class="plandesc">强调色只做「线」：指示条、滑块、进度、焦点环。所有「面」回中性，选中靠结构与位置说话。</p>
+
+      <div class="rowlabel">深色主题</div>
+      <div class="bits">
+        <div class="cell"><div class="box" style="background:#0b0c10">
+          <div class="nav" style="color:#9aa0a6">存储</div>
+          <div class="nav on" style="background:#12141a;color:#e8eaee;font-weight:600">
+            <span style="position:absolute;left:0;top:8px;bottom:8px;width:2px;border-radius:2px;background:#e7b27c"></span>存储
+          </div>
+        </div><div class="capt" style="color:#7fbf8a">2px 指示条 + 字转白</div></div>
+
+        <div class="cell"><div class="box" style="background:#0b0c10">
+          <div class="swi" style="background:#414348"><i style="background:#e7b27c;right:3px"></i></div>
+        </div><div class="capt" style="color:#7fbf8a">灰轨 + 单颗强调</div></div>
+
+        <div class="cell"><div class="box" style="background:#0b0c10">
+          <div class="rail">
+            <div class="tr" style="background:rgba(255,255,255,.20)"></div>
+            <div class="tr" style="right:auto;width:62%;background:#e7b27c"></div>
+            <div class="kn" style="background:#e7b27c;left:60%;box-shadow:0 0 0 3px rgba(231,178,124,.18)"></div>
+          </div>
+          <div class="chips" style="background:#1c1f26;margin-top:10px">
+            <div class="chip" style="background:#2b3038;color:#e8eaee;box-shadow:inset 0 0 0 1px rgba(231,178,124,.45)">5%</div>
+            <div class="chip" style="color:#9aa0a6">10%</div>
+            <div class="chip" style="color:#9aa0a6">20%</div>
+          </div>
+        </div><div class="capt" style="color:#7fbf8a">中性块 + 1px 强调边</div></div>
+
+        <div class="cell"><div class="box" style="background:#0b0c10">
+          <div class="prog">
+            <div class="tr" style="background:rgba(255,255,255,.20)"></div>
+            <div class="tr" style="right:auto;width:38%;background:#e7b27c"></div>
+            <div class="kn" style="background:#e7b27c;left:36%"></div>
+          </div>
+          <div class="tcode" style="color:#7d8288">12:04 <span style="color:#3a3d44">/</span> 48:31</div>
+        </div><div class="capt" style="color:#9aa0a6">线本就是线，只受益于数值</div></div>
+      </div>
+
+      <div class="rowlabel">浅色主题</div>
+      <div class="bits">
+        <div class="cell"><div class="box" style="background:#eceef2">
+          <div class="nav" style="color:#5b6270">存储</div>
+          <div class="nav on" style="background:#dfe3e9;color:#1b1f26;font-weight:600">
+            <span style="position:absolute;left:0;top:8px;bottom:8px;width:2px;border-radius:2px;background:#8a4a12"></span>存储
+          </div>
+        </div><div class="capt" style="color:#7fbf8a">文字 16.5:1</div></div>
+
+        <div class="cell"><div class="box" style="background:#eceef2">
+          <div class="swi" style="background:#a06a3d"><i style="background:#ffffff;right:3px"></i></div>
+        </div><div class="capt" style="color:#9aa0a6">轨色降饱和，滑块留深</div></div>
+
+        <div class="cell"><div class="box" style="background:#eceef2">
+          <div class="rail">
+            <div class="tr" style="background:rgba(0,0,0,.14)"></div>
+            <div class="tr" style="right:auto;width:62%;background:#7a3d0a"></div>
+            <div class="kn" style="background:#7a3d0a;left:60%;box-shadow:0 0 0 3px rgba(122,61,10,.14)"></div>
+          </div>
+          <div class="chips" style="background:#dfe3e9;margin-top:10px">
+            <div class="chip" style="background:#ffffff;color:#1b1f26;box-shadow:inset 0 0 0 1px rgba(122,61,10,.50)">5%</div>
+            <div class="chip" style="color:#5b6270">10%</div>
+            <div class="chip" style="color:#5b6270">20%</div>
+          </div>
+        </div><div class="capt" style="color:#7fbf8a">不再用强调字</div></div>
+
+        <div class="cell"><div class="box" style="background:#eceef2">
+          <div class="prog">
+            <div class="tr" style="background:rgba(0,0,0,.14)"></div>
+            <div class="tr" style="right:auto;width:38%;background:#7a3d0a"></div>
+            <div class="kn" style="background:#7a3d0a;left:36%"></div>
+          </div>
+          <div class="tcode" style="color:#5f6673">12:04 <span style="color:#b9bec8">/</span> 48:31</div>
+        </div><div class="capt" style="color:#9aa0a6">—</div></div>
+      </div>
+    </div>
+
+    <!-- A+B -->
+    <div class="plan rec">
+      <div class="planhead"><span class="planname">方案 A + B</span><span class="planbadge rec">建议落地</span></div>
+      <p class="plandesc">结构按 B，数值再按 A 收一档。琥珀从荧光金变成铜色，只看一眼就不再抢戏。</p>
+
+      <div class="rowlabel">深色主题</div>
+      <div class="bits">
+        <div class="cell"><div class="box" style="background:#0b0c10">
+          <div class="nav" style="color:#9aa0a6">存储</div>
+          <div class="nav on" style="background:#12141a;color:#e8eaee;font-weight:600">
+            <span style="position:absolute;left:0;top:8px;bottom:8px;width:2px;border-radius:2px;background:#cfa06a"></span>存储
+          </div>
+        </div><div class="capt" style="color:#7fbf8a">指示条 8.27:1</div></div>
+
+        <div class="cell"><div class="box" style="background:#0b0c10">
+          <div class="swi" style="background:#414348"><i style="background:#cfa06a;right:3px"></i></div>
+        </div><div class="capt" style="color:#7fbf8a">滑块对轨 4.19:1</div></div>
+
+        <div class="cell"><div class="box" style="background:#0b0c10">
+          <div class="rail">
+            <div class="tr" style="background:rgba(255,255,255,.20)"></div>
+            <div class="tr" style="right:auto;width:62%;background:#cfa06a"></div>
+            <div class="kn" style="background:#cfa06a;left:60%;box-shadow:0 0 0 3px rgba(207,160,106,.18)"></div>
+          </div>
+          <div class="chips" style="background:#1c1f26;margin-top:10px">
+            <div class="chip" style="background:#2b3038;color:#e8eaee;box-shadow:inset 0 0 0 1px rgba(207,160,106,.45)">5%</div>
+            <div class="chip" style="color:#9aa0a6">10%</div>
+            <div class="chip" style="color:#9aa0a6">20%</div>
+          </div>
+        </div><div class="capt" style="color:#7fbf8a">同 B</div></div>
+
+        <div class="cell"><div class="box" style="background:#0b0c10">
+          <div class="prog">
+            <div class="tr" style="background:rgba(255,255,255,.20)"></div>
+            <div class="tr" style="right:auto;width:38%;background:#cfa06a"></div>
+            <div class="kn" style="background:#cfa06a;left:36%"></div>
+          </div>
+          <div class="tcode" style="color:#7d8288">12:04 <span style="color:#3a3d44">/</span> 48:31</div>
+        </div><div class="capt" style="color:#7fbf8a">时间码 5.05:1</div></div>
+      </div>
+
+      <div class="rowlabel">浅色主题</div>
+      <div class="bits">
+        <div class="cell"><div class="box" style="background:#eceef2">
+          <div class="nav" style="color:#5b6270">存储</div>
+          <div class="nav on" style="background:#dfe3e9;color:#1b1f26;font-weight:600">
+            <span style="position:absolute;left:0;top:8px;bottom:8px;width:2px;border-radius:2px;background:#7a3d0a"></span>存储
+          </div>
+        </div><div class="capt" style="color:#9aa0a6">同 B</div></div>
+
+        <div class="cell"><div class="box" style="background:#eceef2">
+          <div class="swi" style="background:#a06a3d"><i style="background:#ffffff;right:3px"></i></div>
+        </div><div class="capt" style="color:#9aa0a6">同 B</div></div>
+
+        <div class="cell"><div class="box" style="background:#eceef2">
+          <div class="rail">
+            <div class="tr" style="background:rgba(0,0,0,.14)"></div>
+            <div class="tr" style="right:auto;width:62%;background:#7a3d0a"></div>
+            <div class="kn" style="background:#7a3d0a;left:60%;box-shadow:0 0 0 3px rgba(122,61,10,.14)"></div>
+          </div>
+          <div class="chips" style="background:#dfe3e9;margin-top:10px">
+            <div class="chip" style="background:#ffffff;color:#1b1f26;box-shadow:inset 0 0 0 1px rgba(122,61,10,.50)">5%</div>
+            <div class="chip" style="color:#5b6270">10%</div>
+            <div class="chip" style="color:#5b6270">20%</div>
+          </div>
+        </div><div class="capt" style="color:#7fbf8a">刻字 4.97:1</div></div>
+
+        <div class="cell"><div class="box" style="background:#eceef2">
+          <div class="prog">
+            <div class="tr" style="background:rgba(0,0,0,.14)"></div>
+            <div class="tr" style="right:auto;width:38%;background:#7a3d0a"></div>
+            <div class="kn" style="background:#7a3d0a;left:36%"></div>
+          </div>
+          <div class="tcode" style="color:#5f6673">12:04 <span style="color:#b9bec8">/</span> 48:31</div>
+        </div><div class="capt" style="color:#9aa0a6">—</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>三、可选加项 · 换默认色相</h2>
+    <p class="h2note">与 A+B 独立。只改「默认档」，八个种子与自定义种子一律保留。</p>
+    <div class="hues">
+      <div class="hue">
+        <div class="huebar" style="background:linear-gradient(90deg,#e7b27c 0 50%,#8a4a12 50% 100%)"></div>
+        <div class="huebody">
+          <div class="huename">暖琥珀（现状）</div>
+          <div class="huehex">#e7b27c / #8a4a12</div>
+          <div class="hueratio" style="color:#9aa0a6">深 10.29:1 · 浅 5.89:1 · 浅软底 4.39:1</div>
+        </div>
+      </div>
+      <div class="hue">
+        <div class="huebar" style="background:linear-gradient(90deg,#6fc9c2 0 50%,#17534e 50% 100%)"></div>
+        <div class="huebody">
+          <div class="huename">青绿</div>
+          <div class="huehex">#6fc9c2 / #17534e</div>
+          <div class="hueratio" style="color:#7fbf8a">深 10.06:1 · 浅 7.58:1 · 浅软底 5.50:1</div>
+        </div>
+      </div>
+      <div class="hue">
+        <div class="huebar" style="background:linear-gradient(90deg,#7cc4e7 0 50%,#1a4a66 50% 100%)"></div>
+        <div class="huebody">
+          <div class="huename">雾蓝</div>
+          <div class="huehex">#7cc4e7 / #1a4a66</div>
+          <div class="hueratio" style="color:#7fbf8a">深 10.15:1 · 浅 8.16:1 · 浅软底 5.87:1</div>
+        </div>
+      </div>
+    </div>
+    <div class="rule">
+      青绿与雾蓝落在同一冷色温区，与 <b>#0b0c10</b> 的冷灰底不打架，这是「不再刺眼」的第二种解法；
+      代价是暖色意象（琥珀、砂、铜）消失。若不确定，只做 A+B，色相不动。
+    </div>
+  </section>
+
+  <section>
+    <h2>四、参数与判据</h2>
+    <p class="h2note">落成令牌时逐字照抄；两套主题各自一套值，不许共用。</p>
+    <div class="params">
+      <div class="pcard">
+        <div class="k">accent · 深</div><div class="v">#cfa06a</div>
+        <div class="n">10.29 → 8.27:1。同一色相家族，只降亮度。</div>
+      </div>
+      <div class="pcard">
+        <div class="k">accent · 浅</div><div class="v">#7a3d0a</div>
+        <div class="n">5.89 → 7.23:1；压在 20% 软底上 5.27:1 过线。</div>
+      </div>
+      <div class="pcard">
+        <div class="k">textFaint · 深</div><div class="v">#7d8288</div>
+        <div class="n">3.91 → 5.05:1；在 bgElevated 上 4.75:1 也过。</div>
+      </div>
+      <div class="pcard">
+        <div class="k">textFaint · 浅</div><div class="v">#5f6673</div>
+        <div class="n">3.57 → 4.97:1；在白面上 5.78:1。</div>
+      </div>
+      <div class="pcard">
+        <div class="k">选中指示条</div><div class="v">2 × 2 · 半径 2</div>
+        <div class="n">贴容器左内缘，上下各让 8；不使用描边。</div>
+      </div>
+      <div class="pcard">
+        <div class="k">开关</div><div class="v">灰轨 / 强调滑块</div>
+        <div class="n">深色轨道取 track 合成值 #414348；浅色轨道取强调色降饱和一档。</div>
+      </div>
+    </div>
+    <div class="rule">
+      <b>判据新增两条</b><br>
+      D25 —— <code>textFaint</code> 与任何表面组合都必须 ≥ 4.5:1，不允许把它当「可以更淡」的自由档。<br>
+      D26 —— <code>accent</code> 压在任何混合面（含 <code>accentSoft</code>、<code>accentFaint</code>）上必须 ≥ 4.5:1；
+      且选中态不得同时使用「底 + 边 + 字」三重着色，只留一处强调、其余转中性。
+    </div>
+  </section>
+
+  <footer>
+    口径：色值为 QML 令牌真值，对比度按 WCAG 2.1 相对亮度公式复算，非目测。<br>
+    面积口径：选中项着色处数由 3 降至 1，开关由 2 降至 1。<br>
+    底色深 #0b0c10 / 浅 #eceef2；卡面深 #12141a / 浅 #ffffff。<br>选中面分两族（实现口径）：面板内的当前项走 `selFill`（深 #2b3038 / 浅 #dfe3e9，与所在面 L* 差 ≥4）；底槽内的选中块走 `chipActiveFill`（深 #2b3038 / 浅 #ffffff，要比槽亮）。
+  </footer>
+</div>
+</body>
+</html>

@@ -188,8 +188,20 @@ Popup {
                 height: 42
                 radius: tokens.radiusS
                 color: trackMenu.menuKind === "chapters" && index === trackMenu.currentChapter
-                       ? tokens.accentSoft
+                       ? tokens.selFill
                        : (rowMouse.containsMouse ? tokens.stateHover : "transparent")
+
+                // 当前章节的记号：2px 竖条贴在行左内缘（4.0.0 面线分离，
+                // 与「淡强调底」二选一，不再叠加）。
+                Rectangle {
+                    visible: trackMenu.menuKind === "chapters" && index === trackMenu.currentChapter
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: tokens.selMarkerW
+                    height: parent.height - tokens.selMarkerInset * 2
+                    radius: tokens.selMarkerW / 2
+                    color: tokens.accent
+                }
 
                 Text {
                     anchors.left: parent.left
@@ -320,8 +332,9 @@ Popup {
                 radius: tokens.radiusS
                 // 当前生效的一条垫底色：只靠右端一个小勾，扫一眼分不出现在听的是哪条。
                 // 「×」压在整行点击区之上（z: 2），所以悬停它时整行不能掉成没悬停。
+                // 4.0.0：底色改中性（勾仍是指示），不为它再上一层强调色的面。
                 color: modelData.selected === true
-                       ? tokens.accentSoft
+                       ? tokens.selFill
                        : ((toneMouse.containsMouse || toneCurveDeleteMouse.containsMouse)
                           && modelData.toneKind !== "header"
                           ? tokens.stateHover : "transparent")

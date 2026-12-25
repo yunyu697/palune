@@ -790,7 +790,7 @@ Item {
                         width: panelRoot.compactTabWidth
                         height: 26
                         radius: tokens.radiusS
-                        color: panelRoot.page === modelData.page ? tokens.chipActiveFill
+                        color: panelRoot.page === modelData.page ? tokens.selFill
                                                         : (compactTabHover.containsMouse ? tokens.stateHover : "transparent")
                         border.width: tokens.stroke
                         border.color: panelRoot.page === modelData.page ? tokens.chipActiveBorder : "transparent"
@@ -803,7 +803,7 @@ Item {
                             horizontalAlignment: Text.AlignHCenter
                             elide: Text.ElideRight
                             text: modelData.title
-                            color: panelRoot.page === modelData.page ? tokens.chipActiveInk : panelRoot.textColor
+                            color: panelRoot.page === modelData.page ? tokens.text : panelRoot.textColor
                             font.pixelSize: tokens.fontSmall
                         }
                         MouseArea {
@@ -865,18 +865,30 @@ Item {
                                     width: navColumn.tabWidth
                                     height: 34
                                     radius: tokens.radiusS
-                                    color: panelRoot.page === modelData.page ? tokens.chipActiveFill
+                                    color: panelRoot.page === modelData.page ? tokens.selFill
                                                                     : (tabHover.containsMouse ? tokens.stateHover : "transparent")
-                                    border.width: tokens.stroke
-                                    border.color: panelRoot.page === modelData.page ? tokens.chipActiveBorder : "transparent"
+                                    // 4.0.0 面线分离：当前页不再「淡底 + 描边 + 强调字」三件套，
+                                    // 只留一处记号——左边一条 2px 竖条。竖条贴容器左内缘、上下各让 8。
+                                    border.width: 0
+
+                                    Rectangle {
+                                        visible: panelRoot.page === modelData.page
+                                        anchors.left: parent.left
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: tokens.selMarkerW
+                                        height: parent.height - tokens.selMarkerInset * 2
+                                        radius: tokens.selMarkerW / 2
+                                        color: tokens.accent
+                                    }
 
                                     Text {
                                         anchors.fill: parent
                                         anchors.leftMargin: tokens.spaceL
                                         verticalAlignment: Text.AlignVCenter
                                         text: modelData.title
-                                        color: panelRoot.page === modelData.page ? tokens.chipActiveInk : panelRoot.textColor
+                                        color: panelRoot.page === modelData.page ? tokens.text : panelRoot.textColor
                                         font.pixelSize: tokens.fontBodyL
+                                        font.weight: panelRoot.page === modelData.page ? Font.DemiBold : Font.Normal
                                     }
                                     MouseArea {
                                         id: tabHover

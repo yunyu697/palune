@@ -334,7 +334,7 @@ Item {
                         anchors.fill: parent
                         visible: rowItem.modelData.kind === "item"
                         radius: tokens.radiusS
-                        color: rowItem.modelData.current ? tokens.accentSoft
+                        color: rowItem.modelData.current ? tokens.selFill
                                                          : (queueHover.containsMouse ? tokens.stateRow : "transparent")
 
                         // 当前项左侧标记条：靠一条 2px 的边标，而不是在标题里塞「▶ 」。

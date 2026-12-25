@@ -92,7 +92,7 @@ Item {
         id: track
         anchors.fill: parent
         radius: tokens.radiusS
-        color: tokens.layerSunken
+        color: tokens.segTrack
         border.width: tokens.stroke
         border.color: segments.activeFocus ? tokens.borderStrong : tokens.border
         opacity: segments.enabled ? 1 : 0.45

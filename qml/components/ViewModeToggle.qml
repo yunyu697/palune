@@ -35,7 +35,7 @@ Row {
             width: cellLabel.implicitWidth + 18
             height: tokens.chipH
             radius: tokens.radiusS
-            color: active ? tokens.chipActiveFill : tokens.stateRest
+            color: active ? tokens.selFill : tokens.stateRest
             border.width: tokens.stroke
             border.color: active ? tokens.chipActiveBorder : tokens.border
             opacity: blocked ? 0.45 : 1
@@ -44,7 +44,7 @@ Row {
                 id: cellLabel
                 anchors.centerIn: parent
                 text: cell.modelData.label
-                color: cell.active ? tokens.chipActiveInk : tokens.text
+                color: tokens.text
                 font.pixelSize: tokens.fontM
             }
 

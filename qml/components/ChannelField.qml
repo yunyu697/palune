@@ -115,35 +115,22 @@ Item {
         ctx.restore()
     }
 
-    // 标签位：外推方向由方位决定。
-    // 顶部（FC）、底部（BL/BR/BC）、宽声道（FLC/FRC）这三族挤在上下边，
-    // 统一改成「沿轴向直推 + 居中对齐」，斜推会让文字压到相邻的块上（4.1.0 实测）。
-    // 宽声道（FLC/FRC）另加一条：标签往圆心侧收、按左右对齐，
-    // 否则两个标签会在 FC 块下方并成一串「FLC FRC」。
+    // 标签位：上下两族与宽声道用 ChannelLayouts.LABEL_OFFSET（唯一真值，门禁同读），
+    // 其余（FL/FR/SL/SR）沿方位外推。
+    // 轴向斜推会让文字压到相邻的块上（4.1.0 实测），所以表里那几族统一改「沿轴向直推 + 居中」。
     function paintLabel(ctx, cx, key, color) {
-        var angle = ChannelLayouts.angleOf(key)
         var bx = slotX(cx, key)
         var by = slotY(key)
         var lx = bx
         var ly = by
         var align = "center"
-        if (key === "FC") {
-            ly = by - 14
-        } else if (key === "BC") {
-            // 后中比 BL/BR 再低一档：三者同在底边，等距会排成「BL BC BR」一串。
-            ly = by + 21
-        } else if (key === "BL" || key === "BR") {
-            ly = by + 14
-        } else if (key === "FLC") {
-            lx = bx - 3
-            ly = by + 11
-            align = "right"
-        } else if (key === "FRC") {
-            lx = bx + 3
-            ly = by + 11
-            align = "left"
+        var spec = ChannelLayouts.labelOf(key)
+        if (spec) {
+            lx = bx + spec.dx
+            ly = by + spec.dy
+            align = spec.align
         } else {
-            var rad = angle * Math.PI / 180
+            var rad = ChannelLayouts.angleOf(key) * Math.PI / 180
             lx = bx + Math.sin(rad) * 14
             ly = by - Math.cos(rad) * 14
             align = Math.sin(rad) < 0 ? "right" : "left"

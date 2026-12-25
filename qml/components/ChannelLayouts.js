@@ -39,6 +39,26 @@ var SLOT_GEOM = {
     "BC": { r: 40, bw: 14, bh: 9 }
 }
 
+// 声场里每个实块的标签位（相对块的像素偏移 + 对齐方式）。
+//
+// 4.1.1 起这张表是唯一真值：画（ChannelField）和判（check_audio_glyphs.py 的出界判据）
+// 读同一份，否则改了偏移忘了改门禁，裁切就会一直挂着。
+//
+// 为什么需要这张表：128 高的画布里，块本身按半径摆，块外只剩十几像素放字。
+// 顶部 FC（圆心 66 − 半径 48 = 18）和底部 BC（66 + 40 = 106）正好都在余量最窄处，
+// 4.1.0 把 FC 上推到 −14、BC 下推到 +21，字被画布上下缘各切掉一截
+// （4.1.1 机侧放大实测：FC 只剩「HL」形、BC 只剩上半）。
+var LABEL_OFFSET = {
+    // 上下两族沿轴向摆，字放块外侧；余量按「字高 10 / 半高 5 + 1px 呼吸」算。
+    "FC": { dx: 0, dy: -11, align: "center" },
+    "BC": { dx: 0, dy: 13, align: "center" },
+    "BL": { dx: 0, dy: 14, align: "center" },
+    "BR": { dx: 0, dy: 14, align: "center" },
+    // 宽声道两个块贴在一起，标签必须往圆心侧收、按左右对齐，否则并成一串「FLC FRC」。
+    "FLC": { dx: -3, dy: 11, align: "right" },
+    "FRC": { dx: 3, dy: 11, align: "left" }
+}
+
 // 布局 → 该布局真正有的声道。顺序即绘制顺序（先外后内不影响判读，只为稳定）。
 // auto = 不指定，跟随片源：不画喇叭，画「跟随片源」的形态（见 ChannelField）。
 var LAYOUTS = {
@@ -119,4 +139,11 @@ function angleOf(key) {
 function geomOf(key) {
     var g = SLOT_GEOM[key]
     return g === undefined ? { r: 44, bw: 14, bh: 9 } : g
+}
+
+// 标签位：表里有的按表，没有的（FL/FR/SL/SR）沿方位外推 14px、横向按左右对齐。
+// 返回 null 表示「走轴向默认」，调用方自己按 angleOf 算。
+function labelOf(key) {
+    var spec = LABEL_OFFSET[key]
+    return spec === undefined ? null : spec
 }

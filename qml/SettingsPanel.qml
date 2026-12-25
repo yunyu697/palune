@@ -1270,14 +1270,21 @@ Item {
                             }
                         }
                         SettingRow {
-                            label: qsTr("控制条不透明度")
-                            hint: qsTr("低于下限会自动抬回来（深色 75%、浅色 55%）：再透下去，控制条压在白画面上就分不清字和画面。实色档恒为 100%，这一项只在着色与玻璃档生效")
-                            tech: "[ui] chromeOpacity = 0.05-1.00 (floor clamped by tokens per appearance)"
+                            label: qsTr("控制条背景不透明度")
+                            // 4.1.2：这一项只改「底板」的 alpha（tokens.chromePlate），
+                            // 按钮、图标与文字始终是实色，不跟着变淡。
+                            hint: qsTr("只改控制条底板的透明度，按钮、图标与文字保持实色。下限由对比度决定（深色 75%、浅色 55%）：再透下去，控制条压在白画面上就分不清字和画面，所以滑杆从下限起步。实色样式恒为 100%，这一项在实色下不可调，切到着色或玻璃才有行程")
+                            tech: "[ui] chromeOpacity = floor(tokens.chromeOpacityFloor)–1.00"
                             Row {
                                 spacing: tokens.spaceS
+                                opacity: tokens.chromeStyleTier === "solid" ? 0.45 : 1
                                 SettingSlider {
                                     anchors.verticalCenter: parent.verticalCenter
-                                    value: tokens.chromeOpacity
+                                    // 读用户值而不是夹取后的值：读 tokens.chromeOpacity 时，
+                                    // 拖到下限以下松手会「弹回 floor」，看起来像滑杆失灵。
+                                    value: tokens.chromeOpacityPref
+                                    minValue: tokens.chromeOpacityFloor
+                                    enabled: tokens.chromeStyleTier !== "solid"
                                     onValuePicked: function (v) { prefs.chromeOpacity = v }
                                 }
                                 Text {

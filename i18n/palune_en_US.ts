@@ -1797,12 +1797,12 @@
         <translation>Glass</translation>
     </message>
     <message>
-        <source>控制条不透明度</source>
-        <translation>Control bar opacity</translation>
+        <source>控制条背景不透明度</source>
+        <translation>Control bar background opacity</translation>
     </message>
     <message>
-        <source>低于下限会自动抬回来（深色 75%、浅色 55%）：再透下去，控制条压在白画面上就分不清字和画面。实色档恒为 100%，这一项只在着色与玻璃档生效</source>
-        <translation>Anything under the floor snaps back up (75% on dark, 55% on light): any lower and the bar's text melts into a white picture. Solid is always 100%, so this applies only to tinted and glass</translation>
+        <source>只改控制条底板的透明度，按钮、图标与文字保持实色。下限由对比度决定（深色 75%、浅色 55%）：再透下去，控制条压在白画面上就分不清字和画面，所以滑杆从下限起步。实色样式恒为 100%，这一项在实色下不可调，切到着色或玻璃才有行程</source>
+        <translation>Only the bar's plate goes translucent; buttons, icons and text stay solid. The floor comes from contrast (75% on dark, 55% on light), so the slider starts there. Solid is always 100% and this row is disabled in that style — switch to tinted or glass to adjust it</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="119"/>

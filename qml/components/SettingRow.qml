@@ -55,102 +55,116 @@ ColumnLayout {
         Layout.preferredHeight: tokens.ctrlH
         spacing: tokens.spaceM
 
-        // 标签 + 问号 + 参数成组贴左：标签不 fillWidth，否则长标签会把问号顶到控件旁边，
-        // 「深色 ?」被拆成两截。夹在中间的空 Item 吃掉余量，控件仍然靠右。
-        RowLayout {
+        // 标签 + 问号成组贴左。
+        // 4.1.2：这里以前是「钉宽 260 的 RowLayout」，注释写的是「问号落在同一条竖线上」，
+        // 但 QML 的 RowLayout 在没有 fillWidth 子项时会把余量摊给各格——容器 260、标签 26、
+        // 问号 16 时问号实际落在 x=164 而不是 34。机侧实测：标签右缘到问号左缘 134px（音量）、
+        // 150px（输出设备）、147px（下混归一化），既没贴住标签，也没排成一条线，
+        // 一页二十几个空心圆散在空白里，就是这个页面显得乱的主因。
+        // 现在换成 Item + 普通 Row 锚点贴左：问号与标签固定 spaceS（6px），
+        // labelW 只作标签的 elide 上限，不再决定问号落点（布局引擎推不动它）。
+        Item {
             id: labelGroup
             Layout.minimumWidth: 0
-            // 3.3：标签列钉宽。以前这里是「随文字宽」，问号跟着标签尾巴走、控件列贴右，
-            // 中间那段空隙由窗口宽度决定——同一页里问号忽左忽右，扫一列时视线要来回找。
-            // 钉住之后问号落在同一条竖线上，空隙恒定留在标签与控件之间。
-            Layout.preferredWidth: row.pinned ? row.labelW : labelGroup.implicitWidth
+            Layout.preferredWidth: row.pinned ? row.labelW : labelInner.implicitWidth
             Layout.maximumWidth: row.pinned ? row.labelW : 100000
             Layout.alignment: Qt.AlignVCenter
-            spacing: tokens.spaceS
+            implicitWidth: labelInner.implicitWidth
+            implicitHeight: labelInner.implicitHeight
 
-            Text {
-                Layout.minimumWidth: 0
-                // 钉了列宽时，标签最多吃到「列宽 − 问号」，长标签 elide，不挤问号也不压低控件。
-                Layout.maximumWidth: row.pinned
-                                     ? Math.max(0, row.labelW - (hintBadge.visible
-                                                                 ? hintBadge.implicitWidth + tokens.spaceS : 0))
-                                     : 100000
-                text: row.label
-                color: row.highlighted ? tokens.accent : tokens.text
-                font.pixelSize: tokens.fontM
-                elide: Text.ElideRight
-            }
-
-            // 说明问号：给了 hint 或 tech 就出现。悬停出整段说明，离开即收。
-            // 3.1：技术层入口（原「参数」字样）并进这个浮层——十行里重复十个「参数」只是噪声，
-            // 而配置键本来就是只读信息，跟说明放在一起才是一次悬停拿全（2026-12-24 用户确认）。
-            Item {
-                id: hintBadge
-                visible: row.hint !== "" || row.tech !== ""
-                Layout.alignment: Qt.AlignVCenter
-                implicitWidth: tokens.fontCaption + tokens.spaceS
-                implicitHeight: implicitWidth
-                width: implicitWidth
-                height: implicitHeight
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: width / 2
-                    color: "transparent"
-                    border.width: tokens.stroke
-                    border.color: badgeHover.containsMouse ? tokens.accent : tokens.border
-                }
+            Row {
+                id: labelInner
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: tokens.spaceS
 
                 Text {
-                    anchors.centerIn: parent
-                    text: "?"
-                    color: badgeHover.containsMouse ? tokens.accent : tokens.textFaint
-                    font.pixelSize: tokens.fontCaption
+                    id: labelText
+                    // 钉了列宽时，标签最多吃到「列宽 − 问号 − 间隙」，长标签 elide，
+                    // 不挤问号也不压低控件；未钉（窄窗）时按自然宽，完整显示。
+                    width: row.pinned
+                           ? Math.min(implicitWidth, Math.max(0, row.labelW
+                                         - (hintBadge.visible ? hintBadge.width + tokens.spaceS : 0)))
+                           : implicitWidth
+                    text: row.label
+                    color: row.highlighted ? tokens.accent : tokens.text
+                    font.pixelSize: tokens.fontM
+                    elide: Text.ElideRight
                 }
 
-                MouseArea {
-                    id: badgeHover
-                    anchors.fill: parent
-                    // 视觉是 16px 小圆，热区外扩到 32（DPP §7.4 SP5）：不然要拿鼠标去戳一个小点。
-                    anchors.margins: -Math.max(0, (tokens.minHit - hintBadge.width) / 2)
-                    hoverEnabled: true
-                    cursorShape: Qt.ArrowCursor
-                }
+                // 说明问号：给了 hint 或 tech 就出现。悬停出整段说明，离开即收。
+                // 3.1：技术层入口（原「参数」字样）并进这个浮层——十行里重复十个「参数」只是噪声，
+                // 而配置键本来就是只读信息，跟说明放在一起才是一次悬停拿全（2026-12-24 用户确认）。
+                Item {
+                    id: hintBadge
+                    visible: row.hint !== "" || row.tech !== ""
+                    // 普通 Row 不认 Layout 附加属性：这里用锚点做垂直居中，
+                    // 横向位置由 Row 排（紧贴标签 + spaceS）。
+                    anchors.verticalCenter: parent.verticalCenter
+                    implicitWidth: tokens.fontCaption + tokens.spaceS
+                    implicitHeight: implicitWidth
+                    width: implicitWidth
+                    height: implicitHeight
 
-                // 自定义 contentItem 才控得住换行宽度：默认 ToolTip 的 Text 不换行，
-                // 一段两行的说明会横着铺满整屏。
-                ToolTip {
-                    id: hintTip
-                    visible: badgeHover.containsMouse
-                    delay: 250
-                    padding: tokens.spaceL
-                    contentItem: Column {
-                        width: Math.max(220, Math.min(380, row.width - 2 * tokens.spaceXL))
-                        spacing: tokens.spaceS
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: width / 2
+                        color: "transparent"
+                        border.width: tokens.stroke
+                        border.color: badgeHover.containsMouse ? tokens.accent : tokens.border
+                    }
 
-                        Text {
-                            width: parent.width
-                            visible: row.hint !== ""
-                            text: row.hint
-                            color: tokens.text
-                            font.pixelSize: tokens.fontSmall
-                            wrapMode: Text.WordWrap
-                        }
-                        // 技术层：配置键与格式。只读信息，跟说明同一个浮层，不再单占一行字。
-                        Rectangle {
-                            width: parent.width
-                            height: tokens.stroke
-                            visible: row.tech !== ""
-                            color: tokens.border
-                        }
-                        Text {
-                            width: parent.width
-                            visible: row.tech !== ""
-                            text: row.tech
-                            color: tokens.textMuted
-                            font.pixelSize: tokens.fontCaption
-                            font.family: tokens.fontMono
-                            wrapMode: Text.WordWrap
+                    Text {
+                        anchors.centerIn: parent
+                        text: "?"
+                        color: badgeHover.containsMouse ? tokens.accent : tokens.textFaint
+                        font.pixelSize: tokens.fontCaption
+                    }
+
+                    MouseArea {
+                        id: badgeHover
+                        anchors.fill: parent
+                        // 视觉是 16px 小圆，热区外扩到 32（DPP §7.4 SP5）：不然要拿鼠标去戳一个小点。
+                        anchors.margins: -Math.max(0, (tokens.minHit - hintBadge.width) / 2)
+                        hoverEnabled: true
+                        cursorShape: Qt.ArrowCursor
+                    }
+
+                    // 自定义 contentItem 才控得住换行宽度：默认 ToolTip 的 Text 不换行，
+                    // 一段两行的说明会横着铺满整屏。
+                    ToolTip {
+                        id: hintTip
+                        visible: badgeHover.containsMouse
+                        delay: 250
+                        padding: tokens.spaceL
+                        contentItem: Column {
+                            width: Math.max(220, Math.min(380, row.width - 2 * tokens.spaceXL))
+                            spacing: tokens.spaceS
+
+                            Text {
+                                width: parent.width
+                                visible: row.hint !== ""
+                                text: row.hint
+                                color: tokens.text
+                                font.pixelSize: tokens.fontSmall
+                                wrapMode: Text.WordWrap
+                            }
+                            // 技术层：配置键与格式。只读信息，跟说明同一个浮层，不再单占一行字。
+                            Rectangle {
+                                width: parent.width
+                                height: tokens.stroke
+                                visible: row.tech !== ""
+                                color: tokens.border
+                            }
+                            Text {
+                                width: parent.width
+                                visible: row.tech !== ""
+                                text: row.tech
+                                color: tokens.textMuted
+                                font.pixelSize: tokens.fontCaption
+                                font.family: tokens.fontMono
+                                wrapMode: Text.WordWrap
+                            }
                         }
                     }
                 }

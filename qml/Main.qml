@@ -412,6 +412,14 @@ Item {
     // 档位 0 / 150 / 300 ms，默认 0 = 立刻，与旧行为一致；延迟期间离开热区则撤销。
     property int chromeRevealDelayMs: typeof prefs !== "undefined" ? prefs.chromeRevealDelayMs : 0
 
+    // 控制条本体是否被悬停（4.1.2）：三套布局的底条各挂一个 HoverHandler 往这里报。
+    // 为什么不能只靠底部的 controlZone：鼠标停在控制条上时，控制条是比热区更上层的
+    // hover 目标，热区那一层一旦没收/hover 被上层 handler 吃掉，就会判定成「鼠标不在」，
+    // 2500ms 后照常隐藏；隐藏后光标又落回热区里，于是再亮起来——用户看到的是
+    // 「鼠标停在控制条上，控制条一直闪」。判定改成「热区 ∪ 控制条本体」之后，
+    // 只要鼠标真在条上就一定不隐藏，与哪一层抢到 hover 无关。
+    property bool chromeBarHovered: false
+
     function requestChromeReveal() {
         if (uiState.chromeVisible)
             return
@@ -449,6 +457,10 @@ Item {
         property bool hoveredRaw: false
         readonly property bool hovered: hoverLocked || hoveredRaw
         HoverHandler {
+            // 不消费 hover：这条热区在整个底部，压在控制条下面。4.1.2 起就算它漏了
+            // 控制条本体也会经 root.chromeBarHovered 报上来，这里再 blocking 只会
+            // 让控制条自己的按钮拿不到悬停态（图标 hover 变色会整条失效）。
+            blocking: false
             onHoveredChanged: {
                 controlZone.hoveredRaw = hovered
                 if (hovered) {
@@ -497,13 +509,17 @@ Item {
     // 条件成立就开始 2500ms 倒计时，任一条件变化自动重置。
     // 之前用 hoveredChanged 手动 restart，启动后从未进入热区时计时器根本不跑，
     // 实机表现为控制栏永不隐藏（alpha10 复验发现，差分仅 4.6%）。
+    // 4.1.2：判定从「两条热区」扩到「热区 ∪ 控制条本体」。鼠标停在控制条上时，
+    // 控制条是比热区更上层的 hover 目标，只让热区那一层作数就会出现
+    // 「隐藏 → 光标落回热区 → 亮起 → 又被控制条抢走 hover → 再隐藏」的周期闪烁。
     Timer {
         id: chromeHideTimer
         // 档位在令牌层（tokens.chromeHideDelay）：0 = 用户选了「常显」，计时器根本不跑。
         interval: tokens.chromeHideDelay
         repeat: false
         running: tokens.chromeHideDelay > 0 && root.hasFile && !player.paused && uiState.chromeVisible
-                 && !controlZone.hovered && !topZone.hovered && root.overlayPanel === ""
+                 && !controlZone.hovered && !topZone.hovered && !root.chromeBarHovered
+                 && root.overlayPanel === ""
         onTriggered: uiState.chromeVisible = false
     }
 

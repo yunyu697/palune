@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; width: 1400px; background: #0b0c10;
+    font-family: "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+    color: #e6e8ec; -webkit-font-smoothing: antialiased;
+  }
+  .hd { padding: 56px 60px 8px; }
+  .hd h1 { margin: 0 0 14px; font-size: 38px; font-weight: 600; letter-spacing: .5px; }
+  .hd .sub { font-size: 22px; color: #9aa0a6; line-height: 1.7; }
+  .hd .sub b { color: #cfa06a; font-weight: 600; }
+  .hd .meta { margin-top: 18px; font-size: 19px; color: #7d8288; font-variant-numeric: tabular-nums; }
+  .hd .meta code { font-family: Consolas, monospace; color: #9aa0a6; background: #15171d; padding: 2px 8px; border-radius: 4px; }
+
+  .seg { padding: 34px 60px 0; }
+  .seghead { display: flex; align-items: baseline; gap: 16px; margin-bottom: 16px; }
+  .tag {
+    font-size: 20px; font-weight: 700; letter-spacing: 1px; color: #0b0c10;
+    background: #cfa06a; border-radius: 6px; padding: 4px 12px;
+  }
+  .tag.cur { background: #5b6270; color: #d8dade; }
+  .tag.rec { background: #cfa06a; }
+  .name { font-size: 26px; font-weight: 600; }
+  .note { font-size: 19px; color: #7d8288; }
+
+  .card {
+    background: #15171d; border: 1px solid #ffffff14; border-radius: 14px;
+    padding: 20px 48px; width: 1280px;
+  }
+  .card.plain { background: #0d0e11; }
+
+  .row { display: flex; align-items: center; height: 64px; position: relative; }
+  .row + .row { border-top: 1px solid #ffffff0a; }
+  .label { font-size: 26px; color: #e6e8ec; white-space: nowrap; }
+
+  /* 问号：16px 圆（2x=32） */
+  .q {
+    flex: none; width: 32px; height: 32px; border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; line-height: 1; color: #7d8288;
+  }
+  .q.ring { border: 2px solid #ffffff26; }
+  .q.on { border: 2px solid #cfa06a; color: #cfa06a; }
+  .q.bare { color: #7d8288; }
+
+  .gap6 { margin-left: 12px; }
+  .gap268 { margin-left: 268px; }
+  .dim { font-size: 16px; color: #6b7280; margin-left: 14px; letter-spacing: .5px; }
+
+  /* 控件列：320 逻辑 px → 640 */
+  .slot { margin-left: auto; width: 640px; display: flex; align-items: center; gap: 20px; justify-content: flex-end; }
+
+  .bar { flex: 1; height: 8px; border-radius: 4px; background: #2a2f39; position: relative; }
+  .bar i { position: absolute; left: 0; top: 0; height: 8px; border-radius: 4px; background: #cfa06a; }
+  .bar b {
+    position: absolute; top: 50%; width: 26px; height: 26px; margin-top: -13px;
+    border-radius: 13px; background: #e6e8ec;
+  }
+  .val { font-size: 26px; color: #9aa0a6; min-width: 88px; text-align: right; font-variant-numeric: tabular-nums; }
+
+  .sw { width: 56px; height: 32px; border-radius: 16px; background: #3a4050; position: relative; flex: none; }
+  .sw.on { background: #cfa06a; }
+  .sw b { position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 12px; background: #f2f3f5; }
+  .sw.on b { left: 28px; }
+
+  .select {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 64px; width: 640px; padding: 0 22px; border-radius: 10px;
+    border: 1px solid #ffffff26; font-size: 24px; color: #d8dade;
+  }
+  .select span { color: #9aa0a6; font-size: 18px; }
+
+  .stack { display: flex; height: 64px; width: 640px; background: #0b0c10; border: 1px solid #ffffff1a; border-radius: 10px; padding: 4px; gap: 4px; }
+  .stack div { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 22px; color: #9aa0a6; border-radius: 7px; }
+  .stack div.on { background: #2a2f39; color: #e6e8ec; }
+
+  /* 度量标注 */
+  .ruler { position: absolute; left: 128px; bottom: 2px; height: 12px; display: flex; align-items: center; }
+  .ruler .ln { height: 2px; background: #6b7280; flex: 1; }
+  .ruler .cap { width: 2px; height: 12px; background: #6b7280; }
+  .ruler .txt {
+    position: absolute; left: 50%; transform: translateX(-50%); top: -22px;
+    font-size: 17px; color: #9aa0a6; white-space: nowrap; background: #15171d; padding: 0 8px;
+  }
+
+  .foot { padding: 40px 60px 64px; font-size: 19px; color: #7d8288; line-height: 1.9; }
+  .foot b { color: #cfa06a; font-weight: 600; }
+  .foot code { font-family: Consolas, monospace; color: #9aa0a6; }
+</style>
+</head>
+<body>
+
+<div class="hd">
+  <h1>设置项「?」定位 · 4.1.2 稿</h1>
+  <div class="sub">
+    现状：问号既不贴标签，也不成列——它被 <code>RowLayout</code> 的余量分配推到了标签列中段。一页二十几个空心圆散在空白里，是这个页面显得乱的主因。
+  </div>
+  <div class="meta">
+    实测（1500×950 机侧）：标签右缘 → 问号左缘 = <b>134</b>（音量）/ <b>150</b>（输出设备）/ <b>147</b>（下混归一化）；问号直径 16，标签列钉宽 260。
+  </div>
+</div>
+
+<!-- 现状 -->
+<section class="seg">
+  <div class="seghead">
+    <span class="tag cur">现状</span>
+    <span class="name">问号飘在空白里</span>
+    <span class="note">同一列里问号忽近忽远，扫一列时视线被反复拉走</span>
+  </div>
+  <div class="card plain">
+    <div class="row">
+      <span class="label">音量</span><span class="dim">← 134px →</span><span class="q ring gap6">?</span>
+      <div class="slot">
+        <div class="bar"><i style="width:62%"></i><b style="left:62%"></b></div>
+        <div class="val">100%</div>
+      </div>
+    </div>
+    <div class="row">
+      <span class="label">静音</span><span class="q ring gap268">?</span>
+      <div class="slot"><div class="sw"><b></b></div></div>
+    </div>
+    <div class="row">
+      <span class="label">输出设备</span><span class="q ring" style="margin-left:298px">?</span>
+      <div class="slot"><div class="select">自动（系统默认）<span>▾</span></div></div>
+    </div>
+    <div class="row">
+      <span class="label">声道</span><span class="q ring gap268">?</span>
+      <div class="slot"><div class="select">5.1（后环绕）<span>▾</span></div></div>
+    </div>
+    <div class="row">
+      <span class="label">下混归一化</span><span class="q ring" style="margin-left:294px">?</span>
+      <div class="slot"><div class="sw on"><b></b></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- S1 -->
+<section class="seg">
+  <div class="seghead">
+    <span class="tag">S1</span>
+    <span class="name">紧贴标签 6px · 保留空心圆</span>
+    <span class="note">改动最小：只改间距与容器，形态不变</span>
+  </div>
+  <div class="card">
+    <div class="row">
+      <span class="label">音量</span><span class="q ring gap6">?</span>
+      <div class="slot">
+        <div class="bar"><i style="width:62%"></i><b style="left:62%"></b></div>
+        <div class="val">100%</div>
+      </div>
+    </div>
+    <div class="row">
+      <span class="label">静音</span><span class="q ring gap6">?</span>
+      <div class="slot"><div class="sw"><b></b></div></div>
+    </div>
+    <div class="row">
+      <span class="label">输出设备</span><span class="q ring gap6">?</span>
+      <div class="slot"><div class="select">自动（系统默认）<span>▾</span></div></div>
+    </div>
+    <div class="row">
+      <span class="label">声道</span><span class="q ring gap6">?</span>
+      <div class="slot"><div class="select">5.1（后环绕）<span>▾</span></div></div>
+    </div>
+    <div class="row">
+      <span class="label">下混归一化</span><span class="q ring gap6">?</span>
+      <div class="slot"><div class="sw on"><b></b></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- S2 -->
+<section class="seg">
+  <div class="seghead">
+    <span class="tag rec">S2 推荐</span>
+    <span class="name">紧贴 6px · 常态只留浅灰「?」，悬停出圈</span>
+    <span class="note">去掉二十几个常驻圆环：一列里只剩贴标签的浅色字符，悬停/聚焦时才显形</span>
+  </div>
+  <div class="card">
+    <div class="row">
+      <span class="label">音量</span><span class="q bare gap6">?</span>
+      <div class="slot">
+        <div class="bar"><i style="width:62%"></i><b style="left:62%"></b></div>
+        <div class="val">100%</div>
+      </div>
+    </div>
+    <div class="row">
+      <span class="label">静音</span><span class="q bare gap6">?</span>
+      <div class="slot"><div class="sw"><b></b></div></div>
+    </div>
+    <div class="row">
+      <span class="label">输出设备</span><span class="q on gap6">?</span>
+      <div class="slot"><div class="select">自动（系统默认）<span>▾</span></div></div>
+    </div>
+    <div class="row">
+      <span class="label">声道</span><span class="q bare gap6">?</span>
+      <div class="slot"><div class="select">5.1（后环绕）<span>▾</span></div></div>
+    </div>
+    <div class="row">
+      <span class="label">下混归一化</span><span class="q bare gap6">?</span>
+      <div class="slot"><div class="sw on"><b></b></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- S3 -->
+<section class="seg">
+  <div class="seghead">
+    <span class="tag">S3</span>
+    <span class="name">紧贴 6px · 问号移到标签前</span>
+    <span class="note">问号位置恒定（永远在左缘 + 固定偏移之后），但打断「先读标签」的顺序</span>
+  </div>
+  <div class="card">
+    <div class="row">
+      <span class="q bare" style="margin-right:12px">?</span><span class="label">音量</span>
+      <div class="slot">
+        <div class="bar"><i style="width:62%"></i><b style="left:62%"></b></div>
+        <div class="val">100%</div>
+      </div>
+    </div>
+    <div class="row">
+      <span class="q bare" style="margin-right:12px">?</span><span class="label">静音</span>
+      <div class="slot"><div class="sw"><b></b></div></div>
+    </div>
+    <div class="row">
+      <span class="q bare" style="margin-right:12px">?</span><span class="label">输出设备</span>
+      <div class="slot"><div class="select">自动（系统默认）<span>▾</span></div></div>
+    </div>
+    <div class="row">
+      <span class="q bare" style="margin-right:12px">?</span><span class="label">声道</span>
+      <div class="slot"><div class="select">5.1（后环绕）<span>▾</span></div></div>
+    </div>
+    <div class="row">
+      <span class="q bare" style="margin-right:12px">?</span><span class="label">下混归一化</span>
+      <div class="slot"><div class="sw on"><b></b></div></div>
+    </div>
+  </div>
+</section>
+
+<div class="foot">
+  三案共同点：问号与标签之间固定 <b>6px</b>（<code>tokens.spaceS</code>），热区仍是 32px（DPP §7.4 SP5）；标签列的 260 只作为 elide 上限，不再决定问号落点。<br>
+  S2 的常态对比度按「次要标记」取 <code>textFaint</code>（深色 <code>#7d8288</code>，对底 4.6:1），悬停换 <code>accent</code> 并加 1px 圈；键盘聚焦同样出圈。<br>
+  本批连同门禁补一条判据：<code>hintBadge.x − label.right ≤ 8</code>（@1x），防止以后又被布局引擎推走。
+</div>
+
+</body>
+</html>

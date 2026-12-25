@@ -145,6 +145,19 @@ Item {
 
         ChromeSheen { anchors.fill: parent; cornerRadius: parent.radius; reach: 0.30 }
 
+        // 4.1.2：胶囊本体也上报悬停，Main.qml 的 chromeHideTimer 取「底部热区 ∪ 本条」并集。
+        // 只让热区作数时，胶囊压在热区之上、抢走 hover，热区就判成「鼠标离开」，
+        // 2.5s 后照常隐藏、光标落回热区又亮起——用户看到的就是「鼠标停在控制条上一直闪」。
+        readonly property var shellWindow: Window.window
+        HoverHandler {
+            // 不消费 hover：胶囊里的按钮/滑杆还要各自拿悬停态。
+            blocking: false
+            onHoveredChanged: {
+                if (capsule.shellWindow)
+                    capsule.shellWindow.chromeBarHovered = hovered
+            }
+        }
+
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: tokens.spaceM

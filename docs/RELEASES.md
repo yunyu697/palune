@@ -1118,7 +1118,7 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 
 流程记录：
 
-- **比例条的分母必须是预算，不是「各项之和」**：按已用切分时几段永远加起来 100%，条永远满的，余量读不出来；余量再参与归一化 + 最小段宽兜底，比例被两次篡改。修法是 `budget` 当唯一分母、余量靠底槽露出不画段，且只有 `freeRatio > freeAvail`（确实不够、必须压缩）时才归一化。台账 DT-2077。
-- **给「空槽」找色不能按语义名挑**：`layerSunken` 深色支 = `#0b0c10` = `bg`，槽整个消失；`track`（`#33ffffff`）是「已填」语义，空条看着像填满。新增专用 `segTrack` 并在 D21 里断言。台账 DT-2078。
-- **`GridLayout` 换 `flow: TopToBottom` 后 `fillWidth` 不再等分列宽**：右列停在内容列一半偏左、右侧留参差边；同一份 delegate 在默认 `LeftToRight` 下看起来是齐的，容易误判成取整问题。改为 GridLayout 上算 `cellW = (width - columnSpacing) / 2`、delegate 用 `Layout.preferredWidth: cellW`。台账 DT-2079。
+- **比例条的分母必须是预算，不是「各项之和」**：按已用切分时几段永远加起来 100%，条永远满的，余量读不出来；余量再参与归一化 + 最小段宽兜底，比例被两次篡改。修法是 `budget` 当唯一分母、余量靠底槽露出不画段，且只有 `freeRatio > freeAvail`（确实不够、必须压缩）时才归一化。台账 DT-2080。
+- **给「空槽」找色不能按语义名挑**：`layerSunken` 深色支 = `#0b0c10` = `bg`，槽整个消失；`track`（`#33ffffff`）是「已填」语义，空条看着像填满。新增专用 `segTrack` 并在 D21 里断言。台账 DT-2081。
+- **`GridLayout` 换 `flow: TopToBottom` 后 `fillWidth` 不再等分列宽**：右列停在内容列一半偏左、右侧留参差边；同一份 delegate 在默认 `LeftToRight` 下看起来是齐的，容易误判成取整问题。改为 GridLayout 上算 `cellW = (width - columnSpacing) / 2`、delegate 用 `Layout.preferredWidth: cellW`。台账 DT-2082。
 - **设计稿要跟着实现回填**：稿面原先「跟随系统」画成三色（与「深色」完全相同）、浅色底用示意值、条上是「余量段占满 94%」、圆角写 5、图例断点写 700。实现定稿后逐条改写（跟随系统改左浅右深双色、浅色底改真值 `#eceef2`、余量改为底槽露出、圆角改 4、断点改 620 并新增 `bpLegendTwoCol` 令牌），再重渲染稿侧图。交付的稿与机侧两张原图必须是同一版形态，否则「按稿验收」这件事就失去意义。

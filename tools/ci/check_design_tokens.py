@@ -23,6 +23,8 @@
      只能有一个值且必须在 FIXED_COLORS 白名单里
 - D15 令牌之外不得裸写颜色（`color: "#0b0c10"`）：唯一例外是内容数据值
      （`{ label: … , value: "#ffffff" }`）与字幕描边色 OutlinedText.qml
+- D20 明暗小样（swatchLight*/swatchDark*）必须与 bg / text / accentDefault 的真实分支
+     逐字一致：小样是「切过去长什么样」的唯一证据，分叉了就是在画一套不存在的主题
 
 豁免写法：行尾或上一行写 `// token-exempt: 原因`。
 违规即退出码 1，供 CI 直接判红。
@@ -77,6 +79,11 @@ FIXED_COLORS = {
     # 真正的对比度不在这里保证——D17 会把 8 个候选逐个算一遍。
     "accentPresetAmber", "accentPresetBlue", "accentPresetGreen", "accentPresetPink",
     "accentPresetViolet", "accentPresetOrange", "accentPresetTeal", "accentPresetSlate",
+    # 明暗三档色样（3.10.0）：这是「浅色那套长什么样」和「深色那套长什么样」两组静态色板，
+    # 天生各自只有一个值——跟着当前明暗变成一套，小样就没有信息量了。
+    # 放行不等于免检：D20 会拿它们与 bg / text / accentDefault 的真实分支逐字比对。
+    "swatchLightBg", "swatchLightInk", "swatchLightAccent",
+    "swatchDarkBg", "swatchDarkInk", "swatchDarkAccent",
 }
 HEX_COLOR_RE = re.compile(r'"#[0-9a-fA-F]{3,8}"')
 
@@ -312,6 +319,80 @@ def _parse_literal_pair(source: str, prop: str) -> tuple[str, str] | None:
     return (m.group(1), m.group(2)) if m else None
 
 
+def d20_failures(source: str) -> list[str]:
+    """D20：明暗三档色样必须与真实令牌逐字相同（3.10.0）。
+
+    小样是「浅色 / 深色长什么样」的唯一可视化证据。它一旦和 bg / text / accentDefault
+    分叉，用户看到的就是一套并不存在的主题——而这比原来只有文字更糟：纯文字不会说谎。
+    所以判据直接读 Tokens.qml 的真实令牌，逐字比对两个分支。
+    """
+    failures: list[str] = []
+    # (小样令牌, 真实令牌, 0=深色分支 / 1=浅色分支)
+    pairs = [
+        ("swatchLightBg", "bg", 1),
+        ("swatchDarkBg", "bg", 0),
+        ("swatchLightInk", "text", 1),
+        ("swatchDarkInk", "text", 0),
+        ("swatchLightAccent", "accentDefault", 1),
+        ("swatchDarkAccent", "accentDefault", 0),
+    ]
+    for name, token, branch in pairs:
+        m = re.search(r"readonly\s+property\s+color\s+%s\s*:\s*([^/\n]+)" % name, source)
+        if not m:
+            failures.append(f"D20 缺少明暗小样令牌 {name}（三档色样必须有可核对的静态值）")
+            continue
+        got = m.group(1).strip().strip('"').lower()
+        pair = _parse_literal_pair(source, token)
+        if pair is None:
+            failures.append(f"D20 读不到 {token} 的深/浅两值，无法校验 {name}")
+            continue
+        want = pair[branch].lower()
+        if got != want:
+            side = "浅色" if branch else "深色"
+            failures.append(f"D20 {name}={got} 与 {token} 的{side}分支 {want} 不一致")
+    return failures
+
+
+def d21_failures(root: Path) -> list[str]:
+    """D21：3.10.0 的图形化不得回退成一行文字。
+
+    存储页的六项占用曾经挤在一句「缩略图 X · 播放封面 Y · 索引 Z · 日志 W · 配置 V · 合计 U」
+    里，读数都在、形态却毫无信息量。这类「数据没丢、看图能力丢了」的改动，代码评审和
+    人工走查都极容易放过——只能靠结构断言守：条还在不在、兜底还在不在、轨是不是又变成可拖。
+    """
+    failures: list[str] = []
+    panel = root / "qml/SettingsPanel.qml"
+    if not panel.is_file():
+        return ["D21 找不到 qml/SettingsPanel.qml"]
+    text = panel.read_text(encoding="utf-8")
+    if "缩略图 %1 · 播放封面 %2" in text:
+        failures.append("D21 存储页占用又退回一行六项文字（应保留 StackBar + 图例）")
+    if not re.search(r"^\s*StackBar\s*\{", text, re.MULTILINE):
+        failures.append("D21 存储页没有使用 StackBar（占比必须画出来，不能只有数字）")
+    if "上限余量" not in text:
+        failures.append("D21 图例缺少「上限余量」格（用户看不到还剩多少空间）")
+
+    bar = root / "qml/components/StackBar.qml"
+    if not bar.is_file():
+        failures.append("D21 缺少 qml/components/StackBar.qml")
+    else:
+        body = bar.read_text(encoding="utf-8")
+        if "minSegWidth" not in body or "segMinW" not in body:
+            failures.append("D21 StackBar 没有最小段宽兜底（624 B 的配置段会整段消失）")
+
+    rail = root / "qml/components/RangeRail.qml"
+    if not rail.is_file():
+        failures.append("D21 缺少 qml/components/RangeRail.qml")
+    else:
+        body = rail.read_text(encoding="utf-8")
+        if "defRatio" not in body:
+            failures.append("D21 RangeRail 没有默认位竖线（看不出偏离默认多远）")
+        # 一个 MouseArea 就能把读数轨变成可拖控件，而拖动会直接改掉落盘参数。
+        if "MouseArea" in body:
+            failures.append("D21 RangeRail 出现 MouseArea（读数轨必须只读，操作只走步进器）")
+    return failures
+
+
 def d17_failures(source: str) -> list[str]:
     """强调色与控制条底板的对比度：两套主题 × 预设与边界种子全算一遍。"""
     failures: list[str] = []
@@ -474,6 +555,49 @@ def block_self_test() -> int:
     return failed
 
 
+# D20 自测：(Tokens 源码片段, 期望违规条数)。判据必须既能抓到分叉，又不会误伤逐字一致的写法。
+D20_SELF_TEST = [
+    # 完全一致：0 违规
+    ("""
+    readonly property color bg: dark ? "#0b0c10" : "#eceef2"
+    readonly property color text: dark ? "#e8eaee" : "#1b1f26"
+    readonly property color accentDefault: dark ? "#e7b27c" : "#8a4a12"
+    readonly property color swatchLightBg: "#eceef2"
+    readonly property color swatchDarkBg: "#0b0c10"
+    readonly property color swatchLightInk: "#1b1f26"
+    readonly property color swatchDarkInk: "#e8eaee"
+    readonly property color swatchLightAccent: "#8a4a12"
+    readonly property color swatchDarkAccent: "#e7b27c"
+    """, 0),
+    # 浅色底与真实 bg 分叉 + 深色主色分叉：2 违规
+    ("""
+    readonly property color bg: dark ? "#0b0c10" : "#eceef2"
+    readonly property color text: dark ? "#e8eaee" : "#1b1f26"
+    readonly property color accentDefault: dark ? "#e7b27c" : "#8a4a12"
+    readonly property color swatchLightBg: "#ffffff"
+    readonly property color swatchDarkBg: "#0b0c10"
+    readonly property color swatchLightInk: "#1b1f26"
+    readonly property color swatchDarkInk: "#e8eaee"
+    readonly property color swatchLightAccent: "#8a4a12"
+    readonly property color swatchDarkAccent: "#b0701f"
+    """, 2),
+    # 少一个令牌：判据不得静默通过
+    ("""
+    readonly property color bg: dark ? "#0b0c10" : "#eceef2"
+    """, 6),
+]
+
+
+def d20_self_test() -> int:
+    failed = 0
+    for src, want in D20_SELF_TEST:
+        got = len(d20_failures(src))
+        if got != want:
+            failed += 1
+            print(f"FAIL D20 self-test: 期望 {want} 实得 {got}（{src.strip()[:40]}…）")
+    return failed
+
+
 def self_test() -> int:
     failed = 0
     for line, want in SELF_TEST:
@@ -488,16 +612,18 @@ def self_test() -> int:
             print(f"FAIL color self-test: ({filename}) {line!r} 期望 {want} 实得 {got}")
     failed += block_self_test()
     failed += bezier_self_test()
+    failed += d20_self_test()
     d17_fails = self_test_d17()
     if d17_fails:
         failed += len(d17_fails)
         for msg in d17_fails:
             print(f"FAIL {msg}")
-    total = len(SELF_TEST) + len(COLOR_SELF_TEST) + len(ICON_IMAGE_SELF_TEST) + len(BEZIER_SELF_TEST) + 4
+    total = (len(SELF_TEST) + len(COLOR_SELF_TEST) + len(ICON_IMAGE_SELF_TEST)
+             + len(BEZIER_SELF_TEST) + len(D20_SELF_TEST) + 4)
     if failed:
         print(f"check_design_tokens: self-test {total - failed}/{total} 通过，{failed} 条不符")
         return 1
-    print(f"check_design_tokens: self-test {total}/{total} 通过（D11–D18 命中与豁免口径）")
+    print(f"check_design_tokens: self-test {total}/{total} 通过（D11–D20 命中与豁免口径）")
     return 0
 
 
@@ -635,6 +761,13 @@ def main() -> int:
                         f"{rel}:1 D7 控件高度 tokens.{name}={value} < minHit，"
                         f"且未用 anchors.margins: -tokens.hitPad 扩大命中区"
                     )
+
+    # D20：明暗小样 ↔ 真实令牌逐字一致（小样是「切过去长什么样」的唯一证据）。
+    for msg in d20_failures(token_source):
+        failures.append(msg)
+    # D21：图形化结构不得回退（存储页堆叠条 / 最小段宽 / 只读轨）。
+    for msg in d21_failures(ROOT):
+        failures.append(msg)
 
     # D8 窗口圆角只有一个来源（QML 令牌阶梯），三套主题只能在这个阶梯里选值。
     ladder = {v.strip() for v in (tokens.get(n, "") for n in RADIUS_TOKENS)}

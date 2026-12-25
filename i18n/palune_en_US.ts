@@ -4612,6 +4612,34 @@ Log: </translation>
         <source>已清除 %1 条</source>
         <translation>Cleared %1 records</translation>
     </message>
+    <message>
+        <source>缩略图</source>
+        <translation>Thumbnails</translation>
+    </message>
+    <message>
+        <source>播放封面</source>
+        <translation>Covers</translation>
+    </message>
+    <message>
+        <source>索引</source>
+        <translation>Index</translation>
+    </message>
+    <message>
+        <source>日志</source>
+        <translation>Logs</translation>
+    </message>
+    <message>
+        <source>配置</source>
+        <translation>Config</translation>
+    </message>
+    <message>
+        <source>上限余量</source>
+        <translation>Headroom</translation>
+    </message>
+    <message>
+        <source>合计 %1 · 上限合计 %2</source>
+        <translation>Total %1 · Budget %2</translation>
+    </message>
 </context>
 <context>
     <name>SubtitleSearch</name>

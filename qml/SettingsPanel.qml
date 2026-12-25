@@ -954,10 +954,18 @@ Item {
                             hint: qsTr("跟随系统＝随系统的深色/浅色自动切换。浅色只换界面配色：压在画面上的控制条、窗口三键与封面徽标保持深色底板，白底素材上也看得清")
                             tech: "[ui] appearance = auto / light / dark"
                             SettingSegments {
+                                // 3.10.0：每档前面画一块 12×12 色样（底/字/主色，取自该档真实令牌）。
+                                // 「跟随系统」给两色（左浅右深）——不能跟「深色」一个样，否则三档里
+                                // 有两块完全相同的色板，等于用一个新歧义换掉旧的字面描述。
                                 options: [
-                                    { label: qsTr("跟随系统"), value: "auto" },
-                                    { label: qsTr("浅色"), value: "light" },
-                                    { label: qsTr("深色"), value: "dark" }
+                                    { label: qsTr("跟随系统"), value: "auto",
+                                      swatch: [tokens.swatchLightBg, tokens.swatchDarkBg] },
+                                    { label: qsTr("浅色"), value: "light",
+                                      swatch: [tokens.swatchLightBg, tokens.swatchLightInk,
+                                               tokens.swatchLightAccent] },
+                                    { label: qsTr("深色"), value: "dark",
+                                      swatch: [tokens.swatchDarkBg, tokens.swatchDarkInk,
+                                               tokens.swatchDarkAccent] }
                                 ]
                                 current: prefs.appearance
                                 onPicked: function (value) { prefs.appearance = value }
@@ -4636,7 +4644,66 @@ ColumnLayout {
                         // 封面清理的回执贴在它自己那一行下面：写到 historyNotice 会显示在
                         // 「清除播放历史」下面，读起来像清了历史。
                         property string coverNotice: ""
-                        function refreshUsage() { storagePage.usage = prefs.storageUsage() }
+                        // 3.10.0 堆叠条的三份派生数据，全部由 usage 算出来。
+                        // 段色跟着「占用项」固定（缩略图永远是琥珀），不跟着大小走——
+                        // 否则两次刷新之间同一项会换颜色，用户刚记住的对应关系就失效。
+                        property var usageSegs: []
+                        property var usageLegend: []
+                        property real usageBudget: 0
+                        property string budgetText: ""
+                        function refreshUsage() {
+                            const u = prefs.storageUsage()
+                            storagePage.usage = u
+                            storagePage.buildUsageGraph(u)
+                        }
+                        // 段序 = 图例序 = 「实占各项按大小降序，上限余量固定殿后」。
+                        // 余量必须单独成段且排在最后：它通常比任何一项都大，混在中间会让
+                        // 「谁在吃盘」这件事重新变模糊。
+                        function buildUsageGraph(u) {
+                            const items = [
+                                { label: qsTr("缩略图"), bytes: Number(u.thumbsBytes) || 0,
+                                  text: u.thumbsText || "-", color: tokens.storageSeg1 },
+                                { label: qsTr("播放封面"), bytes: Number(u.coversBytes) || 0,
+                                  text: u.coversText || "-", color: tokens.storageSeg2 },
+                                { label: qsTr("索引"), bytes: Number(u.indexBytes) || 0,
+                                  text: u.indexText || "-", color: tokens.storageSeg3 },
+                                { label: qsTr("日志"), bytes: Number(u.logsBytes) || 0,
+                                  text: u.logsText || "-", color: tokens.storageSeg4 },
+                                { label: qsTr("配置"), bytes: Number(u.configBytes) || 0,
+                                  text: u.configText || "-", color: tokens.storageSeg5 }
+                            ]
+                            items.sort(function (a, b) { return b.bytes - a.bytes })
+                            const budget = Number(u.budgetBytes) || 0
+                            const spare = Number(u.spareBytes) || 0
+                            const segs = []
+                            const legend = []
+                            const pct = function (bytes) {
+                                if (budget <= 0)
+                                    return "-"
+                                return (Math.round(bytes * 1000 / budget) / 10).toFixed(1) + "%"
+                            }
+                            for (var i = 0; i < items.length; ++i) {
+                                // 条上只画「真的占了」的项：0 B 也画一个 2px 色块，等于在条上
+                                // 宣称它占了位置。图例仍然六项全列，读数为 0 的照常显示 0 B。
+                                if (items[i].bytes > 0)
+                                    segs.push({ value: items[i].bytes, color: items[i].color })
+                                legend.push({ label: items[i].label, color: items[i].color,
+                                              text: items[i].text, pctText: pct(items[i].bytes) })
+                            }
+                            // 只有存在上限项时才有余量格：全部超限时不画 0 宽的空段。
+                            // 余量只进图例、不进条：条上的「剩余空间」由底槽露出表达，
+                            // 再叠一段灰条会把底槽整条盖住，等于又回到「永远满槽」。
+                            // 色点画成空心圈：它对应的不是条上的某一段，而是整条底槽。
+                            if (spare > 0) {
+                                legend.push({ label: qsTr("上限余量"), color: tokens.segTrack,
+                                              hollow: true,
+                                              text: u.spareText || "-", pctText: pct(spare) })
+                            }
+                            storagePage.usageSegs = segs
+                            storagePage.usageLegend = legend
+                            storagePage.budgetText = u.budgetText || "-"
+                            storagePage.usageBudget = budget
+                        }
                         Component.onCompleted: refreshUsage()
                         onVisibleChanged: if (visible) refreshUsage()
 
@@ -4648,19 +4715,86 @@ ColumnLayout {
                         }
 
                         Text { text: qsTr("缓存与索引占用"); color: panelRoot.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
-                        Text {
-                            text: qsTr("缩略图 %1 · 播放封面 %2 · 索引 %3 · 日志 %4 · 配置 %5 · 合计 %6")
-                                  .arg(storagePage.usage.thumbsText || "-")
-                                  .arg(storagePage.usage.coversText || "-")
-                                  .arg(storagePage.usage.indexText || "-")
-                                  .arg(storagePage.usage.logsText || "-")
-                                  .arg(storagePage.usage.configText || "-")
-                                  .arg(storagePage.usage.totalText || "-")
-                            color: panelRoot.mutedColor
-                            font.pixelSize: tokens.fontBody
-                            wrapMode: Text.WordWrap
-                            Layout.minimumWidth: 0
+                        // 3.10.0：一行「缩略图 X · 封面 Y · 索引 Z · 日志 W · 配置 V · 合计 U」换成
+                        // 堆叠条 + 两列图例。原来六项里缩略图占 98.8%，却和 624 B 的配置占一样的篇幅，
+                        // 用户扫完这一行得不到任何「谁在吃盘」的判断（2026-12-25 用户口径：
+                        // 整个界面几乎全是文字，可视化内容太少）。
+                        StackBar {
+                            id: usageBar
                             Layout.fillWidth: true
+                            Layout.topMargin: -tokens.spaceXS
+                            segments: storagePage.usageSegs
+                            budget: storagePage.usageBudget
+                        }
+                        Text {
+                            text: qsTr("合计 %1 · 上限合计 %2")
+                                  .arg(storagePage.usage.totalText || "-")
+                                  .arg(storagePage.budgetText || "-")
+                            color: panelRoot.mutedColor
+                            font.pixelSize: tokens.fontSmall
+                            Layout.fillWidth: true
+                        }
+                        // 图例与条同序：条上从左到右 = 图例从上到下。色点＋名字＋数值＋占比，
+                        // 四列都固定位置，六项扫下来右边缘是一条竖线。
+                        GridLayout {
+                            id: legendGrid
+                            Layout.fillWidth: true
+                            Layout.topMargin: -tokens.spaceXS
+                            // 内容列窄到放不下「名字 + 数值 + 占比」两列时降单列：
+                            // 两列在 560 内容宽下每列只剩 265，名字会被 elide 成三个字，
+                            // 读数还都在，名字却认不出来（2026-12-25 设计稿约束）。
+                            // 先竖着填满一列再填下一列：左列永远是最大的那几项，
+                            // 「先读最大的」不用按 Z 字跳着读。
+                            flow: GridLayout.TopToBottom
+                            rows: twoCol
+                                  ? Math.max(1, Math.ceil(storagePage.usageLegend.length / 2))
+                                  : Math.max(1, storagePage.usageLegend.length)
+                            columnSpacing: tokens.spaceXL
+                            rowSpacing: tokens.spaceXS
+
+                            // 格子宽度自己算：fillWidth 在 TopToBottom 下不会把两列等分，
+                            // 右列会停在内容列一半偏左，图例右侧就成了一条参差的边。
+                            readonly property bool twoCol: width >= tokens.bpLegendTwoCol
+                            readonly property int cellW: twoCol
+                                ? Math.max(0, (width - columnSpacing) / 2)
+                                : width
+
+                            Repeater {
+                                model: storagePage.usageLegend
+                                delegate: RowLayout {
+                                    required property var modelData
+                                    Layout.preferredWidth: legendGrid.cellW
+                                    spacing: tokens.spaceS
+
+                                    Rectangle {
+                                        Layout.preferredWidth: 8
+                                        Layout.preferredHeight: 8
+                                        radius: width / 2
+                                        // 空心圈＝「这条不是某个段，是整条底槽的余量」。
+                                        color: modelData.hollow ? "transparent" : modelData.color
+                                        border.width: modelData.hollow ? tokens.stroke : 0
+                                        border.color: tokens.borderStrong
+                                    }
+                                    Text {
+                                        text: modelData.label
+                                        color: panelRoot.mutedColor
+                                        font.pixelSize: tokens.fontSmall
+                                    }
+                                    Item { Layout.fillWidth: true }
+                                    Text {
+                                        text: modelData.text
+                                        color: panelRoot.textColor
+                                        font.pixelSize: tokens.fontSmall
+                                    }
+                                    Text {
+                                        text: modelData.pctText
+                                        color: tokens.textFaint
+                                        font.pixelSize: tokens.fontSmall
+                                        horizontalAlignment: Text.AlignRight
+                                        Layout.preferredWidth: 44
+                                    }
+                                }
+                            }
                         }
                         Text {
                             text: qsTr("配置目录：") + (storagePage.usage.configDir || "")
@@ -4674,6 +4808,14 @@ ColumnLayout {
                             label: qsTr("缩略图缓存上限")
                             hint: qsTr("默认 2000 MB；下次扫描结束时按最旧优先淘汰")
                             tech: "[storage] thumbCacheLimitMb"
+                            // 3.10.0：区间 100–20000、步长 100，光看数字判断不出「现在偏哪头」，
+                            // 也看不出离默认 2000 多远。轨只读，操作仍只有 ±（防误拖改掉落盘参数）。
+                            RangeRail {
+                                value: prefs.thumbCacheLimitMb
+                                minimum: 100
+                                maximum: 20000
+                                defaultValue: 2000
+                            }
                             SettingStepper {
                                 value: prefs.thumbCacheLimitMb
                                 minimum: 100
@@ -4715,6 +4857,12 @@ ColumnLayout {
                             label: qsTr("日志保留天数")
                             hint: qsTr("默认 14 天；修改后立即清理一次，启动时再清理")
                             tech: "[storage] logRetentionDays"
+                            RangeRail {
+                                value: prefs.logRetentionDays
+                                minimum: 1
+                                maximum: 365
+                                defaultValue: 14
+                            }
                             SettingStepper {
                                 value: prefs.logRetentionDays
                                 minimum: 1

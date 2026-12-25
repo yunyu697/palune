@@ -8,10 +8,15 @@ import "../tokens"
 // 「与其每个值都做成一个按钮，做成一个容器多个标签会好很多」）。
 // 接口不变（options / current / picked），所以四十处调用点都不用改。
 // 档位多到槽里塞不下（字幕字体 6 档、声道 14 档、服务器库按后端返回）仍用 SettingSelect。
+// token-exempt: 3.10.0 的 12px 色样块用 radiusXS（4），底槽与选中格仍是 radiusS（8）——
+// 两档圆角分属「色样」与「槽/格」两个族，不是同一控件在不同状态间跳档。
 Item {
     id: segments
 
-    // [{ label: "...", value: ... }]；current 保存当前 value。
+    // [{ label: "...", value: ..., swatch: ["#..", "#.."] }]；current 保存当前 value。
+    // swatch 可选：给了就在标签前画一块 12×12 色样，1 色=单块、2 色=左右分半、3 色=上中下三横带。
+    // 3.10.0 明暗三档用它把「这套配色长什么样」直接画出来——三档原来只有「跟随系统/浅色/深色」
+    // 六个字，用户必须先切一次才知道切过去是什么（2026-12-25 用户口径：可视化内容太少）。
     property var options: []
     property var current: undefined
     signal picked(var value)
@@ -19,6 +24,20 @@ Item {
     property int slotWidth: 0
     // 槽内留边：选中格的药丸不能贴到槽壁上。
     readonly property int inset: 2
+
+    // 只要有任意一档带色样，整槽统一加宽（格子等宽，单独给一档加宽会挤出锯齿）。
+    readonly property bool anySwatch: {
+        for (var i = 0; i < options.length; ++i) {
+            if (options[i].swatch !== undefined && options[i].swatch !== null
+                    && options[i].swatch.length > 0)
+                return true
+        }
+        return false
+    }
+    // 色样 14×14：12 在 32 高的槽里读起来像个图标，和 12px 标签不成比例；
+// 14 才让「这套配色长什么样」先被看见，而不是被当成装饰点。
+    readonly property int swatchW: 14
+    readonly property int swatchGap: tokens.spaceS
 
     // Row 时代高度就是 ctrlH；槽体沿用同一高度，设置行的行距与控件对齐不用重排。
     height: tokens.ctrlH
@@ -45,6 +64,7 @@ Item {
         var widest = 0
         for (var i = 0; i < options.length; ++i) {
             const w = measureWidth(String(options[i].label)) + tokens.spaceM * 2
+                + (anySwatch ? swatchW + swatchGap : 0)
             if (w > widest)
                 widest = w
         }
@@ -106,15 +126,54 @@ Item {
                     border.color: tokens.chipActiveBorder
                 }
 
-                Text {
+                Row {
                     anchors.centerIn: parent
-                    width: parent.width - tokens.spaceS * 2
-                    text: cell.modelData.label
-                    horizontalAlignment: Text.AlignHCenter
-                    elide: Text.ElideRight
-                    color: cell.active ? tokens.chipActiveInk : tokens.text
-                    font.pixelSize: tokens.fontM
-                    font.weight: cell.active ? Font.DemiBold : Font.Normal
+                    spacing: segments.swatchGap
+
+                    // 色样：1 色单块、2 色左右分半、3 色上中下三横带。
+                    // 跟随系统那一档给的是 2 色（左浅右深）——它跟「深色」必须一眼能分开，
+                    // 否则两块一样的色板就是在制造歧义（2026-12-25 稿面向修）。
+                    Item {
+                        visible: cell.modelData.swatch !== undefined
+                                 && cell.modelData.swatch !== null
+                                 && cell.modelData.swatch.length > 0
+                        width: segments.swatchW
+                        height: segments.swatchW
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        Repeater {
+                            model: (cell.modelData.swatch && cell.modelData.swatch.length) || 0
+                            delegate: Rectangle {
+                                required property int index
+                                readonly property int count: cell.modelData.swatch.length
+                                // 2 色：左右各半；3 色：上中下三等分。
+                                width: count === 2 ? Math.round(segments.swatchW / 2) : segments.swatchW
+                                height: count === 2 ? segments.swatchW
+                                                    : Math.round(segments.swatchW / count)
+                                x: count === 2 ? index * width : 0
+                                y: count === 2 ? 0 : index * height
+                                color: cell.modelData.swatch[index]
+                                radius: count === 1 ? tokens.radiusXS : 0
+                            }
+                        }
+
+                        // 外框：色样贴着底槽时，浅色那半会与槽壁糊在一起。
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: tokens.radiusXS
+                            color: "transparent"
+                            border.width: tokens.stroke
+                            border.color: tokens.border
+                        }
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: cell.modelData.label
+                        color: cell.active ? tokens.chipActiveInk : tokens.text
+                        font.pixelSize: tokens.fontM
+                        font.weight: cell.active ? Font.DemiBold : Font.Normal
+                    }
                 }
 
                 MouseArea {

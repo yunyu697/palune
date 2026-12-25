@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Palune 3.10.0 设置页图形化</title>
+<style>
+  :root{
+    --bg:#0b0c10; --card:#12141a; --card2:#171a21; --line:rgba(255,255,255,.10);
+    --line2:rgba(255,255,255,.06); --text:#e8eaee; --muted:#9aa0a6; --faint:#6b7076;
+    --accent:#e7b27c; --accent-dim:rgba(231,178,124,.22); --track:rgba(255,255,255,.16);
+    --seg-thumb:#e7b27c; --seg-cover:#c98f5a; --seg-index:#7cb0e7; --seg-log:#6fa88f; --seg-cfg:#9aa0a6;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{width:1560px;background:var(--bg);color:var(--text);
+       font-family:"Microsoft YaHei UI","Segoe UI",system-ui,sans-serif;
+       padding:44px 48px 38px;}
+  .eyebrow{font-size:12px;letter-spacing:.22em;color:var(--accent);font-weight:600}
+  h1{font-size:34px;font-weight:650;letter-spacing:.01em;margin-top:10px}
+  .lede{margin-top:10px;font-size:13.5px;color:var(--muted);line-height:1.7;max-width:1200px}
+  .chips{display:flex;gap:10px;margin-top:18px}
+  .chip{border:1px solid var(--line);background:var(--card);border-radius:999px;
+        padding:7px 15px;font-size:12px;color:var(--muted)}
+  .chip b{color:var(--text);font-weight:600}
+
+  .sec{margin-top:36px}
+  .sec-h{display:flex;align-items:baseline;gap:12px;margin-bottom:14px}
+  .sec-h h2{font-size:16.5px;font-weight:650}
+  .sec-h .n{font-size:11px;color:var(--accent);letter-spacing:.18em;font-weight:600}
+  .sec-h .sub{font-size:12px;color:var(--faint);margin-left:auto}
+
+  .grp{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px 18px}
+  .grp + .grp{margin-top:14px}
+  .cmp{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  .cmp-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px}
+  .side-h{font-size:11px;letter-spacing:.14em;color:var(--faint);font-weight:600;margin-bottom:9px}
+  .side-h.now{color:#8d939b}
+  .side-h.next{color:var(--accent)}
+  .panelbox{background:var(--bg);border:1px solid var(--line2);border-radius:11px;padding:14px 16px}
+
+  /* 现状：一行文字摘要 */
+  .mono{font-family:Consolas,monospace;font-size:12px;color:var(--muted);line-height:1.6;
+        word-break:break-all;overflow-wrap:anywhere}
+  .mono .h{color:var(--text);font-weight:600;font-family:"Microsoft YaHei UI",sans-serif;font-size:12.5px;display:block;margin-bottom:7px}
+  .mono .hint{color:var(--faint);font-size:11px;display:block;margin-top:8px;
+              font-family:"Microsoft YaHei UI",sans-serif;word-break:break-all;overflow-wrap:anywhere}
+
+  /* 堆叠条 */
+  .stack{display:flex;height:10px;border-radius:4px;overflow:hidden;background:#1c1f26;gap:2px}
+  .stack i{display:block;height:100%}
+  .stack-total{display:flex;align-items:baseline;justify-content:space-between;margin-top:9px}
+  .stack-total .k{font-size:11.5px;color:var(--faint)}
+  .stack-total .v{font-size:15px;font-weight:650;font-family:Consolas,monospace}
+  .legend{display:grid;grid-template-columns:1fr 1fr;gap:6px 22px;margin-top:13px}
+  .lg{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted)}
+  .lg .dot{width:8px;height:8px;border-radius:2px;flex:none}
+  .lg .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lg .vl{color:var(--text);font-family:Consolas,monospace;font-size:11.5px;min-width:62px;text-align:right}
+  .lg .pc{color:var(--faint);font-family:Consolas,monospace;font-size:10.5px;min-width:42px;text-align:right}
+
+  /* 刻度轨 */
+  .railwrap{display:flex;align-items:center;gap:14px}
+  .stepper{display:flex;align-items:center;height:32px;border-radius:8px;border:1px solid var(--line);
+           background:rgba(255,255,255,.04);overflow:hidden;flex:none;width:128px}
+  .stepper .b{width:30px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
+  .stepper .v{flex:1;text-align:center;font-family:Consolas,monospace;font-size:12px;color:var(--text)}
+  .rail{flex:1;min-width:150px}
+  .rail .bar{position:relative;height:3px;border-radius:2px;background:var(--track)}
+  .rail .fill{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--accent);opacity:.55}
+  .rail .knob{position:absolute;top:50%;width:9px;height:9px;border-radius:50%;background:var(--accent);
+              transform:translate(-50%,-50%)}
+  .rail .def{position:absolute;top:-4px;bottom:-4px;width:1px;background:rgba(255,255,255,.42)}
+  .rail .ends{display:flex;justify-content:space-between;margin-top:6px;font-size:10px;color:var(--faint);
+              font-family:Consolas,monospace}
+  .badge{display:inline-block;font-size:9.5px;letter-spacing:.06em;padding:2px 7px;border-radius:5px;
+         background:var(--accent-dim);color:var(--accent);font-weight:700;vertical-align:2px;margin-left:7px}
+  .badge.mute{background:rgba(255,255,255,.07);color:var(--faint)}
+  .note{font-size:11.5px;color:var(--faint);line-height:1.6;margin-top:11px}
+  .note b{color:var(--muted);font-weight:600}
+
+  /* 底槽 + 配色小样 */
+  .trough{display:inline-flex;gap:2px;padding:3px;border-radius:9px;background:rgba(255,255,255,.05);
+          border:1px solid var(--line2)}
+  .tabv{display:flex;align-items:center;gap:7px;padding:6px 13px;border-radius:7px;font-size:12px;color:var(--muted)}
+  .tabv.on{background:rgba(255,255,255,.10);color:var(--text);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+  .sw3{width:14px;height:14px;border-radius:3px;overflow:hidden;display:flex;flex-direction:column;flex:none}
+  .sw3 i{display:block;flex:1}
+  .sw2{width:14px;height:14px;border-radius:3px;overflow:hidden;display:flex;flex:none}
+  .sw2 i{display:block;flex:1;height:100%}
+  .sw1{width:14px;height:14px;border-radius:3px;flex:none;border:1px solid rgba(255,255,255,.18)}
+
+  .cols{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:6px}
+  .par{border:1px solid var(--line2);border-radius:10px;padding:9px 11px;background:var(--card2)}
+  .par .k{font-size:9.5px;color:var(--faint);letter-spacing:.06em}
+  .par .v{font-size:12.5px;font-weight:600;margin-top:3px;font-family:Consolas,monospace}
+  .par .v em{font-style:normal;color:var(--accent);font-size:10px;margin-left:4px;font-family:inherit}
+
+  ul.rules{list-style:none;display:grid;gap:9px}
+  ul.rules li{position:relative;padding-left:18px;font-size:12px;color:var(--muted);line-height:1.6}
+  ul.rules li::before{content:"";position:absolute;left:2px;top:7px;width:5px;height:5px;border-radius:1.5px;
+                     background:var(--accent);opacity:.8}
+  ul.rules li b{color:var(--text);font-weight:600}
+  .foot{margin-top:30px;padding-top:14px;border-top:1px solid var(--line2);
+        display:flex;justify-content:space-between;font-size:11px;color:var(--faint)}
+</style>
+</head>
+<body>
+
+<div class="eyebrow">PALUNE · SETTINGS GRAPHICS</div>
+<h1>3.10.0 设置页图形化三件</h1>
+<div class="lede">
+  3.9.0 解决了「界面怎么动」，这一版解决「一眼看不看得出量级与位置」。已定案的形态不动：SettingSegments 底槽、660 内容列、一次点击可达。
+  只挑三处「现在是纯文字或纯数字、必须读懂才知道什么情况」的地方改成图形——每一处都给出「现状 / 提案」对照，读数全部取自代码与令牌，示例数字在页脚标明为示意。
+</div>
+<div class="chips">
+  <div class="chip">改动 <b>3 处</b></div>
+  <div class="chip">新增组件 <b>2 个</b>（StackBar / RangeRail）</div>
+  <div class="chip">已定案控件 <b>不改形态</b></div>
+  <div class="chip">窄窗 <b>560</b> 内容区必须仍成立</div>
+</div>
+
+<!-- G1 -->
+<div class="sec">
+  <div class="sec-h"><span class="n">G1</span><h2>存储页：占用堆叠条 + 图例网格</h2><span class="sub">设置 › 存储 › 缓存与索引占用</span></div>
+  <div class="grp">
+    <div class="cmp">
+      <div>
+        <div class="side-h now">现状 · 一行六项文字</div>
+        <div class="panelbox">
+          <div class="mono"><span class="h">缓存与索引占用</span>
+            缩略图 184.2 MB · 播放封面 31.3 KB · 索引 2.1 MB · 日志 92.0 KB · 配置 624 B · 合计 186.4 MB
+            <span class="hint">配置目录：C:\Users\Tyler Zhang\AppData\Roaming\Palune</span>
+          </div>
+        </div>
+        <div class="note">六项里 <b>缩略图占 98.8%</b>，但读起来跟 624 B 的配置一样长、一样重 —— 用户要靠心算才知道「我到底被谁占了盘」。</div>
+      </div>
+      <div>
+        <div class="side-h next">提案 · 堆叠条 + 两列图例</div>
+        <div class="panelbox">
+          <div class="mono" style="margin-bottom:11px"><span class="h" style="margin-bottom:0">缓存与索引占用</span></div>
+          <div class="stack">
+            <i style="width:8.36%;background:var(--seg-thumb)"></i>
+            <i style="width:0.10%;background:var(--seg-index);min-width:2px"></i>
+            <i style="width:0.0014%;background:var(--seg-cover);min-width:2px"></i>
+            <i style="width:0.004%;background:var(--seg-log);min-width:2px"></i>
+            <i style="width:0.00003%;background:var(--seg-cfg);min-width:2px"></i>
+          </div>
+          <div class="stack-total">
+            <span class="k">合计 186.4 MB · 上限合计 2.15 GB</span>
+            <span class="v" style="font-size:12px;color:var(--muted)">已占预算 8.4<span style="font-size:10.5px;color:var(--faint)">%</span></span>
+          </div>
+          <div class="legend">
+            <div class="lg"><span class="dot" style="background:var(--seg-thumb)"></span><span class="nm">缩略图</span><span class="vl">184.2 MB</span><span class="pc">8.4%</span></div>
+            <div class="lg"><span class="dot" style="background:var(--seg-index)"></span><span class="nm">索引</span><span class="vl">2.1 MB</span><span class="pc">0.1%</span></div>
+            <div class="lg"><span class="dot" style="background:var(--seg-cover)"></span><span class="nm">播放封面</span><span class="vl">31.3 KB</span><span class="pc">0.0%</span></div>
+            <div class="lg"><span class="dot" style="background:var(--seg-log)"></span><span class="nm">日志</span><span class="vl">92.0 KB</span><span class="pc">0.0%</span></div>
+            <div class="lg"><span class="dot" style="background:var(--seg-cfg)"></span><span class="nm">配置</span><span class="vl">624 B</span><span class="pc">0.0%</span></div>
+            <div class="lg"><span class="dot" style="background:transparent;box-shadow:inset 0 0 0 1px rgba(255,255,255,.30)"></span><span class="nm">上限余量</span><span class="vl" style="color:var(--faint)">2.01 GB</span><span class="pc">91.5%</span></div>
+          </div>
+        </div>
+        <div class="note">图例按<b>占用从大到小</b>排（不是代码里的字段顺序）：先读最大的，再看零头。余量一格只在存在上限项时出现。
+          百分比的分母是<b>预算</b>（缩略图上限 + 封面上限 + 三项实占），不是「各项之和」——按已用切分的话几段永远加起来 100%，条永远满的。</div>
+      </div>
+    </div>
+
+    <div class="cols" style="margin-top:16px">
+      <div class="par"><div class="k">条高 / 圆角</div><div class="v">10 / 4<em>px</em></div></div>
+      <div class="par"><div class="k">段间缝</div><div class="v">2<em>px</em></div></div>
+      <div class="par"><div class="k">最小段宽</div><div class="v">2<em>px</em></div></div>
+      <div class="par"><div class="k">图例列数</div><div class="v">2<em>1（&lt; 620）</em></div></div>
+    </div>
+    <div class="note">
+      最小段宽 <b>2px</b> 是硬约束：624 B 的配置段按比例只有 0.001px，不兜底就整段消失，看着像「没统计到」。
+      段色固定在令牌层新增五个 <span class="mono" style="display:inline">storageSeg1…5</span>，不随明暗换色相、只换明度 —— 浅色下同一条能读，且不能出现紫（主色是琥珀）。
+      <b>余量不画成段</b>：底槽就是预算，余量靠底槽露出来。槽色单独给 <span class="mono" style="display:inline">segTrack</span>（深 #1c1f26 / 浅 #dfe3e9），
+      不能复用 <span class="mono" style="display:inline">track</span>（#33ffffff 太亮像已填满），也不能用 <span class="mono" style="display:inline">layerSunken</span>（深色下等于 bg，槽会消失）。
+    </div>
+  </div>
+</div>
+
+<!-- G2 -->
+<div class="sec">
+  <div class="sec-h"><span class="n">G2</span><h2>宽范围数值：刻度轨 + 步进</h2><span class="sub">缩略图缓存上限 · 日志保留天数</span></div>
+  <div class="grp">
+    <div class="cmp">
+      <div>
+        <div class="side-h now">现状 · 只有数字与 ±</div>
+        <div class="panelbox">
+          <div style="font-size:12px;color:var(--text);margin-bottom:4px">缩略图缓存上限</div>
+          <div style="font-size:11px;color:var(--faint);line-height:1.55;margin-bottom:10px">默认 2000 MB；下次扫描结束时按最旧优先淘汰</div>
+          <div class="stepper"><div class="b">−</div><div class="v">2000 MB</div><div class="b">+</div></div>
+        </div>
+        <div class="note">区间 <b>100 – 20000 MB</b>，步长 100。2000 落在区间的 <b>9.5%</b> 处，可界面上完全看不出来 —— 从 2000 调到 4000 要点 20 次，也没有「还有多少余量」的感觉。</div>
+      </div>
+      <div>
+        <div class="side-h next">提案 A · 只读轨 + 步进<span class="badge">建议</span></div>
+        <div class="panelbox">
+          <div style="font-size:12px;color:var(--text);margin-bottom:4px">缩略图缓存上限</div>
+          <div style="font-size:11px;color:var(--faint);line-height:1.55;margin-bottom:10px">默认 2000 MB；下次扫描结束时按最旧优先淘汰</div>
+          <div class="railwrap">
+            <div class="stepper"><div class="b">−</div><div class="v">4000 MB</div><div class="b">+</div></div>
+            <div class="rail">
+              <div class="bar">
+                <div class="fill" style="width:19.6%"></div>
+                <div class="def" style="left:9.5%"></div>
+                <div class="knob" style="left:19.6%"></div>
+              </div>
+              <div class="ends"><span>100</span><span>20000</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="note">轨<b>只读</b>，± 仍是唯一操作：不引入拖动就不会出现「本来只想看一眼，手一滑改了配置」。白色细线是<b>默认位</b>（2000，区间 9.5% 处），图示当前值 4000 —— 落点与默认位分开，一眼看出「我偏离默认多少」。</div>
+      </div>
+    </div>
+    <div class="grp" style="border-style:dashed;margin-top:14px;background:transparent">
+      <div class="side-h" style="color:var(--muted)">同一原型第二处 · 日志保留天数（1 – 365，默认 14，单位「天」）</div>
+      <div class="railwrap" style="max-width:560px">
+        <div class="stepper"><div class="b">−</div><div class="v">14 天</div><div class="b">+</div></div>
+        <div class="rail">
+          <div class="bar">
+            <div class="fill" style="width:3.6%"></div>
+            <div class="def" style="left:3.6%"></div>
+            <div class="knob" style="left:3.6%"></div>
+          </div>
+          <div class="ends"><span>1</span><span>365</span></div>
+        </div>
+      </div>
+      <div class="note">这套控件只给「宽区间 + 离散步长」用。档位型（队列宽度 300/360/420）与比例型（窗口透明度，已有 SettingSlider）都不改 —— 三处都改成轨会变成一堆相似的条，反而更难扫。</div>
+    </div>
+  </div>
+</div>
+
+<!-- G3 -->
+<div class="sec">
+  <div class="sec-h"><span class="n">G3</span><h2>明暗三档：标签带配色小样</h2><span class="sub">设置 › 通用 › 外观 › 明暗</span></div>
+  <div class="grp">
+    <div class="cmp-3">
+      <div>
+        <div class="side-h now">现状 · 纯文字三档</div>
+        <div class="panelbox" style="height:104px;display:flex;align-items:center;justify-content:center">
+          <div class="trough">
+            <div class="tabv on">跟随系统</div><div class="tabv">浅色</div><div class="tabv">深色</div>
+          </div>
+        </div>
+        <div class="note">「浅色 / 深色」读起来像两个形容词，得先切过去才知道长什么样；切错了还要切回来。</div>
+      </div>
+      <div>
+        <div class="side-h next">提案 A · 三色小样<span class="badge">建议</span></div>
+        <div class="panelbox" style="height:104px;display:flex;align-items:center;justify-content:center">
+          <div class="trough">
+            <div class="tabv on">
+              <span class="sw2"><i style="background:#eceef2"></i><i style="background:#0b0c10"></i></span>
+              跟随系统</div>
+            <div class="tabv">
+              <span class="sw3"><i style="background:#eceef2"></i><i style="background:#1b1f26"></i><i style="background:#8a4a12"></i></span>
+              浅色</div>
+            <div class="tabv">
+              <span class="sw3"><i style="background:#0b0c10"></i><i style="background:#e8eaee"></i><i style="background:#e7b27c"></i></span>
+              深色</div>
+          </div>
+        </div>
+        <div class="note">14×14。三色档三条横带＝<b>底 / 字 / 主色</b>，全部是该档真实令牌；<b>跟随系统给双色左右分半</b>（左浅右深）——它没有自己的一套色，
+          画成三色就会与「深色」一模一样。每档画自己那套，切档时不跟着变，否则三档长得一样。</div>
+      </div>
+      <div>
+        <div class="side-h next">提案 B · 单底色块</div>
+        <div class="panelbox" style="height:104px;display:flex;align-items:center;justify-content:center">
+          <div class="trough">
+            <div class="tabv on"><span class="sw1" style="background:#0b0c10"></span>跟随系统</div>
+            <div class="tabv"><span class="sw1" style="background:#f4f5f7"></span>浅色</div>
+            <div class="tabv"><span class="sw1" style="background:#0b0c10"></span>深色</div>
+          </div>
+        </div>
+        <div class="note">只画底色最干净，但「跟随系统」与「深色」在视觉上完全一样（同一块黑），反而制造歧义 —— 除非给它加一个系统图标。这就是我不建议 B 的原因。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 约束 -->
+<div class="sec">
+  <div class="sec-h"><span class="n">§</span><h2>实现约束</h2><span class="sub">四条，缺一条都会在下一次自查里被翻出来</span></div>
+  <div class="grp">
+    <ul class="rules">
+      <li><b>数值单源</b>：图例里的六项文本必须来自 <span class="mono" style="display:inline">prefs.storageUsage()</span> 返回的同一份字段（<span class="mono" style="display:inline">thumbsText / coversText / indexText / logsText / configText / totalText</span> 与各自 <span class="mono" style="display:inline">*Bytes</span>），界面侧只做「按 bytes 排序 + 算百分比」，不得另写一套格式化。</li>
+      <li><b>窄窗仍成立</b>：内容列窄于 <b>620</b>（令牌 <span class="mono" style="display:inline">bpLegendTwoCol</span>）时图例降单列；余量格<b>不并进合计行</b>——它是「要不要清理」的主读数，和图例同权。条高与最小段宽不变（<b>不能为了塞下而把条压细</b>，10px 是三档明暗下都清楚的下限）。</li>
+      <li><b>不许出现第三种主色</b>：五个段色从令牌层取，色相固定在琥珀 / 暖褐 / 冷蓝 / 松绿 / 中性灰，明暗各一套明度；紫不进这套色板。</li>
+      <li><b>门禁补一条</b>：存储页出现「六项写在同一行文字里」的旧写法必须红 —— 这条是防回退，不是防新写；同时给 <span class="mono" style="display:inline">StackBar</span> 的「最小段宽 ≥ 2」做静态断言。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="foot">
+  <span>稿源 docs/design/settings-graphics-3.10.0.html · DPP 1.70.0 · 深色底琥珀主色</span>
+  <span>G1 六项读数为示意数据（按真实字段结构填量级），非机侧测量</span>
+</div>
+
+</body>
+</html>

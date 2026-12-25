@@ -115,6 +115,38 @@ QtObject {
     readonly property color bgElevated: dark ? "#12141a" : "#ffffff"
     readonly property color glass: dark ? "#cc101216" : "#f7f8fafc"
     readonly property color glassSoft: dark ? "#9910141a" : "#eef7f8fa"
+    // ---------- 存储占用段色（3.10.0） ----------
+    // 堆叠条要在一根 10px 高的条上区分五六项占用，靠的是「色相不同、明度同级」。
+    // 三条硬约束，改色前先看：
+    //   1) 不复用 accent：accent 是可被用户改种子的派生色，条上五段跟着它变会互相撞色；
+    //   2) 明暗各取一套，浅色不是把深色提亮，是重新选深一档的墨色（与 bg 对比 ≥3:1）；
+    //   3) 段色只按「占用项」固定，不按大小分配——同一项在两次刷新之间不能换颜色，
+    //      否则用户刚记住的「橙色是缩略图」就失效了。
+    readonly property color storageSeg1: dark ? "#e7b27c" : "#b0701f"  // 缩略图
+    readonly property color storageSeg2: dark ? "#c98a52" : "#8f5a22"  // 播放封面
+    readonly property color storageSeg3: dark ? "#7fa8d8" : "#2f6398"  // 索引
+    readonly property color storageSeg4: dark ? "#74a68c" : "#2c6950"  // 日志
+    readonly property color storageSeg5: dark ? "#9aa0a6" : "#6b7076"  // 配置
+    readonly property color storageSegRest: dark ? "#3a3f47" : "#d7dae0"  // 上限余量
+    // 堆叠条底槽＝预算。它必须比卡片底色亮一档：用 layerSunken 会取到与 bg 同值，
+    // 槽直接消失，「还剩多少空间」这件事就没了参照物。
+    readonly property color segTrack: dark ? "#1c1f26" : "#dfe3e9"
+    // ---------- 明暗小样（3.10.0，展示用静态色板） ----------
+    // 「明暗」三档原来只有六个字，用户要先切一次才知道切过去长什么样。小样要同时画出
+    // 浅色和深色两套，所以不能读 bg / text / accentDefault——那两个令牌只给当前主题的值。
+    // 这是全仓唯一允许「脱离当前主题」的色组，四条硬约束：
+    //   1) 每组三色固定顺序：底 / 字 / 主色，一一对应真实令牌；
+    //   2) 值必须与 bg、text、accentDefault 的对应分支**逐字相同**（门禁 D20 复算，
+    //      改那三个令牌必须同时改这里，否则门禁红）；
+    //   3) 主色取默认琥珀，不跟用户的 accentSeed 走——小样表达的是「这套明暗的底色关系」，
+    //      不是「你现在选的强调色」；
+    //   4) 只读展示，不得拿去做任何控件的实际配色。
+    readonly property color swatchLightBg: "#eceef2"
+    readonly property color swatchLightInk: "#1b1f26"
+    readonly property color swatchLightAccent: "#8a4a12"
+    readonly property color swatchDarkBg: "#0b0c10"
+    readonly property color swatchDarkInk: "#e8eaee"
+    readonly property color swatchDarkAccent: "#e7b27c"
     // 浅色的 accent 是「墨」不是「砂」：它只用来写字、画图标、填进度，
     // 上一版把强调色压到 #a45f1c 再拿去当描边和淡底，白底上就成了米黄+焦糖三重叠加。
     // 2.2 起这一组改成「默认值 + 派生值」两段：
@@ -279,6 +311,17 @@ QtObject {
     // ---------- 描边/分隔线 ----------
     readonly property int stroke: 1
     readonly property int strokeFocus: 2
+
+    // ---------- 图形化尺寸（3.10.0） ----------
+    // 堆叠条：条高 10 是「一眼能看出比例、又不至于抢走标题」的折中；段间缝 2 靠底色断开；
+    // 最小段宽 2 是硬兜底——配置只占 624 B，按比例算不足 0.01px，不兜底整段消失。
+    readonly property int segBarH: 10
+    readonly property int segGap: 2
+    readonly property int segMinW: 2
+    // 读数轨比可拖滑杆（trackThickness 4 / knobSize 13）细一档：轨 3、点 9。
+    // 「比可拖控件细」本身就是只读的信号，不要为了统一把它们拉成一样粗。
+    readonly property int railH: 3
+    readonly property int railKnob: 9
 
     // ---------- 字号阶梯 ----------
     // 基准值是标准档（与 2.0.0 一致），实际像素 = 基准 × fontScale，取整避免 11.96 这类半像素。
@@ -497,6 +540,9 @@ QtObject {
     // 免得各个布局各写一个裸数字（D6 禁止裸写断点）。
     readonly property int bpTransport: 620
     readonly property int bpTransportWide: 820
+    // 存储页图例：两列时每列要同时放下「名称 + 数值 + 占比」三段，
+    // 内容列窄于这个值就只剩砍名字，于是降单列（3.10.0）。
+    readonly property int bpLegendTwoCol: 620
     readonly property int bpRoomy: 1100
     readonly property int bpTiny: 320
 

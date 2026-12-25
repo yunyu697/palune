@@ -250,6 +250,8 @@ qt_add_resources(Palune "app_resources"
         qml/components/SettingSegments.qml
         qml/components/SettingSelect.qml
         qml/components/SettingStepper.qml
+        qml/components/StackBar.qml
+        qml/components/RangeRail.qml
         qml/components/OutlinedText.qml
         qml/shell/VideoHost.qml
         qml/layouts/LayoutA/LayoutA.qml

@@ -27,6 +27,8 @@
 #include <QStyleHints>
 #include <QUrl>
 
+#include <algorithm>
+
 #ifdef Q_OS_WIN
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -2600,6 +2602,22 @@ QVariantMap Preferences::storageUsage() const
     out.insert(QStringLiteral("coversLimitText"), humanBytes(Settings::coverCacheMaxBytes()));
     out.insert(QStringLiteral("totalBytes"), thumbs + index + logs + config + covers);
     out.insert(QStringLiteral("totalText"), humanBytes(thumbs + index + logs + config + covers));
+    // 3.10.0 存储页堆叠条：条的分母是「预算」而不是「已用」。
+    // 只画已用的话，六项占比加起来永远是 100%，用户看不出「还剩多少空间」，
+    // 也就看不出「缩略图已经吃掉上限的几成」——而这正是这一页最该回答的问题。
+    // 预算 = 两项有上限的缓存各自的上限 + 三项没上限的实际占用；
+    // 余量按「上限 - 实占」逐项算完再相加，任何一项超限都按 0 计（不出现负段）。
+    const qint64 thumbLimit = static_cast<qint64>(thumbCacheLimitMb()) * 1024 * 1024;
+    const qint64 coverLimit = Settings::coverCacheMaxBytes();
+    const qint64 spare = std::max<qint64>(0, thumbLimit - thumbs)
+            + std::max<qint64>(0, coverLimit - covers);
+    out.insert(QStringLiteral("thumbsLimitBytes"), thumbLimit);
+    out.insert(QStringLiteral("coversLimitBytes"), coverLimit);
+    out.insert(QStringLiteral("spareBytes"), spare);
+    out.insert(QStringLiteral("spareText"), humanBytes(spare));
+    out.insert(QStringLiteral("budgetBytes"), thumbs + covers + index + logs + config + spare);
+    out.insert(QStringLiteral("budgetText"),
+               humanBytes(thumbs + covers + index + logs + config + spare));
     out.insert(QStringLiteral("configDir"), AppPaths::configDir());
     return out;
 }

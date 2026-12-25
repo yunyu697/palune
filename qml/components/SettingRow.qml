@@ -191,16 +191,26 @@ ColumnLayout {
         if (contentRow === undefined)
             return
         var slots = []
+        var fixedWidth = 0
         for (var i = 0; i < contentRow.children.length; ++i) {
             var child = contentRow.children[i]
-            if (child && child.slotWidth !== undefined && child.visible)
+            if (!child || !child.visible)
+                continue
+            if (child.slotWidth !== undefined) {
                 slots.push(child)
+            } else if (child.implicitWidth !== undefined) {
+                // 与满列控件同排的定宽控件（步进器、开关、按钮）要先把宽度扣出来，
+                // 否则满列控件仍按整列宽平分，一行总宽比列还宽，会向左压到标签区。
+                // 3.10.0 读数轨 + 步进器就是这种组合（轨吃余量，步进器保持自身宽）。
+                fixedWidth += child.implicitWidth
+            }
         }
         if (slots.length === 0)
             return
-        // 一行里多个满列控件时平分列宽（减掉格间距），不然两个 320 会叠成 640 溢出到标签区。
+        var spacing = contentRow.spacing * Math.max(0, contentRow.children.length - 1)
+        // 一行里多个满列控件时平分列宽（减掉格间距与定宽控件），不然两个 320 会叠成 640 溢出到标签区。
         var width = row.controlWidth > 0
-                    ? (row.controlWidth - contentRow.spacing * (slots.length - 1)) / slots.length
+                    ? Math.max(0, (row.controlWidth - spacing - fixedWidth) / slots.length)
                     : 0
         for (var j = 0; j < slots.length; ++j)
             slots[j].slotWidth = width

@@ -1283,8 +1283,10 @@ Item {
                 root.panelTimingName = ""
             }
             // 面板的滑出进度跟着 loader 的 reveal 走：一次绑定，之后每次开关都联动。
-            if (libraryLoader.item)
-                libraryLoader.item.sheetProgress = Qt.binding(function () { return libraryLoader.reveal })
+            // Loader.item 是 QQuickItem，取自定义属性必须先转成 LibraryPanel（qmllint 会拦）。
+            const loaded = libraryLoader.item as LibraryPanel
+            if (loaded)
+                loaded.sheetProgress = Qt.binding(function () { return libraryLoader.reveal })
         }
     }
     Connections {

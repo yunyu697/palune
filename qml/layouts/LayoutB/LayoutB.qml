@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import "../../tokens"
 import "../../components"
 import "../../components/Dock.js" as Dock
+import "../../components/LayoutMetrics.js" as Metrics
 
 // 布局 B：专业工作台（设计稿 3.B）。
 // U-01（1.2）结构合并后的骨架：顶栏 36（品牌 / 媒体库 / 队列 / 窗控）、右侧检查器 344
@@ -59,7 +60,8 @@ Item {
                                                           layoutB.queueMode,
                                                           layoutB.overlayName,
                                                           layoutB.overlayName === "queue") !== ""
-    readonly property int columnReserve: Dock.chromeReserve(tokens, layoutB.width, layoutB.compact,
+    // 4.4.0：让位带宽统一读 LayoutMetrics（与 A / C / Main 同一个函数）。
+    readonly property int columnReserve: Metrics.yieldWidth(tokens, layoutB.width, layoutB.compact,
                                                             layoutB.overlayName, layoutB.queueMode)
     // 面板盖住整页时右列让位归零；否则常驻检查器占 dockWidth，挤压档面板占 columnReserve。
     readonly property bool columnShown: !layoutB.overlayAny

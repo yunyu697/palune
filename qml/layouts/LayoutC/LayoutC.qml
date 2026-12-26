@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import "../../tokens"
 import "../../components"
 import "../../components/Dock.js" as Dock
+import "../../components/LayoutMetrics.js" as Metrics
 
 // 布局 C：紧凑影院（设计稿 3.C）。
 // 窗口圆角 20（由壳层控制）；顶部细进度仅全屏显示；底部悬浮胶囊 62px 单行，
@@ -38,7 +39,8 @@ Item {
                                                           layoutC.queueMode,
                                                           layoutC.overlayName,
                                                           layoutC.overlayName === "queue") !== ""
-    readonly property int columnReserve: Dock.chromeReserve(tokens, layoutC.width, layoutC.compact,
+    // 4.4.0：让位带宽统一读 LayoutMetrics（与 A / B / Main 同一个函数）。
+    readonly property int columnReserve: Metrics.yieldWidth(tokens, layoutC.width, layoutC.compact,
                                                             layoutC.overlayName, layoutC.queueMode)
     readonly property real capsuleW: Math.min(width - (compact ? 24 : 48)
                                              - (columnOpen ? columnReserve : 0),

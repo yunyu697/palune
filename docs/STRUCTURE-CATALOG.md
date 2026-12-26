@@ -27,6 +27,8 @@
 3. 舞台与让位带交界处**连续无弧**：两侧同时交代（画面侧直角 + 面板侧直角）。
 4. Overlay 打开时：常驻 chrome 按 `docs/DESIGN-SYSTEM.md` §13 的常驻清单整条退出，面板贴死窗缘。
 
+**皮肤参数上限（2026-12-26 定）**：三皮肤共用同一套让位、接缝与条宽公式（`LayoutMetrics.js` 一处算），差异只允许落在三个参数——**列宽上限、圆角/描边、材质与内距档位**。任何"某一皮肤单独一套让位关系"的写法都算第二份实现，门禁判红。
+
 ## 2. 结构表（实测，2026-12-26）
 
 图例：✅ 已单点｜⚠️ 多份实现｜❌ 缺失｜🗑 无引用
@@ -43,7 +45,7 @@
 | 空态 EmptyState | `qml/components/EmptyState.qml` | ✅ | 2 处 | Find |
 | **顶栏 TopBar** | ❌ 无组件；`LayoutA.qml:1-329`、`LayoutB.qml`、`LayoutC.qml` 各写一份 | 多份 | A/B/C 三套 | **搬迁 T-43** |
 | **控制条 TransportBar** | ❌ 无组件；A 329 行 / B 740 行 / C 264 行里各有一套几何与排布 | 多份 | A/B/C 三套 | **搬迁 T-43** |
-| **让位与让位带 DockBand** | ⚠️ 四个 token 各自表述：`dockReserve`(8 处) / `chromeReserve`(4) / `barRightReserve`(4) / `dockInsetRight`(5) | 多份 | Main + A/B/C | **搬迁 T-38** |
+| **让位带宽 / 条宽 / 右缝（LayoutMetrics）** | `qml/components/LayoutMetrics.js`：`yieldWidth` / `chromeRightGap` / `barWidth` / `videoInsetRight` | ✅ 单点（4.4.0） | `Main.dockInsetRight`、`LayoutA.barRightReserve`+`barWidth`、`LayoutB/C.columnReserve` | T-38 已收敛；壳层搬迁见 T-43 |
 | **贴边形状 SurfaceShape** | ⚠️ 双份：Win32 `SetWindowRgn`（`WindowController.cpp`）+ QML 各表面 `radius` 自写 | 多份 | 视频窗 / 队列卡 | **搬迁 T-38** |
 | 队列面板 QueuePanel | `qml/QueuePanel.qml`（585 行） | ✅ 单点 | Main 内一处 Loader | Play |
 | 媒体库面板 LibraryPanel | `qml/LibraryPanel.qml`（1480 行） | ✅ 单点 | Main 内一处 | Find |
@@ -68,7 +70,7 @@
 | 量 | 唯一算法处 | 允许的消费方式 |
 | --- | --- | --- |
 | `spaceXS/S/M/L/XL/3XL`、`radius*`、`topBarHeight`、`transportHeight`、`compactBarH`、`bpShort` | `qml/tokens`（`Theme.qml` / `Tokens.qml`） | 只读引用 |
-| `dockColumnWidth`、`dockReserve`、`dockInsetRight`、`barWidth`、`barRightReserve`、`concentric()` | **`LayoutMetrics`（待建，T-38）** | 布局与 `WindowController` 只读派生值，禁止就地重算 |
+| `dockColumnWidth`、`dockReserve`、`dockInsetRight`、`barWidth`、`barRightReserve`、`concentric()` | **`qml/components/LayoutMetrics.js`**（4.4.0 已建） | 布局与 `WindowController` 只读派生值，禁止就地重算 |
 | 每条边的直角/半径 | **`SurfaceShape` 声明（待建，T-39）** | QML `radius` 与 Win32 `SetWindowRgn` 各自消费同一份声明 |
 | 窗口圆角档位 | `SystemChrome.h`（`kDwmCornerLogical`） | DWM 只有档位没有半径，常量只留一处 |
 

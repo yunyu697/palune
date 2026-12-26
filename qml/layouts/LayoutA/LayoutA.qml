@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import "../../tokens"
 import "../../components"
 import "../../components/Dock.js" as Dock
+import "../../components/LayoutMetrics.js" as Metrics
 
 // 布局 A：经典播放器（设计稿 3.A）。
 // 顶部悬浮标题条 84px（品牌 / 居中标题 / 窗口按钮），底部双行控制栏 86px。
@@ -38,16 +39,12 @@ Item {
     readonly property int dockReserve: Dock.chromeReserve(tokens, layoutA.width, layoutA.compact,
                                                           layoutA.overlayName, layoutA.queueMode)
     readonly property bool overlayAny: typeof uiState !== "undefined" && uiState.overlayOpen
-    // 4.3.5：让位后 chrome 自己还要再退一道 spaceM。
-    // 4.3.4 把 chrome 右缘直接贴在面板左缘（缝 0），控制条右端等于和队列列粘在一起，
-    // 右端没有呼吸位、跟左缘的 8 不对称。现在让位时右缝 = 左缝 = spaceM，
-    // 于是 chrome 右缘停在 `dockReserve + spaceM`。
-    // 顺带把 barWidth 对上了：左 8 + 右（dockReserve + 8）正好等于下面这条公式，
-    // 以前右锚点是 dockReserve、公式却多扣了一个 spaceM，容量一直按窄 8 的条在算。
-    readonly property real barRightReserve: layoutA.squeezeReserve ? layoutA.dockReserve + tokens.spaceM
-                                                                   : tokens.spaceM
-    readonly property real barWidth: width - tokens.spaceM * 2
-                                       - (layoutA.squeezeReserve ? layoutA.dockReserve : 0)
+    // 4.4.0（T-38）：条宽与右缝不再在本文件里算，统一读 components/LayoutMetrics.js。
+    // 4.3.5 的读数是「让位时右缝 = 左缝 = spaceM」；口径写在该文件里，这里只留派生值。
+    readonly property real barRightReserve: Metrics.chromeRightGap(tokens, layoutA.dockReserve,
+                                                                    layoutA.squeezeReserve)
+    readonly property real barWidth: Metrics.barWidth(tokens, layoutA.width, layoutA.dockReserve,
+                                                      layoutA.squeezeReserve)
     // 常驻动作（播放 40 + 后退/前进/静音/设置/全屏各 32）与它们之间的间距，
     // 以及给中间弹簧留的最小 0 宽——这是「收按钮之前必须先扣掉的账」。
     readonly property real permanentWidth: (tokens.ctrlH + 8) + tokens.ctrlH * 5 + tokens.spaceM * 6
@@ -85,8 +82,11 @@ Item {
             top: parent.top
             right: parent.right
             topMargin: tokens.spaceXL
-            // 4.3.5：让位时与队列卡片也留 8，跟顶栏/控制条同一个缝口径。
-            rightMargin: layoutA.squeezeReserve ? layoutA.dockReserve + tokens.spaceM : tokens.spaceXL
+            // 4.4.0：让位时的右缝走 LayoutMetrics（右缝 = 左缝 = spaceM）；不让位时保持
+            // 与 topMargin 对称的 spaceXL——这枚按钮在空态是单独浮的，上下都留 16。
+            rightMargin: layoutA.squeezeReserve
+                         ? Metrics.chromeRightGap(tokens, layoutA.dockReserve, true)
+                         : tokens.spaceXL
         }
         compact: layoutA.compact
     }

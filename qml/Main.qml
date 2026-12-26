@@ -6,6 +6,7 @@ import "tokens"
 import "components"
 import "components/NameText.js" as NameText
 import "components/Dock.js" as Dock
+import "components/LayoutMetrics.js" as Metrics
 import "components/WheelAction.js" as WheelAction
 
 // shell：视频承载 + 布局槽位 + 覆盖层。
@@ -95,8 +96,13 @@ Item {
 // 它算的就是「面板左缘到窗口右缘」，与本值同口径（4.3.4 起两处同值）。
     // 以前它比本值多一道 spaceM，那道缝落在画面里，深色下就是顶栏与控制条之间
     // 那条 8px 竖槽（用户批注：凹口）。
+    // 4.4.0（T-38）：让位带宽不再在本文件里拼公式，统一读 components/LayoutMetrics.js，
+    // 与三套布局的 `dockReserve` 同一个函数——两处同值不是靠"记得改成一样"，而是同一个调用。
+    // 队列没开的那一档必须返回 0：`overlayPanel` 是覆盖面板的状态位，与队列开关不是一回事
+    // （见上面 `queueDockOpen` 的注释），所以门还是由 `dockSqueezing` 把。
     readonly property int dockInsetRight: root.dockSqueezing
-                                          ? root.dockColumnWidth + (root.queueMode === "float" ? tokens.spaceM : 0)
+                                          ? Metrics.videoInsetRight(tokens, width, root.compactUi,
+                                                                    root.overlayPanel, root.queueMode)
                                           : 0
     // 让位带的不透明底：原生视频窗在覆盖窗**下方**，覆盖窗没被不透明元素盖住的像素会直接
     // 露出桌面。卡片四周的外边距、列左边的缝都属于这种像素，于是「面板边距变透明」。

@@ -54,22 +54,33 @@ def qml_files() -> list[Path]:
 
 
 def check_c1() -> None:
+    """只判「定义了一个几何量并就地算它」，不判「读取派生值」。
+
+    两种情况都合规：
+      - 定义体委托给共享函数（`Dock.*` / `Metrics.*`，可能跨 2–3 行）；
+      - 别的量引用已定义的派生值（如 `freeWidth: barWidth - spaceXXL * 2` 是扣内边距的容量账，
+        不是重算条宽）。
+    """
     hits: list[str] = []
     for p in qml_files():
         r = rel(p)
         if r in GEOM_ALLOWED:
             continue
-        for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
-            stripped = line.strip()
-            if stripped.startswith("//") or "Dock." in line:  # 委托给共享函数 = 合规
+        lines = p.read_text(encoding="utf-8").splitlines()
+        for i, line in enumerate(lines):
+            if line.strip().startswith("//"):
                 continue
             for tok in GEOM_TOKENS:
-                # 只看"算"，不看"读"：赋值 / 三元 / 算术出现即算就地重算
-                if re.search(rf"\b{tok}\s*[:=][^=]", line) or re.search(
-                    rf"\b{tok}\s*[*+\-/]", line
-                ):
-                    hits.append(f"{r}:{i}  {stripped[:110]}")
+                defines = re.match(
+                    rf"\s*(?:readonly\s+)?property\s+\w+\s+{tok}\s*:", line
+                ) or re.match(rf"\s*{tok}\s*:", line)
+                if not defines:
+                    continue
+                body = "\n".join(lines[i: i + 3])
+                if "Dock." in body or "Metrics." in body:
                     break
+                hits.append(f"{r}:{i + 1}  {line.strip()[:110]}")
+                break
     if hits:
         failures.append(
             f"C1 壳层几何就地算式 {len(hits)} 处（应读 LayoutMetrics 派生值）：\n    "
@@ -98,6 +109,8 @@ def check_c2() -> None:
                 continue
             # 取该属性定义到下一行结束（简单括号配平：最多看 3 行）
             body = "\n".join(lines[i: i + 4])
+            if "Dock." in body or "Metrics." in body:  # 委托 = 合规
+                continue
             if YIELD_SOURCE.search(body):
                 suspects.setdefault(name, set()).add(rel(p))
     if suspects:

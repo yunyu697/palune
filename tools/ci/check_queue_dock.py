@@ -127,9 +127,14 @@ def main() -> int:
                      queue):
         failures.append("Q7 卡面没有补回左移的宽度：卡片左缘会短一个 radius")
     layout_a = read(ROOT / "qml" / "layouts" / "LayoutA" / "LayoutA.qml")
-    if not re.search(r"property real barRightReserve:\s*layoutA\.squeezeReserve\s*\?\s*"
-                     r"layoutA\.dockReserve\s*\+\s*tokens\.spaceM", layout_a):
-        failures.append("Q7 A 的 chrome 右缝没有「dockReserve + spaceM」：让位后控制条会贴死队列列")
+    metrics = read(ROOT / "qml" / "components" / "LayoutMetrics.js")
+    # 4.4.0：算式搬进 LayoutMetrics.js，判据跟着搬——右缝仍然是「让位带宽 + spaceM」，
+    # 但现在只在一个函数里算，布局只读派生值。
+    if not re.search(r"function chromeRightGap\(tokens, reserve, squeezing\)\s*\{\s*"
+                     r"return squeezing \? reserve \+ tokens\.spaceM", metrics):
+        failures.append("Q7 右缝公式不在 LayoutMetrics.chromeRightGap：让位后控制条会贴死队列列")
+    if not re.search(r"property real barRightReserve:\s*Metrics\.chromeRightGap\(", layout_a):
+        failures.append("Q7 A 的 chrome 右缝没有走 LayoutMetrics：又会在布局里各算一份")
     if layout_a.count("rightMargin: layoutA.barRightReserve") < 2:
         failures.append("Q7 A 的顶栏与控制条没有共用 barRightReserve：两侧缝不一致")
     wc = read(ROOT / "src" / "window" / "WindowController.cpp")

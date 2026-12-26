@@ -145,6 +145,16 @@ Item { anchors.margins: tokens.space3XL }
   DWM 圆角同值（`kDwmCornerLogical=8`）——左角若退成主题令牌（12/8/18），开合侧栏时窗角会跳。
   读数用**沿顶边/底边水平**扫出第一个命中点，不能用对角线：对角进入深度只有半径的 0.293 倍，
   8px 圆角会读成 2~3，看上去像"圆角丢了"。
+- **接缝怎么自证**：`PALUNE_SHOT_GEOM=<路径>` 沿**可视子树**列出每个带 `objectName` 的表面的
+  `x / 右缝 / 宽 / 高 / y / 是否可见`（逻辑像素，右缝 = 窗宽 − x − 宽）。判据按条的**类型**分三型：
+  浮起条左右缝同值；通栏条左端贴窗缘、右端贴面板左缘；居中条中心 = 画面区中心。
+  三型都要读运行期——左缝和右缝在源码里往往不是同一个符号（A 的右缝藏在
+  `LayoutMetrics.chromeRightGap` 函数内部），静态比对判不了。
+  两个必须知道的坑：①要用**可视子树**（`childItems()`）而不是 `QObject::findChildren`，
+  布局是 `LayoutHost` 造出来再 `setParentItem()` 挂的，只建立 item 父子不动 QObject 父子；
+  ②窗口**不能最小化**跑，渲染循环降频后 `Behavior` 动画不推进，读到的是中间帧。
+  面板 `reveal` 也不许写成 `property real reveal: want ? 1 : 0` 去驱动 `Behavior`——
+  binding 每次重算都把目标重赋一遍，动画永远差几像素收不了尾（`check_chrome_seam.py` 的 S3 判红）。
   为什么不靠截图：DWM 开启时 `QScreen::grabWindow(0)` 只回桌面背景层，拿不到别的窗口
   （2026-12-26 实测两次输出字节完全相同，都是同一张壁纸），`--ui-screen-capture` 在
   Windows 上对窗口内容无效；`--ui-capture` 又只截客户区，贴窗缘的接缝根本不在图里。

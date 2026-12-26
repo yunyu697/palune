@@ -94,6 +94,10 @@ Item {
     // 顶部悬浮标题条：设计稿 a-main 里没有实体底条，品牌/标题/窗控直接浮在画面上。
     Rectangle {
         id: topBar
+        // 几何取证的寻址名（PALUNE_SHOT_GEOM 按它读运行期 x/width）。
+        // 判据要的「左缝 == 右缝」只能读运行期值：A 的右缝藏在 Metrics.chromeRightGap
+        // 函数内部，静态文本查不到它和 leftMargin 是不是同一个数。
+        objectName: "chromeTopA"
         // 控条族统一看 chromeReveal：这里不能再用 chromeVisible——
         // 它一翻 false 就把 visible 关掉，淡出动画连第一帧都画不出来。
         visible: layoutA.hasFile && uiState.chromeReveal > 0.004 && !layoutA.librarySheetOpen
@@ -155,6 +159,7 @@ Item {
     // 底部双行控制栏
     Rectangle {
         id: bottomBar
+        objectName: "chromeBottomA"
         // 媒体库滑出面板打开时整条 chrome 退出：面板占 9/10，底条只会在面板下缘露出一截。
         visible: layoutA.hasFile && uiState.chromeReveal > 0.004 && !layoutA.librarySheetOpen
         opacity: uiState.chromeReveal

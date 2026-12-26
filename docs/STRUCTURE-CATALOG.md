@@ -76,7 +76,7 @@
 
 ## 5. 门禁（守一致性，不只守像素）
 
-`tools/ci/check_catalog.py`（T-42）必须能判红以下七类：
+`tools/ci/check_catalog.py`（T-42）必须能判红以下七类；`tools/ci/check_chrome_seam.py` 守第 8 条（S1–S3）：
 
 1. **第二份壳层几何**：布局文件里出现 `barWidth` / `dockReserve` / `barRightReserve` 的就地算式（应改为读 `LayoutMetrics`）。
 2. **新开让位 token**：出现第五个与让位相关的标识符。
@@ -85,6 +85,7 @@
 5. **目录漂移**：`qml/components/*.qml` 里有文件未被 §2 登记，或 §2 登记的文件不存在。
 6. **文件级覆盖（C6）**：`qml/**` 下每个 `.qml` / `.js` 都必须在 §8 文件表出现一次；新增文件先登记再写代码，未登记即判红。
 7. **形状落笔点（C7）**：窗口形状（`CreateRoundRectRgn` / `SetWindowRgn` / `CombineRgn` / `CreateRectRgn`）只允许出现在 `src/window/SurfaceShape.h`；其他文件出现即判红（应改调 `surface::applySurfaceShape`）。`src/**` 不在 §8 表内，由 C7 按调用点守。
+8. **chrome 接缝（S1–S3）**：判据按条的**类型**分三型，不按「三皮肤共用一个 `barWidth`」——那条判据是错的（A 横跨全窗只右侧让位、B 顶栏通栏而控制条是浮起卡片、C 是居中胶囊，结构不同几何必然不同，硬塞进一个函数只会做出一堆 `if`）。三型是：①浮起条左右缝同值；②通栏条左端贴窗缘、右端贴面板左缘；③居中条中心 = 画面区中心。S1 只能读运行期（`PALUNE_SHOT_GEOM`，见 §4）。静态可判两条：**S2** 三皮肤 chrome 条必须有 `objectName`（`chromeTopA/BottomA/TopB/BottomB/BottomC`），否则探针读不到、S1 退化成猜；**S3** 面板 `reveal` 不得用 `property real reveal: want ? 1 : 0` 驱动 `Behavior`——binding 每次重算都把目标重赋一遍，动画永远差几像素收不了尾（实测队列面板入场 20 s 后仍差 3.7 px，读数 0.7 / 2.6 / 3.7 无收敛趋势）。
 
 ## 6. 变更流程（改结构的正确顺序）
 

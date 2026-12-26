@@ -1010,6 +1010,90 @@ void AppController::startNormal()
                     }
                 });
 
+            // 几何取证：把关键 chrome 表面的运行期位置读回来落盘。
+            //
+            // 为什么必须读运行期，不能静态查：用户要的判据是「同屏内左缝 == 右缝」。
+            // A 的左缝是 anchors.leftMargin 上的令牌（spaceM），右缝是
+            // LayoutMetrics.chromeRightGap() 在函数内部算出来的 reserve + spaceM——
+            // 静态文本里两者根本不是同一个符号，grep 判不出它们是不是同一个数；
+            // 而 mapToItem 到同一坐标系之后，x 与 rootW-(x+w) 可以直接比大小。
+            //
+            // 判读口径：任一常驻条的 左缝(x) 与 右缝(rootW−x−w) 必须相等（误差 0）；
+            // 让位态额外要求 条右端到面板左缘 == 左缝。
+            const QString geomDump = qEnvironmentVariable("PALUNE_SHOT_GEOM");
+            if (!geomDump.isEmpty())
+                QTimer::singleShot(delay + 450, this, [this, geomDump]() {
+                    OverlayWindow *ow = m_windows ? m_windows->overlay() : nullptr;
+                    QQuickItem *root = ow ? ow->rootObject() : nullptr;
+                    if (!root)
+                        return;
+                    const qreal rootW = root->width();
+                    QStringList lines;
+                    lines << QStringLiteral("Palune 几何取证（逻辑像素；root 宽 %1）")
+                                 .arg(rootW, 0, 'f', 1);
+                    // 沿**可视子树**遍历，不用 QObject::findChildren。
+                    //
+                    // 为什么：布局是 LayoutHost 用 QQmlComponent 造出来、再
+                    // `setParentItem(layoutSlot)` 挂上去的——setParentItem 只建立
+                    // item 的父子关系（QQuickItem::parentItem），**不动 QObject 父子**，
+                    // 所以 findChildren<QQuickItem*>() 走 QObject 树时整棵布局都搜不到
+                    // （第一版就栽在这：652 个 item 里一个 LayoutA 的项都没有，
+                    // 差点判成「QML 改动没编进资源」）。
+                    // 可视树只看 childItems()，与谁持有 QObject 无关。
+                    QList<QQuickItem *> stack{root};
+                    QList<QPair<qreal, QString>> rows;
+                    QMap<QString, int> nameCount;
+                    while (!stack.isEmpty()) {
+                        QQuickItem *item = stack.takeLast();
+                        for (QQuickItem *child : item->childItems())
+                            stack.append(child);
+                        const QString name = item->objectName();
+                        if (name.isEmpty())
+                            continue;
+                        nameCount[name] += 1;
+                        const QPointF p = item->mapToItem(root, QPointF(0, 0));
+                        const QString row =
+                            QStringLiteral("%1 x=%2 右缝=%3 宽=%4 高=%5 y=%6 可见=%7")
+                                .arg(name)
+                                .arg(p.x(), 0, 'f', 1)
+                                .arg(rootW - (p.x() + item->width()), 0, 'f', 1)
+                                .arg(item->width(), 0, 'f', 1)
+                                .arg(item->height(), 0, 'f', 1)
+                                .arg(p.y(), 0, 'f', 1)
+                                .arg(item->isVisible() ? QStringLiteral("是") : QStringLiteral("否"));
+                        rows.append(qMakePair(p.y(), row));
+                    }
+                    lines << QStringLiteral("可视子树中带名字的项 %1 个").arg(rows.size());
+                    std::sort(rows.begin(), rows.end(),
+                              [](const QPair<qreal, QString> &a, const QPair<qreal, QString> &b) {
+                                  return a.first < b.first;
+                              });
+                    // 同名项超过 2 个的（列表行里的小标签之类）不逐条列，避免淹没关键读数。
+                    for (const auto &r : rows) {
+                        const QString name = r.second.section(QLatin1Char(' '), 0, 0);
+                        if (nameCount.value(name) > 2)
+                            continue;
+                        lines << r.second;
+                    }
+                    QStringList repeated;
+                    for (auto it = nameCount.cbegin(); it != nameCount.cend(); ++it) {
+                        if (it.value() > 2)
+                            repeated << QStringLiteral("%1×%2").arg(it.key()).arg(it.value());
+                    }
+                    if (!repeated.isEmpty())
+                        lines << QStringLiteral("重复项（未逐条列）：%1")
+                                     .arg(repeated.join(QStringLiteral("、")));
+                    QFile f(geomDump);
+                    if (f.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                        f.write(lines.join(QLatin1Char('\n')).toUtf8());
+                        f.write("\n");
+                        f.close();
+                        Log::info(QStringLiteral("几何取证：%1（%2 行）").arg(geomDump).arg(lines.size()));
+                    } else {
+                        Log::warn(QStringLiteral("几何取证写入失败：%1").arg(geomDump));
+                    }
+                });
+
             // 抓图通道自己收尾：以前拍完不退出，只能由外部脚本按进程名杀。残留进程
             // 占着单实例锁、配置目录和窗口，下一轮抓图拍到的是旧进程的窗，还得先手工清
             // 进程才能继续（2026-12-19 实机踩到）。需要拍完继续看窗口时设 PALUNE_SHOT_KEEP=1。

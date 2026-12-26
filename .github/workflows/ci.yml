@@ -59,6 +59,9 @@ jobs:
       - name: 结构目录判据（壳层几何就地算式 / 让位 token 分族 / 裸按钮 / 写死配色 / 组件登记）
         run: python tools/ci/check_catalog.py
 
+      - name: chrome 接缝判据（三型读数口径 / 探针可寻址 / 面板动效不用 binding）
+        run: python tools/ci/check_chrome_seam.py
+
       - name: 文档预算与边界（行数体积 / 允许清单 / 跨文档章节号 / 证据体积）
         run: python tools/ci/check_docs.py
 

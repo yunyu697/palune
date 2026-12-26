@@ -1238,7 +1238,14 @@ Item {
         // 整页覆盖：进 dur-5（淡入 + 上浮 10px），出 dur-4（淡出 + 下沉 6px）。
         // 位移只给 10px——整页滑动幅度一大，边缘抖动比"有过渡"本身更抢眼。
         readonly property bool want: root.overlayPanel === "settings"
-        property real reveal: want ? 1 : 0
+        // 4.4.0（T-47）：不要写成 `property real reveal: want ? 1 : 0` 这种 binding。
+        // binding 每次重算都会把 reveal 重新赋成目标值，Behavior 于是从「当前动画值」
+        // 再起跑，目标恒不可达——实测队列面板入场 20s 后仍差 3.7px，三次读数
+        // 0.7 / 2.6 / 3.7 无收敛趋势，面板永远比终位偏左几像素。
+        // 改成只在 want 变化（与首次完成）时赋一次值，动画才能真正落到 0 / 1。
+        property real reveal: 0
+        onWantChanged: reveal = want ? 1 : 0
+        Component.onCompleted: reveal = want ? 1 : 0
         visible: reveal > 0.004
         opacity: reveal
         transform: Translate { y: (1 - settingsLoader.reveal) * (settingsLoader.want ? 10 : 6) }
@@ -1273,7 +1280,10 @@ Item {
         // B（居中浮层）/ C（抽屉）维持原来的整页淡入 + 10/6px 纵向位移。
         readonly property bool want: root.overlayPanel === "library"
         readonly property bool slideFromRight: root.themeId === "A"
-        property real reveal: want ? 1 : 0
+        // 同上（T-47）：只赋一次值，别用 binding 驱动 Behavior。
+        property real reveal: 0
+        onWantChanged: reveal = want ? 1 : 0
+        Component.onCompleted: reveal = want ? 1 : 0
         visible: reveal > 0.004
         opacity: slideFromRight ? 1 : reveal
         transform: Translate { y: libraryLoader.slideFromRight ? 0 : (1 - libraryLoader.reveal) * (libraryLoader.want ? 10 : 6) }
@@ -1334,7 +1344,11 @@ Item {
         // 队列侧栏从右边滑入 14px：既表明"它从右边来"，又不至于把画面挤得晃。
         // 出场压到 dur-3，随手一按就收敛。
         readonly property bool want: root.queueDockOpen
-        property real reveal: want ? 1 : 0
+        // 同上（T-47）：只赋一次值，别用 binding 驱动 Behavior。这条就是
+        // 「队列面板永远差几像素、与画面的缝忽宽忽窄」的根因所在。
+        property real reveal: 0
+        onWantChanged: reveal = want ? 1 : 0
+        Component.onCompleted: reveal = want ? 1 : 0
         visible: reveal > 0.004
         opacity: reveal
         transform: Translate { x: (1 - queueLoader.reveal) * 14 }

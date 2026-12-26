@@ -130,6 +130,7 @@ Item {
     // 底部悬浮胶囊
     Rectangle {
         id: capsule
+        objectName: "chromeBottomC"
         visible: layoutC.hasFile && !layoutC.drawerCovering && uiState.chromeReveal > 0.004
         opacity: uiState.chromeReveal
         transform: Translate { y: (1 - uiState.chromeReveal) * 6 }

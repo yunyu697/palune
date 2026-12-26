@@ -126,6 +126,7 @@ Item {
     // 顶栏右端只负责给右列让位。
     Rectangle {
         id: topBar
+        objectName: "chromeTopB"
         visible: uiState.chromeReveal > 0.004 && !layoutB.libraryCover
         opacity: uiState.chromeReveal
         transform: Translate { y: (1 - uiState.chromeReveal) * -6 }
@@ -479,6 +480,7 @@ Item {
     // 一条底边看起来有三种底色。现在一块底板、一条分隔线、一种材料。
     Rectangle {
         id: controlBar
+        objectName: "chromeBottomB"
         // 媒体库覆盖面板打开时整条退出（与 A 同一口径）。
         visible: uiState.chromeReveal > 0.004 && !layoutB.libraryCover
         opacity: uiState.chromeReveal

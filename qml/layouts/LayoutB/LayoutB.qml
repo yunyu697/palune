@@ -97,6 +97,8 @@ Item {
     TransportCapacity {
         id: capacity
         compact: layoutB.compact
+        // B 不摆状态带：右侧检查器已经常显音轨/字幕/解码，控制条不再说第二遍。
+        chips: false
         freeWidth: Math.max(0, layoutB.width - layoutB.columnW
                                - (layoutB.compact ? tokens.spaceM : tokens.spaceXL) * 2
                                - (tokens.seekLabelW * 2 + tokens.spaceM * 2 + tokens.seekTrackMin)
@@ -700,7 +702,7 @@ Item {
                 label: qsTr("音轨：%1 条").arg(player.audioTracks.length)
                 icon: layoutB.iconBase + "audio-track.svg"
                 actionId: "showAudioMenu"
-                onClicked: win.action("showTrackMenu", "audio")
+                onClicked: win.action("showAudioMenu")
             }
             IconButton {
                 visible: layoutB.showTracks
@@ -708,7 +710,7 @@ Item {
                 icon: layoutB.iconBase + "subtitle.svg"
                 active: player.subtitleTracks.length > 0
                 actionId: "showSubtitleMenu"
-                onClicked: win.action("showTrackMenu", "subtitle")
+                onClicked: win.action("showSubtitleMenu")
             }
             // A7：无章节也保留入口，只在视觉上压暗；点开由菜单空态文案解释。
             IconButton {
@@ -717,7 +719,7 @@ Item {
                 icon: layoutB.iconBase + "chapters.svg"
                 opacity: player.chapters.length > 0 ? 1 : 0.55
                 actionId: "showChapterMenu"
-                onClicked: win.action("showTrackMenu", "chapters")
+                onClicked: win.action("showChapterMenu")
             }
             // 设置与全屏（U-01）：从顶栏搬到控制条右端，和 A/C 同一位置——
             // 同一个动作在三套皮肤里不该一个在顶、一个在底。

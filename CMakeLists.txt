@@ -75,6 +75,8 @@ add_library(palune_core STATIC
     src/media/Bookmarks.cpp
     src/media/Bookmarks.h
     src/mpv/MpvClient.cpp
+    src/player/PlayerState.cpp
+    src/player/PlayerState.h
     src/mpv/MpvClient.h
     src/settings/Settings.cpp
     src/settings/Settings.h
@@ -248,6 +250,7 @@ qt_add_resources(Palune "app_resources"
         qml/CommandPalette.qml
         qml/tokens/Tokens.qml
         qml/components/PillButton.qml
+    qml/components/StatusChips.qml
         qml/components/LinkButton.qml
         qml/components/NameText.js
     qml/components/Dock.js

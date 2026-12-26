@@ -15,6 +15,7 @@
 #include "mpv/LoopMode.h"
 #include "mpv/MpvClient.h"
 #include "mpv/SkipWindow.h"
+#include "player/PlayerState.h"
 #include "settings/Preferences.h"
 #include "settings/Settings.h"
 #include "system/SystemMediaControls.h"
@@ -178,6 +179,8 @@ WindowController::WindowController(MpvClient *player,
     m_compactMode = new CompactController(m_settings, this);
     m_actions = new ActionRegistry(this);
     m_actions->setInvoker([this](const QString &id, const QVariant &value) { action(id, value); });
+    // 播放状态收敛层：只在构造时订阅一次内核信号，QML 侧统一读 playerState。
+    m_playerState = new PlayerState(m_player, this);
     m_preferences = new Preferences(m_settings, m_player, m_updater, m_compactMode, m_actions, this);
     // 播放队列独立于「最近打开」：自动持久化到 configDir/queue.json。
     m_queue = new PlayQueue(this);
@@ -969,6 +972,9 @@ bool WindowController::loadQml()
     ctx->setContextProperty(QStringLiteral("library"), m_library);
     ctx->setContextProperty(QStringLiteral("prefs"), m_preferences);
     ctx->setContextProperty(QStringLiteral("queue"), m_queue);
+    // 名字必须是 playerState，不能叫 state：QML Item 自带 `state` 属性，
+    // context property 会被组件的同名属性遮蔽，读出来永远是空字符串。
+    ctx->setContextProperty(QStringLiteral("playerState"), m_playerState);
 
     m_overlay->setSource(QUrl(QStringLiteral("qrc:/qml/Main.qml")));
     if (m_overlay->status() != QQuickView::Ready) {

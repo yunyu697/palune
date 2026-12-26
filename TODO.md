@@ -1,6 +1,6 @@
 # Palune 待办（唯一清单）
 
-**待办 51 · 进行中 0 · 待验收 0 · 已完成 28 · 挂账 6 · 待开工 16**
+**待办 52 · 进行中 0 · 待验收 0 · 已完成 31 · 挂账 6 · 待开工 14**
 
 主线（2026-12-26 四次校准）：产品目标是「原生感标杆的上手体验 + 高控制粒度播放器的可控性 + 媒体库连接，整体体验超过两者」，**不是**复刻 mpv 配置生态。执行顺序改为**先有全局设计，再谈功能**：
 
@@ -32,7 +32,7 @@
 | 批 | 版本 | 内容 | 收掉的 ID | 状态 |
 | --- | --- | --- | --- | --- |
 | B1 | 4.4.0 | 收口 + 对标：像素门禁 / 合规欠账 / 磁盘治理 / 两张差距表 / 上手基线 / 升版出包 | T-40 / T-48 / T-49 / T-31 / T-50 / T-51 / T-52 + T-39、T-47 遗留 | 已完成 |
-| B2 | 4.5.0 | 底座与可达：生成式能力表 + 单一状态源 + 命令面板 + 设置项可搜 + 状态可见 + 入口去重 | T-32 / T-29 / T-54 / T-30 / T-33 | 进行中 |
+| B2 | 4.5.0 | 底座与可达：生成式能力表 + 单一状态源 + 命令面板 + 设置项可搜 + 状态可见 + 入口去重 | T-32 / T-29 / T-54 / T-30 / T-33 | 代码完成，待升版出包 |
 | B3 | 4.6.0 | 操作层：拖入语义 + 队列自由 + 控制粒度 + 原生感 + 控制条重排 + 滚动边界 | T-27 / T-28 / T-34 / T-35 / T-53 / T-55 | 待开工 |
 | B4 | 4.7.0 | 媒体库 + 审美定论：接着看 / 进度回写 / 检索 + 六条决策 | T-36 / T-37 / T-11～T-15 / T-20 | 待开工 |
 
@@ -55,8 +55,8 @@
 
 1. **T-32 一处声明（先做，其余全依赖它）**：`specs/capabilities.tsv` 是唯一声明源（`id / kind / group / scope / keys / zh / en`；`kind=command` 进键位体系与指令面板，`kind=internal` 是不该被搜到的带参内核动作、界面内部入口与取证探针；99 条 = 71 + 28）。构建期由 `tools/gen/gen_capabilities.py` 生成 `build/generated/ActionTable.inc`，`ActionRegistry::actionTable()` 只 include 它，源码里不留第二份；C10（`check_capability_source.py`）守「唯一源 / 声明有实现者 / 无野生 id / 表合法」，动作数门禁与三主题映射表门禁也改读这张表，不再各自解析 cpp。**剩余**：半径常量生成到 QML（收 T-39 的「两端不同文件」）、`PlayerState` 单例收成单一状态源、内核 option/property 生成式访问器。
 2. **T-29 命令面板（已完成）**：`Ctrl+K` 唤出，数据只从生成表取（不另写一份清单），72 条动作全部可搜，命中项执行走 `dispatch`。出口判据：15 个高频动作 2 键内可达；改 `specs/capabilities.tsv` 的键位后面板同步显示。
-3. **T-30 状态可见**：控制条 8 个图标补名称、状态区读数与内核属性一致（读数来源就是 `PlayerState`，不许再走 `Property` 直读）。
-4. **T-33 入口去重**：菜单前 6 项入文档，两入口图标三皮肤不同形（截图）。
+3. **T-30 状态可见（已完成）**：`PlayerState`（C++ 单一状态出口，`src/player/PlayerState.*`，只订阅一次内核信号，`chipKeys()` 是全仓唯一「什么算非默认」判据）+ `StatusChips`（A/C 控制条，B 不摆——右侧检查器已常显音轨/字幕/解码）。出口判据：三皮肤截图里默认态不出现胶囊、非首条音轨出「音轨 2/2」、关字幕后两枚同排且不挤按钮。
+4. **T-33 入口去重（已完成）**：右键菜单前 6 项改为「播放 / 从头 / 全屏 / 音轨 / 字幕 / 打开文件」，媒体库并入队列同组；两处「同源不同路」收干净（控制条与右键菜单只发 `showAudioMenu` / `showSubtitleMenu` / `showChapterMenu`；队列「清空」走 `win.action("clearQueue")`）。
 
 新门禁一条：`check_capability_source.py`（C10）——凡在 `ActionRegistry` / 菜单 / 设置页出现而 `specs/capabilities.tsv` 里没有的动作或选项，判红；改动声明文件后未重生成，也判红。**不新增其他门禁**。
 
@@ -130,3 +130,6 @@
 | T-52 | 4.4.0 升版与出包 | CI `51964147831` 五 job 绿 → tag `4.4.0`（`baf3163`）→ Release `498547924` **16 资产**；win exe 65,965,830 B sha `2c9fda84…`、msi 88,194,442 B；`latest.json` 3,337 B version 4.4.0；匿名 HEAD 200 与本地字节一致；macOS dmg 补发首轮 cancelled（runner 未分到）已 rerun |
 | T-29 | **B2** 命令面板 `Ctrl+K`：搜动作与键位，回车执行 | 4.5.0：72 条动作全部可搜（29 条 internal 不入面板）；空查询按 `specs/capabilities.tsv` 的 `rank` 出高频 15 条；C10-5 守「面板不写动作 id」；三皮肤 + 筛选（7 条）+ 滚动（down×9 到底）+ 执行（screenshot → OSD 回执）五张取证；选中态改 `ListView.isCurrentItem`（手写 `index === current` 会把高亮留在视觉首行）；新增 internal 探针 `paletteProbe`；台账 DT-2486 / DT-2487 |
 | T-54 | **B2** 设置项并入命令面板 | 4.5.0：索引由设置页现算（`SettingsPanel.paletteEntries`，105 行），C++ 只转发、面板只消费，**未抄进 `capabilities.tsv`**；C10-5 增判「面板必须走 `win.settingEntries()`」并自证会红；行内不标分组，动作右列键位 / 设置右列页名；设置项上限 8 条。取证：搜「排除的文件夹」1 项（页名「存储」）、搜「字幕」得 15 项（7 动作 + 8 设置，A/B/C 三皮肤同形）、执行后读数 `页 8 / 滚动 306` 且设置窗停「存储」页、目标行高亮（`pal-set-7.png`）；顺带修抓图通道「未传 `PALUNE_SETTINGS_PAGE` 就按 0 覆盖页号」的假绿；台账 DT-2488 |
+| T-32b | **B2** `PlayerState` 单一状态源 | 4.5.0：新建 `src/player/PlayerState.*`（33 个内核属性收敛成 13 个界面读法），构造时只 connect 一次 `MpvClient` 信号、统一 emit `changed()`；`chipKeys()` 定义「非默认状态」（字幕该有却关 / 非首条音轨 / 未启用硬解）并排序；注入 context property `playerState`（**不能叫 `state`**：QML `Item.state` 会遮蔽 context property）；C10-6a 守「`StatusChips` 不得直读 `player.`」并自证会红（先做剥注释，否则判据自己的说明文字就把它判红——红在对的地方之外） |
+| T-30 | **B2** 状态提示带 | 4.5.0：`qml/components/StatusChips.qml`（最多 2 枚，只显示非默认，点击分派 toggleSubtitle / showAudioMenu / openSettings）；容量账本新增 `statusCost` 104 + `statusMoreCost` 66 两档点票（**不许再往 `permanentWidth` 预扣一遍**，双重收费会把 B 的状态带直接挤没）；B 传 `chips: false`（检查器已常显三行读数，同一事实不说两遍，钱留给画面比例）；C10-6b 守「qml 目录每个 .qml 都要在 CMakeLists 资源清单里」（本轮实测漏登记 → `--qml-check exit 2`、报 `StatusChips is not a type`）。取证：`status-a-default/audio2/two/narrow.png`、`status-b-audio2.png`、`status-c-audio2.png` 六张 |
+| T-33 | **B2** 入口去重与同名同路 | 4.5.0：右键菜单前 6 项 = 播放 / 从头 / 全屏 / 音轨 / 字幕 / 打开文件（窗口置顶、迷你模式降到第二组），媒体库从底部杂项挪到队列同组；`showAudioMenu` / `showSubtitleMenu` / `showChapterMenu` 三处 QML 不再直派 `showTrackMenu`（声明名 = 派发名）；队列「清空」改走 `win.action("clearQueue")`，与快捷键同一条路径（原来按钮那条不刷新来源态，清了队列界面还显示旧当前项） |

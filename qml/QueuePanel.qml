@@ -528,7 +528,11 @@ Item {
                         highlighted: true
                         onClicked: {
                             queuePanel.confirmClear = false
-                            queue.clear()
+                            // 4.5.0（T-33）：走动作而不是直连 queue.clear()。
+                            // 键盘快捷键 clearQueue 与这个按钮原来是两条路：动作那条还会
+                            // 更新 OSD 回执、刷新队列来源态，按钮这条什么都不做，于是
+                            // 「用按钮清空后界面还显示旧的当前项」。同源同路。
+                            win.action("clearQueue")
                         }
                     }
                 }

@@ -309,6 +309,13 @@ Item {
             onTriggered: win.action("seekToStart")
         }
         MenuItem { text: qsTr("全屏 / 还原"); onTriggered: win.action("toggleFullscreen") }
+        // 4.5.0（T-33）：前六项按频次重排，要覆盖日常动线——播放/从头/全屏之后
+        // 紧接着就是「换音轨、开关字幕、换片」。原来这两项排在第八位之后，
+        // 「窗口置顶」「迷你模式」这种一天点一次的反而占了前六。
+        MenuItem { text: qsTr("音轨…"); onTriggered: win.action("showAudioMenu") }
+        MenuItem { text: qsTr("字幕…"); onTriggered: win.action("showSubtitleMenu") }
+        MenuItem { text: qsTr("打开文件…"); onTriggered: win.action("openFile") }
+        MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
         MenuItem {
             text: qsTr("窗口置顶")
             checkable: true
@@ -321,7 +328,6 @@ Item {
             checked: win.miniMode
             onTriggered: win.action("toggleMiniMode")
         }
-        MenuItem { text: qsTr("打开文件…"); onTriggered: win.action("openFile") }
         MenuItem { text: qsTr("打开文件夹…"); onTriggered: win.action("openFolder") }
         MenuItem { text: qsTr("打开路径或地址…"); onTriggered: win.action("openUrl") }
         MenuItem {
@@ -358,17 +364,19 @@ Item {
             }
         }
         MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
-        MenuItem { text: qsTr("音轨…"); onTriggered: win.action("showTrackMenu", "audio") }
-        // 音色紧跟音轨：换轨和换音色是同一件事的两半，不该一跳跳去设置页。
+        // 第二组：「换个片源」与窗口形态。窗口置顶/迷你模式一天点一次，从原前六降到这里。
+        // 音色、章节、书签同属内容层（低频），跟在后面。
         MenuItem { text: qsTr("音色…"); onTriggered: win.action("showToneMenu") }
-        MenuItem { text: qsTr("字幕…"); onTriggered: win.action("showTrackMenu", "subtitle") }
-        MenuItem { text: qsTr("章节…"); onTriggered: win.action("showTrackMenu", "chapters") }
+        MenuItem { text: qsTr("章节…"); onTriggered: win.action("showChapterMenu") }
         // 书签紧跟在章节之后：都属于「按时间点定位」，放在一起比藏进设置页好找。
         MenuItem { text: qsTr("加书签"); onTriggered: win.action("addBookmark") }
         MenuItem { text: qsTr("书签…"); onTriggered: win.action("showBookmarks") }
         MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
         MenuItem { text: qsTr("添加到队列…"); onTriggered: win.action("addToQueue") }
         MenuItem { text: qsTr("播放队列…"); onTriggered: win.action("openQueue") }
+        // 4.5.0（T-33）：媒体库与播放队列都是「右侧面板入口」，放在一起；
+        // 原来媒体库被扔在底部杂项组（截图/设置之间），跟队列隔了三个分隔线。
+        MenuItem { text: qsTr("媒体库…"); visible: win.libraryEnabled; onTriggered: win.action("openLibrary") }
         MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
         // 专业播放器的两个高频动作：逐帧与 A-B 循环。快捷键之外必须能从菜单点到，
         // 否则用户只会「怀疑这播放器没有逐帧」。
@@ -425,7 +433,6 @@ Item {
         MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
         MenuItem { text: qsTr("截图"); onTriggered: win.action("screenshot") }
         MenuItem { text: qsTr("打开截图目录"); onTriggered: win.action("openScreenshotFolder") }
-        MenuItem { text: qsTr("媒体库"); visible: win.libraryEnabled; onTriggered: win.action("openLibrary") }
         MenuItem { text: qsTr("设置"); onTriggered: win.action("openSettings") }
         // 三主题共用一个「切换布局」入口：不在控制条上随主题增减，避免同一动作在某些主题里找不到。
         MenuItem { text: qsTr("切换布局"); onTriggered: win.action("cycleTheme") }

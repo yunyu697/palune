@@ -218,6 +218,8 @@ Item {
                 onSeekRequested: function (value) { win.action("seekTo", value) }
             }
 
+            // 4.5.0（T-30）：非默认状态直接摆在胶囊里。
+            StatusChips { visible: capacity.showStatus; maxChips: capacity.showStatusTwo ? 2 : 1 }
             SpeedMenu {
                 visible: layoutC.showSpeed
             }
@@ -235,7 +237,7 @@ Item {
                 label: qsTr("音轨：%1 条").arg(player.audioTracks.length)
                 icon: layoutC.iconBase + "audio-track.svg"
                 actionId: "showAudioMenu"
-                onClicked: win.action("showTrackMenu", "audio")
+                onClicked: win.action("showAudioMenu")
             }
             IconButton {
                 visible: layoutC.showTracks
@@ -243,7 +245,7 @@ Item {
                 icon: layoutC.iconBase + "subtitle.svg"
                 active: player.subtitleTracks.length > 0
                 actionId: "showSubtitleMenu"
-                onClicked: win.action("showTrackMenu", "subtitle")
+                onClicked: win.action("showSubtitleMenu")
             }
             // A7：无章节也保留入口，只在视觉上压暗；点开由菜单空态文案解释。
             IconButton {
@@ -252,7 +254,7 @@ Item {
                 icon: layoutC.iconBase + "chapters.svg"
                 opacity: player.chapters.length > 0 ? 1 : 0.55
                 actionId: "showChapterMenu"
-                onClicked: win.action("showTrackMenu", "chapters")
+                onClicked: win.action("showChapterMenu")
             }
             IconButton {
                 visible: win.libraryEnabled && layoutC.showPanelEntries

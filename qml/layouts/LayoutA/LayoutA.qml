@@ -47,6 +47,8 @@ Item {
                                                       layoutA.squeezeReserve)
     // 常驻动作（播放 40 + 后退/前进/静音/设置/全屏各 32）与它们之间的间距，
     // 以及给中间弹簧留的最小 0 宽——这是「收按钮之前必须先扣掉的账」。
+    // 4.5.0：状态提示带的宽度只在容量账本里扣一次（capacity.statusCost，从余额里花），
+    // 这里不重复预扣——两处都扣等于双重收费，别的皮肤会凭空少两个按钮。
     readonly property real permanentWidth: (tokens.ctrlH + 8) + tokens.ctrlH * 5 + tokens.spaceM * 6
     // 设计稿 §1.5：A 的空态隐藏标题条与控制条，只留空态卡。
     readonly property bool hasFile: player.filePath !== ""
@@ -275,6 +277,9 @@ Item {
 
                 Item { Layout.fillWidth: true }
 
+                // 4.5.0（T-30）：非默认状态直接摆在条上（字幕关 / 非首条音轨 / 软解），
+                // 数据来自 playerState，宽不够时由 capacity.showStatus 一票收起。
+                StatusChips { visible: capacity.showStatus; maxChips: capacity.showStatusTwo ? 2 : 1 }
                 SpeedMenu { visible: capacity.showSpeed }
                 // 画面比例：与倍速同属「改变观看方式」的一组，播放中随手可切；
                 // 非自动档点亮，方便一眼看出画面被改过（不然用户会以为是片源问题）。
@@ -301,8 +306,11 @@ Item {
                     visible: capacity.showTracks
                     label: qsTr("音轨：%1 条").arg(player.audioTracks.length)
                     icon: layoutA.iconBase + "audio-track.svg"
+                    // 4.5.0（T-33）：这里原来写 actionId "showAudioMenu"、派发 "showTrackMenu"，
+                    // 同一条按钮两个名字——命令面板里出现的 showAudioMenu 与这条按钮不是同一个
+                    // 入口的等价物，焦点恢复与按键查表都会对不上。现在两边同名。
                     actionId: "showAudioMenu"
-                    onClicked: win.action("showTrackMenu", "audio")
+                    onClicked: win.action("showAudioMenu")
                 }
                 IconButton {
                     visible: capacity.showTracks
@@ -311,7 +319,7 @@ Item {
                     // 有字幕轨时点亮：一条状态，不用再读数字。
                     active: player.subtitleTracks.length > 0
                     actionId: "showSubtitleMenu"
-                    onClicked: win.action("showTrackMenu", "subtitle")
+                    onClicked: win.action("showSubtitleMenu")
                 }
                 // A7：无章节不再藏按钮（藏起来等于告诉用户「这播放器没有章节功能」）。
                 // 按钮常显、提示语带章数，点开由菜单空态文案解释「当前文件没有章节」。
@@ -321,7 +329,7 @@ Item {
                     icon: layoutA.iconBase + "chapters.svg"
                     opacity: player.chapters.length > 0 ? 1 : 0.55
                     actionId: "showChapterMenu"
-                    onClicked: win.action("showTrackMenu", "chapters")
+                    onClicked: win.action("showChapterMenu")
                 }
                 IconButton {
                     visible: win.libraryEnabled && capacity.showPanels

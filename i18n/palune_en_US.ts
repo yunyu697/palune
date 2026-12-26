@@ -50,6 +50,39 @@
     </message>
 </context>
 <context>
+    <name>StatusChips</name>
+    <message>
+        <location filename="../qml/components/StatusChips.qml" line="1"/>
+        <source>字幕关</source>
+        <translation>Subtitles off</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/StatusChips.qml" line="1"/>
+        <source>音轨 %1/%2</source>
+        <translation>Audio %1/%2</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/StatusChips.qml" line="1"/>
+        <source>软解</source>
+        <translation>Software decode</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/StatusChips.qml" line="1"/>
+        <source>有 %1 条字幕但没显示，点击打开</source>
+        <translation>%1 subtitle tracks available but hidden — click to show</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/StatusChips.qml" line="1"/>
+        <source>当前是第 %1 条音轨（共 %2 条），点击切换</source>
+        <translation>Audio track %1 of %2 — click to switch</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/StatusChips.qml" line="1"/>
+        <source>这条片源未启用硬解，点击打开设置</source>
+        <translation>Hardware decoding is off for this file — click to open settings</translation>
+    </message>
+</context>
+<context>
     <name>CommandPalette</name>
     <message>
         <location filename="../qml/CommandPalette.qml" line="245"/>
@@ -988,6 +1021,10 @@
         <location filename="../qml/Main.qml" line="239"/>
         <source>媒体库</source>
         <translation>Library</translation>
+    </message>
+    <message>
+        <source>媒体库…</source>
+        <translation>Library…</translation>
     </message>
     <message>
         <location filename="../qml/Main.qml" line="222"/>

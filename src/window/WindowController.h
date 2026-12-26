@@ -33,6 +33,7 @@ class SettingsWindow;
 class Preferences;
 class PlayQueue;
 class QueueFolderWatcher;
+class PlayerState;
 
 // 双窗几何同步结果（M0 判据用）。
 struct ApplyResult {
@@ -402,6 +403,8 @@ private:
     QString currentMediaKey() const;
 
     MpvClient *m_player = nullptr;
+    // 播放状态的唯一界面出口（T-32 第二面）：QML 读 `playerState`，不直接读内核属性。
+    PlayerState *m_playerState = nullptr;
     UpdateService *m_updater = nullptr;
     Settings *m_settings = nullptr;
     MediaLibraryService *m_library = nullptr;

@@ -143,13 +143,48 @@ def main():
         if "win.settingEntries(" not in palette_text:
             bad("C10-5", "CommandPalette.qml 没有从 win.settingEntries() 取设置索引")
 
+    # C10-6：状态读法同源 + 资源清单不漏文件。
+    #
+    # 6a「状态提示带只读 playerState」：哪个状态算非默认，判据只写在
+    # PlayerState::chipKeys() 一处。组件里一旦出现 player.xxx，就等于在界面层
+    # 又写了一份判据，两处迟早说不到一起（控制条说有字幕、提示带说没有）。
+    # C10-6a 的匹配必须先剥注释：判据自己的说明文字里就有「不读 player.xxx」这句，
+    # 直接搜正文会把注释当成违规，红在对的地方之外就是误判（判据本身也要先验证）。
+    def strip_qml_comments(text):
+        text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+        return re.sub(r"//[^\n]*", "", text)
+
+    chips = os.path.join(ROOT, "qml", "components", "StatusChips.qml")
+    if os.path.exists(chips):
+        chips_text = read(chips)
+        chips_code = strip_qml_comments(chips_text)
+        if "playerState.chipKeys" not in chips_code:
+            bad("C10-6", "StatusChips.qml 没有从 playerState.chipKeys 取状态")
+        if re.search(r"\bplayer\.", chips_code):
+            bad("C10-6", "StatusChips.qml 里出现 player. 直读（状态判据必须只在 PlayerState）")
+    # 6b「新 QML 必须进资源清单」：qml/ 是显式 FILES 清单，新建文件忘了登记时
+    # 编译一切正常、运行期才报 "StatusChips is not a type"，而且是整窗起不来。
+    # 这条判据会红（本轮实测漏登记后 --qml-check exit 2）。
+    cmake_text = read(os.path.join(ROOT, "CMakeLists.txt"))
+    listed = set(re.findall(r"(qml/[\w./-]+\.qml)", cmake_text))
+    on_disk = set()
+    for dirpath, dirnames, filenames in os.walk(os.path.join(ROOT, "qml")):
+        dirnames[:] = [d for d in dirnames if d not in ("__pycache__",)]
+        for fn in filenames:
+            if fn.endswith(".qml"):
+                rel = os.path.relpath(os.path.join(dirpath, fn), ROOT).replace("\\", "/")
+                on_disk.add(rel)
+    missing = sorted(on_disk - listed)
+    for rel in missing:
+        bad("C10-6", "%s 没有登记进 CMakeLists 的 qml 资源清单（运行期会报 is not a type）" % rel)
+
     if red:
         print("C10 红（%d 条）：" % len(red))
         for r in red:
             print("  - %s" % r)
         return 1
     cmds = sum(1 for r in by_id.values() if r["kind"] == "command")
-    print("C10 绿：%d 条声明（command %d / internal %d，高频 %d 条），唯一源 + 实现者 + 无野 id + 表合法 + 面板同源"
+    print("C10 绿：%d 条声明（command %d / internal %d，高频 %d 条），唯一源 + 实现者 + 无野 id + 表合法 + 面板同源 + 状态同源 + 资源清单全"
           % (len(ids), cmds, len(ids) - cmds, len(ranks)))
     return 0
 

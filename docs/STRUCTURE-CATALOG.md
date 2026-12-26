@@ -51,6 +51,7 @@
 | 媒体库面板 LibraryPanel | `qml/LibraryPanel.qml`（1480 行） | ✅ 单点 | Main 内一处 | Find |
 | 设置面板 SettingsPanel | `qml/SettingsPanel.qml`（5543 行） | ⚠️ 单点但过大，页内结构无子组件 | 10 页共用一套行组件 | Tune |
 | 轨道菜单 TrackMenu / 倍速 SpeedMenu / 画幅 AspectPopup | `qml/TrackMenu.qml` 等 | ✅ | 4 / 4 / 3 | Tune |
+| 状态提示带 StatusChips | `qml/components/StatusChips.qml` | ✅ 单点（4.5.0） | A/B/C 各 1 处，数据只来自 `playerState.chipKeys` | Tune |
 | OSD（音量/亮度浮条） | `qml/components/AdjustOsd.qml` | ⚠️ 已存在但 **0 引用**（实际 OSD 在各布局内自绘） | 无 | **待收编** |
 | 堆叠条 StackBar | `qml/components/StackBar.qml` | 🗑 0 引用 | 无 | **删除或登记用途** |
 
@@ -172,6 +173,8 @@
 | `qml/components/SettingSwitch.qml` | L1 | 开关 | 无 | ✅ |
 | `qml/components/SpeedMenu.qml` | L1 | 倍速菜单 | 无 | ✅ |
 | `qml/components/StackBar.qml` | L1 | 占用堆叠条 | 无 | ✅ 1（`SettingsPanel.qml` 存储页；2026-12-26 纠正此前「0 引用」误记） |
+| `qml/components/StatusChips.qml` | L1 | 非默认状态提示带 | 无 | ✅ 3（A/B/C 控制条各一） |
+| `src/player/PlayerState.*` | L0 | 播放状态唯一出口（chipKeys 判据单点） | 无 | ✅ 主窗 `playerState` |
 | `qml/components/TimeText.js` | L1 | 秒 → 时长文本 | 无 | 🧩 单源 |
 | `qml/components/TintedIcon.qml` | L1 | 单色图标（描边着色） | 无 | ✅ |
 | `qml/components/TransportCapacity.qml` | L1 | 传输区容量账本 | 无 | ✅ |

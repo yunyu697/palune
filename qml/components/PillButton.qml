@@ -18,6 +18,8 @@ Rectangle {
 
     readonly property bool restorable: actionId !== ""
     readonly property bool compact: typeof compactMode !== "undefined" && compactMode.compact
+    // 悬停态外露：胶囊被用在需要「悬停才解释」的地方（状态提示带、工具栏文字按钮）。
+    readonly property bool hovered: hoverArea.containsMouse
 
     implicitWidth: labelText.implicitWidth + (compact ? 18 : 26)
     implicitHeight: compact ? tokens.ctrlH : tokens.ctrlHL

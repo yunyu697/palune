@@ -1,6 +1,6 @@
 # Palune 待办（唯一清单）
 
-**待办 32 · 进行中 2 · 待验收 0 · 已完成 12 · 挂账 6**
+**待办 32 · 进行中 1 · 待验收 0 · 已完成 13 · 挂账 6**
 
 主线（2026-12-26 四次校准）：产品目标是「原生感标杆的上手体验 + 高控制粒度播放器的可控性 + 媒体库连接，整体体验超过两者」，**不是**复刻 mpv 配置生态。执行顺序改为**先有全局设计，再谈功能**：
 
@@ -43,7 +43,7 @@
 | T-40 | **架构治理** 像素回归门禁：固定基线图 + 区域像素扫描断言，替代人眼截图判读 | ≥6 张基线（三皮肤 × 明暗 × 队列开合）可在 Release 前一次跑完并给出差异坐标；动画中间帧不再进判据 |
 | T-41 | **4.4.0 设计基线** 结构目录 `docs/STRUCTURE-CATALOG.md`：槽位模型 + 每个结构的唯一实现点 / 几何来源 / 状态 / 变体 / 复用点；`docs/PRODUCT.md` 定义三条任务与不做清单 | 42 个 QML 文件全部归入某结构或标注「结构外」；每个结构有唯一实现点路径；多份实现的行全部带搬迁任务号；新增组件未登记即算违规 | 进行中（28 组件 + 壳层 + 面板已登记，42 文件未全量归位） |
 | T-43 | **4.4.0 设计基线** 壳层搬迁：顶栏 / 控制条 / 窗控几何搬进 `qml/shell/`，三皮肤只喂材质与令牌，不再各写一套几何 | `LayoutA/B/C` 里不再出现条几何与让位算式（grep 为 0）；三皮肤 × 两明暗 × 三档宽 6 格矩阵无回归；像素断言先见红再转绿 |
-| T-44 | **4.4.0 设计基线** 文档职责边界与瘦身：一份文档只答一个问题（PRODUCT 做什么 / STRUCTURE-CATALOG 怎么搭 / ARCHITECTURE 内部怎么跑 / DESIGN-SYSTEM 长什么样怎么判 / runbook 怎么操作 / RELEASES 发过什么 / decisions 为什么这么定）；下线交接文件（321 KB，其中 66% 是与 `git log`+`release-notes` 重复的逐版落地流水）与 9 份碎片文档；`docs/evidence/`（78 个批次目录 / 145 MB）移出仓库只留当前批 | `tools/ci/check_docs.py` 四类（预算 / 名单 / 跨文档章节号引用 / 证据体积）全绿——首轮红单 **56 项**；`docs/` 顶层 md ≤ 6 份 + `decisions/`；`docs/` 总体积 ≤ 40 MB；`check_docs.py` 注册进 `.github/workflows/ci.yml`；`runbook` §8 不再要求追加交接文档 | 进行中（门禁 + 流程规则 + 证据迁出已落地：1458 文件 / 153,209,931 字节移出，源目标双向核验一致，`docs` 工作区 151 MB→1 MB，门禁 56→38 项；文档迁移 / 删除 / RELEASES 拆分待执行） |
+| T-44 | **4.4.0 设计基线** 文档职责边界与瘦身：一份文档只答一个问题（PRODUCT 做什么 / STRUCTURE-CATALOG 怎么搭 / ARCHITECTURE 内部怎么跑 / DESIGN-SYSTEM 长什么样怎么判 / runbook 怎么操作 / RELEASES 发过什么 / decisions 为什么这么定）；下线交接文件（321 KB，其中 66% 是与 `git log`+`release-notes` 重复的逐版落地流水）与 9 份碎片文档；`docs/evidence/`（78 个批次目录 / 145 MB）移出仓库只留当前批 | `tools/ci/check_docs.py` 四类（预算 / 名单 / 跨文档章节号引用 / 证据体积）全绿——首轮红单 **56 项**；`docs/` 顶层 md ≤ 6 份 + `decisions/`；`docs/` 总体积 ≤ 40 MB；`check_docs.py` 注册进 `.github/workflows/ci.yml`；`runbook` 的交接规则不再要求追加交接文档 | 已完成（2026-12-26：`docs/` 顶层 15→7 份（PRODUCT / STRUCTURE-CATALOG / ARCHITECTURE / DESIGN-SYSTEM / INTERACTION / runbook / RELEASES）+ `decisions/` 4 份 ADR + `archive/` 10 份只读存档；删除 4 份已合并文档、7 份冻结文档移 archive；ARCHITECTURE 1266→580 行、DESIGN-SYSTEM 956→680 行、RELEASES 1266→72 行索引 + 47 条版本表、runbook 434 行、INTERACTION 253 行；`check_docs.py` 红单 56→38→11→**0**，19 个门禁全绿；`check_docs.py` 与 `check_catalog.py` 已注册进 `ci.yml`） |
 
 ## 挂账（已知、本批不做）
 

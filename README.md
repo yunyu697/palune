@@ -316,7 +316,7 @@ docs/evidence/  实测报告与截图
 - **媒体服务器**：Jellyfin / Emby 已可用（Windows 真机完成连接 → 拉库 → 播放 → 进度回写）；Plex 已接入 PIN 登录与多服务器并行聚合，仅直连播放（Direct Play），**真机全链路未验证**；极空间 / 飞牛只能走「其他 Jellyfin」，未在真机验证；macOS Keychain / Linux libsecret 代码路径已实现，未实机验证
 - **HDR/色调映射曲线**：设置页不画 BT.2390 曲线（缺真实数据源），只显示“曲线预览不可用”，不是占位图
 - **英文界面**：`en_US` 覆盖历史文案；本轮新增的设置文案在英文下回退中文（PARTIAL）
-- **设置行为取证**：十项中 8 项 DONE，3 项 NOT_VERIFIED（下载真实落盘位置、外部许可查看器打开、beta manifest 真实拉取），见 `docs/SETTINGS-GAP.md` §10.2
+- **设置行为取证**：十项中 8 项 DONE，3 项 NOT_VERIFIED（下载真实落盘位置、外部许可查看器打开、beta manifest 真实拉取），见 `docs/archive/SETTINGS-GAP.md`（已归档）
 - **平台**：macOS/Linux 只有 CI 构建与冒烟，**未在真机安装运行**；MSI 由 CI 产出（本机无 WiX）；**签名使用测试密钥**（`update.pub` 与测试私钥同对，不是生产签名）
 - **跨屏 DPI**：单显示器环境，跨屏拖动与运行时 DPI 切换只能模拟
 - **冷启动**：安装包实测 1878ms，高于 800ms 基线（P3，未修）

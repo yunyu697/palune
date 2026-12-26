@@ -56,6 +56,12 @@ jobs:
       - name: 同心圆角（贴窗缘 chrome 与主窗口同心）
         run: python tools/ci/check_concentric.py
 
+      - name: 结构目录判据（壳层几何就地算式 / 让位 token 分族 / 裸按钮 / 写死配色 / 组件登记）
+        run: python tools/ci/check_catalog.py
+
+      - name: 文档预算与边界（行数体积 / 允许清单 / 跨文档章节号 / 证据体积）
+        run: python tools/ci/check_docs.py
+
   coverage:
     name: 单测覆盖率
     needs: version

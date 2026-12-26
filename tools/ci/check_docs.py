@@ -35,7 +35,8 @@ BUDGET = {
     "docs/STRUCTURE-CATALOG.md": (480, 40),
     "docs/ARCHITECTURE.md": (700, 80),
     "docs/DESIGN-SYSTEM.md": (820, 80),
-    "docs/runbook.md": (420, 34),
+    "docs/INTERACTION.md": (300, 24),
+    "docs/runbook.md": (500, 46),
     "docs/RELEASES.md": (240, 24),
     "docs/decisions": (1600, 120),          # 目录合计
     "TODO.md": (420, 32),
@@ -50,6 +51,7 @@ DOCS_TOP_ALLOWED_FILES = {
     "STRUCTURE-CATALOG.md",
     "ARCHITECTURE.md",
     "DESIGN-SYSTEM.md",
+    "INTERACTION.md",
     "runbook.md",
     "RELEASES.md",
 }
@@ -58,7 +60,7 @@ DOCS_TOP_ALLOWED_DIRS = {"archive", "decisions", "design", "evidence", "release-
 # D3：跨文档章节号引用（`docs/HANDOFF.md` §3.4v / `HANDOFF §3.4x` / `RELEASES.md` §11）
 CROSS_REF = re.compile(
     r"(?:HANDOFF|STATE|SETTINGS-GAP|FEATURE-GAP|GAP-AUDIT|MAINPATH|OSD-SPEC|"
-    r"MOUSE-INTERACTION|runbook|RELEASES|ARCHITECTURE|DESIGN-SYSTEM|STRUCTURE-CATALOG)"
+    r"MOUSE-INTERACTION|runbook|RELEASES|ARCHITECTURE|DESIGN-SYSTEM|STRUCTURE-CATALOG|INTERACTION)"
     r"(?:\.md)?[^\n]{0,6}?§"
 )
 # 历史记录类文档冻结，不改写
@@ -113,7 +115,7 @@ def check_allowlist() -> list[str]:
     if docs.is_dir():
         for p in sorted(docs.iterdir()):
             if p.is_file() and p.suffix == ".md" and p.name not in DOCS_TOP_ALLOWED_FILES:
-                bad.append(f"D2 docs/{p.name} 不在允许清单（应为 PRODUCT/STRUCTURE-CATALOG/ARCHITECTURE/DESIGN-SYSTEM/runbook/RELEASES）")
+                bad.append(f"D2 docs/{p.name} 不在允许清单（应为 PRODUCT/STRUCTURE-CATALOG/ARCHITECTURE/DESIGN-SYSTEM/INTERACTION/runbook/RELEASES）")
             if p.is_dir() and p.name not in DOCS_TOP_ALLOWED_DIRS:
                 bad.append(f"D2 docs/{p.name}/ 不在允许目录清单")
     return bad

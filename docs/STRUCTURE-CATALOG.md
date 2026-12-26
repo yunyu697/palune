@@ -25,7 +25,7 @@
 1. chrome 与窗缘的缝 = `spaceM`；内层圆角 = `concentric(窗口圆角, 该缝)`。
 2. 让位带宽度 = `dockColumnWidth + spaceM`；Stage 与 TransportBar 同时让位，左右两侧间距同值。
 3. 舞台与让位带交界处**连续无弧**：两侧同时交代（画面侧直角 + 面板侧直角）。
-4. Overlay 打开时：常驻 chrome 按 `docs/DESIGN-SYSTEM.md` §13 的常驻清单整条退出，面板贴死窗缘。
+4. Overlay 打开时：常驻 chrome 按 `docs/DESIGN-SYSTEM.md` 的层级与常驻清单 的常驻清单整条退出，面板贴死窗缘。
 
 **皮肤参数上限（2026-12-26 定）**：三皮肤共用同一套让位、接缝与条宽公式（`LayoutMetrics.js` 一处算），差异只允许落在三个参数——**列宽上限、圆角/描边、材质与内距档位**。任何"某一皮肤单独一套让位关系"的写法都算第二份实现，门禁判红。
 

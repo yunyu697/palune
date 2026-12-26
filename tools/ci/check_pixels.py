@@ -126,8 +126,13 @@ def rect_stats(img: Image.Image, rect, bg):
 
 # ---------- 场景出图 ----------
 
-def capture(exe: Path, clip: Path, out_dir: Path, shot: dict) -> tuple[Path, str]:
-    name = shot.get("id") or "scene"
+def capture(exe: Path, clip: Path, out_dir: Path, scene: dict) -> tuple[Path, str]:
+    # 场景字典分两层：外层是断言与 id，出图参数在 shot 里。以前这里按单层取值，
+    # 结果 --exe 直跑分支一直 KeyError（--shots 复用旧图时走不到这行，所以从未被执行过）。
+    shot = scene.get("shot")
+    if not isinstance(shot, dict) or not shot.get("appearance") or not shot.get("theme"):
+        raise SystemExit(f"基线场景 {scene.get('id')!r} 缺 shot.appearance / shot.theme，先修 pixel_baseline.json")
+    name = scene["id"]
     png = out_dir / f"{name}.png"
     if png.exists():
         png.unlink()
@@ -136,12 +141,20 @@ def capture(exe: Path, clip: Path, out_dir: Path, shot: dict) -> tuple[Path, str
         subprocess.run(["cmd", "/c", "rd", "/s", "/q", str(cfg)], check=False)
     cfg.mkdir(parents=True, exist_ok=True)
     (cfg / "settings.toml").write_text(
-        '[ui]\nappearance = "{ap}"\ntheme = "{th}"\n'.format(ap=shot["appearance"], th=shot["theme"]),
+        '[ui]\nappearance = "{ap}"\ntheme = "{th}"\nchromeAutoHide = "never"\n'.format(
+            ap=shot["appearance"], th=shot["theme"]),
         encoding="utf-8",
     )
     env = dict(os.environ)
     env["PALUNE_CONFIG_DIR"] = str(cfg)
-    env["PALUNE_SHOT_DELAY"] = str(shot.get("delay", 5000))
+    # 默认 20 s：runbook 第 10 节实测 12 s 会抓到 chromeReveal≈0.5 的中间帧，
+    # 那时控制条与面板都只有半透明，颜色断言会按「配色回归」误红（本判据自伤过一次）。
+    env["PALUNE_SHOT_DELAY"] = str(shot.get("delay", 20000))
+    # 把「控制条该在」这件事钉住：PALUNE_SHOT_PIN=chrome-hover 让两处 hoverLocked 恒真，
+    # 由它把 chromeVisible 顶成 true。只设 PALUNE_SHOT_CHROME=force 时，C++ 置真一次之后
+    # QML 仍可能回落，实测同一 exe 两张图读到 reveal 0.70 与 1.00 两种值 —— 像素断言按
+    # 绝对色值比较，这种漂移会整批误红。
+    env["PALUNE_SHOT_PIN"] = "chrome-hover,no-cover"
     env["PALUNE_SHOT_CHROME"] = "force"
     env.pop("PALUNE_SHOT_SEED_QUEUE", None)
     if shot.get("seed_queue"):

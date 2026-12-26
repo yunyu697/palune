@@ -1,6 +1,6 @@
 # Palune 待办（唯一清单）
 
-**待办 52 · 进行中 0 · 待验收 0 · 已完成 31 · 挂账 6 · 待开工 14**
+**待办 52 · 进行中 0 · 待验收 0 · 已完成 32 · 挂账 6 · 待开工 14**
 
 主线（2026-12-26 四次校准）：产品目标是「原生感标杆的上手体验 + 高控制粒度播放器的可控性 + 媒体库连接，整体体验超过两者」，**不是**复刻 mpv 配置生态。执行顺序改为**先有全局设计，再谈功能**：
 
@@ -133,3 +133,4 @@
 | T-32b | **B2** `PlayerState` 单一状态源 | 4.5.0：新建 `src/player/PlayerState.*`（33 个内核属性收敛成 13 个界面读法），构造时只 connect 一次 `MpvClient` 信号、统一 emit `changed()`；`chipKeys()` 定义「非默认状态」（字幕该有却关 / 非首条音轨 / 未启用硬解）并排序；注入 context property `playerState`（**不能叫 `state`**：QML `Item.state` 会遮蔽 context property）；C10-6a 守「`StatusChips` 不得直读 `player.`」并自证会红（先做剥注释，否则判据自己的说明文字就把它判红——红在对的地方之外） |
 | T-30 | **B2** 状态提示带 | 4.5.0：`qml/components/StatusChips.qml`（最多 2 枚，只显示非默认，点击分派 toggleSubtitle / showAudioMenu / openSettings）；容量账本新增 `statusCost` 104 + `statusMoreCost` 66 两档点票（**不许再往 `permanentWidth` 预扣一遍**，双重收费会把 B 的状态带直接挤没）；B 传 `chips: false`（检查器已常显三行读数，同一事实不说两遍，钱留给画面比例）；C10-6b 守「qml 目录每个 .qml 都要在 CMakeLists 资源清单里」（本轮实测漏登记 → `--qml-check exit 2`、报 `StatusChips is not a type`）。取证：`status-a-default/audio2/two/narrow.png`、`status-b-audio2.png`、`status-c-audio2.png` 六张 |
 | T-33 | **B2** 入口去重与同名同路 | 4.5.0：右键菜单前 6 项 = 播放 / 从头 / 全屏 / 音轨 / 字幕 / 打开文件（窗口置顶、迷你模式降到第二组），媒体库从底部杂项挪到队列同组；`showAudioMenu` / `showSubtitleMenu` / `showChapterMenu` 三处 QML 不再直派 `showTrackMenu`（声明名 = 派发名）；队列「清空」改走 `win.action("clearQueue")`，与快捷键同一条路径（原来按钮那条不刷新来源态，清了队列界面还显示旧当前项） |
+| T-55 | **B2** C9 像素门禁的三条假红与一条真缺陷 | 4.5.0：①`capture()` 收 `scene` 却按 `shot` 取值 → `--exe` 直跑分支必 `KeyError`，而历次「绿」都走 `--shots` 复用旧图，这条分支从 4.4.0 起从未执行（断言长期没人真跑）；②默认 `PALUNE_SHOT_DELAY=5000` 低于 runbook 第 10 节的 20000，截到 chromeReveal 过渡帧，彩色表面按绝对色值比对必误红；③抢在渲染停摆前把亮相量钉死：`PALUNE_SHOT_PIN=chrome-hover` 只钉 hovered 不够，chromeFader 在 pin 下把 progress 直接置 1、关掉 Behavior；④**真缺陷**：启动遮罩靠渲染循环推进，窗口被遮挡/连跑多场景时淡出停在中途（整图夹 15.8% 黑幕，浅色右栏读 208 而非 247、面板读 214 而非 255），且 C++ 1.5s 的 `firstFrameReady` 可能早于 QML 就绪发出、Connections 挂上时信号已丢 → 遮罩永久挂着。修法：兜底轮询按进程时钟 2.5s 自收 + 400ms guard 收尾；取证侧加 `no-cover` pin 让基线只判稳态。⑤C 队列场景两条「chrome 全隐」判据是归属错误（那是覆盖式媒体库的行为，队列是让位列），改判「控制条止于面板左侧 + 左上胶囊仍在」。结果：`--exe` 直跑 **8 场景 / 49 条断言连续两次全绿**（`pixels-450j1`、`j2`） |

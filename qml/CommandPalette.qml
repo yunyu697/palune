@@ -340,6 +340,14 @@ Popup {
                             elide: Text.ElideRight
                         }
 
+                        // Qt 6 没有 Qt.application.font，家族名从隐藏 Text 取（它继承父链字体，
+                        // 也就是界面正文的家族）。见 tools/release/check_qml.ps1 第三条判据。
+                        Text {
+                            id: bodyFontProbe
+                            visible: false
+                            text: ""
+                        }
+
                         Text {
                             id: keyText
                             anchors.right: parent.right
@@ -353,7 +361,7 @@ Popup {
                             color: tokens.textMuted
                             font.pixelSize: tokens.fontCaption
                             font.family: modelData.rightMono ? tokens.fontMono
-                                                             : Qt.application.font.family
+                                                             : bodyFontProbe.font.family
                             horizontalAlignment: Text.AlignRight
                             elide: Text.ElideRight
                         }

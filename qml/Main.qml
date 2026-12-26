@@ -586,9 +586,14 @@ Item {
         width: 0
         height: 0
         property real target: uiState.chromeVisible ? 1 : 0
-        property real progress: target
+        // 截图走查（PALUNE_SHOT_PIN=chrome-hover）把亮相量直接钉到 1，并关掉过渡。
+        // 只钉 hovered 是不够的：chromeVisible 可能是启动初值、也可能正被计时器改口，
+        // 20s 后截到的是 0.6~0.9 的过渡中间帧，彩色表面按绝对色值比对必误红（同一天内
+        // 同一 exe 读出色值 208/236/247 三种，就是这么来的）。
+        readonly property bool pinFull: typeof win !== "undefined" && win.shotPin("chrome-hover")
+        property real progress: pinFull ? 1 : target
         Behavior on progress {
-            enabled: tokens.motionScale > 0
+            enabled: tokens.motionScale > 0 && !chromeFader.pinFull
             NumberAnimation {
                 duration: chromeFader.target > 0.5 ? tokens.motionDur3 : tokens.motionDur4
                 easing.type: chromeFader.target > 0.5 ? tokens.easingEnter : tokens.easingExit
@@ -1526,6 +1531,10 @@ Item {
         property bool slowOpen: false
         // 走查钩子（PALUNE_SHOT_HOLD_COVER）：冻住覆盖层，取证才拍得到首帧前那一屏。
         readonly property bool hold: typeof win !== "undefined" && win.holdStartupCover
+        // 走查钩子（PALUNE_SHOT_PIN=no-cover）：取证时直接不要覆盖层。
+        // 遮罩是启动过渡，像素基线判的是稳态配色；它在窗口被遮挡时靠渲染循环推进，
+        // 连跑多场景时会停在半透明（实测夹 15.8% 黑幕，浅色面板读成 214 而不是 255）。
+        readonly property bool pinSkip: typeof win !== "undefined" && win.shotPin("no-cover")
         function fadeOut() {
             // 一进这里就报告「界面要露出来了」：冷启动时长以这一下为准。
             if (typeof win !== "undefined")
@@ -1539,6 +1548,24 @@ Item {
             if (!visible || opacity <= 0)
                 return
             fadeAnim.start()
+            // 兜底收尾：淡出动画由渲染循环推进，窗口在后台或被完全遮挡时一帧都不走，
+            // 遮罩就永久停在半透明（实测停在 0.158，整窗蒙灰 15.8%，浅色右栏底色读成 208
+            // 而不是 247，被当成「配色回归」查了半天）。正常前台 240ms 就 onFinished 收过了，
+            // 这条只在动画没跑起来时补一刀，遮罩不该是能永久挂在界面上的东西。
+            coverGuard.restart()
+        }
+        Timer {
+            id: coverGuard
+            interval: 400
+            repeat: false
+            onTriggered: {
+                if (!startupCover.visible)
+                    return
+                startupCover.opacity = 0
+                startupCover.visible = false
+                if (typeof win !== "undefined")
+                    win.markStartupFaded()
+            }
         }
         Column {
             anchors.centerIn: parent
@@ -1643,18 +1670,31 @@ Item {
         Component.onCompleted: {
             if (root.backdrop.toString() !== "" && typeof win !== "undefined")
                 win.markStartupFaded()
+            if (pinSkip && typeof win !== "undefined") {
+                opacity = 0
+                visible = false
+                win.markStartupFaded()
+            }
         }
     }
     Timer {
-        // 空态兜底：有文件时等 firstFrameReady 再淡出；无文件时 150ms 就露出界面。
-        // 用重复轮询而不是一次性的 60ms：遮罩的 visible 依赖 backdrop（设置项异步落地），
-        // 启动瞬间可能还不可见，一次性定时器会早退、之后遮罩又被重新挂上，永远不再淡出。
-        // 判据放到 1500ms 之后，确保启动时真的要播的文件已经进来（那时还没文件就是空态）。
+        // 兜底轮询：C++ 侧 1.5s 就 emit firstFrameReady，但那一发可能在 QML 还没加载完时就发出
+        // （窗口被遮挡 / 慢机时 QML 起得比 mpv 晚），Connections 挂上时信号已经过去，遮罩就永久
+        // 停在首帧前的样子——实测 20s 时整窗仍蒙 15.8% 黑幕，浅色右栏底色读成 208 而不是 247，
+        // 被当成「配色回归」查了两轮。所以这里按进程时钟再兜一层，遮罩不许永久挂着。
+        // 用重复轮询而不是一次性定时器：遮罩的 visible 依赖 backdrop（设置项异步落地），
+        // 一次性定时器会早退，之后遮罩又被重新挂上就永远不再淡出。
         interval: 150
         repeat: true
-        running: startupCover.visible && !root.hasFile
+        running: startupCover.visible
         onTriggered: {
-            if (typeof win === "undefined" || win.startupElapsedMs() >= 1500)
+            if (typeof win === "undefined") {
+                startupCover.fadeOut()
+                return
+            }
+            const elapsed = win.startupElapsedMs()
+            // 无文件：1.5s 露界面（那时还没文件就是空态）。有文件：2.5s 仍没收到首帧就自己收。
+            if (!root.hasFile ? elapsed >= 1500 : elapsed >= 2500)
                 startupCover.fadeOut()
         }
     }

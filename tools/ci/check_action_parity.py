@@ -23,11 +23,34 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MAP_PATH = ROOT / "qml" / "shell" / "action_map.json"
+CAPS = ROOT / "specs" / "capabilities.tsv"
 LAYOUTS = sorted((ROOT / "qml" / "layouts").glob("Layout*/Layout*.qml"))
 
 ACTION_RE = re.compile(r'actionId:\s*"([^"]+)"')
-REGISTRY = ROOT / "src" / "ui" / "ActionRegistry.cpp"
-REGISTRY_ID_RE = re.compile(r'\{\s*QStringLiteral\("(\w+)"\)')
+
+
+def declared_commands() -> set[str]:
+    """已声明的可派发动作 = 声明源里 kind=command 的 id。
+
+    4.5.0 起动作表是 specs/capabilities.tsv 生成的，本门禁此前直接从
+    ActionRegistry.cpp 正则抓 id；表改成 include 之后那样抓只会抓到空集，
+    于是「映射表里全是未注册动作」的假红。判据跟着唯一源走。
+    """
+    if not CAPS.is_file():
+        return set()
+    ids: set[str] = set()
+    header: list[str] | None = None
+    for raw in CAPS.read_text(encoding="utf-8").splitlines():
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        cells = raw.split("\t")
+        if header is None:
+            header = cells
+            continue
+        rec = dict(zip(header, cells))
+        if rec.get("kind") == "command":
+            ids.add(rec.get("id", ""))
+    return ids
 
 
 def main() -> int:
@@ -47,13 +70,14 @@ def main() -> int:
         return 1
 
     failures: list[str] = []
-    # 映射表里的 id 必须真的在动作注册表里登记过，否则布局写了一个不存在的动作，
+    # 映射表里的 id 必须真的在声明源里登记过，否则布局写了一个不存在的动作，
     # 点击只会静默失败——这类错别字靠肉眼看不出来。
-    if REGISTRY.is_file():
-        registered = set(REGISTRY_ID_RE.findall(REGISTRY.read_text(encoding="utf-8")))
-        unknown = [a for a in canonical if a not in registered]
-        if unknown:
-            failures.append(f"action_map.json 里有未注册动作：{', '.join(unknown)}")
+    registered = declared_commands()
+    if not registered:
+        failures.append("specs/capabilities.tsv 里没有读到任何 command（声明源缺失或列名变了）")
+    unknown = [a for a in canonical if a not in registered]
+    if unknown:
+        failures.append(f"action_map.json 里有未声明动作：{', '.join(unknown)}")
 
     for path in LAYOUTS:
         text = path.read_text(encoding="utf-8")

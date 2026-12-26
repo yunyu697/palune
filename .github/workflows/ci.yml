@@ -44,6 +44,8 @@ jobs:
         run: python tools/ci/check_audio_glyphs.py
       - name: 三主题动作一致性检查（动作映射表 vs 布局实现）
         run: python tools/ci/check_action_parity.py
+      - name: 能力声明源检查（动作唯一源 / 声明与实现对齐 / 无野生 id）
+        run: python tools/ci/check_capability_source.py
       - name: QML 控件导入检查（用 Controls 类型必须 import）
         run: python tools/ci/check_qml_imports.py qml
       - name: QML 资源注册检查（磁盘上的 qml/js 必须在 qrc 清单内）

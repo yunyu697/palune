@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""C10 能力声明源门禁。
+
+守的是「动作只有一处声明」这件事，不是动作本身的正确性：
+  C10-1 唯一源：ActionRegistry::actionTable() 体内必须是 include 生成物，
+        不得再出现手写的 QStringLiteral(...) 行（防「抽出表之后又抄回去」）。
+  C10-2 实现者：kind=command 的每条动作必须在源码（src/ 或 qml/）里出现为字符串字面量，
+        防止「在表里加了一条，但没有任何地方执行它」。
+  C10-3 无野生 id：WindowController 里 name == "xxx" 的分支必须在表里声明（任意 kind），
+        防止「执行了但不在声明里、键位体系与指令面板都看不见」。
+  C10-4 表合法：列齐、id 唯一、kind/scope 合法、中英名非空、internal 不得带默认键位。
+
+判据边界（写清楚，避免把自己骗过去）：
+  本门禁只证明「声明 ↔ 实现」的静态对齐，不证明运行时真的生效，
+  也不判「有没有 UI 入口」。
+
+  曾经加过一条 C10-5「无默认键位就必须有一处 action("id") 字面量派发」，跑出来红了 4 条，
+  核实后判定这条判据本身错，已撤：
+    · clearQueue：队列面板直接调 queue.clear()（同一个 C++ PlayQueue），与 action("clearQueue") 等价；
+    · resetOrientation：由 AspectPopup 的 modelData.action 变量派发，字面量正则看不见；
+    · showAudioMenu / showSubtitleMenu：是 showTrackMenu 的兼容别名，真派发在 WindowController 分支里。
+  「按钮走直接方法、快捷键走 action」这类入口分叉属于 T-33（入口去重）的设计问题，
+  它不是「声明与实现不对齐」，用静态门禁冒充能查出来只会造成误判连环。
+"""
+import io
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+TSV = os.path.join(ROOT, "specs", "capabilities.tsv")
+ACTION_CPP = os.path.join(ROOT, "src", "ui", "ActionRegistry.cpp")
+WINDOW_CPP = os.path.join(ROOT, "src", "window", "WindowController.cpp")
+SOURCE_DIRS = [os.path.join(ROOT, "src"), os.path.join(ROOT, "qml")]
+TEXT_EXT = (".cpp", ".h", ".qml", ".js", ".inc")
+
+red = []
+
+
+def bad(rule, msg):
+    red.append("%s %s" % (rule, msg))
+
+
+def load_generator():
+    sys.path.insert(0, os.path.join(ROOT, "tools", "gen"))
+    import gen_capabilities  # noqa: E402
+    return gen_capabilities
+
+
+def read(path):
+    with io.open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def function_body(text, signature):
+    i = text.find(signature)
+    if i < 0:
+        return None
+    j = text.find("{", i)
+    depth, k = 0, j
+    while k < len(text):
+        if text[k] == "{":
+            depth += 1
+        elif text[k] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[j + 1:k]
+        k += 1
+    return None
+
+
+def main():
+    gen = load_generator()
+    if not os.path.exists(TSV):
+        print("C10 红：找不到声明源 %s" % TSV)
+        return 1
+    try:
+        rows = gen.parse(TSV)
+        ids = gen.validate(rows)
+    except SystemExit:
+        print("C10 红：%s 不合法（见上方生成器报错）" % TSV)
+        return 1
+    by_id = {rec["id"]: rec for _, rec in rows}
+
+    # C10-1
+    cpp = read(ACTION_CPP)
+    body = function_body(cpp, "const QVector<ActionRegistry::Action> &ActionRegistry::actionTable()")
+    if body is None:
+        bad("C10-1", "ActionRegistry::actionTable() 找不到")
+    else:
+        if '#include "generated/ActionTable.inc"' not in body:
+            bad("C10-1", "actionTable() 没有 include generated/ActionTable.inc")
+        elif "QStringLiteral(" in body:
+            bad("C10-1", "actionTable() 里仍有手写 QStringLiteral（唯一源被破）")
+
+    blobs = {}
+    for base in SOURCE_DIRS:
+        for dirpath, dirnames, filenames in os.walk(base):
+            dirnames[:] = [d for d in dirnames if d not in ("__pycache__",)]
+            for fn in filenames:
+                if fn.endswith(TEXT_EXT):
+                    p = os.path.join(dirpath, fn)
+                    try:
+                        blobs[p] = read(p)
+                    except UnicodeDecodeError:
+                        continue
+
+    # C10-2
+    for aid, lineno in sorted(ids.items(), key=lambda kv: kv[1]):
+        rec = by_id[aid]
+        if rec["kind"] != "command":
+            continue
+        if not any('"%s"' % aid in t for t in blobs.values()):
+            bad("C10-2", "%s（TSV 第 %d 行）在 src/ 与 qml/ 里都没有实现者" % (aid, lineno))
+
+    # C10-3
+    wc = read(WINDOW_CPP)
+    branches = set(re.findall(r'name\s*==\s*(?:QLatin1String|QStringLiteral)\("([^"]+)"\)', wc))
+    for aid in sorted(branches):
+        if aid not in ids:
+            bad("C10-3", "WindowController 分支 \"%s\" 未在 %s 声明" % (aid, os.path.basename(TSV)))
+
+    if red:
+        print("C10 红（%d 条）：" % len(red))
+        for r in red:
+            print("  - %s" % r)
+        return 1
+    cmds = sum(1 for r in by_id.values() if r["kind"] == "command")
+    print("C10 绿：%d 条声明（command %d / internal %d），唯一源 + 实现者 + 无野 id + 表合法"
+          % (len(ids), cmds, len(ids) - cmds))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

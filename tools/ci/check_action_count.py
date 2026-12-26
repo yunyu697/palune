@@ -6,9 +6,11 @@
 没错，但数字是错的——错的不是判断，是判据。文档里的数字只要没人核，就会一路被引用、被当依据。
 
 本门禁把「动作数」变成可复算的事实：
-- 实测来源只有一处 `src/ui/ActionRegistry.cpp`：`actionTable()` 区间里的条目数是动作数，
-  `presetTable()` 区间里的条目数是键位预设数，两者**不是一回事**，谁也不能替代谁。
-- 文档里凡是写了「N 条动作」「N 条键位预设」的地方，N 必须等于实测值，否则判红。
+- 动作数的实测来源是唯一声明源 `specs/capabilities.tsv`（`kind=command` 的行数）。
+  4.5.0 起 `ActionRegistry::actionTable()` 只是 `#include` 生成物，再去解析 cpp 等于让门禁
+  相信产物而不是源；cpp 里已经没有可数的行了，数出来只会是 0。
+- 键位预设数仍来自 `src/ui/ActionRegistry.cpp` 的 `presetTable()`（本批未迁移，手写仍是事实）。
+- 两者**不是一回事**，谁也不能替代谁；文档里写了就必须等于实测值，否则判红。
 - 只判这两个数字，不判别的数字：判得越宽，越容易逼人改写措辞绕过去，反而失去意义。
 
 用法：
@@ -24,6 +26,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 REGISTRY = ROOT / "src" / "ui" / "ActionRegistry.cpp"
+CAPS = ROOT / "specs" / "capabilities.tsv"
 
 # 扫全部文档而不是白名单：本轮就吃过这个亏——`docs/INTERACTION.md` 的 B4 标题写着
 # 「完整 40 条」而实测 71 条，白名单式扫描根本不会看它。宁可多扫几个文件，也不留下
@@ -62,10 +65,30 @@ def count_rows(lines: list[str], span: tuple[int, int]) -> int:
 
 
 def measure() -> tuple[int, int]:
+    actions = count_commands()
     lines = REGISTRY.read_text(encoding="utf-8", errors="replace").splitlines()
-    actions = count_rows(lines, _table_span(lines, "static const QVector<Action> table = {"))
     presets = count_rows(lines, _table_span(lines, "static const QVector<KeyPreset> presets = {"))
     return actions, presets
+
+
+def count_commands() -> int:
+    """动作数 = 声明源里 kind=command 的行数（internal 不进口令面板，不计入）。"""
+    if not CAPS.exists():
+        raise SystemExit(f"红 找不到动作声明源：{CAPS}")
+    total, header = 0, None
+    for raw in CAPS.read_text(encoding="utf-8", errors="replace").splitlines():
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        cells = raw.split("\t")
+        if header is None:
+            header = cells
+            if "kind" not in header:
+                raise SystemExit("红 specs/capabilities.tsv 缺 kind 列（本门禁按 kind=command 计数）")
+            continue
+        rec = dict(zip(header, cells))
+        if rec.get("kind") == "command":
+            total += 1
+    return total
 
 
 def main() -> int:

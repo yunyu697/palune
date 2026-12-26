@@ -189,6 +189,8 @@
 ### 5.6 快捷键系统
 
 - 动作模型：`ActionId + scope + 默认键 + 平台修饰键映射`；作用域：全局、播放器、全屏、文本输入、对话框。
+- **唯一声明源**：`specs/capabilities.tsv`。一行一条，`kind=command` 是可绑键、进指令面板的用户动作，`kind=internal` 是不该被搜到的带参内核动作、界面内部入口与取证探针。构建期由 `tools/gen/gen_capabilities.py` 生成 `build/generated/ActionTable.inc`，`ActionRegistry::actionTable()` 只 `#include` 它——源码里不留第二份。新增/改键位/改分区都是改这张表，不是改三处。
+- 该表同时是门禁的判据来源：C10 守「唯一源 / 声明有实现者 / 无野生 id / 表合法」，动作数与三主题映射表两个门禁也从这里取数（不再各自解析 cpp）。
 - 解析顺序：文本输入 > 对话框 > 全屏 > 播放器 > 全局；同作用域内“完全匹配优先”，冲突在保存时阻断并提示。
 - 用户覆盖存 `settings.toml` 的 `[shortcuts]`，支持导入/导出；显示时转成平台符号（⌘⌥⌃ / Ctrl/Alt/Win）。
 - 媒体键：Windows SMTC、macOS MPRemoteCommandCenter、Linux MPRIS（D-Bus）；不走 libmpv 的键盘处理。

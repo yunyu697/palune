@@ -28,6 +28,26 @@ find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Quick QuickControls2 N
     OPTIONAL_COMPONENTS DBus)
 qt_standard_project_setup()
 
+# 能力声明源 → C++ 表（唯一声明源是 specs/capabilities.tsv）
+#
+# 为什么生成而不是手写：动作、键位、分区三样东西此前各写一份（cpp 表 / 设置页 / 控制条），
+# 加一条动作要改三处、漏一处就静默不生效。生成之后「新增一个动作」= 在 TSV 里加一行。
+# DEPENDS 指向 TSV 本身，改表即重生成（不依赖 configure 期缓存，避免 VERSION 那类旧号问题）。
+set(PALUNE_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated")
+set(PALUNE_ACTION_INC "${PALUNE_GENERATED_DIR}/ActionTable.inc")
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+add_custom_command(
+    OUTPUT "${PALUNE_ACTION_INC}"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen/gen_capabilities.py"
+            --out "${PALUNE_ACTION_INC}"
+            --tsv "${CMAKE_CURRENT_SOURCE_DIR}/specs/capabilities.tsv"
+    DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/specs/capabilities.tsv"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen/gen_capabilities.py"
+    COMMENT "生成 ActionTable.inc（来自 specs/capabilities.tsv）"
+    VERBATIM)
+add_custom_target(palune_generated DEPENDS "${PALUNE_ACTION_INC}")
+
 add_library(palune_core STATIC
     src/core/AppPaths.cpp
     src/core/AppPaths.h
@@ -108,8 +128,11 @@ add_library(palune_core STATIC
 )
 target_include_directories(palune_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_BINARY_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/libmpv/include
 )
+# 生成物必须先于编译存在（include 的是构建目录里的文件，不是源文件）。
+add_dependencies(palune_core palune_generated)
 target_link_libraries(palune_core PUBLIC
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::Network
 )

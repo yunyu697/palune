@@ -878,7 +878,13 @@ void AppController::startNormal()
                         // 注意：目标页若与窗口打开时落在的页相同（多数场景 target 就是入口页），
                         // 后面那次 setPage 只是同名赋值、不触发换页，图会被拍成「滚到底的空白尾巴」。
                         // 所以先落到一个与目标不同的页，把「换页」这件事真做出来。
-                        const int shotPage = qEnvironmentVariableIntValue("PALUNE_SETTINGS_PAGE");
+                        // 2026-12-27：**不指定 PALUNE_SETTINGS_PAGE 时一律不干预页号**。
+                        // 原来未指定会被读成 0，于是在拍图前把页强制拨回「通用」——
+                        // 「命令面板跳到存储页」这类由程序自己换页的形态永远拍不到，
+                        // 抓到的图是 0 页，看着像功能没生效。未指定 = 不碰，让图反映程序当前状态。
+                        const bool hasShotPage = qEnvironmentVariableIsSet("PALUNE_SETTINGS_PAGE");
+                        const int shotPage = hasShotPage
+                            ? qEnvironmentVariableIntValue("PALUNE_SETTINGS_PAGE") : 0;
                         // 旁通是临时态、不落盘，配置文件里预置不出来；取证时用这个钩子在拍之前打开它。
                         if (qEnvironmentVariableIsSet("PALUNE_SHOT_EQ_BYPASS") && m_windows->preferences())
                             m_windows->preferences()->setAudioEqBypass(true);
@@ -895,7 +901,8 @@ void AppController::startNormal()
                             while (scrollSettle.elapsed() < 120)
                                 QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
                         }
-                        m_windows->settingsWindow()->setPage(shotPage);
+                        if (hasShotPage)
+                            m_windows->settingsWindow()->setPage(shotPage);
                         // 长页面的下半段取证：上面的 SCROLL 是"滚到底再切页"，用来证明换页回顶；
                         // 这个 AFTER 是"切完页再滚到指定位置"（传 0 等于不滚），用来拍页面末尾那一屏
                         // （例：播放页的播放队列段）。

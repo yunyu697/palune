@@ -205,6 +205,10 @@ public:
     Q_INVOKABLE QString defaultHandlerFor(const QString &suffix) const;
     Q_INVOKABLE void openFolderDialog();
     Q_INVOKABLE void openRecentFile(const QString &path);
+    // 命令面板（4.5.0）：设置项索引来自设置页现算的那一份（SettingRow 是唯一真身），
+    // 面板只消费、不另存清单。key = "页|标签"，由设置页负责解析回具体行。
+    Q_INVOKABLE QVariantList settingEntries();
+    Q_INVOKABLE void openSettingAt(const QString &key);
     // 清空播放历史：最近文件 + 观看历史（WatchHistory）+ resume 位置一次清干净，
     // 返回清掉的条数（两份数据里较大的那个）供回执文案用。
     // 只清一份就会出现「设置里清了、主界面还留着」这种裂缝——3.7 之前正是如此。

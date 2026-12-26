@@ -6,6 +6,8 @@
 #include "app/ShotContexts.h"
 #include "media/MediaLibraryService.h"
 #include <QGuiApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickItem>
@@ -265,6 +267,35 @@ void SettingsWindow::scrollContentTo(double y)
     // 用来复现「长页滚到底再切到短页，新页首标题被裁」——换页是否回顶有图可查。
     if (QQuickItem *item = rootObject())
         item->setProperty("contentScrollY", qMax(0.0, y));
+}
+
+QVariantList SettingsWindow::settingEntries() const
+{
+    // QML 侧给出的是 JSON 字符串（见 SettingsWindow.qml 的注释：JS 数组转
+    // QVariantList 在 invokeMethod 这条路上不可靠）。这里解析成 QVariantList 交给面板。
+    QQuickItem *item = const_cast<SettingsWindow *>(this)->rootObject();
+    if (!item)
+        return {};
+    QVariant raw;
+    if (!QMetaObject::invokeMethod(item, "settingEntriesJson", Q_RETURN_ARG(QVariant, raw)))
+        return {};
+    const QByteArray json = raw.toString().toUtf8();
+    if (json.isEmpty())
+        return {};
+    const QJsonDocument doc = QJsonDocument::fromJson(json);
+    return doc.isArray() ? doc.array().toVariantList() : QVariantList{};
+}
+
+bool SettingsWindow::activateSetting(const QString &key)
+{
+    QQuickItem *item = rootObject();
+    if (!item || key.isEmpty())
+        return false;
+    QVariant ok;
+    if (!QMetaObject::invokeMethod(item, "activateSetting", Q_RETURN_ARG(QVariant, ok),
+                                   Q_ARG(QVariant, key)))
+        return false;
+    return ok.toBool();
 }
 
 void SettingsWindow::showEvent(QShowEvent *event)

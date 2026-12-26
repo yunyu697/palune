@@ -13,6 +13,8 @@
         面板排位（rank）非负且不重复、internal 不得占排位、占排位的动作必须自带默认键位。
   C10-5 面板同源：命令面板（qml/CommandPalette.qml）的数据必须来自 actions.actions()，
         且文件里不得出现任何动作 id 字面量——防止「面板里再抄一份动作清单」。
+        设置项同一条判据：面板必须从 win.settingEntries() 取索引（来源是各页 SettingRow），
+        不许在面板里列一遍设置行，也不许把设置行登记进本表（kind 白名单只到 command/internal）。
 
 判据边界（写清楚，避免把自己骗过去）：
   本门禁只证明「声明 ↔ 实现」的静态对齐，不证明运行时真的生效，
@@ -135,6 +137,11 @@ def main():
         leaked = sorted(aid for aid in ids if '"%s"' % aid in palette_text)
         if leaked:
             bad("C10-5", "CommandPalette.qml 内嵌了动作 id：%s" % ",".join(leaked))
+        # C10-5b：设置项同源。面板搜设置必须向设置页要索引（win.settingEntries()），
+        # 不许自己列一遍设置行——那是第二份清单。设置行也不许进声明表：
+        # kind 白名单只有 command/internal，登记 setting 会被 C10-4 判红。
+        if "win.settingEntries(" not in palette_text:
+            bad("C10-5", "CommandPalette.qml 没有从 win.settingEntries() 取设置索引")
 
     if red:
         print("C10 红（%d 条）：" % len(red))

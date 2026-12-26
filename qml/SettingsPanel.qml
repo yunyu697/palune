@@ -48,6 +48,30 @@ Item {
         return true
     }
 
+    // ---------- 对外索引（4.5.0 命令面板要搜设置项） ----------
+    // 设置行文案的唯一真身就是各页里的 SettingRow（label / tech / hint），
+    // 命令面板运行期向这里要索引，**不把行抄进 specs/capabilities.tsv**——
+    // 抄一份就多一份清单，改一处不改另一处，正是本批要消灭的东西。
+    // key 用「页 + 标签」而不是序号：行序变动不会让已记住的 key 失效。
+    readonly property var paletteEntries: panelRoot.searchIndex.map(function (it) {
+        return { "key": it.pageKey + "|" + it.label,
+                 "page": it.pageKey,
+                 "pageTitle": panelRoot.pageTitleOf(it.pageKey),
+                 "label": it.label,
+                 "tech": it.tech }
+    })
+    // 面板选中一条设置项后：切页 → 滚到该行 → 高亮 1.6s，出口仍是原来那个控件。
+    function activateEntry(key) {
+        const idx = panelRoot.searchIndex
+        for (let i = 0; i < idx.length; ++i) {
+            if (idx[i].pageKey + "|" + idx[i].label === key) {
+                panelRoot.activateSearchResult(idx[i])
+                return true
+            }
+        }
+        return false
+    }
+
     // ---------- 设置页全局搜索（3.4） ----------
     // 十页一百多行，「记不住在哪项在哪页」是这一页最实际的问题。搜索只做定位，不改任何设置：
     // 点结果为「切到那一页 + 滚到该行 + 标签短暂变色」，出口仍是原来的控件。

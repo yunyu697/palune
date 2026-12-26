@@ -182,7 +182,7 @@
 | `qml/layouts/LayoutA/LayoutA.qml` | L2 | 布局 A：经典播放器 | 皮肤 A | ⚠️ 条几何待搬（T-43） |
 | `qml/layouts/LayoutB/LayoutB.qml` | L2 | 布局 B：专业工作台 | 皮肤 B | ⚠️ 条几何待搬（T-43） |
 | `qml/layouts/LayoutC/LayoutC.qml` | L2 | 布局 C：紧凑影院 | 皮肤 C | ⚠️ 条几何待搬（T-43） |
-| `qml/CommandPalette.qml` | L3 | 命令面板（Ctrl+K，动作全量可搜） | 三皮肤同形 | ✅ |
+| `qml/CommandPalette.qml` | L3 | 命令面板（Ctrl+K，动作 + 设置项全量可搜） | 三皮肤同形；设置索引经 `SettingsPanel.paletteEntries` → `SettingsWindow.settingEntriesJson()` → `WindowController.settingEntries()` 三层转发 | ✅ |
 | `qml/library/MediaLibraryEmpty.qml` | L2 | 媒体库空状态 | 无 | ✅ |
 | `qml/LibraryPanel.qml` | L3 | 媒体库覆盖面板 | 三皮肤同形（形态按皮肤参数） | ✅ |
 | `qml/Main.qml` | shell | 视频承载 + 布局槽位 + 覆盖层 | 无 | ✅ |

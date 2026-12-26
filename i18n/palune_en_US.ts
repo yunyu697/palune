@@ -52,29 +52,29 @@
 <context>
     <name>CommandPalette</name>
     <message>
-        <location filename="../qml/CommandPalette.qml" line="147"/>
-        <source>搜索动作，或输入键位…</source>
-        <translation>Search actions or type a key…</translation>
+        <location filename="../qml/CommandPalette.qml" line="245"/>
+        <source>搜索动作或设置，或输入键位…</source>
+        <translation>Search actions or settings, or type a key…</translation>
     </message>
     <message>
-        <location filename="../qml/CommandPalette.qml" line="181"/>
+        <location filename="../qml/CommandPalette.qml" line="290"/>
         <source>还没有可用的动作</source>
         <translation>No actions available</translation>
     </message>
     <message>
-        <location filename="../qml/CommandPalette.qml" line="181"/>
-        <source>没有匹配的动作</source>
-        <translation>No matching actions</translation>
+        <location filename="../qml/CommandPalette.qml" line="290"/>
+        <source>没有匹配的动作或设置</source>
+        <translation>No matching actions or settings</translation>
     </message>
     <message>
-        <location filename="../qml/CommandPalette.qml" line="272"/>
+        <location filename="../qml/CommandPalette.qml" line="379"/>
         <source>↑↓ 选择 · Enter 执行 · Esc 关闭</source>
         <translation>↑↓ select · Enter run · Esc close</translation>
     </message>
     <message>
-        <location filename="../qml/CommandPalette.qml" line="279"/>
-        <source>%1 个动作</source>
-        <translation>%1 actions</translation>
+        <location filename="../qml/CommandPalette.qml" line="386"/>
+        <source>%1 项</source>
+        <translation>%1 items</translation>
     </message>
 </context>
 <context>

@@ -50,6 +50,10 @@ public:
     // 自动化/截图：切到指定设置页（0 通用 / 1 播放 / 2 字幕 / 3 音频 / 4 快捷键 / 5 媒体库 / 6 存储 / 7 关于）。
     Q_INVOKABLE void setPage(int page);
     Q_INVOKABLE void scrollContentTo(double y);
+    // 命令面板（4.5.0）：设置项索引与定位。索引由 QML 侧从 SettingRow 现算，
+    // 这里只做转发——设置行文案不许在 C++ 或声明表里再存一份。
+    QVariantList settingEntries() const;
+    bool activateSetting(const QString &key);
     // 无边框设置窗没有系统标题栏，拖动必须由标题区域主动发起系统移动循环。
     Q_INVOKABLE void startMove() { startSystemMove(); }
 

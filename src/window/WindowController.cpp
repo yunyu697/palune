@@ -3217,6 +3217,44 @@ void WindowController::openSettingsWindow()
     }
 }
 
+QVariantList WindowController::settingEntries()
+{
+    // 命令面板的运行期来源：面板要搜设置项时向这里要，索引由设置页现算。
+    // 没创建过设置窗就先建——建一次很便宜（约几十毫秒），比“第一次搜设置项搜不到”好。
+    ensureSettingsWindow();
+    return m_settingsWindow ? m_settingsWindow->settingEntries() : QVariantList{};
+}
+
+void WindowController::openSettingAt(const QString &key)
+{
+    if (!m_overlay || key.isEmpty())
+        return;
+    ensureSettingsWindow();
+    // 先开窗再定位：切页与滚动都由设置页自己在 show 之后完成，
+    // 反序会让滚动算在未布局的内容区上，滚到 0。
+    m_settingsWindow->open(m_overlay->geometry());
+    applyBackdropDim(true);
+    const bool located = m_settingsWindow->activateSetting(key);
+    // 定位失败要留痕：用户点了「进入设置项」却没跳过去，日志里必须有这一行，
+    // 否则只能靠肉眼判断「是没跳」还是「跳了但滚不到」。
+    // 读数取设置窗根项的 page / contentScrollY（切页同步生效，滚动在 90ms 后由设置页自己完成），
+    // 用读数而不是只打「已定位」：后者只证明找到了行，不证明真的跳过去。
+    QQuickItem *settingsRoot = m_settingsWindow->rootObject();
+    const int jumpedPage = settingsRoot ? settingsRoot->property("page").toInt() : -1;
+    const QString settingsKey = key;
+    QTimer::singleShot(260, this, [this, settingsKey, jumpedPage]() {
+        if (!m_settingsWindow || !m_settingsWindow->rootObject())
+            return;
+        Log::info(QStringLiteral("命令面板：定位设置项 %1 → 页 %2 / 滚动 %3")
+                      .arg(settingsKey)
+                      .arg(jumpedPage)
+                      .arg(m_settingsWindow->rootObject()->property("contentScrollY").toDouble()));
+    });
+    Log::info(QStringLiteral("命令面板：定位设置项 %1 → %2（索引 %3 条）")
+                  .arg(key, located ? QStringLiteral("已定位") : QStringLiteral("未命中"))
+                  .arg(m_settingsWindow->settingEntries().size()));
+}
+
 void WindowController::closeSettingsWindow()
 {
     if (!m_settingsWindow)

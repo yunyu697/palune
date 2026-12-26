@@ -19,6 +19,15 @@ Item {
     // contentScrollY 的，根项没有这个属性时 setProperty 静默失败——2026-12-17 实测
     // 「滚到底再截一张」根本没滚动，图却是"正常"的，属于假绿。
     property alias contentScrollY: panel.contentScrollY
+    // 命令面板要的对外口子（C++ 侧 SettingsWindow 用 JSON 转发，避免 JS 数组↔QVariantList 的类型坑）。
+    // 返回字符串而不是数组：QMetaObject::invokeMethod 用 Q_RETURN_ARG(QVariant) 接 JS 数组时
+    // 拿到的是 QJSValue，转换不可靠；JSON 是两边都稳的边界形状。
+    function settingEntriesJson() {
+        return JSON.stringify(panel.paletteEntries)
+    }
+    function activateSetting(key) {
+        return panel.activateEntry(key)
+    }
 
     SettingsPanel {
         id: panel

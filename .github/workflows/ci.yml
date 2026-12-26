@@ -53,6 +53,9 @@ jobs:
       - name: 播放队列形态判据（两档都让位 / 材料只分卡片与通高列 / 只读来源）
         run: python tools/ci/check_queue_dock.py
 
+      - name: 同心圆角（贴窗缘 chrome 与主窗口同心）
+        run: python tools/ci/check_concentric.py
+
   coverage:
     name: 单测覆盖率
     needs: version

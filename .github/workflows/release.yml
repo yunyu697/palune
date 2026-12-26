@@ -126,6 +126,10 @@ jobs:
         shell: pwsh
         run: python tools/ci/check_queue_dock.py
 
+      - name: 同心圆角（贴窗缘 chrome 与主窗口同心）
+        shell: pwsh
+        run: python tools/ci/check_concentric.py
+
       - name: 校验许可 RTF 与源文本一致
         shell: pwsh
         run: |

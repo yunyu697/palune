@@ -500,12 +500,15 @@ Item {
             bottomMargin: layoutB.barGap
         }
         color: tokens.chromePlate
-        radius: tokens.radiusM
+        // 4.3.1：底板圆角与窗口同心。B 的窗口圆角只有 8，而底板离窗缘 12（barGap），
+        // 缝比圆角还大 —— 同心值算出来是 0，底板就是一块直角板。
+        // 原来的 radiusM 12 比窗口本身还圆，玻璃高光在四个角上会往外翻。
+        radius: tokens.concentric(win.windowRadius, layoutB.barGap)
         border.width: tokens.stroke
         border.color: tokens.border
 
         // 4.1.4：底板有了圆角，玻璃档那道光必须跟着圆，否则四个角上会露出直角高光
-        ChromeSheen { anchors.fill: parent; cornerRadius: tokens.radiusM; reach: 0.22 }
+        ChromeSheen { anchors.fill: parent; cornerRadius: parent.radius; reach: 0.22 }
 
         // 技术行（原 techBar，4.2.0 收进底板，不再单独成条）
         Item {

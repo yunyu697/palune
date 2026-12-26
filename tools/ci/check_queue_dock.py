@@ -78,8 +78,9 @@ def main() -> int:
     for pattern, why in (
         (r"anchors\.rightMargin:\s*queuePanel\.cardMode\s*\?\s*tokens\.spaceM\s*:\s*0",
          "卡片没有右侧 spaceM 外边距"),
-        (r"radius:\s*queuePanel\.cardMode\s*\?\s*tokens\.radiusL\s*:\s*0",
-         "卡片没有 radiusL / 通高列不是直角"),
+        # 4.3.1 起卡片圆角必须走同心算式（贴窗缘的面不许写死 radiusL），通高列仍是直角
+        (r"radius:\s*queuePanel\.cardMode\s*\?\s*tokens\.concentric\(win\.windowRadius,\s*tokens\.spaceM\)\s*:\s*0",
+         "卡片圆角没有走 tokens.concentric / 通高列不是直角"),
         (r"border\.width:\s*queuePanel\.cardMode\s*\?\s*tokens\.stroke\s*:\s*0",
          "描边没有按材料分叉（卡片有、通高列无）"),
     ):

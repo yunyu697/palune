@@ -102,7 +102,9 @@ Item {
             rightMargin: layoutA.squeezeReserve ? layoutA.dockReserve : tokens.spaceM
         }
         height: tokens.topBarHeight
-        radius: tokens.radiusL
+        // 4.3.1：顶栏与窗缘的缝是 spaceM，圆角取「窗口圆角 − 缝」= 4（同心），
+        // 原来写 radiusL 18，比窗口自己的 12 还圆，四个角看着是往外鼓的。
+        radius: tokens.concentric(win.windowRadius, tokens.spaceM)
         color: "transparent"
         border.width: 0
 
@@ -147,19 +149,22 @@ Item {
         visible: layoutA.hasFile && uiState.chromeReveal > 0.004 && !layoutA.librarySheetOpen
         opacity: uiState.chromeReveal
         transform: Translate { y: (1 - uiState.chromeReveal) * 6 }
-        // 4.2.0：A 的窗缘只留一种缝 12（spaceL）。以前底条 8、媒体库卡 12，
-        // 同一块画面上两种边距：卡右缘 1588 与条右缘 1592 差 4px，看着像没对齐。
+        // 4.2.0 把 A 的窗缘缝统一成 12；4.3.1 起统一成 spaceM 8，理由是同心圆角：
+        // 缝必须小于窗口圆角（12），底条才留得下 4 的圆角；缝等于圆角时同心值为 0，
+        // 底条就成了一块直角板，跟同屏的队列卡片（缝 8、圆角 4）又不一致。
+        // 现在 A 的所有 chrome 共用一个缝 8、一个圆角 4，顶栏/底条/队列卡片三处同值。
         anchors {
             bottom: parent.bottom
             left: parent.left
             right: parent.right
             topMargin: 0
-            bottomMargin: tokens.spaceL
-            leftMargin: tokens.spaceL
-            rightMargin: layoutA.squeezeReserve ? layoutA.dockReserve : tokens.spaceL
+            bottomMargin: tokens.spaceM
+            leftMargin: tokens.spaceM
+            rightMargin: layoutA.squeezeReserve ? layoutA.dockReserve : tokens.spaceM
         }
         height: (layoutA.compact || layoutA.shortLayout) ? tokens.compactBarH : tokens.transportHeight
-        radius: tokens.radiusL
+        // 与窗缘的缝是 spaceM，圆角取「窗口圆角 − 缝」= 4（同心）。
+        radius: tokens.concentric(win.windowRadius, tokens.spaceM)
         // 底板走 chromePlate：样式（实色/着色/玻璃）与不透明度都由令牌层算，
         // 下限（深 0.75 / 浅 0.55）保证压在纯白画面上字还看得见（D17 复算）。
         color: tokens.chromePlate

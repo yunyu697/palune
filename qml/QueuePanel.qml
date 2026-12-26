@@ -141,7 +141,9 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: queuePanel.cardMode ? tokens.spaceM : 0
         y: queuePanel.cardMode ? tokens.spaceM : 0
-        radius: queuePanel.cardMode ? tokens.radiusL : 0
+        // 4.3.1：卡片四周的缝是 spaceM，圆角取「窗口圆角 − 缝」，与主窗口同心；
+        // 写 radiusL 时卡片比窗口更圆，卡片角与窗角之间那点缝忽宽忽窄。
+        radius: queuePanel.cardMode ? tokens.concentric(win.windowRadius, tokens.spaceM) : 0
         // 必须不透明：layerCard 带 95% 透明度，视频亮部会从下面透上来，
         // 实机表现为条目文字后面有影子、长列表整体发花。队列走 layerPopover（不透明）。
         color: tokens.layerPopover

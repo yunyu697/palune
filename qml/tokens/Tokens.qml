@@ -604,7 +604,21 @@ QtObject {
     // ---------- 推导函数 ----------
     // 播放队列侧栏的实际宽度。QueuePanel 用它定自身宽度，Main 用同一个它下发视频内缩，
     // 保证「侧栏宽度」与「画面让出的宽度」只有一个来源（窗口更宽时侧栏不超标、更窄时先保画面）。
-    function queueDockWidthAt(winWidth, compact) {
+    // 同心圆角：内层矩形的圆角必须等于「外层窗口圆角 − 内层与窗缘的间隙」。
+// 两条弧不同心时，45° 方向的间隙会忽宽忽窄：卡片 18 圆角塞在 12 圆角的窗口里、
+// 只留 8 缝，看着就是「圆角对不上」的粗糙感（4.3.1 用户指出）。
+// 间隙 ≥ 窗口圆角时内层落在直边区，与窗角不相切，此时同心值退化为 0（直角）。
+function concentric(outer, inset) {
+    var r = Number(outer)
+    if (!isFinite(r) || r <= 0)
+        return 0
+    var gap = Number(inset)
+    if (!isFinite(gap) || gap < 0)
+        gap = 0
+    return Math.max(0, Math.round(r - gap))
+}
+
+function queueDockWidthAt(winWidth, compact) {
         return Math.max(queueDockWidthCompact,
                         Math.min(compact ? queueDockWidthCompact : queueDockWidth,
                                  winWidth - queueDockMinVideo,

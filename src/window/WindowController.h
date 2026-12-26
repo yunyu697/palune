@@ -324,6 +324,10 @@ signals:
     void resumeNoticeChanged();
     void backdropDimmedChanged();
     void osdChanged();
+    // 从「最小化/隐藏」回到可用窗口（任务栏、托盘、Alt+Tab 都算）。
+    // QML 侧据此点亮 chrome：恢复后光标通常在任务栏那侧，没有 hover 事件，
+    // 只等鼠标进来会出现「窗口回来了但控制条一直不出现」的观感。
+    void restoredFromMinimize();
 
 private:
     // holdMs = 0 时按形态取默认停留：读数型 900（连续调节会被下一次调用续期）、动作型 1200。
@@ -364,6 +368,10 @@ private:
     // 焦点是否落在文本输入上：Ctrl+V 粘贴路径只在「没在输入」时接管。
     bool focusIsTextInput() const;
     void saveWindowState();
+    // 走查用：把「两窗此刻的真实状态」压成一行 JSON 写进日志。
+    // 最小化/恢复、拖窗这类缺陷都发生在原生窗口层，单看 QML 截图分不清
+    // 「窗口没画」和「窗口被藏了/搬错了」，必须把可见性、原生矩形、内缩、chrome 分数一起留证。
+    void dumpWindowState(const QString &tag);
     void rememberFile(const QString &path);
     // 3.7 缩略图：播放到稳定画面后抓一帧，缩到卡片封面尺寸存 configDir/thumbs/<sha1>.jpg。
     // 只在「这部片还没有图」时抓一次；失败就保持无图（QML 回落类型色块），
@@ -473,6 +481,21 @@ private:
     // 双窗分层巡检（兜底系统消息覆盖不到的路径，如无激活变更的置顶遮挡、
     // 休眠唤醒后的合成层重建）。仅在窗口可见且未最小化时运行。
     QTimer *m_layerWatchdog = nullptr;
+    // 系统移动/缩放循环期间置位（WM_ENTERSIZEMOVE..WM_EXITSIZEMOVE）。
+    // 循环里两窗的位移由原生 WM_WINDOWPOSCHANGING 同步搬，不再走 Qt 的几何信号，
+    // 否则一次循环会拖出十几次重复计算，还会和原生那次互相踩。
+    bool m_inSizeMove = false;
+    // 原生子类是否已挂上（同一窗口只挂一次，取消时用同一个 id）。
+    bool m_overlaySubclassed = false;
+    // 把覆盖窗的原生矩形（物理像素）直接推给视频窗：位移期间唯一的口径。
+    void syncVideoToNativeRect(int x, int y, int width, int height);
+    // 最小化/恢复的唯一状态入口：两窗可见性、几何、层序、补帧都在这里收口。
+    void applyMinimizedState(bool minimized);
+#if defined(Q_OS_WIN)
+    // 覆盖窗的原生子类：位移/缩放循环里把视频窗同步搬走（4.3.3）。
+    static LRESULT CALLBACK overlayNativeProc(HWND hwnd, UINT msg, WPARAM wParam,
+                                              LPARAM lParam, UINT_PTR id, DWORD_PTR ref);
+#endif
 };
 
 } // namespace palune

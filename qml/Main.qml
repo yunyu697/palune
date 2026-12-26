@@ -1356,6 +1356,14 @@ Item {
     // 而且面板本来就要占整窗，留在迷你里等于什么都看不见。
     Connections {
         target: win
+        // 从最小化/托盘回到窗口（4.3.3）：恢复瞬间光标还在任务栏那侧，没有 hover 事件，
+        // 只等鼠标进来的话用户看到的是「窗口回来了但控制条一直不出现」。
+        // 这里主动亮一次 chrome，与「窗口刚出现」这个事实对齐；之后的自动隐藏照常走计时器。
+        function onRestoredFromMinimize() {
+            uiState.chromeVisible = true
+            if (root.hasFile)
+                root.requestChromeReveal()
+        }
         function onMiniModeChanged() {
             if (win.miniMode && (root.queueDockOpen || root.overlayPanel !== ""))
                 root.closePanel()

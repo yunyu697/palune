@@ -65,6 +65,7 @@
 
 #if defined(Q_OS_WIN)
 #include <windows.h>
+#include <commctrl.h>
 #endif
 
 namespace palune {
@@ -638,6 +639,15 @@ WindowController::~WindowController()
     }
     if (m_library)
         m_library->flushWatchHistory();
+#if defined(Q_OS_WIN)
+    // 先摘掉原生子类：窗口销毁过程中还会走一批 WM_ 消息，此时的 this 已经半废，
+    // 让回调继续跑就是在拆解路上搬几何（与 m_tearingDown 同一类事故）。
+    if (m_overlay && m_overlaySubclassed) {
+        if (HWND overlayHwnd = reinterpret_cast<HWND>(m_overlay->winId()))
+            RemoveWindowSubclass(overlayHwnd, &WindowController::overlayNativeProc, 7);
+        m_overlaySubclassed = false;
+    }
+#endif
     delete m_settingsWindow;
     m_settingsWindow = nullptr;
     delete m_overlay;
@@ -717,6 +727,17 @@ bool WindowController::start(int width, int height)
     QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
     Log::debug(QStringLiteral("启动计时：视频窗口显示 %1ms").arg(step.elapsed()));
     m_overlay->show();
+#if defined(Q_OS_WIN)
+    // 位移/缩放循环里的两窗同步（4.3.3）：必须在覆盖窗第一次上屏前挂上，
+    // 否则启动后第一次拖动会走到「Qt 信号晚一拍」的老路上。
+    if (m_overlay && !m_overlaySubclassed) {
+        if (HWND overlayHwnd = reinterpret_cast<HWND>(m_overlay->winId())) {
+            SetWindowSubclass(overlayHwnd, &WindowController::overlayNativeProc, 7,
+                              reinterpret_cast<DWORD_PTR>(this));
+            m_overlaySubclassed = true;
+        }
+    }
+#endif
     Log::debug(QStringLiteral("启动计时：覆盖窗口显示 %1ms").arg(step.elapsed()));
     StartupClock::checkpoint(QStringLiteral("windowsShown"));
     // 首帧真正呈现（GPU 交换完成）时打点，用来区分「窗口创建」与「画面可见」。
@@ -749,8 +770,19 @@ bool WindowController::start(int width, int height)
             m_player->refreshFrame();
     });
     connect(m_overlay, &QWindow::visibilityChanged, this, [this]() {
-        if (!m_overlay || !m_overlay->isVisible() || m_overlay->visibility() == QWindow::Minimized)
+        if (!m_overlay)
             return;
+        // 4.3.3：这条信号是「窗口真实可见性」的唯一真相，无论最小化是界面按钮、
+        // 任务栏、Win+↓ 还是关闭到托盘触发的，都从这里收口。
+        // 以前只有 restoreForTest(false) 会清 m_minimized，用户从任务栏把窗口叫回来时
+        // 没有任何代码接手，于是视频窗永久隐藏、内缩与层序同步永久早退。
+        const bool gone = !m_overlay->isVisible() || m_overlay->visibility() == QWindow::Minimized;
+        if (gone) {
+            applyMinimizedState(true);
+            return;
+        }
+        if (m_minimized)
+            applyMinimizedState(false);
         syncVideoToOverlay();
         if (m_player && m_player->paused())
             m_player->refreshFrame();
@@ -1021,6 +1053,47 @@ void WindowController::saveWindowState()
         Log::warn(QStringLiteral("窗口状态保存失败：%1").arg(error));
     else
         CrashBreadcrumb::record(QStringLiteral("窗口状态已保存"));
+}
+
+void WindowController::dumpWindowState(const QString &tag)
+{
+    auto rectOf = [](QWindow *w) -> QString {
+        if (!w)
+            return QStringLiteral("null");
+        const QRect g = w->geometry();
+        return QStringLiteral("%1x%2@%3,%4").arg(g.width()).arg(g.height()).arg(g.x()).arg(g.y());
+    };
+    QString videoVisible = QStringLiteral("null");
+    QString videoNative = QStringLiteral("-");
+    QString zUnder = QStringLiteral("-");
+#if defined(Q_OS_WIN)
+    if (m_video) {
+        HWND vh = reinterpret_cast<HWND>(m_video->winId());
+        videoVisible = IsWindowVisible(vh) ? QStringLiteral("1") : QStringLiteral("0");
+        RECT rc{};
+        GetWindowRect(vh, &rc);
+        videoNative = QStringLiteral("%1x%2@%3,%4")
+                          .arg(rc.right - rc.left).arg(rc.bottom - rc.top)
+                          .arg(rc.left).arg(rc.top);
+        if (m_overlay) {
+            HWND oh = reinterpret_cast<HWND>(m_overlay->winId());
+            zUnder = (GetWindow(vh, GW_HWNDPREV) == oh) ? QStringLiteral("1") : QStringLiteral("0");
+        }
+    }
+#endif
+    Log::info(QStringLiteral("窗口状态[%1]：覆盖窗 vis=%2 geometry=%3 visibility=%4 | 视频窗 vis=%5 原生=%6 紧贴窗下=%7 | "
+                            "m_minimized=%8 内缩(右=%9) | chromeVisible=%10 chromeReveal=%11")
+                  .arg(tag)
+                  .arg(m_overlay && m_overlay->isVisible() ? 1 : 0)
+                  .arg(rectOf(m_overlay))
+                  .arg(m_overlay ? int(m_overlay->visibility()) : -1)
+                  .arg(videoVisible)
+                  .arg(videoNative)
+                  .arg(zUnder)
+                  .arg(m_minimized ? 1 : 0)
+                  .arg(insetRight())
+                  .arg(m_uiState && m_uiState->chromeVisible() ? 1 : 0)
+                  .arg(m_uiState ? m_uiState->chromeReveal() : -1.0));
 }
 
 void WindowController::rememberFile(const QString &path)
@@ -1308,21 +1381,19 @@ ApplyResult WindowController::toggleFullscreenForTest()
 ApplyResult WindowController::restoreForTest(bool minimizeWindow)
 {
     if (minimizeWindow) {
-        m_minimized = true;
+        // 状态先行：先把视频窗收起来，再让覆盖窗最小化，屏幕上不会出现
+        // 「覆盖窗已经没了、画面还悬在桌面上」的那一帧。顺序反过来就会闪一下。
+        applyMinimizedState(true);
         if (m_overlay)
             m_overlay->showMinimized();
-        if (m_video)
-            m_video->hide();
         return {};
     }
-    m_minimized = false;
-    QRect target = m_normalGeometry;
-    if (m_video)
-        m_video->show();
-    if (m_overlay) {
+    if (m_overlay)
         m_overlay->showNormal();
-        target = m_overlay->geometry();
-    }
+    // applyMinimizedState(false) 负责把视频窗叫回来、对齐、补帧；
+    // 之后一次 applyGeometry 保证内缩（队列列/检查器）也按当前值重算。
+    applyMinimizedState(false);
+    const QRect target = m_overlay ? m_overlay->geometry() : m_normalGeometry;
     ApplyResult r = applyGeometry(target);
     activate();
     return r;
@@ -1361,11 +1432,9 @@ void WindowController::close()
     // 关闭按钮：开启「关闭到托盘」时只隐藏；否则走真正的退出流程（含确认）。
     if (!m_forceQuit && m_preferences && m_preferences->closeToTray()
         && QSystemTrayIcon::isSystemTrayAvailable()) {
-        m_minimized = true;
+        applyMinimizedState(true);
         if (m_overlay)
             m_overlay->hide();
-        if (m_video)
-            m_video->hide();
         CrashBreadcrumb::record(QStringLiteral("关闭到托盘"));
         Log::info(QStringLiteral("关闭到托盘：窗口已隐藏"));
         return;
@@ -1437,18 +1506,14 @@ void WindowController::minimizeWindow()
 {
     if (!m_overlay)
         return;
-    m_minimized = true;
+    applyMinimizedState(true);
     if (m_preferences && m_preferences->minimizeToTray()
         && QSystemTrayIcon::isSystemTrayAvailable()) {
         m_overlay->hide();
-        if (m_video)
-            m_video->hide();
         Log::info(QStringLiteral("最小化到托盘：窗口已隐藏"));
         return;
     }
     m_overlay->showMinimized();
-    if (m_video)
-        m_video->hide();
 }
 
 void WindowController::toggleAlwaysOnTop()
@@ -1471,7 +1536,7 @@ void WindowController::toggleAlwaysOnTop()
 
 void WindowController::syncVideoToOverlay()
 {
-    if (m_syncing || !m_overlay || !m_video || m_minimized)
+    if (m_syncing || !m_overlay || !m_video || m_minimized || m_inSizeMove)
         return;
     m_syncing = true;
 #if defined(Q_OS_WIN)
@@ -1498,6 +1563,111 @@ void WindowController::syncVideoToOverlay()
 #endif
     m_syncing = false;
 }
+
+void WindowController::syncVideoToNativeRect(int x, int y, int width, int height)
+{
+#if defined(Q_OS_WIN)
+    if (!m_overlay || !m_video || m_minimized)
+        return;
+    HWND vh = reinterpret_cast<HWND>(m_video->winId());
+    if (!vh)
+        return;
+    // 这里的入参是**物理像素**（WM_WINDOWPOSCHANGING 的坐标口径），内缩是逻辑像素，
+    // 必须按覆盖窗的 DPR 换算后再减，否则 200% 下画面会被压掉一半。
+    const qreal dpr = m_overlay->devicePixelRatio();
+    const int left = qRound(insetLeft() * dpr);
+    const int top = qRound(insetTop() * dpr);
+    const int right = qRound(insetRight() * dpr);
+    const int bottom = qRound(insetBottom() * dpr);
+    const int w = qMax(0, width - left - right);
+    const int h = qMax(0, height - top - bottom);
+    // 视频窗在最小化/隐藏期间保持隐藏：这里只搬位置，不擅自 show，
+    // 否则「关闭到托盘」的窗口会被视频窗反过来叫醒（一块黑矩形留在桌面上）。
+    if (!IsWindowVisible(vh))
+        return;
+    SetWindowPos(vh, nullptr, x + left, y + top, w, h,
+                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+#endif
+}
+
+void WindowController::applyMinimizedState(bool minimized)
+{
+    if (minimized == m_minimized)
+        return;
+    m_minimized = minimized;
+    if (minimized) {
+        // 视频窗是独立顶层窗口：只最小化覆盖窗会把它留在桌面上，
+        // 「最小化后桌面上还剩一块画面」就是这么来的。
+        if (m_video && m_video->isVisible())
+            m_video->hide();
+        Log::info(QStringLiteral("窗口已最小化/隐藏：视频窗同步收起"));
+        return;
+    }
+    if (m_video && !m_video->isVisible())
+        m_video->show();
+    // 4.3.3 之前这里什么都没有：恢复只会让覆盖窗回来，视频窗仍停在被 hide() 的状态，
+    // m_minimized 也一直为真，于是 syncVideoToOverlay()/enforceLayering() 从此全部早退，
+    // 界面表现为「只剩播放器那一半，另一列与控制条再也画不出来」。
+    syncVideoToOverlay();
+    enforceLayering();
+    if (m_overlay)
+        m_overlay->requestRepaint();
+    if (m_player && m_player->paused() && !m_player->filePath().isEmpty())
+        m_player->refreshFrame();
+    emit restoredFromMinimize();
+    Log::info(QStringLiteral("窗口已从最小化恢复：视频窗重新显示并与覆盖窗对齐"));
+}
+
+#if defined(Q_OS_WIN)
+LRESULT CALLBACK WindowController::overlayNativeProc(HWND hwnd, UINT msg, WPARAM wParam,
+                                                    LPARAM lParam, UINT_PTR id, DWORD_PTR ref)
+{
+    Q_UNUSED(id)
+    auto *self = reinterpret_cast<WindowController *>(ref);
+    if (!self)
+        return DefSubclassProc(hwnd, msg, wParam, lParam);
+    switch (msg) {
+    case WM_WINDOWPOSCHANGING: {
+        // 位移/缩放循环里，系统每走一步都会先发这条消息。视频窗必须**在这一条消息里**
+        // 就搬到新位置：等 Qt 的 xChanged/yChanged 再搬，实测一次 24 步拖拽里
+        // 覆盖窗已经走完 144px、视频窗还停在起点（拖窗跟手探针的读数），
+        // 合成到屏幕上就是「UI 走了、画面没走」的撕裂，以及透明区漏出后面的窗口。
+        auto *pos = reinterpret_cast<WINDOWPOS *>(lParam);
+        if (pos && !(pos->flags & SWP_NOMOVE)) {
+            RECT rc{};
+            GetWindowRect(hwnd, &rc);
+            const int w = (pos->flags & SWP_NOSIZE) ? (rc.right - rc.left) : pos->cx;
+            const int h = (pos->flags & SWP_NOSIZE) ? (rc.bottom - rc.top) : pos->cy;
+            self->syncVideoToNativeRect(pos->x, pos->y, w, h);
+        }
+        break;
+    }
+    case WM_ENTERSIZEMOVE:
+        self->m_inSizeMove = true;
+        // 进入循环先钉一次层序：拖拽期间其它窗口可能被插到两窗之间。
+        self->enforceLayering();
+        break;
+    case WM_EXITSIZEMOVE:
+        self->m_inSizeMove = false;
+        // 出循环补一次完整对齐 + 重绘：循环期间 Qt 的几何信号被压掉了，
+        // 若循环是缩放结束的，画面尺寸还停在旧值。
+        QTimer::singleShot(0, self, [self]() {
+            if (self->m_tearingDown)
+                return;
+            self->syncVideoToOverlay();
+            self->enforceLayering();
+            if (self->m_overlay)
+                self->m_overlay->requestRepaint();
+            if (self->m_player && self->m_player->paused() && !self->m_player->filePath().isEmpty())
+                self->m_player->refreshFrame();
+        });
+        break;
+    default:
+        break;
+    }
+    return DefSubclassProc(hwnd, msg, wParam, lParam);
+}
+#endif
 
 void WindowController::enforceLayering()
 {
@@ -2538,6 +2708,14 @@ void WindowController::action(const QString &name, const QVariant &value)
         // 库开关派发：等同设置页那个开关。以前只有 QML 侧按钮能改，
         // MAINPATH §2.5 第 4 条（面板开着时关库）因此只能真人点，进不了自动化。
         QStringLiteral("setLibraryEnabled"),
+        // 走查：最小化/恢复必须走系统那条路（任务栏），以及把两窗真实状态落日志。
+        // 这三条不进 QML——QML 壳层没有原生窗口可见性/矩形的读写能力。
+        QStringLiteral("taskbarMinimize"), QStringLiteral("taskbarRestore"),
+        QStringLiteral("dumpWindowState"),
+        // 界面最小化按钮的同一条路（QML 直接调 win.minimizeWindow()，不走动作表）。
+        // 自动化要复现「按钮最小化 → 任务栏恢复」这一串，就得让动作名也能落到同一个函数。
+        QStringLiteral("minimizeWindow"),
+        QStringLiteral("dragProbe"),
     };
     if (!m_actions->has(name) && !kLegacyIds.contains(name)) {
         emit uiActionRequested(name, value);
@@ -2881,6 +3059,62 @@ void WindowController::action(const QString &name, const QVariant &value)
         toggleMaximize();
     } else if (name == QLatin1String("minimizeWindow")) {
         minimizeWindow();
+    } else if (name == QLatin1String("taskbarMinimize")) {
+        // 走查钩子：模拟「用任务栏/系统手势最小化」，而不是点界面上的最小化按钮。
+        // 两条路在 4.3.2 及以前是不同代码路径：界面按钮会 hide() 视频窗并置 m_minimized，
+        // 系统手势只让覆盖窗最小化、视频窗留在桌面上。缺陷往往只出现在后一条路上。
+        if (m_overlay) {
+#if defined(Q_OS_WIN)
+            ShowWindow(reinterpret_cast<HWND>(m_overlay->winId()), SW_MINIMIZE);
+#endif
+            Log::info(QStringLiteral("走查：系统最小化覆盖窗（任务栏路径）"));
+        }
+    } else if (name == QLatin1String("taskbarRestore")) {
+        // 走查钩子：模拟「点任务栏按钮把窗口叫回来」，等价 SW_RESTORE。
+        // 这条路径**不经过** WindowController::restoreForTest，4.3.2 正是死在这里。
+        if (m_overlay) {
+#if defined(Q_OS_WIN)
+            HWND hwnd = reinterpret_cast<HWND>(m_overlay->winId());
+            ShowWindow(hwnd, SW_RESTORE);
+            SetForegroundWindow(hwnd);
+#endif
+            Log::info(QStringLiteral("走查：系统恢复覆盖窗（任务栏路径）"));
+        }
+    } else if (name == QLatin1String("dumpWindowState")) {
+        dumpWindowState(QStringLiteral("走查"));
+    } else if (name == QLatin1String("dragProbe")) {
+        // 走查：用 SetWindowPos 逐步位移覆盖窗，**每一步位移返回后立即**读视频窗矩形。
+        // 系统拖拽是同一个模型：一次位移消息落地之后才轮到合成，若此时视频窗还停在上一格，
+        // 屏幕上就是「播放器那一半挪了、画面那一半没挪」的撕裂与缺口。
+        // 这里量的是「位移返回瞬间两窗的最大错位」，与合成器无关，可以稳定复现。
+#if defined(Q_OS_WIN)
+        if (m_overlay && m_video) {
+            HWND oh = reinterpret_cast<HWND>(m_overlay->winId());
+            HWND vh = reinterpret_cast<HWND>(m_video->winId());
+            const int steps = value.isValid() ? value.toInt() : 24;
+            const int dx = 6;
+            int worst = 0;
+            int worstAt = -1;
+            for (int i = 0; i < steps; ++i) {
+                RECT rc{};
+                GetWindowRect(oh, &rc);
+                SetWindowPos(oh, nullptr, rc.left + dx, rc.top, 0, 0,
+                             SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+                RECT ov{};
+                RECT vv{};
+                GetWindowRect(oh, &ov);
+                GetWindowRect(vh, &vv);
+                const int expectLeft = ov.left + qRound(insetLeft() * m_overlay->devicePixelRatio());
+                const int dev = qAbs(vv.left - expectLeft);
+                if (dev > worst) {
+                    worst = dev;
+                    worstAt = i;
+                }
+            }
+            Log::info(QStringLiteral("拖窗跟手：%1 步（每步 %2px）最大错位 %3px（第 %4 步）")
+                          .arg(steps).arg(dx).arg(worst).arg(worstAt));
+        }
+#endif
     } else if (name == QLatin1String("toggleAlwaysOnTop")) {
         toggleAlwaysOnTop();
     } else if (name == QLatin1String("toggleMiniMode")) {

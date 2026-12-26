@@ -1254,7 +1254,8 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 | 改动 | `src/window/WindowController.cpp`（`applyWindowRegion` 加 `videoSquareRight` 分支 + Region 左圆右直）、`src/window/SystemChrome.h`（`kDwmCornerLogical`）、`qml/QueuePanel.qml`（`dock` 容器 + 卡面，左两角直角）、`qml/layouts/LayoutA/LayoutA.qml`（`barRightReserve` + 顶栏/控制条/空态窗控三处）、`qml/components/Dock.js`（让位口径注释同步）、`tools/ci/check_queue_dock.py`（新增 Q7）、`docs/DESIGN-SYSTEM.md`（§11.1f 让位口径订正 + 新增 §11.1j）、`docs/release-notes/4.3.5.md` / `.en.md` |
 | 门禁 | 17 个 `check_*.py` 全绿（含新增 `check_queue_dock` Q7）+ `check_version` OK 4.3.5 + `check_qml.ps1` 42 文件 0 结构性错误；单测 25 个 exe 全 0 failed（`tst_subtitle_autoselect` 首轮 1 failed，重跑 12 passed，与 4.3.4 同款偶发） |
 | 机侧验证 | A 1600×900 浅：控制条右缘 **1203**（1px 描边）→ 让位带 **1204..1211**（8）→ 卡片 **1212**，左端窗缘 8 → 控制条 9，两侧同值；卡片左缘各行起点恒为 1212（直角），右缘 y=8/9/11/12 依次 1590/1587/1589/1590（收弧 4）。Win32 形状取证：让位态视频窗 1212×900 `rgnType=3`（COMPLEXREGION）box `0,0..1213,901`，左上/左下在区外、右上/右下在区内；队列关闭态两窗 `rgnType=0`（形状仍归 DWM）。B 1600 浅、C 1600 浅、A 660×500 深三张无回归 |
-| 发版 | 见下方「发版与交付」 |
+| 发版 | main CI `51925095866` 五 job 全绿（版本号校验 · 分层静态检查 · 单测覆盖率 · Windows 构建 · Linux 构建）→ tag `4.3.5`（annotated → `ec0e7a0`）→ Release run `51926002274` 全绿（id `498237664`，16 资产，含 Win exe/msi 与 Linux AppImage/deb/rpm） |
+| 交付包 | 官方 `cmake --install` 产物打包 `Palune-4.3.5-win-x64.zip` 81,225,656 B（sha `AEB3FF2CE6D5E72ABB261D51CCC19200E2F0B0340DF154130582D22678D61278`，内 exe `A16689176E51696827E3881BB1009230F1A46718E1F0086B3F4E5F3E555827FF` 3,204,096 B） |
 | 未做 | `barGap` 12 收不收、卡片四周 8px 露视频底、C 打开面板时三键隐不隐、设置宽上限取值 → T-11 / T-12 / T-13 / T-20 |
 
 流程记录：

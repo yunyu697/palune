@@ -1,3 +1,0 @@
-check_design_tokens: self-test 8/8 通过（D11/D12 命中与豁免口径）
-check_design_tokens: scanned 30 QML files, 169 tokens
-check_design_tokens: OK

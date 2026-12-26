@@ -55,3 +55,9 @@ m1-m2-actions-report.json
 
 # 本地构建日志（每次构建一份，不入库）
 build-log-*.txt
+
+# 历史批次证据（2026-12-26 起不进仓库）
+# 迁出位置：D:\palune-qa\archive\palune-evidence  （1458 文件 / 146 MB）
+# 仓库只留当前批，且只留说明文件；判据见 tools/ci/check_docs.py D4
+docs/evidence/*
+!docs/evidence/README.md

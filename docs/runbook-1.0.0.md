@@ -92,7 +92,7 @@ gh run view <最新 main 的 run-id> --json jobs | ConvertFrom-Json |
 
 1. 在 `main` 上把缺陷修掉，推到 `origin/main`，等 `CI` 三平台全绿（`gh run view <id> --json jobs`，Windows / Linux / macOS 三行都是 success）。
 2. 删远端 tag、按绿灯提交重打：`git push origin :refs/tags/1.1.1` → `git tag -d 1.1.1` → `git tag -a 1.1.1 -m "Palune 1.1.1" <绿灯提交>` → `git push origin 1.1.1`。
-3. 重跑后照 §6 核对，并在 `docs/HANDOFF.md` 记下「首轮红的原因、重指后的 tag 对象号」。
+3. 重跑后照 §6 核对，并在 `docs/release-notes/<版本>.md` 的「发版事故」段记下「首轮红的原因、重指后的 tag 对象号」。
 
 只要 Release 里已经出现任何一个资产（哪怕只是 `latest.json`），就**不再适用本例外**，改走 §7 的补丁版。
 
@@ -137,7 +137,7 @@ gh api repos/yunyu697/palune/releases/latest | ConvertFrom-Json | % { $_.tag_nam
 | `releases/latest` | **200**，指向 `1.0.0`（RC 期间一直是 404，正式版必须接管） |
 | 更新通道 | `releases/latest` 返回的 `latest.json` 里 `payload.version=1.0.0`；没实机就用 §9 的 `--update-check` 跑一次 |
 
-核对完补文档：`docs/RELEASES.md` 新增 `### 11.N <版本>`、`docs/HANDOFF.md` 的 §1/§3 换成正式版口径（详细清单见 §8）。
+核对完补文档：`docs/RELEASES.md` 的版本索引加一行、`docs/release-notes/<版本>.md` 写本版事实（详细清单见 §8）。**不再回填交接文件**——交接物按 `docs/runbook.md` §「交接」现场生成。
 
 ## 7. 回退
 
@@ -151,8 +151,8 @@ gh api repos/yunyu697/palune/releases/latest | ConvertFrom-Json | % { $_.tag_nam
 
 下面五条按顺序做，缺一条下个版本就要重新考古：
 
-1. **回填 `docs/RELEASES.md`**：`§11.N <版本>` 标题改成「已发布」，写清 tag 指向的 commit、Release run 号、六个安装包的真实体积、`latest.json` / `SHA256SUMS` 体积。
-2. **回填 `docs/HANDOFF.md`**：新增一节（`§3.4x`）记本轮踩到的坑与结论，不写过程流水。想知道该写什么，就看 `git log` 里这一版修了哪些**非显而易见**的东西（比如 1.2.0 的 B 皮肤关窗崩溃、门禁只看报告不看退出码）。
+1. **回填 `docs/RELEASES.md`**：版本索引加一行（版本 / 日期 / tag 指向的 commit / Release run 号 / 交付包字节与 sha256），正文不回填长文——细节进 `docs/release-notes/<版本>.md`。
+2. **不回填交接文件**（2026-12-26 定论）：版本流水此前逐版追加到 `docs/HANDOFF.md`，单份膨胀到 321 KB、其中 66% 是与 `git log` + `release-notes` 重复的落地记录，已整份下线。现在的事实源是：代码事实看 `git log`、本版事实看 `release-notes/<版本>.md`、为什么这么定看 `docs/decisions/`、怎么操作看 `docs/runbook.md`。**不要再新建"每版追加一节"的文档**，`tools/ci/check_docs.py` 会把超预算与超额文档判红。
 3. **CHANGELOG 收口**：把 `## [未发布]` 改成 `## [版本] - 日期`，空掉就删掉这个段。
 4. **交付口径**：本机包和 CI 包体积不一样是常态（CI runner 与本地工具链/压缩参数不同，1.2.0 差 6.8 MB），报给用户时给体积与 sha256，不解释成"打包出错"。**对外只认 Release 资产体积**——本机包只用于本地验装与自查，用户侧下载、更新清单、文档里引用的体积一律取 Release 资产（DP-32 定案，2026-12-19）。
 5. **台账**：有新的坑就补一条（`project-pitfalls`），没有就不写。补之前先现场重读最大号。

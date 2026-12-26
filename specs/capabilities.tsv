@@ -1,106 +1,109 @@
 # Palune 能力声明源（唯一）
-# 列：id	kind	group	scope	keys	zh	en
-# - 改动作、改键位、改分区只改这张表；build/generated/ActionTable.inc 是它的产物，不要手改
+# 列：id	kind	group	scope	keys	zh	en	rank
+# - 改动作、改键位、改分区、改面板排序只改这张表；build/generated/ActionTable.inc 是它的产物，不要手改
 # - kind: command = 可绑键、进指令面板的用户动作；internal = 带参数的内核动作 / 界面内部入口 / 取证探针
 # - keys 留空表示「可派发但没有默认键位」；internal 一律留空
+# - rank: 命令面板空查询时的「高频」排序位（1 起、连续），0 = 只靠搜索进入；internal 必须 0
 # - scope: global | window | ui
-id	kind	group	scope	keys	zh	en
-playPause	command	transport	global	Space	播放/暂停	Play/Pause
-stop	command	transport	global	S	停止	Stop
-seekForward10	command	transport	global	Right	快进 10 秒	Seek forward 10s
-seekBack10	command	transport	global	Left	后退 10 秒	Seek back 10s
-seekForward60	command	transport	global	Shift+Right	快进 60 秒	Seek forward 60s
-seekBack60	command	transport	global	Shift+Left	后退 60 秒	Seek back 60s
-seekForward1	command	transport	global	Shift+.	快进 1 秒	Seek forward 1s
-seekBack1	command	transport	global	Shift+,	后退 1 秒	Seek back 1s
-frameStepForward	command	transport	global	.	下一帧	Step frame forward
-frameStepBack	command	transport	global	,	上一帧	Step frame back
-abLoopCycle	command	transport	global	[	A-B 循环	A-B loop
-abLoopClear	command	transport	global	]	取消 A-B 循环	Clear A-B loop
-nextEpisode	command	transport	global	N	下一集	Next episode
-prevEpisode	command	transport	global	P	上一集	Previous episode
-seekToStart	command	transport	global	Home	回到开头	Go to start
-seekToEnd	command	transport	global	End	跳到结尾	Go to end
-toggleLoop	command	transport	global	L	循环播放	Loop
-skipIntro	command	transport	global	I	跳过片头	Skip intro
-skipOutro	command	transport	global	Shift+I	跳到片尾	Skip to end credits
-volumeUp	command	audio	global	Up	音量 +5	Volume +5
-volumeDown	command	audio	global	Down	音量 -5	Volume -5
-toggleMute	command	audio	global	M	静音	Mute
-cycleAudio	command	audio	global	A	切换音轨	Cycle audio track
-cycleSubtitle	command	subtitle	global	V	切换字幕	Cycle subtitle track
-toggleSubtitle	command	subtitle	global	Shift+V	显示/隐藏字幕	Toggle subtitles
-subtitleDelayUp	command	subtitle	global	Shift+Z	字幕提前 0.1s	Subtitle delay +0.1s
-subtitleDelayDown	command	subtitle	global	Shift+X	字幕延后 0.1s	Subtitle delay -0.1s
-cycleSecondarySubtitle	command	subtitle	global	Shift+B	切换第二字幕	Cycle secondary subtitle
-toggleSecondarySubtitle	command	subtitle	global	Ctrl+Shift+V	显示/隐藏第二字幕	Toggle secondary subtitles
-speedUp	command	speed	global	Shift+]	加速	Speed up
-speedDown	command	speed	global	Shift+[	减速	Speed down
-speedReset	command	speed	global	0	恢复 1x	Reset speed
-themeA	command	theme	ui	1	主题 A	Theme A
-themeB	command	theme	ui	2	主题 B	Theme B
-themeC	command	theme	ui	3	主题 C	Theme C
-cycleTheme	command	theme	ui	T	切换布局	Cycle layout
-toggleChrome	command	window	ui	C	显示/隐藏控件	Toggle chrome
-toggleFullscreen	command	window	window	F11	全屏	Fullscreen
-toggleMaximize	command	window	window	F10	最大化	Maximize
-windowScaleUp	command	window	window	Shift+=	窗口放大	Scale window up
-windowScaleDown	command	window	window	Shift+-	窗口缩小	Scale window down
-toggleAlwaysOnTop	command	window	global	Ctrl+T	窗口置顶	Always on top
-toggleMiniMode	command	window	global	Ctrl+Shift+M	迷你模式	Mini player
-openFile	command	file	ui	Ctrl+O	打开文件	Open file
-openFolder	command	file	ui	Shift+O	打开文件夹	Open folder
-openRecent	command	file	ui	Ctrl+R	最近打开	Recent files
-openSettings	command	ui	ui	Ctrl+,	设置	Settings
-openLibrary	command	ui	ui	Ctrl+L	媒体库	Library
-exit	command	ui	ui	Ctrl+Q	退出	Exit
-openQueue	command	queue	ui	Ctrl+Shift+Q	播放队列	Play queue
-addToQueue	command	queue	ui	Ctrl+Shift+O	添加到队列	Add to queue
-clearQueue	command	queue	ui		清空队列	Clear queue
-saveQueue	command	queue	ui		保存队列	Save queue
-loadQueue	command	queue	ui		载入队列	Load queue
-cycleAspect	command	video	global	Shift+A	切换画面比例	Cycle aspect ratio
-rotateVideo	command	video	global	Shift+R	旋转画面 90°	Rotate picture 90°
-toggleMirror	command	video	global	Shift+M	左右镜像	Mirror horizontally
-resetOrientation	command	video	global		复位画面方向	Reset picture orientation
-screenshot	command	video	global	Ctrl+S	截图	Screenshot
-openScreenshotFolder	command	video	global	Ctrl+Shift+S	打开截图目录	Open screenshot folder
-chapterPrev	command	chapter	global	PageUp	上一章	Previous chapter
-chapterNext	command	chapter	global	PageDown	下一章	Next chapter
-showChapterMenu	command	chapter	global	Ctrl+Shift+C	打开章节菜单	Open chapter menu
-showAudioMenu	command	audio	global		打开音轨菜单	Open audio menu
-showSubtitleMenu	command	subtitle	global		打开字幕菜单	Open subtitle menu
-showAspectMenu	command	video	global		打开画面比例菜单	Open aspect ratio menu
-openUrl	command	file	ui	Ctrl+U	打开网络地址	Open URL
-addBookmark	command	chapter	global	B	在当前位置加书签	Add bookmark here
-showBookmarks	command	chapter	global	Ctrl+B	打开书签菜单	Open bookmark menu
-showToneMenu	command	audio	global	Ctrl+E	打开音色菜单	Open tone menu
-toggleEqBypass	command	audio	global	E	均衡旁通（试听原声）	Bypass equalizer
-audioSet	internal	param	global		选择音轨	Select audio track
-secondarySubtitleSet	internal	param	global		选择次字幕	Set secondary subtitle
-subtitleSet	internal	param	global		选择字幕	Set subtitle
-seekTo	internal	param	global		跳到指定秒	Seek to
-seekBy	internal	param	global		相对跳转	Seek by
-seekForward	internal	param	global		快进（带秒数）	Seek forward by
-seekBack	internal	param	global		后退（带秒数）	Seek back by
-volumeSet	internal	param	global		设置音量	Set volume
-volumeBy	internal	param	global		音量相对调整	Volume by
-speedSet	internal	param	global		设置倍速	Set speed
-speedCycle	internal	param	global		倍速循环	Cycle speed
-setAspectRatio	internal	param	global		设置画面比例	Set aspect ratio
-setChapter	internal	param	global		跳到指定章节	Set chapter
-jumpBookmark	internal	param	global		跳到书签	Jump to bookmark
-removeBookmark	internal	param	global		删除书签	Remove bookmark
-openPath	internal	param	global		打开路径	Open path
-pastePath	internal	param	global		粘贴路径	Paste path
-pickSubtitleResult	internal	param	global		选中字幕搜索结果	Pick subtitle result
-closeSettings	internal	ui	ui		关闭设置窗	Close settings
-searchSubtitles	internal	ui	global		搜索字幕	Search subtitles
-setLibraryEnabled	internal	ui	ui		开关媒体库	Enable library
-setTheme	internal	ui	ui		切换皮肤	Set theme
-minimizeWindow	internal	window	window		最小化	Minimize
-taskbarMinimize	internal	window	window		最小化到任务栏	Minimize to taskbar
-taskbarRestore	internal	window	window		从任务栏恢复	Restore from taskbar
-dragProbe	internal	probe	window		拖窗探针（取证）	Drag probe
-dumpWindowState	internal	probe	window		导出窗口状态（取证）	Dump window state
-setWindowSize	internal	probe	window		设置窗口尺寸（取证）	Set window size
+id	kind	group	scope	keys	zh	en	rank
+playPause	command	transport	global	Space	播放/暂停	Play/Pause	1
+stop	command	transport	global	S	停止	Stop	0
+seekForward10	command	transport	global	Right	快进 10 秒	Seek forward 10s	2
+seekBack10	command	transport	global	Left	后退 10 秒	Seek back 10s	3
+seekForward60	command	transport	global	Shift+Right	快进 60 秒	Seek forward 60s	0
+seekBack60	command	transport	global	Shift+Left	后退 60 秒	Seek back 60s	0
+seekForward1	command	transport	global	Shift+.	快进 1 秒	Seek forward 1s	0
+seekBack1	command	transport	global	Shift+,	后退 1 秒	Seek back 1s	0
+frameStepForward	command	transport	global	.	下一帧	Step frame forward	0
+frameStepBack	command	transport	global	,	上一帧	Step frame back	0
+abLoopCycle	command	transport	global	[	A-B 循环	A-B loop	0
+abLoopClear	command	transport	global	]	取消 A-B 循环	Clear A-B loop	0
+nextEpisode	command	transport	global	N	下一集	Next episode	13
+prevEpisode	command	transport	global	P	上一集	Previous episode	0
+seekToStart	command	transport	global	Home	回到开头	Go to start	0
+seekToEnd	command	transport	global	End	跳到结尾	Go to end	0
+toggleLoop	command	transport	global	L	循环播放	Loop	0
+skipIntro	command	transport	global	I	跳过片头	Skip intro	14
+skipOutro	command	transport	global	Shift+I	跳到片尾	Skip to end credits	0
+volumeUp	command	audio	global	Up	音量 +5	Volume +5	4
+volumeDown	command	audio	global	Down	音量 -5	Volume -5	5
+toggleMute	command	audio	global	M	静音	Mute	6
+cycleAudio	command	audio	global	A	切换音轨	Cycle audio track	10
+cycleSubtitle	command	subtitle	global	V	切换字幕	Cycle subtitle track	11
+toggleSubtitle	command	subtitle	global	Shift+V	显示/隐藏字幕	Toggle subtitles	0
+subtitleDelayUp	command	subtitle	global	Shift+Z	字幕提前 0.1s	Subtitle delay +0.1s	0
+subtitleDelayDown	command	subtitle	global	Shift+X	字幕延后 0.1s	Subtitle delay -0.1s	0
+cycleSecondarySubtitle	command	subtitle	global	Shift+B	切换第二字幕	Cycle secondary subtitle	0
+toggleSecondarySubtitle	command	subtitle	global	Ctrl+Shift+V	显示/隐藏第二字幕	Toggle secondary subtitles	0
+speedUp	command	speed	global	Shift+]	加速	Speed up	8
+speedDown	command	speed	global	Shift+[	减速	Speed down	9
+speedReset	command	speed	global	0	恢复 1x	Reset speed	0
+themeA	command	theme	ui	1	主题 A	Theme A	0
+themeB	command	theme	ui	2	主题 B	Theme B	0
+themeC	command	theme	ui	3	主题 C	Theme C	0
+cycleTheme	command	theme	ui	T	切换布局	Cycle layout	0
+toggleChrome	command	window	ui	C	显示/隐藏控件	Toggle chrome	12
+toggleFullscreen	command	window	window	F11	全屏	Fullscreen	7
+toggleMaximize	command	window	window	F10	最大化	Maximize	0
+windowScaleUp	command	window	window	Shift+=	窗口放大	Scale window up	0
+windowScaleDown	command	window	window	Shift+-	窗口缩小	Scale window down	0
+toggleAlwaysOnTop	command	window	global	Ctrl+T	窗口置顶	Always on top	0
+toggleMiniMode	command	window	global	Ctrl+Shift+M	迷你模式	Mini player	0
+openFile	command	file	ui	Ctrl+O	打开文件	Open file	0
+openFolder	command	file	ui	Shift+O	打开文件夹	Open folder	0
+openRecent	command	file	ui	Ctrl+R	最近打开	Recent files	0
+openSettings	command	ui	ui	Ctrl+,	设置	Settings	0
+openLibrary	command	ui	ui	Ctrl+L	媒体库	Library	0
+toggleCommandPalette	command	ui	ui	Ctrl+K	命令面板	Command palette	0
+exit	command	ui	ui	Ctrl+Q	退出	Exit	0
+openQueue	command	queue	ui	Ctrl+Shift+Q	播放队列	Play queue	0
+addToQueue	command	queue	ui	Ctrl+Shift+O	添加到队列	Add to queue	0
+clearQueue	command	queue	ui		清空队列	Clear queue	0
+saveQueue	command	queue	ui		保存队列	Save queue	0
+loadQueue	command	queue	ui		载入队列	Load queue	0
+cycleAspect	command	video	global	Shift+A	切换画面比例	Cycle aspect ratio	0
+rotateVideo	command	video	global	Shift+R	旋转画面 90°	Rotate picture 90°	0
+toggleMirror	command	video	global	Shift+M	左右镜像	Mirror horizontally	0
+resetOrientation	command	video	global		复位画面方向	Reset picture orientation	0
+screenshot	command	video	global	Ctrl+S	截图	Screenshot	15
+openScreenshotFolder	command	video	global	Ctrl+Shift+S	打开截图目录	Open screenshot folder	0
+chapterPrev	command	chapter	global	PageUp	上一章	Previous chapter	0
+chapterNext	command	chapter	global	PageDown	下一章	Next chapter	0
+showChapterMenu	command	chapter	global	Ctrl+Shift+C	打开章节菜单	Open chapter menu	0
+showAudioMenu	command	audio	global		打开音轨菜单	Open audio menu	0
+showSubtitleMenu	command	subtitle	global		打开字幕菜单	Open subtitle menu	0
+showAspectMenu	command	video	global		打开画面比例菜单	Open aspect ratio menu	0
+openUrl	command	file	ui	Ctrl+U	打开网络地址	Open URL	0
+addBookmark	command	chapter	global	B	在当前位置加书签	Add bookmark here	0
+showBookmarks	command	chapter	global	Ctrl+B	打开书签菜单	Open bookmark menu	0
+showToneMenu	command	audio	global	Ctrl+E	打开音色菜单	Open tone menu	0
+toggleEqBypass	command	audio	global	E	均衡旁通（试听原声）	Bypass equalizer	0
+audioSet	internal	param	global		选择音轨	Select audio track	0
+secondarySubtitleSet	internal	param	global		选择次字幕	Set secondary subtitle	0
+subtitleSet	internal	param	global		选择字幕	Set subtitle	0
+seekTo	internal	param	global		跳到指定秒	Seek to	0
+seekBy	internal	param	global		相对跳转	Seek by	0
+seekForward	internal	param	global		快进（带秒数）	Seek forward by	0
+seekBack	internal	param	global		后退（带秒数）	Seek back by	0
+volumeSet	internal	param	global		设置音量	Set volume	0
+volumeBy	internal	param	global		音量相对调整	Volume by	0
+speedSet	internal	param	global		设置倍速	Set speed	0
+speedCycle	internal	param	global		倍速循环	Cycle speed	0
+setAspectRatio	internal	param	global		设置画面比例	Set aspect ratio	0
+setChapter	internal	param	global		跳到指定章节	Set chapter	0
+jumpBookmark	internal	param	global		跳到书签	Jump to bookmark	0
+removeBookmark	internal	param	global		删除书签	Remove bookmark	0
+openPath	internal	param	global		打开路径	Open path	0
+pastePath	internal	param	global		粘贴路径	Paste path	0
+pickSubtitleResult	internal	param	global		选中字幕搜索结果	Pick subtitle result	0
+closeSettings	internal	ui	ui		关闭设置窗	Close settings	0
+searchSubtitles	internal	ui	global		搜索字幕	Search subtitles	0
+paletteProbe	internal	ui	global		命令面板探针	Palette probe	0
+setLibraryEnabled	internal	ui	ui		开关媒体库	Enable library	0
+setTheme	internal	ui	ui		切换皮肤	Set theme	0
+minimizeWindow	internal	window	window		最小化	Minimize	0
+taskbarMinimize	internal	window	window		最小化到任务栏	Minimize to taskbar	0
+taskbarRestore	internal	window	window		从任务栏恢复	Restore from taskbar	0
+dragProbe	internal	probe	window		拖窗探针（取证）	Drag probe	0
+dumpWindowState	internal	probe	window		导出窗口状态（取证）	Dump window state	0
+setWindowSize	internal	probe	window		设置窗口尺寸（取证）	Set window size	0

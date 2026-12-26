@@ -13,7 +13,7 @@ import io
 import os
 import sys
 
-COLUMNS = ["id", "kind", "group", "scope", "keys", "zh", "en"]
+COLUMNS = ["id", "kind", "group", "scope", "keys", "zh", "en", "rank"]
 VALID_SCOPES = {"global", "window", "ui"}
 VALID_KINDS = {"command", "internal"}
 
@@ -48,6 +48,7 @@ def parse(path):
 
 def validate(rows):
     seen = {}
+    ranks = {}
     for lineno, rec in rows:
         aid = rec["id"].strip()
         if not aid:
@@ -61,11 +62,24 @@ def validate(rows):
             fail("%s 的 kind 非法：%s" % (aid, rec["kind"]))
         if rec["kind"] == "internal" and rec["keys"]:
             fail("%s 是 internal（不进口令面板）却有默认键位：%s" % (aid, rec["keys"]))
+        rank_text = rec["rank"].strip()
+        if not rank_text.isdigit():
+            fail("%s 的 rank 不是非负整数：%r" % (aid, rec["rank"]))
+        rank = int(rank_text)
+        if rank > 99:
+            fail("%s 的 rank 超出 0..99：%d" % (aid, rank))
+        # rank 只对 command 有意义：internal 不进口令面板，占了排位就是死条。
+        if rec["kind"] == "internal" and rank != 0:
+            fail("%s 是 internal（不进口令面板）却占了面板排位：%d" % (aid, rank))
+        if rank > 0:
+            if rank in ranks:
+                fail("rank %d 重复：%s 与 %s" % (rank, ranks[rank], aid))
+            ranks[rank] = aid
         if not rec["zh"] or not rec["en"]:
             fail("%s 的中文名或英文名为空" % aid)
         if '"' in "".join(rec.values()):
             fail("%s 含双引号，会破坏 C++ 字面量" % aid)
-    return seen
+    return seen, ranks
 
 
 def cpp_literal(value):
@@ -86,14 +100,15 @@ def emit(rows, out_path, tsv_path):
         groups[g].append(rec)
 
     buf = []
-    buf.append("// 由 %s 生成，不要手改；改动作/键位/分区请改该表后重编。" % os.path.basename(tsv_path))
+    buf.append("// 由 %s 生成，不要手改；改动作/键位/分区/面板排位请改该表后重编。" % os.path.basename(tsv_path))
     buf.append("// 生成器：tools/gen/gen_capabilities.py；门禁：tools/ci/check_capability_source.py")
     for g in order:
         buf.append("// %s（%d）" % (g, len(groups[g])))
         for rec in groups[g]:
-            buf.append("{%s, %s, %s, %s, %s, %s}," % (
+            buf.append("{%s, %s, %s, %s, %s, %s, %d}," % (
                 cpp_literal(rec["id"]), cpp_literal(rec["zh"]), cpp_literal(rec["en"]),
-                cpp_literal(rec["group"]), cpp_literal(rec["scope"]), cpp_literal(rec["keys"])))
+                cpp_literal(rec["group"]), cpp_literal(rec["scope"]), cpp_literal(rec["keys"]),
+                int(rec["rank"].strip())))
     text = "\n".join(buf) + "\n"
 
     old = None
@@ -119,11 +134,12 @@ def main():
     if not os.path.exists(args.tsv):
         fail("找不到声明源：%s" % args.tsv)
     rows = parse(args.tsv)
-    validate(rows)
+    _, ranks = validate(rows)
     changed = emit(rows, args.out, args.tsv)
     cmds = sum(1 for _, r in rows if r["kind"] == "command")
-    print("[gen_capabilities] 声明 %d 条（command %d 写入表 / internal %d 不写）→ %s（%s）"
-          % (len(rows), cmds, len(rows) - cmds, args.out, "已更新" if changed else "无变化"))
+    print("[gen_capabilities] 声明 %d 条（command %d 写入表 / internal %d 不写，高频 %d 条）→ %s（%s）"
+          % (len(rows), cmds, len(rows) - cmds, len(ranks), args.out,
+             "已更新" if changed else "无变化"))
 
 
 if __name__ == "__main__":

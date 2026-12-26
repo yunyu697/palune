@@ -29,6 +29,7 @@ public:
         QString group;
         QString scope;   // global | window | ui
         QString keys;    // 默认键位（Ctrl 写法，macOS 自动替换为 Meta）
+        int rank = 0;    // 命令面板空查询时的排位（1 起，0 = 只靠搜索进入）
     };
 
     using Invoker = std::function<void(const QString &id, const QVariant &value)>;

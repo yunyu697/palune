@@ -245,6 +245,7 @@ qt_add_resources(Palune "app_resources"
         qml/QueuePanel.qml
         qml/TrackMenu.qml
         qml/SubtitleSearch.qml
+        qml/CommandPalette.qml
         qml/tokens/Tokens.qml
         qml/components/PillButton.qml
         qml/components/LinkButton.qml

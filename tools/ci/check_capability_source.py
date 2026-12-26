@@ -9,13 +9,17 @@
         防止「在表里加了一条，但没有任何地方执行它」。
   C10-3 无野生 id：WindowController 里 name == "xxx" 的分支必须在表里声明（任意 kind），
         防止「执行了但不在声明里、键位体系与指令面板都看不见」。
-  C10-4 表合法：列齐、id 唯一、kind/scope 合法、中英名非空、internal 不得带默认键位。
+  C10-4 表合法：列齐、id 唯一、kind/scope 合法、中英名非空、internal 不得带默认键位、
+        面板排位（rank）非负且不重复、internal 不得占排位。
+  C10-5 面板同源：命令面板（qml/CommandPalette.qml）的数据必须来自 actions.actions()，
+        且文件里不得出现任何动作 id 字面量——防止「面板里再抄一份动作清单」。
 
 判据边界（写清楚，避免把自己骗过去）：
   本门禁只证明「声明 ↔ 实现」的静态对齐，不证明运行时真的生效，
   也不判「有没有 UI 入口」。
 
-  曾经加过一条 C10-5「无默认键位就必须有一处 action("id") 字面量派发」，跑出来红了 4 条，
+  曾经加过一条判据（当时编号 C10-5，已撤；该编号现由上面「面板同源」占用）
+  「无默认键位就必须有一处 action("id") 字面量派发」，跑出来红了 4 条，
   核实后判定这条判据本身错，已撤：
     · clearQueue：队列面板直接调 queue.clear()（同一个 C++ PlayQueue），与 action("clearQueue") 等价；
     · resetOrientation：由 AspectPopup 的 modelData.action 变量派发，字面量正则看不见；
@@ -77,7 +81,7 @@ def main():
         return 1
     try:
         rows = gen.parse(TSV)
-        ids = gen.validate(rows)
+        ids, ranks = gen.validate(rows)
     except SystemExit:
         print("C10 红：%s 不合法（见上方生成器报错）" % TSV)
         return 1
@@ -121,14 +125,25 @@ def main():
         if aid not in ids:
             bad("C10-3", "WindowController 分支 \"%s\" 未在 %s 声明" % (aid, os.path.basename(TSV)))
 
+    # C10-5：命令面板只搬不写——数据必须来自 actions.actions()，文件里不得出现动作 id 字面量。
+    # 面板里一旦内嵌清单，就又变回「改表不改面板」的双份事实源。
+    palette = os.path.join(ROOT, "qml", "CommandPalette.qml")
+    if os.path.exists(palette):
+        palette_text = read(palette)
+        if "actions.actions(" not in palette_text:
+            bad("C10-5", "CommandPalette.qml 没有从 actions.actions() 取数")
+        leaked = sorted(aid for aid in ids if '"%s"' % aid in palette_text)
+        if leaked:
+            bad("C10-5", "CommandPalette.qml 内嵌了动作 id：%s" % ",".join(leaked))
+
     if red:
         print("C10 红（%d 条）：" % len(red))
         for r in red:
             print("  - %s" % r)
         return 1
     cmds = sum(1 for r in by_id.values() if r["kind"] == "command")
-    print("C10 绿：%d 条声明（command %d / internal %d），唯一源 + 实现者 + 无野 id + 表合法"
-          % (len(ids), cmds, len(ids) - cmds))
+    print("C10 绿：%d 条声明（command %d / internal %d，高频 %d 条），唯一源 + 实现者 + 无野 id + 表合法 + 面板同源"
+          % (len(ids), cmds, len(ids) - cmds, len(ranks)))
     return 0
 
 

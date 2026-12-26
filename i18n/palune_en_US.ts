@@ -50,6 +50,34 @@
     </message>
 </context>
 <context>
+    <name>CommandPalette</name>
+    <message>
+        <location filename="../qml/CommandPalette.qml" line="147"/>
+        <source>搜索动作，或输入键位…</source>
+        <translation>Search actions or type a key…</translation>
+    </message>
+    <message>
+        <location filename="../qml/CommandPalette.qml" line="181"/>
+        <source>还没有可用的动作</source>
+        <translation>No actions available</translation>
+    </message>
+    <message>
+        <location filename="../qml/CommandPalette.qml" line="181"/>
+        <source>没有匹配的动作</source>
+        <translation>No matching actions</translation>
+    </message>
+    <message>
+        <location filename="../qml/CommandPalette.qml" line="272"/>
+        <source>↑↓ 选择 · Enter 执行 · Esc 关闭</source>
+        <translation>↑↓ select · Enter run · Esc close</translation>
+    </message>
+    <message>
+        <location filename="../qml/CommandPalette.qml" line="279"/>
+        <source>%1 个动作</source>
+        <translation>%1 actions</translation>
+    </message>
+</context>
+<context>
     <name>EmptyState</name>
     <message>
         <location filename="../qml/components/EmptyState.qml" line="84"/>

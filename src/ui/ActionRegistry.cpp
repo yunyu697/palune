@@ -142,6 +142,7 @@ QVariantList ActionRegistry::actions() const
         entry.insert(QStringLiteral("en"), action.en);
         entry.insert(QStringLiteral("group"), action.group);
         entry.insert(QStringLiteral("scope"), action.scope);
+        entry.insert(QStringLiteral("rank"), action.rank);
         QVariantMap keys;
         for (const QString &platform : {QStringLiteral("windows"), QStringLiteral("macos"),
                                         QStringLiteral("linux")})

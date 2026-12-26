@@ -1477,6 +1477,12 @@ Item {
             } else if (name === "searchSubtitles") {
                 // 字幕搜索也走全局单件：布局与字幕菜单只发动作，自动化也能直接打开取图。
                 subtitleSearch.open()
+            } else if (name === "toggleCommandPalette") {
+                // 命令面板：键位入口来自声明表（Ctrl+K），value 是可选初始查询。
+                commandPalette.openWith(value === undefined ? "" : String(value))
+            } else if (name === "paletteProbe") {
+                // 取证探针（internal）：走面板自己的 move()/run()，拍选中移动与执行两态。
+                commandPalette.probe(String(value))
             } else if (name === "checkUpdate") {
                 // 走查钩子：直接触发一轮更新检查，取证时不必手点「检查更新」。
                 if (typeof updater !== "undefined")
@@ -1676,6 +1682,13 @@ Item {
     // 字幕搜索：字幕菜单里的「在线搜索…」打开（本地目录 + OpenSubtitles）。
     SubtitleSearch {
         id: subtitleSearch
+    }
+
+    // 命令面板：Ctrl+K（动作 toggleCommandPalette）打开。
+    // value 可带一段初始查询，取证时用 --ui-actions "toggleCommandPalette:字幕" 直接拍筛选态。
+    CommandPalette {
+        id: commandPalette
+        solidBackdrop: !root.hasFile
     }
 
     // 打开路径或地址：Ctrl+U 或右键菜单进入。既收网络地址，也收本地文件/文件夹路径

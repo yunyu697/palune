@@ -91,8 +91,10 @@ Item {
     readonly property bool dockSqueezing: root.dockColumnOpen
     // 视频让位宽度：两档都让位。卡片还要把自己的右侧外边距（spaceM）算进去，
     // 否则卡片右缘会伸到窗口外 8px、左边压住画面 8px（那 8px 正是「边距透底」的来源）。
-    // chrome（顶栏/控制条/三键/C 胶囊）的让位另算：LayoutA/B/C 各自调 Dock.chromeReserve，
-    // 它比这个数多一道 spaceM 的缝，别合并成一个——合并就会让缝落在画面里。
+    // chrome（顶栏/控制条/三键/C 胶囊）的让位：LayoutA/B/C 各自调 Dock.chromeReserve，
+// 它算的就是「面板左缘到窗口右缘」，与本值同口径（4.3.4 起两处同值）。
+    // 以前它比本值多一道 spaceM，那道缝落在画面里，深色下就是顶栏与控制条之间
+    // 那条 8px 竖槽（用户批注：凹口）。
     readonly property int dockInsetRight: root.dockSqueezing
                                           ? root.dockColumnWidth + (root.queueMode === "float" ? tokens.spaceM : 0)
                                           : 0

@@ -36,13 +36,25 @@ function panelColumn(tokens, overlayName, winWidth, compact) {
     return columnWidth(tokens, winWidth, compact)
 }
 
-// chrome 让位宽度：列宽 + 缝。缝留在 chrome 那一侧，面板与画面之间严丝合缝，
-// 否则列边上会多出一条比画面亮的细线。卡片还要另加自己右侧的 spaceM 外边距。
+// chrome 让位宽度：**面板左缘到窗口右缘的距离**，一直算到面板真正开始的位置。
+//
+// 4.3.4：取消「chrome 比画面再多让一道 spaceM」这个额外项。旧口径按下档位写死
+// `col + spaceM * 2`（卡片档）/`col + spaceM`（挤压档），于是 chrome 右缘永远比
+// 面板左缘少 8px，中间那条 8px 竖缝从顶栏一直开到控制条：
+//   - 卡片档（A）缝落在画面里，深色下读成「窗口右缘被切掉一角」（用户批注：凹口）；
+//   - 挤压档（B）缝落在列左边，浅色顶栏贴着一列黑。
+// 两档的正确值本来就不同，因为面板落点不同：
+//   - float 卡片：卡片距窗缘 spaceM → 面板左缘 = width − col − spaceM；
+//   - squeeze 通高列：列贴窗缘 → 面板左缘 = width − col。
+// 所以这里按档位算，算出来的数就等于 `Main.dockInsetRight`（画面右内缩）：
+// chrome 右缘 = 画面右缘 = 面板左缘，三者一条线。
 function chromeReserve(tokens, winWidth, compact, overlayName, mode) {
     var col = panelColumn(tokens, overlayName, winWidth, compact)
     if (col <= 0)
         return 0
-    return col + (String(mode) === "float" ? tokens.spaceM * 2 : tokens.spaceM)
+    // 三个布局传进来的 mode 都已经是解析过的 float/squeeze；没解析过的按卡片档算
+    // （auto 的出厂解析在 A 皮肤上就是卡片）。
+    return col + (String(mode) === "squeeze" ? 0 : tokens.spaceM)
 }
 
 // 队列打开即成一列（两档都让位）。保留这个函数名：三个布局与 Main 都在问它。

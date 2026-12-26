@@ -123,10 +123,12 @@ SettingsWindow::SettingsWindow(WindowController *controller,
         windowSize.setHeight(shotHeight);
     }
     // 同时允许指定逻辑宽度：小屏把窗口压窄是窄窗缺陷的复现条件，走查要能在本机降尺寸。
-    if (const int shotWidth = qEnvironmentVariableIntValue("PALUNE_SHOT_SETTINGS_WIDTH");
-        shotWidth > 0) {
+    const int shotWidth = qEnvironmentVariableIntValue("PALUNE_SHOT_SETTINGS_WIDTH");
+    if (shotWidth > 0) {
         windowSize.setWidth(shotWidth);
     }
+    // 4.3.4：宽度上限 = 该主题设计宽（与 refreshForTheme 同一口径，见那里的注释）。
+    setMaximumWidth(qMax(maxWidthForTheme(current), shotWidth));
     resize(shotSizePinned() ? windowSize : fitToScreen(windowSize, screen()));
     // 首帧之前就把系统窗框属性（圆角偏好 / 暗色模式 / 边框色）下发下去：
     // 以前要等 showEvent，窗口已经可见一次才会拿到这些属性，第一次合成时用的是
@@ -142,6 +144,18 @@ QSize SettingsWindow::sizeForTheme(const QString &theme)
     if (theme == QLatin1String("B"))
         return QSize(1080, 660);
     return QSize(1020, 660);
+}
+
+int SettingsWindow::maxWidthForTheme(const QString &theme)
+{
+    // 4.3.4：设置窗「只能变窄，不能变宽」。宽度上限就是各主题的设计宽。
+    //
+    // 以前设置窗可以拖到任意宽，而内容列封顶 660——窗口一拉宽，右侧就空出一大块
+    // （实测 A 设计宽 1020 下已有 160+ 空白，拉宽到 1160 时那块空白成了窗口的 1/4）。
+    // 现在两件事各归各位：内容列铺满内容区（SettingsPanel 里不再封顶），
+    // 窗口宽度的上限由设计宽决定，行内「标签 → 控件」的空隙自然回不到封顶前那种
+    // 「一行横跳半屏」的长度。
+    return sizeForTheme(theme).width();
 }
 
 int SettingsWindow::radiusForTheme(const QString &theme)
@@ -214,10 +228,14 @@ void SettingsWindow::refreshForTheme(const QRect &ownerLogical)
     }
     // 同样允许指定逻辑宽度：小屏（1020×660 被屏幕压到 560 左右）是窄窗缺陷的高发区，
     // 走查必须能在不换机器的前提下降到这里复现。
-    if (const int shotWidth = qEnvironmentVariableIntValue("PALUNE_SHOT_SETTINGS_WIDTH");
-        shotWidth > 0) {
+    const int shotWidth = qEnvironmentVariableIntValue("PALUNE_SHOT_SETTINGS_WIDTH");
+    if (shotWidth > 0) {
         windowSize.setWidth(shotWidth);
     }
+    // 4.3.4：宽度上限 = 该主题设计宽（只允许变窄，不允许拖宽）。
+    // 走查用 PALUNE_SHOT_SETTINGS_WIDTH 指定更宽的窗口时上限跟着放，否则
+    // 「窗口被拖宽后右侧一大块空白」这种形态在 QA 通道里复现不出来。
+    setMaximumWidth(qMax(maxWidthForTheme(theme), shotWidth));
     resize(shotSizePinned() ? windowSize : fitToScreen(windowSize, screen()));
     applyNativeRegion();
     reposition(ownerLogical);

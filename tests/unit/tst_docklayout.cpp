@@ -224,17 +224,22 @@ private slots:
                                             QJSValue(QStringLiteral("squeeze")) });
             QCOMPARE(reserve.toInt(), 0);
         }
-        // 队列的 chromeReserve：通高列 = 列宽 + 一道缝；卡片 = 列宽 + 两道（缝 + 卡片自身右侧外边距）。
+        // 队列的 chromeReserve 按档位算，值 = 面板左缘到窗口右缘：
+        // 通高列贴窗缘 → 列宽；卡片距窗缘 spaceM → 列宽 + spaceM。
+        // 4.3.4 起两档都不再多让一道 spaceM（旧口径 368/376 会在 chrome 与面板之间留 8px 竖缝）。
         const QJSValue queueReserve = call(m_engine, "chromeReserve",
                                            { tokens, QJSValue(1440), QJSValue(false),
                                              QJSValue(QStringLiteral("queue")),
                                              QJSValue(QStringLiteral("squeeze")) });
-        QCOMPARE(queueReserve.toInt(), 368);
+        QCOMPARE(queueReserve.toInt(), 360);
         const QJSValue cardReserve = call(m_engine, "chromeReserve",
                                           { tokens, QJSValue(1440), QJSValue(false),
                                             QJSValue(QStringLiteral("queue")),
                                             QJSValue(QStringLiteral("float")) });
-        QCOMPARE(cardReserve.toInt(), 376);
+        QCOMPARE(cardReserve.toInt(), 368);
+        // 卡片档与通高列的 reserve 必须严格等于各自的面板左缘：chrome 右缘 = 面板左缘，缝 0。
+        QCOMPARE(1440 - cardReserve.toInt(), 1440 - 360 - 8);
+        QCOMPARE(1440 - queueReserve.toInt(), 1440 - 360);
     }
 
     // 时长文本：三处（媒体库、播放内菜单、队列）共用一份，格式不许分叉。

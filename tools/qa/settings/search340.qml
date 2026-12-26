@@ -341,7 +341,7 @@ Window {
                         id: contentCol
                         x: tokens.spaceXL
                         y: tokens.spaceL
-                        width: Math.min(contentArea.width - tokens.spaceXL * 2, tokens.settingContentMaxW)
+                        width: Math.min(contentArea.width - tokens.spaceXL * 2, 660) // 4.3.4 起应用侧取消封顶，本板按当时的 660 定格
                         height: contentArea.height - tokens.spaceL * 2
                         visible: board.mode !== "C"
 
@@ -405,7 +405,7 @@ Window {
                     Item {
                         x: tokens.spaceXL
                         y: tokens.spaceL
-                        width: Math.min(contentArea.width - tokens.spaceXL * 2, tokens.settingContentMaxW)
+                        width: Math.min(contentArea.width - tokens.spaceXL * 2, 660) // 4.3.4 起应用侧取消封顶，本板按当时的 660 定格
                         height: contentArea.height - tokens.spaceL * 2
                         visible: board.mode === "C"
 

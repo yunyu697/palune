@@ -9,7 +9,7 @@ import "../../../qml/components"
 //   B3 下拉（320 宽）+ 差异摘要，档位再多也不涨高度
 //   B4 B2 的代价态：这个预设会覆盖你手工改过的 N 项 + 撤销入口
 //   B5 B2 浅色
-// 走真实 Tokens；板宽 660 = SettingsPanel 的 settingContentMaxW。
+// 走真实 Tokens；板宽 660 = 当时的设置页内容列宽上限（该令牌已于 4.3.4 取消，本板保留 660 定格）。
 // 用法：qml.exe tools/qa/settings/keypresets360.qml
 Window {
     id: win

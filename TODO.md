@@ -1,6 +1,6 @@
 # Palune 待办（唯一清单）
 
-**待办 32 · 进行中 1 · 待验收 0 · 已完成 13 · 挂账 6**
+**待办 33 · 进行中 1 · 待验收 0 · 已完成 14 · 挂账 6**
 
 主线（2026-12-26 四次校准）：产品目标是「原生感标杆的上手体验 + 高控制粒度播放器的可控性 + 媒体库连接，整体体验超过两者」，**不是**复刻 mpv 配置生态。执行顺序改为**先有全局设计，再谈功能**：
 
@@ -72,3 +72,4 @@
 | T-24 | 4.3.5 发版与交付 | CI `51925095866` 五 job 绿 → tag `4.3.5` → Release `498237664`（16 资产）；官方包 81,225,656 B sha `AEB3FF2C…D61278`；台账 `DT-2389` / `WT-728` / `WT-729` |
 | T-38 | 单一几何真值 `LayoutMetrics.js` | 4.4.0：`qml/components/LayoutMetrics.js`（`yieldWidth`/`chromeRightGap`/`barWidth`/`videoInsetRight`）上线；`LayoutA` 6 处就地算式归零，`Main.dockInsetRight`、`LayoutB/C.columnReserve` 同源；门禁 C1/C2 从 6 处 + 3 族降到 **0**；读数 A 1600 浅 条 9..1203 / 让位带 1204..1211(8) / 卡片 1212 / 左缝 8，队列关闭态 9..1591 右缝 8 |
 | T-42 | 复用门禁 `check_catalog.py` | 4.4.0：C1 壳层几何 / C2 让位 token 族 / C3 裸按钮 / C4 写死配色 / C5 目录漂移；五类各注入一条均可判红，首轮红单 6 处 + 3 族，收敛后全绿；`check_queue_dock.py` Q7 同步改判 `LayoutMetrics.chromeRightGap` |
+| T-45 | **4.4.0 设计基线** 历史文档清仓：`docs/archive/` 10 份冻结文档整批移出仓库（原文按锚点提交 `3b78640` 可取回，本机副本 `D:\palune-qa\archive\palune-docs\`），仓库只留 `docs/HISTORY.md` 一份索引；`check_docs.py` 的 D2 白名单删掉 `archive` 目录并加 `HISTORY.md`，D3 豁免改为 `docs/HISTORY.md` | `docs/` 总体积 1,439,660 B → **615,454 B**（移出 830,937 B）；`docs/archive/` 已不存在，重建会被 D2 判红；13 处指针改指向 HISTORY；19 个门禁全绿 | 已完成（2026-12-26） |

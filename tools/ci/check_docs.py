@@ -8,12 +8,15 @@
 把三件事钉成判据：
 
   D1 预算    每份长期文档的行数与体积上限（超一行也红）
-  D2 名单    只允许存在的长期文档；其余必须归档进 docs/archive/ 或删
+  D2 名单    只允许存在的长期文档；其余必须移出仓库（历史索引进 docs/HISTORY.md）
   D3 引用    禁止跨文档章节号引用（`HANDOFF §3.4x` 这类），历史 release-notes 豁免
   D4 证据    docs/evidence/ 只留当前批：目录数 ≤ 2、总体积 ≤ 40 MB
 
 D3 的理由：章节号是"位置"，不是"事实"。一旦别的文档按位置引用，被引用的
 文档就删不掉了——这是 HANDOFF 长成 321 KB 的结构性原因。
+
+历史文档不再有 docs/archive/ 目录：原文移出仓库，锚点提交与本机副本登记在
+docs/HISTORY.md，一个入口、一张表，不允许第二份存档。
 
 用法：
     python tools/ci/check_docs.py            # 红则 exit 1
@@ -38,6 +41,7 @@ BUDGET = {
     "docs/INTERACTION.md": (300, 24),
     "docs/runbook.md": (500, 46),
     "docs/RELEASES.md": (240, 24),
+    "docs/HISTORY.md": (120, 12),
     "docs/decisions": (1600, 120),          # 目录合计
     "TODO.md": (420, 32),
 }
@@ -54,8 +58,9 @@ DOCS_TOP_ALLOWED_FILES = {
     "INTERACTION.md",
     "runbook.md",
     "RELEASES.md",
+    "HISTORY.md",
 }
-DOCS_TOP_ALLOWED_DIRS = {"archive", "decisions", "design", "evidence", "release-notes"}
+DOCS_TOP_ALLOWED_DIRS = {"decisions", "design", "evidence", "release-notes"}
 
 # D3：跨文档章节号引用（`docs/HANDOFF.md` §3.4v / `HANDOFF §3.4x` / `RELEASES.md` §11）
 CROSS_REF = re.compile(
@@ -64,7 +69,7 @@ CROSS_REF = re.compile(
     r"(?:\.md)?[^\n]{0,6}?§"
 )
 # 历史记录类文档冻结，不改写
-CROSS_REF_EXEMPT_PREFIX = ("docs/release-notes/", "docs/archive/", "CHANGELOG.md")
+CROSS_REF_EXEMPT_PREFIX = ("docs/release-notes/", "CHANGELOG.md", "docs/HISTORY.md")
 
 # D4
 EVIDENCE_MAX_DIRS = 2
@@ -115,7 +120,7 @@ def check_allowlist() -> list[str]:
     if docs.is_dir():
         for p in sorted(docs.iterdir()):
             if p.is_file() and p.suffix == ".md" and p.name not in DOCS_TOP_ALLOWED_FILES:
-                bad.append(f"D2 docs/{p.name} 不在允许清单（应为 PRODUCT/STRUCTURE-CATALOG/ARCHITECTURE/DESIGN-SYSTEM/INTERACTION/runbook/RELEASES）")
+                bad.append(f"D2 docs/{p.name} 不在允许清单（应为 PRODUCT/STRUCTURE-CATALOG/ARCHITECTURE/DESIGN-SYSTEM/INTERACTION/runbook/RELEASES/HISTORY）")
             if p.is_dir() and p.name not in DOCS_TOP_ALLOWED_DIRS:
                 bad.append(f"D2 docs/{p.name}/ 不在允许目录清单")
     return bad
@@ -180,8 +185,9 @@ def main() -> int:
         return 0
     print("\n口径：docs/PRODUCT.md（做什么）、STRUCTURE-CATALOG.md（怎么搭）、"
           "ARCHITECTURE.md（内部怎么跑）、DESIGN-SYSTEM.md（长什么样怎么判）、"
-          "runbook.md（怎么操作）、RELEASES.md（发过什么）、decisions/（为什么这么定）。"
-          "其余一律归档或删除；历史批次证据不进仓库。")
+          "INTERACTION.md（怎么交互）、runbook.md（怎么操作）、RELEASES.md（发过什么）、"
+          "HISTORY.md（历史去哪了）、decisions/（为什么这么定）。"
+          "其余一律移出仓库；历史批次证据不进仓库。")
     return 1
 
 

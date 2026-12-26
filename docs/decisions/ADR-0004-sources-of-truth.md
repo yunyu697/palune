@@ -16,4 +16,4 @@
 
 ## 依据
 
-HANDOFF（已归档）中 i18n 真源与新增文案约束的记录、`docs/evidence/README.md`（已归档）。
+HANDOFF（已移出仓库，索引见 `docs/HISTORY.md`）中 i18n 真源与新增文案约束的记录、`docs/evidence/README.md`。

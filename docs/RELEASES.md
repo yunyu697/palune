@@ -1,7 +1,7 @@
 # 发行索引（RELEASES）
 
 > 本文件只做索引：哪个版本、什么时候、细节去哪查。
-> 怎么发版看 `runbook.md` 第 12 节（发布链路与版本号规则）；本版对用户说了什么看 `docs/release-notes/<版本>.md`；每版完整发行记录（凭据、流水线、迁移、逐版正文）在 `docs/archive/RELEASES-ledger-2026-12-26.md`。
+> 怎么发版看 `runbook.md` 第 12 节（发布链路与版本号规则）；本版对用户说了什么看 `docs/release-notes/<版本>.md`；每版完整发行记录（凭据、流水线、迁移、逐版正文）原在 RELEASES-ledger，已移出仓库，取回方式见 `docs/HISTORY.md`。
 > 本文件不允许写发行过程，只写索引行；新增版本时加一行即可。
 
 ## 1. 当前状态
@@ -69,4 +69,4 @@
 - 用户可见变更：`docs/release-notes/<版本>.md`（约 80 份）
 - 发布链路机制、凭据、流水线、镜像与回退、失败回退：`runbook.md` 第 12 节
 - 版本号规则（alpha / beta / RC / 正式版、后缀无上限）：`runbook.md` 的版本号规则（第 12.7 节）
-- 逐版发行记录正文、旧仓归档与迁移记录：`docs/archive/RELEASES-ledger-2026-12-26.md`
+- 逐版发行记录正文、旧仓归档与迁移记录：已移出仓库，见 `docs/HISTORY.md`（原 RELEASES-ledger）

@@ -62,7 +62,7 @@
 - M3：媒体库按主题分支（A 右侧 352 滑出栏、B 居中宽面板、C 右侧 76% 抽屉）；设置改为独立顶层窗（可拖动、贴右下 16px）；无边框窗去 NC 合成层（画面/边缘无浅色框）；布局 B 右栏不透明且不压控制条；鼠标语义统一（单击播放暂停、双击全屏、右键菜单、滚轮音量、Ctrl+滚轮 seek）；控制栏声明式自动隐藏
 - M4：递归扫描本地目录（格式过滤、跳过不可读/符号链接）、索引持久化与损坏重建、系统缩略图（`IShellItemImageFactory`，按 mtime 命名）、海报墙与列表两形态、点击条目直接开播、失效根目录/文件清理、扫描在工作线程不阻塞 UI
 - 设置补齐（2026-11-08）：存储页（占用统计、按上限淘汰缩略图、索引重建、配置导出/导入、日志保留）、语言入口（`ui.language` = system/zh_CN/en_US，重启生效）、媒体库入口页、字幕描边实时预览与布局 B 第三栏绑定
-- 证据：`docs/GAP-AUDIT.md`、`docs/SETTINGS-GAP.md`、`docs/STATE.md`、`docs/evidence/`（`ui-alpha10-*.json`、`settings-storage-probe.json`、`settings-behavior-probe*.json`、`shots/p0-settings/`）
+- 证据：`docs/evidence/`（`ui-alpha10-*.json`、`settings-storage-probe.json`、`settings-behavior-probe*.json`、`shots/p0-settings/`）；当时的 gap 盘点与里程碑状态已移出仓库，索引见 `docs/HISTORY.md`
 
 ## Windows 安装器修复（alpha4）
 
@@ -316,7 +316,7 @@ docs/evidence/  实测报告与截图
 - **媒体服务器**：Jellyfin / Emby 已可用（Windows 真机完成连接 → 拉库 → 播放 → 进度回写）；Plex 已接入 PIN 登录与多服务器并行聚合，仅直连播放（Direct Play），**真机全链路未验证**；极空间 / 飞牛只能走「其他 Jellyfin」，未在真机验证；macOS Keychain / Linux libsecret 代码路径已实现，未实机验证
 - **HDR/色调映射曲线**：设置页不画 BT.2390 曲线（缺真实数据源），只显示“曲线预览不可用”，不是占位图
 - **英文界面**：`en_US` 覆盖历史文案；本轮新增的设置文案在英文下回退中文（PARTIAL）
-- **设置行为取证**：十项中 8 项 DONE，3 项 NOT_VERIFIED（下载真实落盘位置、外部许可查看器打开、beta manifest 真实拉取），见 `docs/archive/SETTINGS-GAP.md`（已归档）
+- **设置行为取证**：十项中 8 项 DONE，3 项 NOT_VERIFIED（下载真实落盘位置、外部许可查看器打开、beta manifest 真实拉取），见 `docs/HISTORY.md`（原 SETTINGS-GAP 存档）
 - **平台**：macOS/Linux 只有 CI 构建与冒烟，**未在真机安装运行**；MSI 由 CI 产出（本机无 WiX）；**签名使用测试密钥**（`update.pub` 与测试私钥同对，不是生产签名）
 - **跨屏 DPI**：单显示器环境，跨屏拖动与运行时 DPI 切换只能模拟
 - **冷启动**：安装包实测 1878ms，高于 800ms 基线（P3，未修）

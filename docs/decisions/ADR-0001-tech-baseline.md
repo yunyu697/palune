@@ -18,4 +18,4 @@
 
 ## 依据
 
-评估期逐项对照（四种嵌入途径、UI 框架选型、平台可行性矩阵）见 `docs/archive/ARCHITECTURE-design-phase.md` §2–§4。
+评估期逐项对照（四种嵌入途径、UI 框架选型、平台可行性矩阵）见 `git show 3b78640:docs/archive/ARCHITECTURE-design-phase.md` 的方案对照段（已移出仓库，索引见 `docs/HISTORY.md`）。

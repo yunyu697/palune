@@ -238,7 +238,7 @@
 | F10 | 最大化/还原 | |
 | C | 显示/隐藏控件 | |
 
-> 40 条动作由 `ActionRegistry` 注册并做启动冲突检测；改键界面尚未实现（见 `docs/archive/SETTINGS-GAP.md`（已归档））。
+> 40 条动作由 `ActionRegistry` 注册并做启动冲突检测；改键界面尚未实现（原 SETTINGS-GAP 已移出仓库，见 `docs/HISTORY.md`）。
 
 #### 4b. 快捷键页的操作口径（3.0.0）
 

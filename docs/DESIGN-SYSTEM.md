@@ -132,8 +132,13 @@ Item { anchors.margins: tokens.space3XL }
 - 圆形元素：用 `radius: height / 2` / `radius: width / 2`，不写死 11/4.5 这类半高值。
 - 窗口圆角只有一个来源：`ThemeRegistry::windowRadius`，取值必须落在上面的阶梯内
   （A 12=radiusM / B 8=radiusS / C 18=radiusL）。设置窗不再维护第二张表。
-  该值只用于 **Windows 10 的 Region 回退**；Windows 11 由系统圆角决定实际半径。
   QML 不读这个值去自绘窗口外框，只用于需要与原生裁切对齐的面。
+- 窗口形状的**唯一落笔点**是 `src/window/SurfaceShape.h`：调用方只声明「四角半径 + 是否右直角」，
+  用 DWM 还是原生 Region、要不要先关 DWM、Region 怎么拼，全部只在那一个文件里决定。
+  各窗口文件里**不允许**出现 `CreateRoundRectRgn` / `SetWindowRgn` / `CombineRgn`
+  （`tools/ci/check_catalog.py` 的 C7 判红）。
+  为什么收敛：这两个机制是两套半径不同的掩码，交给各窗口自己判断，开合侧栏 / 切皮肤 / 换 DPI
+  时就必然漂移——窗角跳一下、一边圆一边直、换个窗口又冒白边。收敛后改窗角只改一处，所有窗口一起变。
 
 ### 5.1 窗口外框：交给系统，QML 不自绘
 
@@ -148,9 +153,11 @@ Item { anchors.margins: tokens.space3XL }
 
 - QML 里**不允许**出现窗口级 `border` / `radius: win.windowRadius ± n`。窗口外框只有系统一层，
   应用内面板、按钮、输入框保留自己的圆角。
-- 透明覆盖窗与视频窗的分工：视频窗负责画面，覆盖窗负责内容；窗口形状两窗共用同一个来源
-  （Win11 = DWM 圆角，Win10 = 原生 Region），覆盖窗不另画窗口底、不画窗口描边。
+- 透明覆盖窗与视频窗的分工：视频窗负责画面，覆盖窗负责内容；两窗的形状由同一个声明入口
+  （`surface::applySurfaceShape`）下发给系统，覆盖窗不另画窗口底、不画窗口描边。
   两边都画就会出现「两圈边」；两套掩码叠加就会出现四角白边。
+  右侧栏（播放队列）展开时，视频窗声明「右两角直角」——画面与队列列是同一条连续表面，
+  交界处留圆角，桌面就从那个角里透出来（4.3.5 用户批注图上那两处亮缺口）。
 - 静态检查 D8–D13（`tools/ci/check_design_tokens.py`）拦住：窗口圆角越档、设置窗另起一张表、
   同一组件并存两档圆角、窗口圆角做偏移、动效时长与曲线裸写、字体族裸写。
 

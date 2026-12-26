@@ -11,6 +11,8 @@ C2 让位 token 族：定义体引用队列列宽 / 让位带的标识符只允�
 C3 裸按钮：`Rectangle` + `MouseArea` 自造按钮（应用 IconButton / PillButton / LinkButton）。
 C4 配色写死字面值：`palette.*` 赋 `Qt.*` / `#rrggbb`（应赋 tokens.*）。
 C5 目录漂移：`qml/components/*.qml` 未登记进目录，或目录里写的路径不存在。
+C6 文件级覆盖：`qml/**` 下每个 .qml / .js 都必须在目录 §8 文件表登记。
+C7 形状落笔点：窗口形状（Region 构造）只允许出现在 `src/window/SurfaceShape.h`。
 
 用法：
     python tools/ci/check_catalog.py            # 违规即退出码 1
@@ -40,6 +42,10 @@ GEOM_ALLOWED = {  # 唯一真值处（建好后只留这里）
 ALLOWED_YIELD_FAMILY = {"dockReserve", "dockInsetRight", "dockBand", "dockColumnWidth"}
 # 状态谓词不是几何，不参与"token 分叉"判定
 ALLOWED_STATE = {"dockSqueezing", "queueMode", "squeezePanel", "dockOpen", "compact"}
+
+# C7：窗口形状的唯一落笔点（Region 构造只许在这里）
+SHAPE_API = ("CreateRoundRectRgn", "SetWindowRgn", "CombineRgn", "CreateRectRgn")
+SHAPE_ALLOWED = {"src/window/SurfaceShape.h"}
 
 
 def rel(p: Path) -> str:
@@ -195,9 +201,38 @@ def check_c6() -> None:
         )
 
 
+def check_c7() -> None:
+    """窗口形状只有一个落笔点：`src/window/SurfaceShape.h`。
+
+    形状可来自两套机制（DWM 圆角、原生 Region）。两套掩码同时生效时半径不同，
+    四角内侧会留一条 1px 缝——浅色桌面上就是那圈白边；而"哪个窗口用哪套、半径取几"
+    若由各窗口自己判断，开合侧栏 / 切皮肤 / 换 DPI 就必然漂移（窗角跳一下、
+    一边圆一边直）。收敛后语句只判调用点：除 SurfaceShape.h 外出现即红。
+    """
+    src = ROOT / "src"
+    offenders: list[str] = []
+    for p in sorted(src.rglob("*")):
+        if p.suffix not in (".cpp", ".h"):
+            continue
+        r = rel(p)
+        if r in SHAPE_ALLOWED:
+            continue
+        for i, line in enumerate(p.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
+            s = line.strip()
+            if s.startswith("//") or s.startswith("*") or s.startswith("/*"):
+                continue
+            if any(api in line for api in SHAPE_API):
+                offenders.append(f"{r}:{i}  {s}")
+    if offenders:
+        failures.append(
+            "C7 窗口形状出现第二个落笔点（应改 surface::applySurfaceShape）：\n    "
+            + "\n    ".join(offenders)
+        )
+
+
 def main() -> int:
     report_only = "--report" in sys.argv
-    for fn in (check_c1, check_c2, check_c3, check_c4, check_c5, check_c6):
+    for fn in (check_c1, check_c2, check_c3, check_c4, check_c5, check_c6, check_c7):
         fn()
 
     if notes:

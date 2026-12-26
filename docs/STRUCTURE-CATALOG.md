@@ -76,7 +76,7 @@
 
 ## 5. 门禁（守一致性，不只守像素）
 
-`tools/ci/check_catalog.py`（T-42）必须能判红以下六类：
+`tools/ci/check_catalog.py`（T-42）必须能判红以下七类：
 
 1. **第二份壳层几何**：布局文件里出现 `barWidth` / `dockReserve` / `barRightReserve` 的就地算式（应改为读 `LayoutMetrics`）。
 2. **新开让位 token**：出现第五个与让位相关的标识符。
@@ -84,6 +84,7 @@
 4. **手写配色**：`palette.*` 直接取色（当前 9 处，应走主题令牌）。
 5. **目录漂移**：`qml/components/*.qml` 里有文件未被 §2 登记，或 §2 登记的文件不存在。
 6. **文件级覆盖（C6）**：`qml/**` 下每个 `.qml` / `.js` 都必须在 §8 文件表出现一次；新增文件先登记再写代码，未登记即判红。
+7. **形状落笔点（C7）**：窗口形状（`CreateRoundRectRgn` / `SetWindowRgn` / `CombineRgn` / `CreateRectRgn`）只允许出现在 `src/window/SurfaceShape.h`；其他文件出现即判红（应改调 `surface::applySurfaceShape`）。`src/**` 不在 §8 表内，由 C7 按调用点守。
 
 ## 6. 变更流程（改结构的正确顺序）
 

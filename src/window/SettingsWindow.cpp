@@ -1,5 +1,6 @@
 #include "window/SettingsWindow.h"
 #include "window/SystemChrome.h"
+#include "window/SurfaceShape.h"
 #include "window/WindowFit.h"
 
 #include "app/ShotContexts.h"
@@ -290,21 +291,12 @@ void SettingsWindow::applyNativeRegion()
     if (width() <= 0 || height() <= 0)
         return;
     const QString theme = m_theme ? m_theme->currentTheme() : QStringLiteral("A");
-    const double dpr = devicePixelRatio();
-    const int logicalRadius = radiusForTheme(theme);
-    // 系统窗框与主窗口同一入口：形状只能有一个来源。Win11 由 DWM 圆角接管，
-    // 不再设 Region；Win10 没有 DWM 圆角时才回退到原生 Region。
-    // 系统那圈 1px 边线一律关掉（DWMWA_COLOR_NONE）：它比面板色亮一档，
-    // 就是用户报的"设置窗圆角白边"。轮廓只由圆角负责。
-    if (applySystemChrome(winId(), logicalRadius)) {
-        SetWindowRgn(reinterpret_cast<HWND>(winId()), nullptr, TRUE);
-        return;
-    }
-    const int physicalRadius = qRound(logicalRadius * dpr);
-    const int w = qRound(width() * dpr);
-    const int h = qRound(height() * dpr);
-    HRGN region = CreateRoundRectRgn(0, 0, w + 1, h + 1, physicalRadius * 2, physicalRadius * 2);
-    SetWindowRgn(reinterpret_cast<HWND>(winId()), region, TRUE);
+    // 系统窗框与主窗口同一入口：这里只声明半径，机制由 surface::applySurfaceShape
+    // 决定（四角同值交给 DWM、否则整窗交给 Region）。改窗角只改 SurfaceShape.h。
+    // 系统那圈 1px 边线在里面一律关掉（DWMWA_COLOR_NONE）：它比面板色亮一档，
+    // 就是用户报的「设置窗圆角白边」。轮廓只由圆角负责。
+    applySurfaceShape(winId(), devicePixelRatio(),
+                      SurfaceShape{radiusForTheme(theme), false});
 #endif
 }
 

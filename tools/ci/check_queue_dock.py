@@ -138,12 +138,18 @@ def main() -> int:
     if layout_a.count("rightMargin: layoutA.barRightReserve") < 2:
         failures.append("Q7 A 的顶栏与控制条没有共用 barRightReserve：两侧缝不一致")
     wc = read(ROOT / "src" / "window" / "WindowController.cpp")
-    if "videoSquareRight" not in wc or "CombineRgn" not in wc:
-        failures.append("Q7 视频窗让位态没有改「左圆右直」Region：接缝处的圆角还会透出桌面")
-    if not re.search(r"applySystemChrome\(handle,\s*0\)", wc):
-        failures.append("Q7 视频窗没先切成不圆角就上 Region：两套掩码叠在四角留透明缝")
-    if "kDwmCornerLogical" not in wc:
-        failures.append("Q7 视频窗 Region 的左角半径没对齐 DWM 的固定 8：开合侧栏时窗角会跳")
+    shape = read(ROOT / "src" / "window" / "SurfaceShape.h")
+    # 4.4.0（T-39）：形状实现收敛进 SurfaceShape.h，判据跟着分两处看——
+    # 「谁要右直角」在 WindowController 的声明里，「左圆右直怎么拼」在 SurfaceShape 里。
+    # 只判一处会让"机制被搬走"变成假绿。
+    if "videoSquareRight" not in wc or "applySurfaceShape" not in wc:
+        failures.append("Q7 视频窗没把让位态声明成右直角交给 SurfaceShape：接缝处的圆角还会透出桌面")
+    if "CombineRgn" not in shape or "squareRight" not in shape:
+        failures.append("Q7 SurfaceShape 没做「左圆右直」拼法：接缝处的圆角还会透出桌面")
+    if not re.search(r"applySystemChrome\(handle,\s*0\)", shape):
+        failures.append("Q7 SurfaceShape 上 Region 前没先切成不圆角：两套掩码叠在四角留透明缝")
+    if "kDwmCornerLogical" not in shape:
+        failures.append("Q7 SurfaceShape 的左角半径没对齐 DWM 的固定 8：开合侧栏时窗角会跳")
 
     if failures:
         print(f"播放队列形态判据未通过 {len(failures)} 条：")

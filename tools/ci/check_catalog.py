@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""结构目录门禁（4.4.0 设计基线，T-42）。
+
+判据来源：`docs/STRUCTURE-CATALOG.md`。壳层（顶栏 / 控制条 / 让位 / 形状）此前没有唯一实现点，
+三套布局各写一份几何，所以同一个 bug 必须在三处各改一遍，漏一处就是下一批的"新 bug"。
+本门禁不判"好不好看"，只判**有没有第二份实现**。
+
+C1 壳层几何就地算式：`qml/layouts/**` 与 `Main.qml` 里不许再出现条宽 / 让位的就地算式
+   （应读 LayoutMetrics 的派生值）。
+C2 让位 token 族：定义体引用队列列宽 / 让位带的标识符只允许一个族，出现新族即视为分叉。
+C3 裸按钮：`Rectangle` + `MouseArea` 自造按钮（应用 IconButton / PillButton / LinkButton）。
+C4 配色写死字面值：`palette.*` 赋 `Qt.*` / `#rrggbb`（应赋 tokens.*）。
+C5 目录漂移：`qml/components/*.qml` 未登记进目录，或目录里写的路径不存在。
+
+用法：
+    python tools/ci/check_catalog.py            # 违规即退出码 1
+    python tools/ci/check_catalog.py --report   # 只列清单，退出码 0（搬迁期用）
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+QML = ROOT / "qml"
+CATALOG = ROOT / "docs" / "STRUCTURE-CATALOG.md"
+
+failures: list[str] = []
+notes: list[str] = []
+
+# C1：壳层几何算式出现的位置（这些量应只在 LayoutMetrics 里算一次）
+GEOM_TOKENS = ("barWidth", "barRightReserve", "dockReserve", "dockInsetRight", "chromeReserve")
+GEOM_ALLOWED = {  # 唯一真值处（建好后只留这里）
+    "qml/components/LayoutMetrics.qml",
+}
+
+# C2：允许的让位 token 族
+ALLOWED_YIELD_FAMILY = {"dockReserve", "dockInsetRight", "dockBand", "dockColumnWidth"}
+# 状态谓词不是几何，不参与"token 分叉"判定
+ALLOWED_STATE = {"dockSqueezing", "queueMode", "squeezePanel", "dockOpen", "compact"}
+
+
+def rel(p: Path) -> str:
+    try:
+        return str(p.relative_to(ROOT)).replace("\\", "/")
+    except ValueError:
+        return str(p)
+
+
+def qml_files() -> list[Path]:
+    return sorted(QML.rglob("*.qml"))
+
+
+def check_c1() -> None:
+    hits: list[str] = []
+    for p in qml_files():
+        r = rel(p)
+        if r in GEOM_ALLOWED:
+            continue
+        for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            stripped = line.strip()
+            if stripped.startswith("//") or "Dock." in line:  # 委托给共享函数 = 合规
+                continue
+            for tok in GEOM_TOKENS:
+                # 只看"算"，不看"读"：赋值 / 三元 / 算术出现即算就地重算
+                if re.search(rf"\b{tok}\s*[:=][^=]", line) or re.search(
+                    rf"\b{tok}\s*[*+\-/]", line
+                ):
+                    hits.append(f"{r}:{i}  {stripped[:110]}")
+                    break
+    if hits:
+        failures.append(
+            f"C1 壳层几何就地算式 {len(hits)} 处（应读 LayoutMetrics 派生值）：\n    "
+            + "\n    ".join(hits)
+        )
+
+
+YIELD_SOURCE = re.compile(r"(dockColumnWidth|Dock\.chromeReserve|dockInsetRight|dockReserve)")
+
+
+def check_c2() -> None:
+    """只判「语义属于让位」的标识符：其定义表达式引用了队列列宽 / 让位带。
+
+    按名字猜（Reserve/Inset）会把 OSD、toast、选中标记的内距全部误判成让位族，
+    第一版就是这个错——所以这里改成按定义体判语义。
+    """
+    suspects: dict[str, set[str]] = {}
+    for p in qml_files():
+        lines = p.read_text(encoding="utf-8").splitlines()
+        for i, line in enumerate(lines):
+            m = re.match(r"\s*(?:readonly\s+)?property\s+\w+\s+([A-Za-z_]\w*)\s*:", line)
+            if not m:
+                continue
+            name = m.group(1)
+            if name in ALLOWED_YIELD_FAMILY or name in ALLOWED_STATE:
+                continue
+            # 取该属性定义到下一行结束（简单括号配平：最多看 3 行）
+            body = "\n".join(lines[i: i + 4])
+            if YIELD_SOURCE.search(body):
+                suspects.setdefault(name, set()).add(rel(p))
+    if suspects:
+        detail = "\n    ".join(
+            f"{k}  ({', '.join(sorted(v))})" for k, v in sorted(suspects.items())
+        )
+        failures.append(f"C2 让位 token 分叉：除允许族外还有 {len(suspects)} 个\n    {detail}")
+
+
+BUTTONISH = ("IconButton", "PillButton", "LinkButton", "WindowButtons")
+
+
+def check_c3() -> None:
+    """裸按钮只判「组件目录之外」的文件：组件自己内部用 Rectangle+MouseArea 是本分。"""
+    hits: list[str] = []
+    for p in qml_files():
+        if rel(p).startswith("qml/components/"):
+            continue
+        text = p.read_text(encoding="utf-8")
+        if "MouseArea" not in text or "Rectangle" not in text:
+            continue
+        if any(b in text for b in BUTTONISH):
+            continue
+        hits.append(f"{rel(p)}  （{text.count('MouseArea')} 个 MouseArea，无按钮组件）")
+    if hits:
+        notes.append(
+            f"C3 疑似裸按钮 {len(hits)} 个文件（待核，不是全部都要改）：\n    " + "\n    ".join(hits)
+        )
+
+
+def check_c4() -> None:
+    """palette 覆写本身是必需的（原生控件跟随主题），违规的是「赋字面色值」。"""
+    hits: list[str] = []
+    for p in qml_files():
+        for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            if "palette." not in line or line.strip().startswith("//"):
+                continue
+            if re.search(r"palette\.\w+\s*:\s*(Qt\.|#[0-9a-fA-F]{3,8}|\"#)", line):
+                hits.append(f"{rel(p)}:{i}  {line.strip()[:100]}")
+    if hits:
+        failures.append(f"C4 配色写死字面值 {len(hits)} 处（应赋 tokens.*）：\n    " + "\n    ".join(hits))
+
+
+def check_c5() -> None:
+    text = CATALOG.read_text(encoding="utf-8") if CATALOG.exists() else ""
+    if not text:
+        failures.append("C5 缺 docs/STRUCTURE-CATALOG.md")
+        return
+    unregistered = [
+        rel(p) for p in sorted((QML / "components").glob("*.qml")) if p.name not in text
+    ]
+    if unregistered:
+        failures.append(
+            f"C5 组件未登记进目录 {len(unregistered)} 个：\n    " + "\n    ".join(unregistered)
+        )
+    missing = [
+        m.group(1)
+        for m in re.finditer(r"`(qml/[\w/\-]+\.qml)`", text)
+        if not (ROOT / m.group(1)).exists()
+    ]
+    if missing:
+        failures.append(f"C5 目录里写的文件不存在 {len(missing)} 个：\n    " + "\n    ".join(missing))
+
+
+def main() -> int:
+    report_only = "--report" in sys.argv
+    for fn in (check_c1, check_c2, check_c3, check_c4, check_c5):
+        fn()
+
+    if notes:
+        print("== 提示 ==")
+        for n in notes:
+            print(n)
+    if failures:
+        print("== 违规 ==")
+        for f in failures:
+            print(f)
+        print(f"\n共 {len(failures)} 类违规。")
+        return 0 if report_only else 1
+    print("check_catalog: 全部通过")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

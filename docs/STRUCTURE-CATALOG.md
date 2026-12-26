@@ -89,3 +89,39 @@
 3. 逐个核对 §2 的复用点清单（这是"改一次修全部"的实际动作）。
 4. 跑 `check_catalog.py` + 像素断言（T-40），三皮肤 × 两明暗 × 三档宽取证。
 5. 目录里的复用点数、变体数随实现更新。
+## 7. 组件清单（28 项，引用数为实测，2026-12-26）
+
+规则：**新增组件必须在本表登记**，否则 `check_catalog.py` 的 C5 判红。引用数为 0 的组件要么删掉，要么写明"为哪条任务预留"。
+
+| 组件文件 | 用途 | 引用数 | 处置 |
+| --- | --- | --- | --- |
+| `IconButton.qml` | 图标按钮（三皮肤统一命中区与状态） | 59 | 保留，全站唯一按钮形态 |
+| `PillButton.qml` | 胶囊按钮（文字/图标混排） | 112 | 保留 |
+| `LinkButton.qml` | 文字链式操作 | 1 | 保留，入口类文案用 |
+| `WindowButtons.qml` | 窗控三键 | 4 | 保留；几何待搬进 shell |
+| `SeekBar.qml` | 进度条（含缩略图预览） | 4 | 保留 |
+| `VolumeBar.qml` | 音量条 | 4 | 保留 |
+| `TransportCapacity.qml` | 传输区容量指示 | 4 | 保留 |
+| `RangeRail.qml` | 区间滑轨（A-B / 片段） | 1 | 保留 |
+| `StackBar.qml` | 堆叠条 | 0 | **零引用：删除或登记预留任务** |
+| `AdjustOsd.qml` | 音量/亮度浮条 OSD | 0 | **零引用：OSD 实际在各布局自绘，待收编** |
+| `EmptyState.qml` | 空态（无片/无结果） | 2 | 保留 |
+| `OutlinedText.qml` | 描边文字（字幕叠加用） | 1 | 保留 |
+| `TintedIcon.qml` | 着色图标 | 6 | 保留 |
+| `ChromeSheen.qml` | chrome 受光渐变 | 5 | 保留 |
+| `ViewModeToggle.qml` | 视图模式切换 | 1 | 保留 |
+| `AspectPopup.qml` | 画面比例弹层 | 3 | 保留 |
+| `SpeedMenu.qml` | 倍速菜单 | 4 | 保留 |
+| `SeasonMenu.qml` | 季/集选择 | 3 | 保留 |
+| `BypassChain.qml` | 直通链路示意（音频页） | 1 | 保留 |
+| `ChannelField.qml` | 声场图 | 1 | 保留 |
+| `DynamicsPreview.qml` | 动态范围示意 | 2 | 保留 |
+| `SettingRow.qml` | 设置行（统一行制度） | 109 | 保留 |
+| `SettingGroupHead.qml` | 设置分组头 | 3 | 保留 |
+| `SettingSegments.qml` | 分段选择 | 39 | 保留 |
+| `SettingSelect.qml` | 下拉选择 | 11 | 保留 |
+| `SettingSlider.qml` | 滑块 | 3 | 保留 |
+| `SettingStepper.qml` | 步进器 | 26 | 保留 |
+| `SettingSwitch.qml` | 开关 | 27 | 保留 |
+
+**壳层缺口（本表之外，正是因为它们还不是组件）**：顶栏、控制条、让位带、贴边形状。见 §2 的结构表与 T-43 / T-38 / T-39。

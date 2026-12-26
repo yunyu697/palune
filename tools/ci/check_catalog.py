@@ -175,9 +175,29 @@ def check_c5() -> None:
         failures.append(f"C5 目录里写的文件不存在 {len(missing)} 个：\n    " + "\n    ".join(missing))
 
 
+def check_c6() -> None:
+    """文件级覆盖：`qml/**` 下每个 .qml / .js 必须在 §8 文件表出现一次。
+
+    C5 只守 `qml/components/*.qml` 的文件名，管不到 layouts / 顶层 / shell / tokens，
+    也管不到 .js —— 于是"新开一个只在这里才有的结构"不会被任何判据拦住。T-41 的
+    出口判据是"全部文件归位"，所以这里按全量文件判：缺一个就红。
+    """
+    text = CATALOG.read_text(encoding="utf-8") if CATALOG.exists() else ""
+    if not text:
+        failures.append("C6 缺 docs/STRUCTURE-CATALOG.md")
+        return
+    files = sorted(p for p in QML.rglob("*") if p.suffix in (".qml", ".js"))
+    unregistered = [rel(p) for p in files if rel(p) not in text]
+    if unregistered:
+        failures.append(
+            f"C6 未登记进目录的文件 {len(unregistered)} / {len(files)} 个"
+            f"（先在 §8 文件表加一行，再写代码）：\n    " + "\n    ".join(unregistered)
+        )
+
+
 def main() -> int:
     report_only = "--report" in sys.argv
-    for fn in (check_c1, check_c2, check_c3, check_c4, check_c5):
+    for fn in (check_c1, check_c2, check_c3, check_c4, check_c5, check_c6):
         fn()
 
     if notes:

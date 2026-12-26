@@ -76,7 +76,7 @@
 
 ## 5. 门禁（守一致性，不只守像素）
 
-`tools/ci/check_catalog.py`（T-42）判 C1–C8 八类；`tools/ci/check_chrome_seam.py` 另守 chrome 接缝 S1–S3。C 与 S 是两套编号，别混着数：
+`tools/ci/check_catalog.py`（T-42）判 C1–C8 八类，`tools/ci/check_pixels.py` 判 C9；`tools/ci/check_chrome_seam.py` 另守 chrome 接缝 S1–S3。C 与 S 是两套编号，别混着数：
 
 1. **第二份壳层几何**：布局文件里出现 `barWidth` / `dockReserve` / `barRightReserve` 的就地算式（应改为读 `LayoutMetrics`）。
 2. **新开让位 token**：出现第五个与让位相关的标识符。
@@ -86,7 +86,8 @@
 6. **文件级覆盖（C6）**：`qml/**` 下每个 `.qml` / `.js` 都必须在 §8 文件表出现一次；新增文件先登记再写代码，未登记即判红。
 7. **形状落笔点（C7）**：窗口形状（`CreateRoundRectRgn` / `SetWindowRgn` / `CombineRgn` / `CreateRectRgn`）只允许出现在 `src/window/SurfaceShape.h`；其他文件出现即判红（应改调 `surface::applySurfaceShape`）。`src/**` 不在 §8 表内，由 C7 按调用点守。
 8. **引用数二值（C8）**：§7 写「0 引用」的组件必须真没人用，写「>0」的必须真有人用。口径是在 `qml/` 全目录（排除组件自身定义文件）统计「组件名 + 空格 + 左花括号」的实例化次数。这条是 2026-12-26 补的：`AdjustOsd` 与 `StackBar` 曾被记成 0 引用并据此写成「删掉或用起来」，实际两者都在用（`Main.qml` 的 OSD 层、`SettingsPanel.qml` 的存储页）——错因是只数了 `qml/components/` 内部的互相引用，没跨目录查调用点。判据错了，结论就整个错。只判二值、不判精确数字：精确比对会让「多加一个按钮」也判红，维护成本高到只能靠人工乱填，反而把这表废掉；漂移只提示条数。
-9. **chrome 接缝（S1–S3）**：判据按条的**类型**分三型，不按「三皮肤共用一个 `barWidth`」——那条判据是错的（A 横跨全窗只右侧让位、B 顶栏通栏而控制条是浮起卡片、C 是居中胶囊，结构不同几何必然不同，硬塞进一个函数只会做出一堆 `if`）。三型是：①浮起条左右缝同值；②通栏条左端贴窗缘、右端贴面板左缘；③居中条中心 = 画面区中心。S1 只能读运行期（`PALUNE_SHOT_GEOM`，见 §4）。静态可判两条：**S2** 三皮肤 chrome 条必须有 `objectName`（`chromeTopA/BottomA/TopB/BottomB/BottomC`），否则探针读不到、S1 退化成猜；**S3** 面板 `reveal` 不得用 `property real reveal: want ? 1 : 0` 驱动 `Behavior`——binding 每次重算都把目标重赋一遍，动画永远差几像素收不了尾（实测队列面板入场 20 s 后仍差 3.7 px，读数 0.7 / 2.6 / 3.7 无收敛趋势）。
+9. **像素回归（C9）**：`tools/ci/check_pixels.py` 跑 8 个固定场景（三皮肤 × 明暗 + 两个队列态），对 QML 层做读数比对；基线存 `tools/ci/pixel_baseline.json`，**只存读数不存图**（包围盒、条带分段边界、矩形容器主色与占比）。两类断言分开放：关系型（左右留白同值 / 条与面板不重叠 / 缝宽 / 贴边 / 底板不透舞台色）守判据，改设计不误红；指纹型（主色 ±4、占比下限）抓配色回归，改设计要 `--bless` 重记并人工确认。**覆盖边界写死**：视频画面由 `VideoWindow` 原生窗口绘制，`grabWindow(overlay)` 拍不到，所以没有一条断言在判画面。另带两条自证：①截图模式若遮罩窗口没渲染出内容（全透明帧）报错退出、不保存假图——以前会静默存一张纯底色图，人眼验收把空图当结论；②`no_color` 断言先验证「控件底色与舞台色的距离 > 2× 容差」再往下判，否则判红——暗色档控件色 `(15,17,20)` 与舞台色 `(11,12,16)` 只差 4~6，容差 ±6 时会把正常控件判成露底，这种判据废得很安静。
+10. **chrome 接缝（S1–S3）**：判据按条的**类型**分三型，不按「三皮肤共用一个 `barWidth`」——那条判据是错的（A 横跨全窗只右侧让位、B 顶栏通栏而控制条是浮起卡片、C 是居中胶囊，结构不同几何必然不同，硬塞进一个函数只会做出一堆 `if`）。三型是：①浮起条左右缝同值；②通栏条左端贴窗缘、右端贴面板左缘；③居中条中心 = 画面区中心。S1 只能读运行期（`PALUNE_SHOT_GEOM`，见 §4）。静态可判两条：**S2** 三皮肤 chrome 条必须有 `objectName`（`chromeTopA/BottomA/TopB/BottomB/BottomC`），否则探针读不到、S1 退化成猜；**S3** 面板 `reveal` 不得用 `property real reveal: want ? 1 : 0` 驱动 `Behavior`——binding 每次重算都把目标重赋一遍，动画永远差几像素收不了尾（实测队列面板入场 20 s 后仍差 3.7 px，读数 0.7 / 2.6 / 3.7 无收敛趋势）。
 
 ## 6. 变更流程（改结构的正确顺序）
 

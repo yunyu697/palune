@@ -261,7 +261,7 @@ taskkill /F /IM Palune.exe 2>$null
 ```
 
 - **新增 QML / JS 文件必须先登记进 `CMakeLists.txt`**，再 configure；漏登记会在运行时 import 失败，而不是编译失败。
-- 全量门禁：`Get-ChildItem tools\ci\check_*.py` 逐个 `python`（`check_exe_deps.py` 需构建产物，出包前跑）；外加 `python tools\version\check_version.py`、`pwsh -NoProfile -File .\tools\release\check_qml.ps1`。
+- 全量门禁：`Get-ChildItem tools\ci\check_*.py` 逐个 `python`（`check_exe_deps.py` 需构建产物、`check_pixels.py` 需 exe 与片源，这两个出包前单独跑）；外加 `python tools\version\check_version.py`、`pwsh -NoProfile -File .\tools\release\check_qml.ps1`。
 - 单测：`build-693\Release\tst_*.exe`（当前 25 个），`-o "<path>,txt"` 落结果。
 - 文档门禁：`python tools\ci\check_docs.py`（预算 / 名单 / 跨文档章节号引用 / 证据体积）。
 
@@ -278,6 +278,9 @@ Start-Process -FilePath $Exe -ArgumentList $args -PassThru -Wait
 - 截图尺寸是窗口客户区（`--ui-capture`），像素扫描时 x 上界取 `W-1`（1600 宽用 1599，越界会抛"x 必须 < Width"）。
 - 相关开关：`PALUNE_SHOT_UNCLAMP`、`PALUNE_SHOT_CHROME=force`、`PALUNE_SHOT_SEED_QUEUE=1`、`PALUNE_SHOT_KEEP=1`；明暗**没有** `PALUNE_SHOT_THEME_MODE`，只能改配置目录里的 `settings.toml`。
 - 形状取证与截图要同一次运行：先 `GetWindowRgn` 读区域类型，再抓图，否则两次运行状态不可比。
+- **像素回归门禁（C9）**：`python tools\ci\check_pixels.py --exe build-693\Release\Palune.exe --clip D:\palune-qa\c421\sample60.mp4 --out D:\palune-qa\pixels` 现场按 8 场景出图并比对；已有图时用 `--shots <目录>` 免构建；`--measure` 只打读数、`--bless` 把实测导出到 `pixel_baseline.measured.json`（人工确认后才改 `pixel_baseline.json`）、`--only <场景>` 单跑。
+- `--ui-capture` 现在自动把动效档位设为 `off`（动画中间帧不进判据），所以不必为等动画放大 `PALUNE_SHOT_DELAY`；截图若拿到全透明帧（遮罩窗口没渲染出内容），进程以退出码 **3** 结束且不保存文件——看到 3 就是通道问题，不是界面问题。
+- 每场景必须用**全新 cfg 目录**，并在运行前重写 `settings.toml`（只留 `[ui] appearance/theme`）：续播断点写在 `[resume]` 段，只删 `watch-history.json` 清不掉，会拍出「已从 xx 继续」toast 污染画面。
 
 ## 11. 交接物怎么生成（2026-12-26 定论）
 

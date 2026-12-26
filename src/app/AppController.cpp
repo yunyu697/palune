@@ -794,8 +794,15 @@ void AppController::startNormal()
             // 忽大忽小，同一批证据里三张图尺寸都不一样，比对失效。
             // 宽窗取证前置条件：Windows 会把可跟踪尺寸钉在屏幕尺寸上（本机主屏 640×480），
             // 必须让窗口层知道「这是抓图，放宽系统上限」，否则 1600×900 一律被压成 660×500。
-            if (!m_options.uiCapture.isEmpty())
+            if (!m_options.uiCapture.isEmpty()) {
                 qputenv("PALUNE_SHOT_UNCLAMP", "1");
+                // 取证不拍动画中间帧：动效总闸归零，所有过渡瞬时到位。
+                // 这条不是手感开关，是取证正确性前提——窗口未激活/不可见时 Qt 会冻结
+                // QML 动画驱动，chrome 亮相进度卡在 0，抓出来就是整张透明图。
+                // 2026-12-26 实测：不关动效时 6 个场景有 2 个只能靠 exit=3 报错退场。
+                if (m_windows->preferences())
+                    m_windows->preferences()->setMotionTier(QStringLiteral("off"));
+            }
             if (m_options.uiSize.isValid() && m_windows)
                 m_windows->setWindowSize(m_options.uiSize.width(), m_options.uiSize.height());
             if (m_windows && !m_options.uiTheme.isEmpty())
@@ -842,13 +849,6 @@ void AppController::startNormal()
                     // 要拍规则（悬停不隐藏 / 静置 2.5s 隐藏）必须显式关掉这条强制。
                     const bool forceChrome = qEnvironmentVariable("PALUNE_SHOT_CHROME")
                                                  .compare(QLatin1String("auto"), Qt::CaseInsensitive) != 0;
-                    if (m_windows->uiState() && forceChrome) {
-                        m_windows->uiState()->setChromeVisible(true);
-                        QElapsedTimer chromeSettle;
-                        chromeSettle.start();
-                        while (chromeSettle.elapsed() < 60)
-                            QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
-                    }
                     QImage image;
                     // 等启动底色淡出完成再抓：冷启动时首屏要多花几百毫秒，靠固定延迟
                     // 必然有一次拍到半透明黑幕（同一屏第一张灰、后面几张正常，最容易被当成配色问题）。
@@ -856,6 +856,19 @@ void AppController::startNormal()
                     fadeWait.start();
                     while (fadeWait.elapsed() < 6000 && m_windows && !m_windows->startupFaded())
                         QCoreApplication::processEvents(QEventLoop::AllEvents, 30);
+                    // 强制显示 chrome 要等「亮相进度」真的到 1 再抓。chromeVisible 只表达
+                    // 「该不该在」，QML 侧还有一趟 160ms 的 motionDur3 进场动画，进度存在
+                    // uiState.chromeReveal。原来这里只等 60ms，抓到的是进度刚起步的半透明帧：
+                    // 2026-12-26 实拍 6 个场景 4 张整图只剩一条「已从 xx 继续」的 toast，
+                    // 标题条与控制条全透明，这种图当证据等于没证据。所以先淡出、再强制、再等进度满。
+                    if (m_windows->uiState() && forceChrome) {
+                        m_windows->uiState()->setChromeVisible(true);
+                        QElapsedTimer revealSettle;
+                        revealSettle.start();
+                        while (revealSettle.elapsed() < 1200
+                               && m_windows->uiState()->chromeReveal() < 0.999)
+                            QCoreApplication::processEvents(QEventLoop::AllEvents, 16);
+                    }
                     if (m_options.uiPanel == QLatin1String("settings")
                         && m_windows->settingsWindow()) {
                         // 截图分页：PALUNE_SETTINGS_PAGE=0..8
@@ -904,13 +917,52 @@ void AppController::startNormal()
                         // 提示出来以后画面不再变化），抓到的还是几百毫秒前那一帧，于是
                         // 「等 3.4s 也拍不到 1.5s 才出现的东西」这种情况会被误判成功能坏了。
                         // 抓图前主动请求重绘并让事件跑几轮，保证帧是抓图这一刻的。
-                        QElapsedTimer repaintSettle;
-                        repaintSettle.start();
-                        while (repaintSettle.elapsed() < 240) {
-                            m_windows->overlay()->requestRepaint();
+                        //
+                        // 2026-12-26 补：窗口还没 exposed 时 grabWindow 拿到的是全透明帧，
+                        // 垫完舞台色就是「一整张纯底色」的假图，而脚本照样返回 0——6 个场景
+                        // 实拍里 5 张是这样，拿去当证据就是把空图当结论。所以改成：先等
+                        // exposed，抓完验 alpha，仍是空的就重抓，最终仍空则报错退出、绝不保存。
+                        auto *view = m_windows->overlay();
+                        const auto fullyTransparent = [](const QImage &img) -> bool {
+                            if (img.isNull() || !img.hasAlphaChannel())
+                                return false;
+                            for (int y = 0; y < img.height(); y += 3) {
+                                const QRgb *line = reinterpret_cast<const QRgb *>(img.constScanLine(y));
+                                for (int x = 0; x < img.width(); x += 3) {
+                                    if (qAlpha(line[x]) != 0)
+                                        return false;
+                                }
+                            }
+                            return true;
+                        };
+                        QElapsedTimer exposeWait;
+                        exposeWait.start();
+                        while (!view->isExposed() && exposeWait.elapsed() < 5000)
                             QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+                        const auto grabOverlay = [view]() -> QImage {
+                            QElapsedTimer repaintSettle;
+                            repaintSettle.start();
+                            while (repaintSettle.elapsed() < 240) {
+                                view->requestRepaint();
+                                QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+                            }
+                            return view->grabWindow();
+                        };
+                        image = grabOverlay();
+                        for (int attempt = 0; attempt < 3 && fullyTransparent(image); ++attempt) {
+                            QCoreApplication::processEvents(QEventLoop::AllEvents, 300);
+                            image = grabOverlay();
                         }
-                        image = m_windows->overlay()->grabWindow();
+                        if (fullyTransparent(image)) {
+                            Log::error(QStringLiteral("截图失败：遮罩窗口没有渲染出任何内容"
+                                                      "（exposed=%1，等待 %2ms），不保存 %3")
+                                           .arg(view->isExposed() ? QStringLiteral("true")
+                                                                  : QStringLiteral("false"))
+                                           .arg(exposeWait.elapsed())
+                                           .arg(m_options.uiCapture));
+                            QCoreApplication::exit(3);
+                            return;
+                        }
                     }
                     // 主窗口是透明的（画面由 VideoHost 后面的原生窗口画），grabWindow 拿到的
                     // 画面背景是 alpha=0，存成 PNG 后在任何看图器里都变成白底：玻璃卡片被白底

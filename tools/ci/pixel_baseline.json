@@ -1,0 +1,770 @@
+{
+  "version": 1,
+  "canvas": "1600x900",
+  "scope": "只覆盖 QML 层（标题条、控制条、面板）。视频画面由 VideoWindow 原生窗口绘制，grabWindow(overlay) 拍不到，所以下面没有一条断言是在判画面。",
+  "note": "C9 像素回归基线：只存读数不存图。关系型断言守判据（同值/不重叠/缝宽/贴边/不透明），指纹型抓配色与尺寸回归，改设计要 --bless 重记并人工确认。",
+  "scenes": [
+    {
+      "id": "A-light",
+      "shot": {
+        "theme": "A",
+        "appearance": "light"
+      },
+      "control_surface": [
+        228,
+        229,
+        231
+      ],
+      "asserts": [
+        {
+          "id": "content-box",
+          "why": "窗口内容盒 = 1600x900 减去四周 8px 缝，上边多 34px 是透明标题条",
+          "probe": "box",
+          "expect": [
+            8,
+            34,
+            1591,
+            891
+          ],
+          "tol": 2
+        },
+        {
+          "id": "bar-single-segment",
+          "why": "A 的控制条是一条横贯的浮起条，不分段",
+          "probe": "segments",
+          "band": [
+            820,
+            860
+          ],
+          "count": 1,
+          "edge_left": 8,
+          "edge_right": 1591,
+          "tol": 2
+        },
+        {
+          "id": "bar-symmetric",
+          "why": "左右留白同值，不为任何一侧加宽",
+          "probe": "segments",
+          "band": [
+            820,
+            860
+          ],
+          "symmetric": true,
+          "tol": 1
+        },
+        {
+          "id": "bar-opaque",
+          "why": "控制条底板不透明，不许露舞台色（让位带透底就是这条红）",
+          "probe": "no_color",
+          "rect": [
+            16,
+            812,
+            1584,
+            884
+          ],
+          "color": "stage",
+          "ctol": 2,
+          "max": 0
+        },
+        {
+          "id": "bar-color",
+          "why": "浅色档控制条底色",
+          "probe": "dominant",
+          "rect": [
+            16,
+            820,
+            1584,
+            880
+          ],
+          "color": [
+            228,
+            229,
+            231
+          ],
+          "ctol": 4,
+          "min": 0.8
+        },
+        {
+          "id": "titlebar-mark",
+          "why": "左上字标必须真的画出来（拍照拍空会在这条上红）",
+          "probe": "not_empty",
+          "rect": [
+            16,
+            36,
+            240,
+            64
+          ],
+          "min": 0.02
+        },
+        {
+          "id": "win-buttons",
+          "why": "右上三键常在",
+          "probe": "not_empty",
+          "rect": [
+            1460,
+            34,
+            1580,
+            70
+          ],
+          "min": 0.03
+        }
+      ]
+    },
+    {
+      "id": "A-dark",
+      "shot": {
+        "theme": "A",
+        "appearance": "dark"
+      },
+      "control_surface": [
+        15,
+        17,
+        20
+      ],
+      "asserts": [
+        {
+          "id": "content-box",
+          "why": "同 A 浅色",
+          "probe": "box",
+          "expect": [
+            8,
+            34,
+            1591,
+            891
+          ],
+          "tol": 2
+        },
+        {
+          "id": "bar-single-segment",
+          "why": "同 A 浅色",
+          "probe": "segments",
+          "band": [
+            820,
+            860
+          ],
+          "count": 1,
+          "edge_left": 8,
+          "edge_right": 1591,
+          "tol": 2
+        },
+        {
+          "id": "bar-symmetric",
+          "why": "左右留白同值",
+          "probe": "segments",
+          "band": [
+            820,
+            860
+          ],
+          "symmetric": true,
+          "tol": 1
+        },
+        {
+          "id": "bar-opaque",
+          "why": "底板不透明",
+          "probe": "no_color",
+          "rect": [
+            16,
+            812,
+            1584,
+            884
+          ],
+          "color": "stage",
+          "ctol": 2,
+          "max": 0
+        },
+        {
+          "id": "bar-color",
+          "why": "暗色档控制条底色",
+          "probe": "dominant",
+          "rect": [
+            16,
+            820,
+            1584,
+            880
+          ],
+          "color": [
+            15,
+            17,
+            20
+          ],
+          "ctol": 4,
+          "min": 0.8
+        },
+        {
+          "id": "titlebar-mark",
+          "why": "左上字标常在",
+          "probe": "not_empty",
+          "rect": [
+            16,
+            36,
+            240,
+            64
+          ],
+          "min": 0.02
+        },
+        {
+          "id": "win-buttons",
+          "why": "右上三键常在",
+          "probe": "not_empty",
+          "rect": [
+            1460,
+            34,
+            1580,
+            70
+          ],
+          "min": 0.03
+        }
+      ]
+    },
+    {
+      "id": "B-light",
+      "shot": {
+        "theme": "B",
+        "appearance": "light"
+      },
+      "control_surface": [
+        228,
+        229,
+        231
+      ],
+      "asserts": [
+        {
+          "id": "content-box",
+          "why": "B 是全窗材质，内容盒贴满整窗不留缝",
+          "probe": "box",
+          "expect": [
+            0,
+            0,
+            1599,
+            899
+          ],
+          "tol": 1
+        },
+        {
+          "id": "topbar-full",
+          "why": "顶栏通栏，从 0 到 1599，不缩进",
+          "probe": "segments",
+          "band": [
+            6,
+            28
+          ],
+          "count": 1,
+          "edge_left": 0,
+          "edge_right": 1599,
+          "tol": 2
+        },
+        {
+          "id": "bottom-split",
+          "why": "控制条止于右侧信息栏左沿，两者之间留 12px 缝",
+          "probe": "segments",
+          "band": [
+            820,
+            860
+          ],
+          "count": 2,
+          "index": 0,
+          "edge_left": 12,
+          "edge_right": 1267,
+          "tol": 2
+        },
+        {
+          "id": "right-panel-edge",
+          "why": "右侧信息栏左沿 1280，与上一条共同锁住 12px 缝",
+          "probe": "segments",
+          "band": [
+            820,
+            860
+          ],
+          "index": 1,
+          "edge_left": 1280,
+          "edge_right": 1599,
+          "tol": 2
+        },
+        {
+          "id": "bar-opaque",
+          "why": "底部区域不露舞台色",
+          "probe": "no_color",
+          "rect": [
+            20,
+            812,
+            1260,
+            884
+          ],
+          "color": "stage",
+          "ctol": 2,
+          "max": 0
+        },
+        {
+          "id": "right-panel-color",
+          "why": "浅色档右栏底色",
+          "probe": "dominant",
+          "rect": [
+            1290,
+            300,
+            1580,
+            700
+          ],
+          "color": [
+            247,
+            248,
+            250
+          ],
+          "ctol": 4,
+          "min": 0.8
+        },
+        {
+          "id": "logo",
+          "why": "顶栏字标常在",
+          "probe": "not_empty",
+          "rect": [
+            12,
+            2,
+            120,
+            34
+          ],
+          "min": 0.05
+        }
+      ]
+    },
+    {
+      "id": "B-dark",
+      "shot": {
+        "theme": "B",
+        "appearance": "dark"
+      },
+      "control_surface": [
+        16,
+        18,
+        21
+      ],
+      "asserts": [
+        {
+          "id": "content-box",
+          "why": "同 B 浅色",
+          "probe": "box",
+          "expect": [
+            0,
+            0,
+            1599,
+            899
+          ],
+          "tol": 1
+        },
+        {
+          "id": "topbar-full",
+          "why": "顶栏通栏",
+          "probe": "segments",
+          "band": [
+            6,
+            28
+          ],
+          "count": 1,
+          "edge_left": 0,
+          "edge_right": 1599,
+          "tol": 2
+        },
+        {
+          "id": "bottom-split",
+          "why": "控制条与右栏不重叠",
+          "probe": "segments",
+          "band": [
+            820,
+            860
+          ],
+          "count": 2,
+          "index": 0,
+          "edge_left": 12,
+          "edge_right": 1267,
+          "tol": 2
+        },
+        {
+          "id": "right-panel-edge",
+          "why": "右栏左沿 1280",
+          "probe": "segments",
+          "band": [
+            820,
+            860
+          ],
+          "index": 1,
+          "edge_left": 1280,
+          "edge_right": 1599,
+          "tol": 2
+        },
+        {
+          "id": "bar-opaque",
+          "why": "底部区域不露舞台色",
+          "probe": "no_color",
+          "rect": [
+            20,
+            812,
+            1260,
+            884
+          ],
+          "color": "stage",
+          "ctol": 2,
+          "max": 0
+        },
+        {
+          "id": "logo",
+          "why": "顶栏字标常在",
+          "probe": "not_empty",
+          "rect": [
+            12,
+            2,
+            120,
+            34
+          ],
+          "min": 0.05
+        }
+      ]
+    },
+    {
+      "id": "C-light",
+      "shot": {
+        "theme": "C",
+        "appearance": "light"
+      },
+      "control_surface": [
+        228,
+        229,
+        231
+      ],
+      "asserts": [
+        {
+          "id": "content-box",
+          "why": "C 四周内缩 16px",
+          "probe": "box",
+          "expect": [
+            16,
+            16,
+            1583,
+            875
+          ],
+          "tol": 2
+        },
+        {
+          "id": "capsule-centered",
+          "why": "C 的控制条是居中胶囊，左右留白必须同值",
+          "probe": "segments",
+          "band": [
+            840,
+            852
+          ],
+          "count": 1,
+          "symmetric": true,
+          "tol": 2
+        },
+        {
+          "id": "capsule-opaque",
+          "why": "胶囊内部不露舞台色",
+          "probe": "no_color",
+          "rect": [
+            340,
+            822,
+            1260,
+            868
+          ],
+          "color": "stage",
+          "ctol": 2,
+          "max": 0
+        },
+        {
+          "id": "capsule-color",
+          "why": "浅色档胶囊底色",
+          "probe": "dominant",
+          "rect": [
+            340,
+            822,
+            1260,
+            868
+          ],
+          "color": [
+            228,
+            229,
+            231
+          ],
+          "ctol": 4,
+          "min": 0.8
+        },
+        {
+          "id": "filename-pill",
+          "why": "左上文件名胶囊常在",
+          "probe": "not_empty",
+          "rect": [
+            16,
+            16,
+            140,
+            56
+          ],
+          "min": 0.3
+        },
+        {
+          "id": "win-buttons",
+          "why": "右上三键常在",
+          "probe": "not_empty",
+          "rect": [
+            1460,
+            14,
+            1590,
+            54
+          ],
+          "min": 0.03
+        }
+      ]
+    },
+    {
+      "id": "C-dark",
+      "shot": {
+        "theme": "C",
+        "appearance": "dark"
+      },
+      "control_surface": [
+        16,
+        18,
+        21
+      ],
+      "asserts": [
+        {
+          "id": "content-box",
+          "why": "同 C 浅色",
+          "probe": "box",
+          "expect": [
+            16,
+            16,
+            1583,
+            875
+          ],
+          "tol": 2
+        },
+        {
+          "id": "capsule-centered",
+          "why": "居中胶囊",
+          "probe": "segments",
+          "band": [
+            840,
+            852
+          ],
+          "count": 1,
+          "symmetric": true,
+          "tol": 2
+        },
+        {
+          "id": "capsule-opaque",
+          "why": "胶囊内部不露舞台色",
+          "probe": "no_color",
+          "rect": [
+            340,
+            822,
+            1260,
+            868
+          ],
+          "color": "stage",
+          "ctol": 2,
+          "max": 0
+        },
+        {
+          "id": "filename-pill",
+          "why": "左上文件名胶囊常在",
+          "probe": "not_empty",
+          "rect": [
+            16,
+            16,
+            140,
+            56
+          ],
+          "min": 0.3
+        },
+        {
+          "id": "win-buttons",
+          "why": "右上三键常在",
+          "probe": "not_empty",
+          "rect": [
+            1460,
+            14,
+            1590,
+            54
+          ],
+          "min": 0.03
+        }
+      ]
+    },
+    {
+      "id": "A-light-queue",
+      "shot": {
+        "theme": "A",
+        "appearance": "light",
+        "panel": "queue",
+        "seed_queue": "D:/palune-qa/c470/fixture/season"
+      },
+      "control_surface": [
+        228,
+        229,
+        231
+      ],
+      "asserts": [
+        {
+          "id": "panel-full-height",
+          "why": "覆盖式面板贴死上下窗缘",
+          "probe": "vspan",
+          "x": 1300,
+          "expect": [
+            8,
+            891
+          ],
+          "tol": 2
+        },
+        {
+          "id": "panel-opaque",
+          "why": "面板不透明，不许透出舞台色",
+          "probe": "no_color",
+          "rect": [
+            1230,
+            120,
+            1580,
+            760
+          ],
+          "color": "stage",
+          "ctol": 2,
+          "max": 0
+        },
+        {
+          "id": "panel-color",
+          "why": "浅色档面板底",
+          "probe": "dominant",
+          "rect": [
+            1230,
+            120,
+            1580,
+            760
+          ],
+          "color": [
+            255,
+            255,
+            255
+          ],
+          "ctol": 4,
+          "min": 0.85
+        },
+        {
+          "id": "bar-yields",
+          "why": "控制条给面板让位：止于 1203，面板从 1212 起",
+          "probe": "segments",
+          "band": [
+            820,
+            860
+          ],
+          "count": 2,
+          "index": 0,
+          "edge_left": 8,
+          "edge_right": 1203,
+          "tol": 2
+        },
+        {
+          "id": "panel-left-edge",
+          "why": "面板左沿 1212，与上一条共同锁住 8px 缝",
+          "probe": "segments",
+          "band": [
+            820,
+            860
+          ],
+          "index": 1,
+          "edge_left": 1212,
+          "edge_right": 1591,
+          "tol": 2
+        },
+        {
+          "id": "bar-opaque",
+          "why": "让位后的控制条仍不露底",
+          "probe": "no_color",
+          "rect": [
+            16,
+            812,
+            1200,
+            884
+          ],
+          "color": "stage",
+          "ctol": 2,
+          "max": 0
+        }
+      ]
+    },
+    {
+      "id": "C-dark-queue",
+      "shot": {
+        "theme": "C",
+        "appearance": "dark",
+        "panel": "queue",
+        "seed_queue": "D:/palune-qa/c470/fixture/season"
+      },
+      "control_surface": [
+        16,
+        20,
+        26
+      ],
+      "asserts": [
+        {
+          "id": "panel-full-height",
+          "why": "C 的面板也是全高贴边",
+          "probe": "vspan",
+          "x": 1300,
+          "expect": [
+            0,
+            899
+          ],
+          "tol": 2
+        },
+        {
+          "id": "panel-left-edge",
+          "why": "面板左沿 1220，全窗满高不留缝",
+          "probe": "segments",
+          "band": [
+            300,
+            400
+          ],
+          "count": 1,
+          "edge_left": 1220,
+          "edge_right": 1599,
+          "tol": 2
+        },
+        {
+          "id": "panel-opaque",
+          "why": "面板不透明",
+          "probe": "no_color",
+          "rect": [
+            1240,
+            200,
+            1580,
+            700
+          ],
+          "color": "stage",
+          "ctol": 2,
+          "max": 0
+        },
+        {
+          "id": "chrome-hidden-bar",
+          "why": "C 面板打开时控制条整条退出（判据：不占面板面积）",
+          "probe": "empty",
+          "rect": [
+            16,
+            806,
+            1200,
+            890
+          ],
+          "max": 0.0
+        },
+        {
+          "id": "chrome-hidden-pill",
+          "why": "C 面板打开时左上文件胶囊也退出",
+          "probe": "empty",
+          "rect": [
+            16,
+            16,
+            140,
+            56
+          ],
+          "max": 0.0
+        }
+      ]
+    }
+  ]
+}

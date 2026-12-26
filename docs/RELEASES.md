@@ -1220,3 +1220,25 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 - **两个同级顶层窗口的每一个「不同步时刻」都是一条缺陷**：4.3.0 起两窗同步靠 Qt 几何信号，信号是「搬完之后」才发的，所以拖拽循环里必然滞后；最小化则根本没进同步路径。这类缺陷不会在静态截图里出现，只能靠走查钩子按副作用取证（`dumpWindowState` 把两窗可见性/原生矩形/层序/内缩压成一行）。
 - **早退条件是最好的藏身点**：`m_minimized` 一处没清，`syncVideoToOverlay()` 与 `enforceLayering()` 就一起静默失效——界面看起来只是「少了一半」，实际是全部几何修正都停了。状态量必须只有一个写入点。
 - **响应系统手势要走系统自己那条路**：把位置同步挂到 `WM_WINDOWPOSCHANGING` 里，比轮询、比信号、比定时器都直接；代价是必须自己管 `WM_ENTERSIZEMOVE`/`WM_EXITSIZEMOVE` 这两端，否则循环期间两条口径会互相踩。
+
+## 11.45 4.3.4（2026-12-26）
+
+**两处静态几何**，同一类错：**「让位」这个数被写死在某一层，而不是从面板真正的落点算出来**——一处算少了（chrome 让位），一处算封顶了（设置页内容列），表现都是「该铺满的地方没铺满」。① **设置弹窗变宽后内容列不跟随、右侧一大块空白**：`SettingsPanel` 内容列是 `Math.min(contentFlick.width - 16, tokens.settingContentMaxW)`，`settingContentMaxW` = 660，窗口比内容区宽出来的部分全成空白；窗口层又只设了最小宽与设计宽、没有 `setMaximumWidth`，处于半失控。改法：内容列 `Math.max(0, contentFlick.width - 16)`（16 = 滚动条 8 + 间隙 8），删除令牌 `settingContentMaxW`（宽度上限属窗口层语义），`SettingsWindow` 新增 `maxWidthForTheme`（A 1020 / B 1080 / C 560），构造函数与 `refreshForTheme()` 两处 `setMaximumWidth(qMax(maxWidthForTheme(theme), shotWidth))`——走查通道指定更宽时上限跟着放，否则「窗口被拖宽」在 QA 里复现不出来。② **A 队列卡片档 chrome 右缘比面板左缘少 8px，深色下读成「窗口被切掉一角」**：`Dock.chromeReserve()` 两档写死 `col + spaceM * 2`（卡片档）/ `col + spaceM`（挤压档），而面板落点只有两种——卡片距窗缘 `spaceM` → 面板左缘 = `width − col − spaceM`；通高列贴窗缘 → `width − col`。改为按档位分算 `col + (squeeze ? 0 : spaceM)`，其值即 `Main.dockInsetRight`，`Main.qml` 里「chrome 比 dockInsetRight 多一道 spaceM，别合并」的注释同步改写。**B 是同一根因**（挤压档多算一道），改在共用几何来源上，B 一并修好，没有 B 专属分支。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `4.3.4` |
+| 上一版 | `4.3.3`（2026-12-26） |
+| 改动 | `qml/components/Dock.js`（`chromeReserve` 按档位算面板左缘）、`qml/SettingsPanel.qml`（内容列去封顶）、`qml/tokens/Tokens.qml`（删 `settingContentMaxW`）、`src/window/SettingsWindow.{h,cpp}`（`maxWidthForTheme` + 两处 `setMaximumWidth`）、`qml/Main.qml`（注释同步）、`tools/qa/settings/search340.qml` / `keypresets360.qml`（改字面量 660 定格）、`tests/unit/tst_docklayout.cpp`、`docs/release-notes/4.3.4.md` / `.en.md` |
+| 门禁 | 17 个 `check_*.py` 全绿 + `check_version` OK 4.3.4 + `check_qml.ps1` 42 文件 0 结构性错误；单测 25 个 exe 全 0 failed（`tst_docklayout` 期望值随判据 368/376 → 360/368 并补两条「`width − reserve` = 面板左缘」断言） |
+| 机侧验证 | 设置窗 A 1020 浅/深内容列右缘 833 → **≈980**；A 1160 → **≈1120**；B 1080 / C 560 / A 660 铺满无回归。A 队列 1600 浅/深控制条 `9..1211` → 卡片描边 1212，**缝 0**（4.3.3 同条件 8px）；B 1600 顶栏 `0..1219` / 列左缘 1220，**缝 0**；C 1600 与 C 660 胶囊不接触列 |
+| 发版 | main CI `51908387234` 五 job 全绿 → tag `4.3.4`（annotated → `0b24e06`）→ Release run `51909820472`（id `498126868`，16 资产，含 Win exe/msi 与 Linux AppImage/deb/rpm） |
+| 交付包 | 官方 `cmake --install` 产物打包 `Palune-4.3.4-win-x64.zip` 81,247,922 B（sha `AE42C9642A19A6A50627E21E88D6368915E26368AB1884010101F7986585BFC7`，内 exe `B663334B…` 3,201,024 B） |
+| 未做 | `barGap` 12 收不收、卡片四周 8px 露视频底、C 打开面板时三键隐不隐、设置宽上限取值 → T-11 / T-12 / T-13 / T-20 |
+
+流程记录：
+
+- **「让位」只有一个来源**：让位数必须由「面板落点」派生（`col + 缝`），不能由「chrome 想缩到哪」反推。两档写死两个常量时，任何一档的缝都会在改档位那天悄悄复活——4.3.3 只改了列宽，缝就跟着变了 8px。
+- **把「两条线重合」写成断言，不写成截图对比**：`QCOMPARE(1440 - reserve, 1440 - col - spaceM)` 是能在 CI 里红的；「肉眼看缝没了」只能证明这一次拍对了。
+- **设计板是快照，不是应用**：删令牌时 `tools/qa/settings/*` 会跟着 `undefined`，反例是给设计板留旧令牌（第二份真值）。正确做法是改成字面量并注明「按当时的 660 定格」，让历史比稿保持可复现。
+- **`check_qml.ps1 -OutFile` 写出的报告可能是 0 行**：退出码 0 但文件空，只信 exit code；要读内容就不带 `-OutFile` 直接看 stdout（本轮输出「qmllint：42 个文件，未发现结构性错误」）。

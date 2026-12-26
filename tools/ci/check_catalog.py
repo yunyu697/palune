@@ -13,6 +13,9 @@ C4 配色写死字面值：`palette.*` 赋 `Qt.*` / `#rrggbb`（应赋 tokens.*�
 C5 目录漂移：`qml/components/*.qml` 未登记进目录，或目录里写的路径不存在。
 C6 文件级覆盖：`qml/**` 下每个 .qml / .js 都必须在目录 §8 文件表登记。
 C7 形状落笔点：窗口形状（Region 构造）只允许出现在 `src/window/SurfaceShape.h`。
+C8 引用数二值：目录 §7 写「0 引用」的组件必须真没人用，写「>0」的必须真有人用。
+   （2026-12-26：`AdjustOsd` / `StackBar` 曾被记成 0 引用并据此判定"删掉或用起来"，
+   实际两者都在用——错因是只数了组件目录内部引用、没跨目录查调用点。）
 
 用法：
     python tools/ci/check_catalog.py            # 违规即退出码 1
@@ -230,9 +233,70 @@ def check_c7() -> None:
         )
 
 
+def _section7_rows() -> list[tuple[str, int]]:
+    """目录 §7 组件表里的 (组件名, 声明的引用数)。"""
+    if not CATALOG.exists():
+        return []
+    text = CATALOG.read_text(encoding="utf-8")
+    block = re.search(r"^## 7\.(.*?)(?=^## 8\.)", text, re.S | re.M)
+    if not block:
+        return []
+    row = re.compile(r"^\|\s*`([A-Za-z]+)\.qml`\s*\|[^|]*\|\s*(\d+)\s*\|", re.M)
+    return [(m.group(1), int(m.group(2))) for m in row.finditer(block.group(1))]
+
+
+def _instantiations(comp: str) -> int:
+    """组件在 `qml/` 下被实例化的次数（不含自身定义文件）。
+
+    只数 `组件名 {` —— QML 里实例化就长这样；`组件名.附属性` 不是实例化。
+    注意必须扫**全目录**：只数 `qml/components/` 内部会漏掉 Main.qml、
+    SettingsPanel.qml、layouts 这些真正的调用方。
+    """
+    pattern = re.compile(r"\b" + re.escape(comp) + r"\s*\{")
+    total = 0
+    for p in sorted(QML.rglob("*")):
+        if p.suffix not in (".qml", ".js"):
+            continue
+        if rel(p) == f"qml/components/{comp}.qml":
+            continue
+        total += len(pattern.findall(p.read_text(encoding="utf-8", errors="ignore")))
+    return total
+
+
+def check_c8() -> None:
+    """引用数二值一致性：目录说「没人用」的必须真没人用，说「有人用」的必须真有人用。
+
+    2026-12-26 的事故：`AdjustOsd` 与 `StackBar` 在目录里被记成「0 引用」，
+    并据此写进「删掉或用起来」的结论——实际 `AdjustOsd` 是主界面 OSD 层
+    （`Main.qml:1002`）、`StackBar` 是设置页存储占用条（`SettingsPanel.qml:4805`）。
+    判据错了，结论就整个错，而这条错结论还挂在目录末尾当"待收口"。
+
+    只判二值、不判精确数字：精确比对会让"多加一个按钮"也判红，维护成本
+    高到只能靠人工乱填，反而把这表废掉。漂移只提示条数，不判红。
+    """
+    rows = _section7_rows()
+    if not rows:
+        failures.append("C8 读不到目录 §7 组件表（表头应为：组件文件 / 用途 / 引用数 / 处置）")
+        return
+    wrong: list[str] = []
+    drift = 0
+    for comp, declared in rows:
+        actual = _instantiations(comp)
+        if (declared == 0) != (actual == 0):
+            wrong.append(f"{comp}.qml 目录写 {declared} 引用，实测实例化 {actual}")
+        elif declared != actual:
+            drift += 1
+    if wrong:
+        failures.append(
+            "C8 引用数二值判错（0 与非 0 反了，结论会跟着错）：\n    " + "\n    ".join(wrong)
+        )
+    if drift:
+        notes.append(f"C8 提示：{drift} / {len(rows)} 项的引用数有小幅漂移（不判红，改结构时顺手校准）")
+
+
 def main() -> int:
     report_only = "--report" in sys.argv
-    for fn in (check_c1, check_c2, check_c3, check_c4, check_c5, check_c6, check_c7):
+    for fn in (check_c1, check_c2, check_c3, check_c4, check_c5, check_c6, check_c7, check_c8):
         fn()
 
     if notes:

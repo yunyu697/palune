@@ -3,6 +3,11 @@
 
 长期约束：源码、注释、文档、证据、配置、安装脚本、许可证与第三方说明、
 提交信息与 PR 描述都不允许依赖竞品表述。这里把规则固化进 CI，避免回归。
+
+唯一例外（2026-12-26 加，D 类）：`docs/PRODUCT.md` 的「对标基线」允许实名点名两个
+参照物。理由：内部取舍依据必须能指名对标对象，否则「比他们更好」无法判据化，
+差距表会退化成含混的「原生感标杆 / 控制粒度标杆」。例外只开这一个文件，
+**用户可见文案、源码、发布说明、证据仍一律禁止**——这条不许扩大。
 """
 
 from __future__ import annotations
@@ -30,6 +35,8 @@ SKIP_DIRS = {".git", "build", "build-cov", "node_modules", "__pycache__"}
 # 与第三方应用设置样本（例如编辑器 globalStorage 副本）。它不是仓库内容，
 # 不参与品牌扫描，也避免把样本数据里的键名误判成竞品表述。
 SKIP_PATHS = {(ROOT / "qa" / "runtime").resolve()}
+# 唯一允许点名外部参照物的文件（详见模块 docstring 的「唯一例外」）。
+BRAND_EXEMPT = {(ROOT / "docs" / "PRODUCT.md").resolve()}
 SKIP_EXT = {
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".icns",
     ".dll", ".so", ".dylib", ".a", ".lib", ".exe", ".pdb", ".obj",
@@ -63,6 +70,9 @@ def main() -> int:
     hits = []
     scanned = 0
     for path in text_files():
+        if path.resolve() in BRAND_EXEMPT:
+            scanned += 1
+            continue
         try:
             content = path.read_text(encoding="utf-8", errors="strict")
         except (UnicodeDecodeError, OSError):

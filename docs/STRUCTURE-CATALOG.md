@@ -76,7 +76,7 @@
 
 ## 5. 门禁（守一致性，不只守像素）
 
-`tools/ci/check_catalog.py`（T-42）必须能判红以下七类；`tools/ci/check_chrome_seam.py` 守第 8 条（S1–S3）：
+`tools/ci/check_catalog.py`（T-42）判 C1–C8 八类；`tools/ci/check_chrome_seam.py` 另守 chrome 接缝 S1–S3。C 与 S 是两套编号，别混着数：
 
 1. **第二份壳层几何**：布局文件里出现 `barWidth` / `dockReserve` / `barRightReserve` 的就地算式（应改为读 `LayoutMetrics`）。
 2. **新开让位 token**：出现第五个与让位相关的标识符。
@@ -85,7 +85,8 @@
 5. **目录漂移**：`qml/components/*.qml` 里有文件未被 §2 登记，或 §2 登记的文件不存在。
 6. **文件级覆盖（C6）**：`qml/**` 下每个 `.qml` / `.js` 都必须在 §8 文件表出现一次；新增文件先登记再写代码，未登记即判红。
 7. **形状落笔点（C7）**：窗口形状（`CreateRoundRectRgn` / `SetWindowRgn` / `CombineRgn` / `CreateRectRgn`）只允许出现在 `src/window/SurfaceShape.h`；其他文件出现即判红（应改调 `surface::applySurfaceShape`）。`src/**` 不在 §8 表内，由 C7 按调用点守。
-8. **chrome 接缝（S1–S3）**：判据按条的**类型**分三型，不按「三皮肤共用一个 `barWidth`」——那条判据是错的（A 横跨全窗只右侧让位、B 顶栏通栏而控制条是浮起卡片、C 是居中胶囊，结构不同几何必然不同，硬塞进一个函数只会做出一堆 `if`）。三型是：①浮起条左右缝同值；②通栏条左端贴窗缘、右端贴面板左缘；③居中条中心 = 画面区中心。S1 只能读运行期（`PALUNE_SHOT_GEOM`，见 §4）。静态可判两条：**S2** 三皮肤 chrome 条必须有 `objectName`（`chromeTopA/BottomA/TopB/BottomB/BottomC`），否则探针读不到、S1 退化成猜；**S3** 面板 `reveal` 不得用 `property real reveal: want ? 1 : 0` 驱动 `Behavior`——binding 每次重算都把目标重赋一遍，动画永远差几像素收不了尾（实测队列面板入场 20 s 后仍差 3.7 px，读数 0.7 / 2.6 / 3.7 无收敛趋势）。
+8. **引用数二值（C8）**：§7 写「0 引用」的组件必须真没人用，写「>0」的必须真有人用。口径是在 `qml/` 全目录（排除组件自身定义文件）统计「组件名 + 空格 + 左花括号」的实例化次数。这条是 2026-12-26 补的：`AdjustOsd` 与 `StackBar` 曾被记成 0 引用并据此写成「删掉或用起来」，实际两者都在用（`Main.qml` 的 OSD 层、`SettingsPanel.qml` 的存储页）——错因是只数了 `qml/components/` 内部的互相引用，没跨目录查调用点。判据错了，结论就整个错。只判二值、不判精确数字：精确比对会让「多加一个按钮」也判红，维护成本高到只能靠人工乱填，反而把这表废掉；漂移只提示条数。
+9. **chrome 接缝（S1–S3）**：判据按条的**类型**分三型，不按「三皮肤共用一个 `barWidth`」——那条判据是错的（A 横跨全窗只右侧让位、B 顶栏通栏而控制条是浮起卡片、C 是居中胶囊，结构不同几何必然不同，硬塞进一个函数只会做出一堆 `if`）。三型是：①浮起条左右缝同值；②通栏条左端贴窗缘、右端贴面板左缘；③居中条中心 = 画面区中心。S1 只能读运行期（`PALUNE_SHOT_GEOM`，见 §4）。静态可判两条：**S2** 三皮肤 chrome 条必须有 `objectName`（`chromeTopA/BottomA/TopB/BottomB/BottomC`），否则探针读不到、S1 退化成猜；**S3** 面板 `reveal` 不得用 `property real reveal: want ? 1 : 0` 驱动 `Behavior`——binding 每次重算都把目标重赋一遍，动画永远差几像素收不了尾（实测队列面板入场 20 s 后仍差 3.7 px，读数 0.7 / 2.6 / 3.7 无收敛趋势）。
 
 ## 6. 变更流程（改结构的正确顺序）
 
@@ -98,36 +99,38 @@
 
 规则：**新增组件必须在本表登记**，否则 `check_catalog.py` 的 C5 判红。引用数为 0 的组件要么删掉，要么写明"为哪条任务预留"。
 
+引用数口径：`qml/` 全目录内「组件名 {」的实例化次数，不由人工数——2026-12-26 按此口径校准 28 项，原人工数字里有 12 项与实测不符（`PillButton` 记 112 实为 105、`AspectPopup` 记 3 实为 1、`AdjustOsd` 与 `StackBar` 记 0 实为各 1）。C8 只守「0 与非 0」这个二值，不守精确数字。
+
 | 组件文件 | 用途 | 引用数 | 处置 |
 | --- | --- | --- | --- |
-| `IconButton.qml` | 图标按钮（三皮肤统一命中区与状态） | 59 | 保留，全站唯一按钮形态 |
-| `PillButton.qml` | 胶囊按钮（文字/图标混排） | 112 | 保留 |
-| `LinkButton.qml` | 文字链式操作 | 1 | 保留，入口类文案用 |
+| `IconButton.qml` | 图标按钮（三皮肤统一命中区与状态） | 60 | 保留，全站唯一按钮形态 |
+| `PillButton.qml` | 胶囊按钮（文字/图标混排） | 105 | 保留 |
+| `LinkButton.qml` | 文字链式操作 | 2 | 保留，入口类文案用 |
 | `WindowButtons.qml` | 窗控三键 | 4 | 保留；几何待搬进 shell |
 | `SeekBar.qml` | 进度条（含缩略图预览） | 4 | 保留 |
 | `VolumeBar.qml` | 音量条 | 4 | 保留 |
-| `TransportCapacity.qml` | 传输区容量指示 | 4 | 保留 |
-| `RangeRail.qml` | 区间滑轨（A-B / 片段） | 1 | 保留 |
-| `StackBar.qml` | 堆叠条 | 0 | **零引用：删除或登记预留任务** |
-| `AdjustOsd.qml` | 音量/亮度浮条 OSD | 0 | **零引用：OSD 实际在各布局自绘，待收编** |
-| `EmptyState.qml` | 空态（无片/无结果） | 2 | 保留 |
-| `OutlinedText.qml` | 描边文字（字幕叠加用） | 1 | 保留 |
+| `TransportCapacity.qml` | 传输区容量指示 | 3 | 保留 |
+| `RangeRail.qml` | 区间滑轨（A-B / 片段） | 2 | 保留 |
+| `StackBar.qml` | 堆叠条（设置页存储占用） | 1 | 保留；2026-12-26 复核：`SettingsPanel.qml` 存储页在用，此前记「0 引用」是判据错误 |
+| `AdjustOsd.qml` | 音量/亮度浮条 OSD | 1 | 保留；2026-12-26 复核：`Main.qml` OSD 层在用（action / readout 两态），此前记「0 引用」是判据错误 |
+| `EmptyState.qml` | 空态（无片/无结果） | 3 | 保留 |
+| `OutlinedText.qml` | 描边文字（字幕叠加用） | 2 | 保留 |
 | `TintedIcon.qml` | 着色图标 | 6 | 保留 |
-| `ChromeSheen.qml` | chrome 受光渐变 | 5 | 保留 |
-| `ViewModeToggle.qml` | 视图模式切换 | 1 | 保留 |
-| `AspectPopup.qml` | 画面比例弹层 | 3 | 保留 |
-| `SpeedMenu.qml` | 倍速菜单 | 4 | 保留 |
-| `SeasonMenu.qml` | 季/集选择 | 3 | 保留 |
+| `ChromeSheen.qml` | chrome 受光渐变 | 6 | 保留 |
+| `ViewModeToggle.qml` | 视图模式切换 | 2 | 保留 |
+| `AspectPopup.qml` | 画面比例弹层 | 1 | 保留 |
+| `SpeedMenu.qml` | 倍速菜单 | 3 | 保留 |
+| `SeasonMenu.qml` | 季/集选择 | 1 | 保留 |
 | `BypassChain.qml` | 直通链路示意（音频页） | 1 | 保留 |
 | `ChannelField.qml` | 声场图 | 1 | 保留 |
-| `DynamicsPreview.qml` | 动态范围示意 | 2 | 保留 |
-| `SettingRow.qml` | 设置行（统一行制度） | 109 | 保留 |
-| `SettingGroupHead.qml` | 设置分组头 | 3 | 保留 |
-| `SettingSegments.qml` | 分段选择 | 39 | 保留 |
+| `DynamicsPreview.qml` | 动态范围示意 | 3 | 保留 |
+| `SettingRow.qml` | 设置行（统一行制度） | 105 | 保留 |
+| `SettingGroupHead.qml` | 设置分组头 | 4 | 保留 |
+| `SettingSegments.qml` | 分段选择 | 38 | 保留 |
 | `SettingSelect.qml` | 下拉选择 | 11 | 保留 |
-| `SettingSlider.qml` | 滑块 | 3 | 保留 |
+| `SettingSlider.qml` | 滑块 | 2 | 保留 |
 | `SettingStepper.qml` | 步进器 | 26 | 保留 |
-| `SettingSwitch.qml` | 开关 | 27 | 保留 |
+| `SettingSwitch.qml` | 开关 | 28 | 保留 |
 
 **壳层缺口（本表之外，正是因为它们还不是组件）**：顶栏、控制条、让位带、贴边形状。见 §2 的结构表与 T-43 / T-38 / T-39。
 
@@ -139,40 +142,40 @@
 
 | 文件 | 层 | 角色 | 变体 | 状态 |
 | --- | --- | --- | --- | --- |
-| `qml/components/AdjustOsd.qml` | L1 | OSD 调整浮条 | 无 | 🗑 0 引用；OSD 仍在各布局自绘（收编见 §2） |
-| `qml/components/AspectPopup.qml` | L1 | 画面比例弹层 | 无 | ✅ 3 |
-| `qml/components/BypassChain.qml` | L1 | 直通链示意（音频页） | 无 | ✅ 1 |
-| `qml/components/ChannelField.qml` | L1 | 声道俯视声场 | 无 | ✅ 1 |
+| `qml/components/AdjustOsd.qml` | L1 | OSD 调整浮条 | action / readout 两态 | ✅ 1（`Main.qml` OSD 层；2026-12-26 纠正此前「0 引用」误记） |
+| `qml/components/AspectPopup.qml` | L1 | 画面比例弹层 | 无 | ✅ |
+| `qml/components/BypassChain.qml` | L1 | 直通链示意（音频页） | 无 | ✅ |
+| `qml/components/ChannelField.qml` | L1 | 声道俯视声场 | 无 | ✅ |
 | `qml/components/ChannelLayouts.js` | L1 | 声道 → 喇叭方位表 | 无 | 🧩 表单源 1 |
-| `qml/components/ChromeSheen.qml` | L1 | chrome 顶接受光 | 皮肤材质档 | ✅ 5 |
+| `qml/components/ChromeSheen.qml` | L1 | chrome 顶接受光 | 皮肤材质档 | ✅ |
 | `qml/components/Dock.js` | L1 | 队列形态判定 + 让位宽 | 无 | 🧩 单源（形态判定） |
-| `qml/components/DynamicsPreview.qml` | L1 | 动态处理前后对比 | 无 | ✅ 2 |
-| `qml/components/EmptyState.qml` | L1 | 空态卡片 | 无 | ✅ 2 |
-| `qml/components/IconButton.qml` | L1 | 图标按钮 | 无 | ✅ 59 |
+| `qml/components/DynamicsPreview.qml` | L1 | 动态处理前后对比 | 无 | ✅ |
+| `qml/components/EmptyState.qml` | L1 | 空态卡片 | 无 | ✅ |
+| `qml/components/IconButton.qml` | L1 | 图标按钮 | 无 | ✅ |
 | `qml/components/LayoutMetrics.js` | L1 | 壳层几何唯一算处 | 无 | 🧩 单源（§4） |
-| `qml/components/LinkButton.qml` | L1 | 文字链式入口 | 无 | ✅ 1 |
+| `qml/components/LinkButton.qml` | L1 | 文字链式入口 | 无 | ✅ |
 | `qml/components/ListColumns.js` | L1 | 媒体库列表列预算 | 无 | 🧩 单源（表头与行共用） |
 | `qml/components/NameText.js` | L1 | 文件名显示口径 | 无 | 🧩 单源 |
-| `qml/components/OutlinedText.qml` | L1 | 可调描边文字 | 无 | ✅ 1 |
-| `qml/components/PillButton.qml` | L1 | 胶囊按钮 | 无 | ✅ 112 |
+| `qml/components/OutlinedText.qml` | L1 | 可调描边文字 | 无 | ✅ |
+| `qml/components/PillButton.qml` | L1 | 胶囊按钮 | 无 | ✅ |
 | `qml/components/PosterGrid.js` | L1 | 海报墙列预算 | 无 | 🧩 单源 |
-| `qml/components/RangeRail.qml` | L1 | 只读刻度轨 | 无 | ✅ 1 |
-| `qml/components/SeasonMenu.qml` | L1 | 季/集选择 | 无 | ✅ 3 |
-| `qml/components/SeekBar.qml` | L1 | 进度条 | 无 | ✅ 4 |
-| `qml/components/SettingGroupHead.qml` | L1 | 设置分组头 | 无 | ✅ 3 |
-| `qml/components/SettingRow.qml` | L1 | 设置行（统一行制度） | 无 | ✅ 109 |
-| `qml/components/SettingSegments.qml` | L1 | 分段选择（一块底槽） | 无 | ✅ 39 |
-| `qml/components/SettingSelect.qml` | L1 | 下拉选择 | 无 | ✅ 11 |
-| `qml/components/SettingSlider.qml` | L1 | 比例滑杆 | 无 | ✅ 3 |
-| `qml/components/SettingStepper.qml` | L1 | 数值步进 | 无 | ✅ 26 |
-| `qml/components/SettingSwitch.qml` | L1 | 开关 | 无 | ✅ 27 |
-| `qml/components/SpeedMenu.qml` | L1 | 倍速菜单 | 无 | ✅ 4 |
-| `qml/components/StackBar.qml` | L1 | 占用堆叠条 | 无 | 🗑 0 引用（删除或登记预留任务） |
+| `qml/components/RangeRail.qml` | L1 | 只读刻度轨 | 无 | ✅ |
+| `qml/components/SeasonMenu.qml` | L1 | 季/集选择 | 无 | ✅ |
+| `qml/components/SeekBar.qml` | L1 | 进度条 | 无 | ✅ |
+| `qml/components/SettingGroupHead.qml` | L1 | 设置分组头 | 无 | ✅ |
+| `qml/components/SettingRow.qml` | L1 | 设置行（统一行制度） | 无 | ✅ |
+| `qml/components/SettingSegments.qml` | L1 | 分段选择（一块底槽） | 无 | ✅ |
+| `qml/components/SettingSelect.qml` | L1 | 下拉选择 | 无 | ✅ |
+| `qml/components/SettingSlider.qml` | L1 | 比例滑杆 | 无 | ✅ |
+| `qml/components/SettingStepper.qml` | L1 | 数值步进 | 无 | ✅ |
+| `qml/components/SettingSwitch.qml` | L1 | 开关 | 无 | ✅ |
+| `qml/components/SpeedMenu.qml` | L1 | 倍速菜单 | 无 | ✅ |
+| `qml/components/StackBar.qml` | L1 | 占用堆叠条 | 无 | ✅ 1（`SettingsPanel.qml` 存储页；2026-12-26 纠正此前「0 引用」误记） |
 | `qml/components/TimeText.js` | L1 | 秒 → 时长文本 | 无 | 🧩 单源 |
-| `qml/components/TintedIcon.qml` | L1 | 单色图标（描边着色） | 无 | ✅ 6 |
-| `qml/components/TransportCapacity.qml` | L1 | 传输区容量账本 | 无 | ✅ 4 |
-| `qml/components/ViewModeToggle.qml` | L1 | 海报 / 列表切换 | 无 | ✅ 1 |
-| `qml/components/VolumeBar.qml` | L1 | 音量条 | 无 | ✅ 4 |
+| `qml/components/TintedIcon.qml` | L1 | 单色图标（描边着色） | 无 | ✅ |
+| `qml/components/TransportCapacity.qml` | L1 | 传输区容量账本 | 无 | ✅ |
+| `qml/components/ViewModeToggle.qml` | L1 | 海报 / 列表切换 | 无 | ✅ |
+| `qml/components/VolumeBar.qml` | L1 | 音量条 | 无 | ✅ |
 | `qml/components/WheelAction.js` | L1 | 滚轮语义唯一份 | 无 | 🧩 单源 |
 | `qml/components/WindowButtons.qml` | L1 | 窗控三键 | 无 | ⚠️ 组件单点、几何仍在各布局（T-43） |
 | `qml/layouts/LayoutA/LayoutA.qml` | L2 | 布局 A：经典播放器 | 皮肤 A | ⚠️ 条几何待搬（T-43） |
@@ -182,7 +185,7 @@
 | `qml/LibraryPanel.qml` | L3 | 媒体库覆盖面板 | 三皮肤同形（形态按皮肤参数） | ✅ |
 | `qml/Main.qml` | shell | 视频承载 + 布局槽位 + 覆盖层 | 无 | ✅ |
 | `qml/QueuePanel.qml` | L3 | 播放队列列 | 卡片 / 通高列两档材料 | ✅ |
-| `qml/SettingsPanel.qml` | L3 | 设置面板（6 页） | 无 | ⚠️ 单文件过大，页内无子组件 |
+| `qml/SettingsPanel.qml` | L3 | 设置面板（6 页） | 无 | ⚠️ 单文件 5,773 行，页内无子组件；拆分结论见 §9 |
 | `qml/SettingsWindow.qml` | L3 | 设置独立顶层窗 | 无 | ✅ |
 | `qml/SubtitleSearch.qml` | L3 | 字幕在线搜索弹层 | 无 | ✅ |
 | `qml/TrackMenu.qml` | L3 | 音轨 / 字幕 / 章节菜单 | 无 | ✅ |
@@ -190,4 +193,28 @@
 | `qml/shell/VideoHost.qml` | shell | 视频承载占位（原生窗） | 无 | ✅ 仅 shell 持有，布局树禁止出现 |
 | `qml/tokens/Tokens.qml` | L0 | 设计令牌单例 | 无 | ✅ 单源（§4） |
 
-**仍待收口的三件**（不在"归位"范围，属于结构改造）：顶栏 / 控制条 / 贴边形状各自还没有唯一实现点（T-43 / T-39）；`SettingsPanel` 页内结构未拆（单文件 5543 行）；`AdjustOsd`、`StackBar` 两个零引用组件要"删掉或用起来"，不许长期挂着。
+**仍待收口的件**（不在"归位"范围，属于结构改造）：顶栏 / 控制条 / 贴边形状各自还没有唯一实现点（T-43 已判据纠错关闭，T-39 已完成）；`SettingsPanel` 页内结构未拆，单文件 5,773 行，拆分结论见 §9。**2026-12-26 纠正**：此前把 `AdjustOsd`、`StackBar` 记为「零引用」，实测两者各被引用 1 次（`Main.qml` OSD 层、`SettingsPanel.qml` 存储页），误记的原因是只按组件目录内的互相引用计数、没跨目录查调用点。
+
+## 9. 设计稿归属（5 份，2026-12-26 首次登记）
+
+口径：`docs/design/` 下每份 HTML 是**某个批次的结构依据**，不是通用素材库。实现落地后设计稿只读保留，作为「当初为什么这样做」的追溯；改结构要同时改稿或新开一份，不许让稿与实现两条线各走。
+
+| 设计稿 | 批次 | 落地的结构 | 现状 |
+| --- | --- | --- | --- |
+| `accent-4.0.0.html` | 4.0.0 | 强调色阶梯（`qml/tokens/Tokens.qml`） | 已实现，稿只读 |
+| `audio-graphics-4.1.0.html` | 4.1.0 | `ChannelField` / `DynamicsPreview` / `BypassChain` 三组音频图形 | 已实现，稿只读 |
+| `hint-badge-4.1.2.html` | 4.1.2 | 设置行问号徽标的位置与命中区（`SettingRow`） | 已实现，稿只读 |
+| `motion-3.9.0.html` | 3.9.0 | 动效令牌与四处高频交互（`Tokens` 的 motionDur / easing） | 已实现，稿只读 |
+| `settings-graphics-3.10.0.html` | 3.10.0 | 设置页图形化（`SettingRow` 高图形、`StackBar` 占用条） | 已实现，稿只读 |
+
+C6 的核对范围只覆盖 `qml/` 全量文件，**不覆盖 `docs/design/`**；本表是人工登记，改稿不跑门禁。这是已知边界，不假装有门禁。
+
+### 9.1 设置页拆分结论（2026-12-26）
+
+**结论：本批不拆。** 判据如下，任一条成立即拆：
+
+1. 单文件超过 6,000 行（当前 5,773，余量 227 行）；
+2. 同一页在两个版本内改 3 次以上（说明页内耦合已经在拖慢改动）；
+3. 播放界面需要复用某个设置页内部的图形组件（现在复用不了，只能复制一份）。
+
+不拆的理由：拆分要把 `panelRoot` / `tokens` / `prefs` 的隐式上下文改成显式属性注入，6 页 × 十余处的绑定都要改，风险高于收益；用户可见收益为零，收益只在可维护性，而上面三条触发条件能保证「真需要时可维护性已开始付代价」。

@@ -258,6 +258,7 @@
 - **一处声明**：面板向 `actions.actions()` 取表，自身不写任何动作 id（`tools/ci/check_capability_source.py` 的 C10-5 判红）。
 - **空查询列高频 15 条**：哪些算高频写在 `specs/capabilities.tsv` 的 `rank` 列，面板只按 rank 升序摆，不自带排序偏好。
 - **筛选口径与设置页快捷键页一致**：按词拆、「与」关系；动作名 / 英文名 / 分组 / 键位 / id 都参与匹配。
+- **「2 键内可达」的口径**：`rank > 0` 的动作必须自带默认键位（`gen_capabilities.py` 判红），也就是高频动作靠一键直达；面板是给「记不住键位」的动作的第二入口。在面板里 down 到第 N 条不算可达——那样第 15 条要按 16 次。
 - **键盘**：↑↓ 移动（循环）、Enter 执行、Esc 关闭；鼠标悬停即选中，点击即执行。
 - **执行顺序**：先关面板再 `win.action(id)`——面板后关会盖住它刚打开的设置页 / 媒体库 / 轨道菜单。
 - **选中态用 `ListView.isCurrentItem`**：delegate 里别手写 `index === current`。同一 Probe 序列下两种写法的截图差一整行——手写版把高亮留在视觉首行，`isCurrentItem` 版跟着 `currentIndex` 走。

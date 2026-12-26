@@ -72,6 +72,11 @@ def validate(rows):
         if rec["kind"] == "internal" and rank != 0:
             fail("%s 是 internal（不进口令面板）却占了面板排位：%d" % (aid, rank))
         if rank > 0:
+            # 「高频 2 键内可达」的实现口径就是这条：进排位的动作必须自带默认键位，
+            # 否则它只能靠面板里逐条 down 过去，2 键内根本到不了。
+            if not rec["keys"].strip():
+                fail("%s 占了面板排位 rank=%d 却没有默认键位（高频动作必须一键可达）"
+                     % (aid, rank))
             if rank in ranks:
                 fail("rank %d 重复：%s 与 %s" % (rank, ranks[rank], aid))
             ranks[rank] = aid

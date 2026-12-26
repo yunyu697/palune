@@ -10,7 +10,7 @@
   C10-3 无野生 id：WindowController 里 name == "xxx" 的分支必须在表里声明（任意 kind），
         防止「执行了但不在声明里、键位体系与指令面板都看不见」。
   C10-4 表合法：列齐、id 唯一、kind/scope 合法、中英名非空、internal 不得带默认键位、
-        面板排位（rank）非负且不重复、internal 不得占排位。
+        面板排位（rank）非负且不重复、internal 不得占排位、占排位的动作必须自带默认键位。
   C10-5 面板同源：命令面板（qml/CommandPalette.qml）的数据必须来自 actions.actions()，
         且文件里不得出现任何动作 id 字面量——防止「面板里再抄一份动作清单」。
 

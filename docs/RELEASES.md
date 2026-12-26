@@ -1200,3 +1200,23 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 - **判据分层：画不画得出来 ≠ 字还在不在**。4.1.0 的四条判据逐条都过、14 档也逐一过图，FC/BC 两处裁切照样漏出去——自绘图形（Canvas / SVG / 手搓排版）的验收要分两层写，「元素在不在」和「元素画出来还在不在可视区内」，后一层必须以几何复算兜底，不能靠肉眼看截图。台账 DT-2163。
 - **标签位与门禁必须同源**：在门禁里复刻 `paintLabel` 的 if/else 等于养第二份真值，改了画忘了改判，裁切会一直挂着；偏移搬进 `LABEL_OFFSET` 后，画与判读同一张表。
 - **反证要能点出问题**：把 FC/BC 旧值改回去重跑门禁，一次报出 12 处，判据才算真的覆盖到；只跑一次绿说明不了任何事。
+
+## 11.44 4.3.3（2026-12-26）
+
+**两处窗口级缺陷**，四个小版本里唯一的「运行时」批次（4.3.0–4.3.2 都是静态几何）。① **播放列表打开时最小化、从任务栏恢复只剩「播放器那一半」**：界面按钮最小化会把视频窗 `hide()`，而任务栏/Alt+Tab/托盘三条路径没有任何代码把它显示回来，`m_minimized` 一直停在 1，`syncVideoToOverlay()` 与 `enforceLayering()` 从此全部早退。最小化/恢复收敛成唯一入口 `applyMinimizedState(bool)`（先收视频窗再最小化覆盖窗；恢复时显示视频窗 + 对齐 + 层序 + 重绘 + 暂停态补帧），触发源改为 `visibilityChanged` 状态机，QML 侧 `restoredFromMinimize()` 主动亮一次 chrome（恢复瞬间光标在任务栏那侧，没有 hover 事件）。② **拖窗闪烁/撕裂/透出后面的窗口**：`dragProbe` 24 步实测**最大错位 144px = 全部位移**，即整个拖拽循环里视频窗一步没动，等循环结束才被 Qt 的 `xChanged/yChanged` 补上——覆盖窗走了、透明视频区下面是空位。改为给覆盖窗挂原生子类，在 `WM_WINDOWPOSCHANGING` 里按 `WINDOWPOS` 物理像素**同一条消息内**搬视频窗，`WM_ENTERSIZEMOVE`/`WM_EXITSIZEMOVE` 管循环期间的层序与收尾，`syncVideoToOverlay()` 在循环期间早退。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `4.3.3` |
+| 上一版 | `4.3.2`（2026-12-26） |
+| 改动 | `src/window/WindowController.{h,cpp}`（`applyMinimizedState` / `syncVideoToNativeRect` / `overlayNativeProc` 子类 / `visibilityChanged` 状态机 / 走查钩子 `taskbarMinimize`·`taskbarRestore`·`dumpWindowState`·`dragProbe:N`）、`qml/Main.qml`（`onRestoredFromMinimize`）、`docs/release-notes/4.3.3.md` / `.en.md` |
+| 门禁 | 18 个 `check_*.py` 全绿 + `check_version` OK 4.3.3 + `check_qml.ps1` 42 文件 0 结构性错误；单测 26 个 exe 全 0 failed |
+| 机侧验证 | A/B/C 三皮肤各两轮：`taskbarMinimize`→`taskbarRestore`、`minimizeWindow`→`taskbarRestore`，日志均为 `视频窗 vis=1 紧贴窗下=1 m_minimized=0 chromeVisible=1`；`dragProbe:24` 三皮肤**最大错位 0px**（修复前 144px） |
+| 发版 | main CI `51900225899` 五 job 全绿 → tag `4.3.3`（annotated → `fc548e3`）→ Release run `51901379228` |
+| 交付包 | 官方 `cmake --install` 产物打包 `Palune-4.3.3-win-x64.zip` 81,247,320 B（sha `CA699346C7BC982AB6427CB1724C7F079225D7EB52EFEA195BCAD011798980D3`，内 exe `1D875785…` 3,199,488 B） |
+
+流程记录：
+
+- **两个同级顶层窗口的每一个「不同步时刻」都是一条缺陷**：4.3.0 起两窗同步靠 Qt 几何信号，信号是「搬完之后」才发的，所以拖拽循环里必然滞后；最小化则根本没进同步路径。这类缺陷不会在静态截图里出现，只能靠走查钩子按副作用取证（`dumpWindowState` 把两窗可见性/原生矩形/层序/内缩压成一行）。
+- **早退条件是最好的藏身点**：`m_minimized` 一处没清，`syncVideoToOverlay()` 与 `enforceLayering()` 就一起静默失效——界面看起来只是「少了一半」，实际是全部几何修正都停了。状态量必须只有一个写入点。
+- **响应系统手势要走系统自己那条路**：把位置同步挂到 `WM_WINDOWPOSCHANGING` 里，比轮询、比信号、比定时器都直接；代价是必须自己管 `WM_ENTERSIZEMOVE`/`WM_EXITSIZEMOVE` 这两端，否则循环期间两条口径会互相踩。

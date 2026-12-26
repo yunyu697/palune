@@ -457,8 +457,9 @@ check_design_tokens: OK
 
 **队列两档：都让位，只有材料不同（4.3.0 改写）**
 - 队列一打开，**顶栏与控制条一律向右收窄**，让出「列宽 + 缝」：A 的控制条右缘、B 的顶栏与控制条（含 `TransportCapacity.freeWidth`）、C 的胶囊与窗控；画面经 `win.setVideoInsets(0,0,列宽,0)` 左收。以前「悬浮」档是让面板压在控制条上，同一块画面上并排两块不透明底、接缝处看着是两种底色——这正是 4.1.5 被退回的那条，4.3.0 起不存在「压着」这一档。
-- **卡片（`float`）**：宽度 = 列宽，高度 = 「可用高 − 2 × `spaceM`」，四周 `spaceM`、圆角 `radiusL`、描边 `stroke`；chrome 让位宽度 = 列宽 + 2 × `spaceM`（多出的那一份是卡片自己的右外边距）。
-- **通高列（`squeeze`）**：贴死右缘、通高、`radius 0`、无描边，左缘一条 `spaceHair` 分隔线；chrome 让位宽度 = 列宽 + `spaceM`（缝留在 chrome 一侧）。
+- **卡片（`float`）**：宽度 = 列宽，高度 = 「可用高 − 2 × `spaceM`」，四周 `spaceM`、圆角 `concentric(窗口圆角, spaceM)`、描边 `stroke`；**左缘两角是直角**（见 11.1j），只有右两角是圆角。
+- **通高列（`squeeze`）**：贴死右缘、通高、`radius 0`、无描边，左缘一条 `spaceHair` 分隔线。
+- 让位宽度 = 面板左缘到窗口右缘（`Dock.chromeReserve`）：卡片档 = 列宽 + `spaceM`，通高列档 = 列宽。4.3.4 起 chrome 右缘与面板左缘同值，不再多让一道 `spaceM`；4.3.5 起 chrome 自己在让位宽度之外再退一个 `spaceM`（右缝 = 左缝，见 11.1j）。
 - 缝只在 chrome 那侧：面板与画面之间严丝合缝，否则列边上会多出一条比画面亮的细线。换材料不换列宽。
 
 **让位带必须不透明（4.3.0 修）**
@@ -619,6 +620,27 @@ mac/Linux 上这行还不可见，等于空标题）。并段时改段名对齐�
 - **`ChromeSheen` 必须跟父级 `radius`**：玻璃档那道光自己写令牌时，底板改了圆角它不跟，四个角上会露出直角高光。
 - 判据落在 `tools/ci/check_concentric.py`（R1 算式唯一 / R2 A 三处必须调 `concentric` / R3 A 一个缝 / R4 B 同一算式 / R5 sheen 跟父级 / R6 拖放提示框同心），已接进 `ci.yml` 与 `release.yml`；每条都做过反证（写回旧值必须报红）。
 - 机侧读数（A 浅色 1600×900）：控制条左缘直段 x=9（缝 8 + 1px 描边），从上/下角起 3–4 行才收到直段 → 实测圆角 4；队列卡片右缘直段 x=1590，顶上 4 行收弧 → 实测 4。
+
+### 11.1j 接缝是连续表面：交界处不许留圆角（4.3.5 立判据）
+
+**判据**：画面与右侧面板（队列列）之间是**同一条连续表面**。交界两侧的角必须是直角——画面一侧靠窗口形状、面板一侧靠卡面形状，两边都要各自交代。
+
+**为什么两条账都得记**：圆角是「窗口/面板结束的地方」。把圆角留在交界处，弧外那圈像素既不属于画面也不属于面板：原生视频窗在这里按圆角切开，覆盖窗在该处是透明的（`dockBand` 只铺让位带，不铺画面区），于是桌面从缺口里透出来——深色窗口 + 浅色桌面上就是接缝上下各一个亮缺口。缺口不是面板漏色，改底色/加描边都盖不住。
+
+**画面这一侧（`WindowController::applyWindowRegion`）**：`m_insetRight > 0.5` 时视频窗改走原生 Region——左右两角分别按「圆/直」拼，因为 DWM 的 `DWMWCP_ROUND` 只能四角同值：
+
+- 先把 DWM 切成 `DWMWCP_DONOTROUND` 再 `SetWindowRgn`，两套掩码不许同时在（同时在就会在四角内侧留 1px 透明缝）；
+- Region = `CreateRoundRectRgn(0,0,w+1,h+1,2r,2r)` 再 `CombineRgn(RGN_OR)` 一块 `[w−r, 0, w+1, h+1]` 的矩形，把右两角的弧盖掉；
+- `r` 取 **`kDwmCornerLogical`（8）**，不是 `m_cornerRadius`：DWM 的圆角是固定值，令牌里的 12/8/18 到不了系统那一层，拿令牌去画左角就会在开合侧栏时让窗角跳 4px。DWM 不可用（Win10）时才退回令牌值。
+- 让位关闭时**不设 Region**（`GetWindowRgn` 返回 0，形状仍归 DWM）。两种状态都实测过：让位态 `rgnType=3`（COMPLEXREGION）、左上/左下在区外、右上/右下在区内；关闭态两窗 `rgnType=0`。
+
+**面板这一侧（`qml/QueuePanel.qml` 的 `dock`）**：`Rectangle` 只有单一 `radius`，做不到「左直右圆」，所以拆成「容器 `Item` + 卡面 `Rectangle`」——卡面向左多画一个 `radius`，由容器 `clip` 把左半段的弧裁掉，左缘那段描边也一起裁掉（否则接缝上会多一条竖线）。
+
+**chrome 让位后要留自己的缝（同批）**：画面与面板无缝，不等于 chrome 右端可以贴在面板上。4.3.4 为了让「chrome 右缘 = 画面右缘 = 面板左缘」把缝收到 0，读起来是控制条和队列列粘在一起、右端没有呼吸位。4.3.5 起让位时 chrome 右缝 = 左缝 = `spaceM`（`LayoutA.barRightReserve = dockReserve + spaceM`）：右端退到「缝 8 → 让位带 8 → 面板」，与左端「窗缘 8 → 控制条」对称。顺带把 `barWidth` 对上了实际几何（以前右锚点是 `dockReserve`、公式却多扣一个 `spaceM`，`TransportCapacity` 一直按窄 8 的条算容量）。
+
+**判据**：`tools/ci/check_queue_dock.py` Q7（卡片 `clip` + 卡面左移 + 补回宽度 / A 的 `barRightReserve` = `dockReserve + spaceM` 且顶栏与控制条共用 / 视频窗 `videoSquareRight` + `CombineRgn` + 先切不圆角 + 左角取 `kDwmCornerLogical`）。
+
+**机侧读数（A 1600×900）**：控制条右缘 1203（1px 描边）→ 让位带 1204..1211（8）→ 卡片 1212；卡片左缘各行起点恒为 1212（直角），右缘 y=8/9/11/12 依次 1590/1587/1589/1590（收弧 4）。视频窗 1212×900 的 Region 大点：左上随 y 收弧、右上从 y=0 就是满行。
 
 ## 12. 按规范新写组件的示例
 

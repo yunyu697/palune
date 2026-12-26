@@ -10,6 +10,13 @@
 
 namespace palune {
 
+// DWM 的 DWMWCP_ROUND 是**固定半径**（Win11 逻辑 8px，随 DPI 缩放），传进去的只有
+// 偏好档位、没有数值：主题令牌里的 12/8/18 在 Win11 上根本到不了系统那一层，实际画出来
+// 的四角一律是这 8px。所以凡是「要和 DWM 圆角对齐」的地方（例如 4.3.5 视频窗让位态
+// 改用 Region 自绘「左圆右直」时，左两角必须和 DWM 画的一样大）都得取这个值，
+// 不能拿 m_cornerRadius——差 4px 就是开侧栏时窗角跳一下。令牌只在 DWM 不可用时生效。
+constexpr int kDwmCornerLogical = 8;
+
 // 系统窗框的统一入口：圆角偏好 + 暗色模式 + 边框线，三者必须一起下发。
 //
 // 返回值表示「DWM 是否真的接管了窗口形状」：Win11 上 DWMWA_WINDOW_CORNER_PREFERENCE

@@ -47,7 +47,10 @@ function panelColumn(tokens, overlayName, winWidth, compact) {
 //   - float 卡片：卡片距窗缘 spaceM → 面板左缘 = width − col − spaceM；
 //   - squeeze 通高列：列贴窗缘 → 面板左缘 = width − col。
 // 所以这里按档位算，算出来的数就等于 `Main.dockInsetRight`（画面右内缩）：
-// chrome 右缘 = 画面右缘 = 面板左缘，三者一条线。
+// 画面右缘 = 面板左缘，两者无缝相接，接缝才是一条连续表面。
+// 4.3.5：**画面/卡片之间无缝**这条不变，但 chrome 自己要再退一道 spaceM
+// （`LayoutA.barRightReserve`）——顶栏与控制条右端贴死列会读成粘在一起，
+// 用户要的是右缝等于左缝 8。所以本函数只管「让位带宽」，不含 chrome 的呼吸位。
 function chromeReserve(tokens, winWidth, compact, overlayName, mode) {
     var col = panelColumn(tokens, overlayName, winWidth, compact)
     if (col <= 0)

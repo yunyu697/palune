@@ -1242,3 +1242,24 @@ OSD 实机缺陷（3.0.0 带出，待修）：
 - **把「两条线重合」写成断言，不写成截图对比**：`QCOMPARE(1440 - reserve, 1440 - col - spaceM)` 是能在 CI 里红的；「肉眼看缝没了」只能证明这一次拍对了。
 - **设计板是快照，不是应用**：删令牌时 `tools/qa/settings/*` 会跟着 `undefined`，反例是给设计板留旧令牌（第二份真值）。正确做法是改成字面量并注明「按当时的 660 定格」，让历史比稿保持可复现。
 - **`check_qml.ps1 -OutFile` 写出的报告可能是 0 行**：退出码 0 但文件空，只信 exit code；要读内容就不带 `-OutFile` 直接看 stdout（本轮输出「qmllint：42 个文件，未发现结构性错误」）。
+
+## 11.46 4.3.5（2026-12-26）
+
+**两处「让位之后交界处只交代了一侧」**：① **画面与队列列之间不连续**——右栏打开时接缝上下各一个亮缺口，亮的是桌面壁纸。两层原因叠在一起：画面侧 `WindowController::applyWindowRegion()` 对覆盖窗与视频窗都调同一个 `applySystemChrome(handle, logical)`，Win11 走 `DWMWCP_ROUND`（四角统一圆），让位后视频窗的右两角成了内部接缝、圆弧把画面切掉一块；面板侧队列卡片四角都圆，左缘两段弧正压在画面上；弧外 1~2px 处视频窗被切开、覆盖窗透明（`dockBand` 只铺让位带），桌面直接透出。改法两条账一起记：视频窗在 `m_insetRight > 0.5` 时改走原生 Region（先 `DWMWCP_DONOTROUND` 再 `SetWindowRgn`，两套掩码不许同时在；`CreateRoundRectRgn` + `CombineRgn(RGN_OR)` 右半幅矩形盖掉右两角弧 → 左圆右直；左角半径取 `kDwmCornerLogical` 8，不取主题令牌——DWM 圆角是固定值，令牌 12/8/18 到不了系统那层，取令牌会让窗角在开合侧栏时跳 4px；让位关闭时不设 Region）；`QueuePanel` 的 `dock` 拆成「容器 `Item` + 卡面 `Rectangle`」，卡面向左多画一个 `radius`、由容器 `clip` 裁掉左弧（左缘描边一起裁，否则接缝上多一条竖线）。② **A 的控制条让位后右端贴死在队列列上**：4.3.4 把缝收到 0 换「三线重合」，读起来是控制条与列粘在一起、右端没呼吸位。改为 `LayoutA.barRightReserve = dockReserve + spaceM`（缝 8 → 让位带 8 → 面板，与左端「窗缘 8 → 控制条」对称），顶栏 / 控制条 / 空态窗控三处共用；顺带把 `barWidth` 对上实际几何（以前右锚点 `dockReserve`、公式多扣一个 `spaceM`，`TransportCapacity.freeWidth` 一直按窄 8 的条算容量）。
+
+| 项 | 值 |
+|---|---|
+| 版本 | `VERSION` = `4.3.5` |
+| 上一版 | `4.3.4`（2026-12-26） |
+| 改动 | `src/window/WindowController.cpp`（`applyWindowRegion` 加 `videoSquareRight` 分支 + Region 左圆右直）、`src/window/SystemChrome.h`（`kDwmCornerLogical`）、`qml/QueuePanel.qml`（`dock` 容器 + 卡面，左两角直角）、`qml/layouts/LayoutA/LayoutA.qml`（`barRightReserve` + 顶栏/控制条/空态窗控三处）、`qml/components/Dock.js`（让位口径注释同步）、`tools/ci/check_queue_dock.py`（新增 Q7）、`docs/DESIGN-SYSTEM.md`（§11.1f 让位口径订正 + 新增 §11.1j）、`docs/release-notes/4.3.5.md` / `.en.md` |
+| 门禁 | 17 个 `check_*.py` 全绿（含新增 `check_queue_dock` Q7）+ `check_version` OK 4.3.5 + `check_qml.ps1` 42 文件 0 结构性错误；单测 25 个 exe 全 0 failed（`tst_subtitle_autoselect` 首轮 1 failed，重跑 12 passed，与 4.3.4 同款偶发） |
+| 机侧验证 | A 1600×900 浅：控制条右缘 **1203**（1px 描边）→ 让位带 **1204..1211**（8）→ 卡片 **1212**，左端窗缘 8 → 控制条 9，两侧同值；卡片左缘各行起点恒为 1212（直角），右缘 y=8/9/11/12 依次 1590/1587/1589/1590（收弧 4）。Win32 形状取证：让位态视频窗 1212×900 `rgnType=3`（COMPLEXREGION）box `0,0..1213,901`，左上/左下在区外、右上/右下在区内；队列关闭态两窗 `rgnType=0`（形状仍归 DWM）。B 1600 浅、C 1600 浅、A 660×500 深三张无回归 |
+| 发版 | 见下方「发版与交付」 |
+| 未做 | `barGap` 12 收不收、卡片四周 8px 露视频底、C 打开面板时三键隐不隐、设置宽上限取值 → T-11 / T-12 / T-13 / T-20 |
+
+流程记录：
+
+- **接缝是「两侧都要交代」的事**：只改面板（卡片左角改直角）而画面那侧仍圆，缺口照旧；只改画面而面板仍圆，缺口也照旧。判据把两侧写成一条（Q7），因为它们属于同一个可见现象。
+- **DWM 的圆角没有数值接口**：`DWMWA_WINDOW_CORNER_PREFERENCE` 只收档位（`ROUND` / `ROUNDSMALL` / `DONOTROUND`），实际半径是系统固定值（Win11 逻辑 8，随 DPI 缩放）。想和它对齐就必须拿这个常量，不能用主题令牌——令牌只适用于「自己画形状」的那条路（Win10 Region）。
+- **`GetWindowRgn` 是 Region 分支唯一可外部核验的证据**：`PrintWindow` 不含形状裁切、本机虚拟屏又抓不到合成画面，直接查窗口 Region（`rgnType` + `PtInRegion` 打四个角）能一次问清「形状归谁、哪两个角是直角」。它同时也是「关闭态没设 Region」的反证手段。
+- **截图要等面板滑入动画收敛**：`queueLoader` 有「右移 14px + 透明度」的入场动画，`PALUNE_SHOT_DELAY` 不足时抓到的是中间帧——本轮第一次取证读到的卡片左缘 1219、填色 13,15,20，正是 `reveal≈0.5`（偏移 7px、颜色被 50% 混到舞台色上）。判据不能建立在中间帧上，取数前先确认「卡片左缘 == 窗宽 − 让位数」这个不变量。

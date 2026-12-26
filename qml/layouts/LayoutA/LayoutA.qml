@@ -38,6 +38,14 @@ Item {
     readonly property int dockReserve: Dock.chromeReserve(tokens, layoutA.width, layoutA.compact,
                                                           layoutA.overlayName, layoutA.queueMode)
     readonly property bool overlayAny: typeof uiState !== "undefined" && uiState.overlayOpen
+    // 4.3.5：让位后 chrome 自己还要再退一道 spaceM。
+    // 4.3.4 把 chrome 右缘直接贴在面板左缘（缝 0），控制条右端等于和队列列粘在一起，
+    // 右端没有呼吸位、跟左缘的 8 不对称。现在让位时右缝 = 左缝 = spaceM，
+    // 于是 chrome 右缘停在 `dockReserve + spaceM`。
+    // 顺带把 barWidth 对上了：左 8 + 右（dockReserve + 8）正好等于下面这条公式，
+    // 以前右锚点是 dockReserve、公式却多扣了一个 spaceM，容量一直按窄 8 的条在算。
+    readonly property real barRightReserve: layoutA.squeezeReserve ? layoutA.dockReserve + tokens.spaceM
+                                                                   : tokens.spaceM
     readonly property real barWidth: width - tokens.spaceM * 2
                                        - (layoutA.squeezeReserve ? layoutA.dockReserve : 0)
     // 常驻动作（播放 40 + 后退/前进/静音/设置/全屏各 32）与它们之间的间距，
@@ -77,7 +85,8 @@ Item {
             top: parent.top
             right: parent.right
             topMargin: tokens.spaceXL
-            rightMargin: layoutA.squeezeReserve ? layoutA.dockReserve : tokens.spaceXL
+            // 4.3.5：让位时与队列卡片也留 8，跟顶栏/控制条同一个缝口径。
+            rightMargin: layoutA.squeezeReserve ? layoutA.dockReserve + tokens.spaceM : tokens.spaceXL
         }
         compact: layoutA.compact
     }
@@ -99,7 +108,8 @@ Item {
             right: parent.right
             topMargin: tokens.spaceM
             leftMargin: tokens.spaceM
-            rightMargin: layoutA.squeezeReserve ? layoutA.dockReserve : tokens.spaceM
+            // 4.3.5：让位时右缝 = 左缝，不再贴在队列列上。
+            rightMargin: layoutA.barRightReserve
         }
         height: tokens.topBarHeight
         // 4.3.1：顶栏与窗缘的缝是 spaceM，圆角取「窗口圆角 − 缝」= 4（同心），
@@ -160,7 +170,8 @@ Item {
             topMargin: 0
             bottomMargin: tokens.spaceM
             leftMargin: tokens.spaceM
-            rightMargin: layoutA.squeezeReserve ? layoutA.dockReserve : tokens.spaceM
+            // 4.3.5：让位时右缝 = 左缝 = spaceM（见上面 barRightReserve 的说明）。
+            rightMargin: layoutA.barRightReserve
         }
         height: (layoutA.compact || layoutA.shortLayout) ? tokens.compactBarH : tokens.transportHeight
         // 与窗缘的缝是 spaceM，圆角取「窗口圆角 − 缝」= 4（同心）。

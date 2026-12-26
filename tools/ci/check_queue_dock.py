@@ -11,7 +11,8 @@ Q2 队列宽度只用 Dock.columnWidth（不许再自己夹窗口比，三处数
 Q3 卡片 = 四周 spaceM + radiusL；通高列 = 0 边距 + 直角（材料分叉只允许在这一处）；
 Q4 让位带必须有底色：Main 里 dockInsetRight 驱动 setVideoInsets，且 dockBand 铺 stage 色；
 Q5 只读来源：cardMode 与 locked 都在用，来源条 + 接管出口 + 增删排序按 locked 隐藏；
-Q6 偏好层认 auto（默认 auto，写坏回 auto）。
+Q6 偏好层认 auto（默认 auto，写坏回 auto）；
+Q7 接缝连续：卡片左两角与视频窗让位态右两角都必须是直角，且 A 的 chrome 右缝 = 左缝。
 """
 
 from __future__ import annotations
@@ -114,6 +115,30 @@ def main() -> int:
         failures.append('Q6 偏好默认值不是 "auto"')
     if 'QLatin1String("auto")' not in prefs_cpp:
         failures.append('Q6 Preferences.cpp 不认 auto：档位只能在两档间来回')
+
+    # Q7 接缝连续（4.3.5）：画面与队列列是一条连续表面，交界处不许留圆角。
+    # 两道账要一起对：卡片自己左两角必须是直角，视频窗让位态右两角必须是直角；
+    # 只改一边仍会在接缝上下各露出一个桌面缺口（缺口是窗口外的桌面，不是面板漏色）。
+    if not re.search(r"clip:\s*queuePanel\.cardMode", queue):
+        failures.append("Q7 卡片没按 cardMode 裁切：左两角的圆弧裁不掉")
+    if not re.search(r"x:\s*queuePanel\.cardMode\s*\?\s*-radius\s*:\s*0", queue):
+        failures.append("Q7 卡面没有左移一个 radius：左两角仍是圆的")
+    if not re.search(r"width:\s*dock\.width\s*\+\s*\(queuePanel\.cardMode\s*\?\s*radius\s*:\s*0\)",
+                     queue):
+        failures.append("Q7 卡面没有补回左移的宽度：卡片左缘会短一个 radius")
+    layout_a = read(ROOT / "qml" / "layouts" / "LayoutA" / "LayoutA.qml")
+    if not re.search(r"property real barRightReserve:\s*layoutA\.squeezeReserve\s*\?\s*"
+                     r"layoutA\.dockReserve\s*\+\s*tokens\.spaceM", layout_a):
+        failures.append("Q7 A 的 chrome 右缝没有「dockReserve + spaceM」：让位后控制条会贴死队列列")
+    if layout_a.count("rightMargin: layoutA.barRightReserve") < 2:
+        failures.append("Q7 A 的顶栏与控制条没有共用 barRightReserve：两侧缝不一致")
+    wc = read(ROOT / "src" / "window" / "WindowController.cpp")
+    if "videoSquareRight" not in wc or "CombineRgn" not in wc:
+        failures.append("Q7 视频窗让位态没有改「左圆右直」Region：接缝处的圆角还会透出桌面")
+    if not re.search(r"applySystemChrome\(handle,\s*0\)", wc):
+        failures.append("Q7 视频窗没先切成不圆角就上 Region：两套掩码叠在四角留透明缝")
+    if "kDwmCornerLogical" not in wc:
+        failures.append("Q7 视频窗 Region 的左角半径没对齐 DWM 的固定 8：开合侧栏时窗角会跳")
 
     if failures:
         print(f"播放队列形态判据未通过 {len(failures)} 条：")

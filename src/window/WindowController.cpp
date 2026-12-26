@@ -1797,31 +1797,62 @@ void WindowController::applyWindowRegion()
     const qreal dpr = m_overlay ? m_overlay->devicePixelRatio() : 1.0;
     const int logical = (m_fullscreen || m_maximized) ? 0 : m_cornerRadius;
     const int radius = qRound(logical * dpr);
-    auto applyRegion = [this, logical, radius](qintptr handle) {
+    // 4.3.5：右侧栏让位时，视频窗的**右两角必须是直角**。
+    // 画面与队列列是同一条连续表面，交界处只要留圆角，桌面就从那个角里透出来：
+    // 覆盖窗在视频窗范围之外是透明的（dockBand 只从让位带起铺），实测就是接缝上下
+    // 各一个亮缺口（用户批注图的红箭头所指）。
+    // DWM 只能四角同值，做不到「左圆右直」，所以让位态改用原生 Region 当唯一形状来源。
+    const bool videoSquareRight = m_insetRight > 0.5;
+    auto applyRegion = [logical, radius, dpr](qintptr handle, bool squareRight) {
         HWND hwnd = reinterpret_cast<HWND>(handle);
         if (!hwnd)
             return;
         // 系统窗框：圆角偏好 + 暗色模式 + 关掉系统边线一起下发（见 SystemChrome.h）。
+        // 这里先按令牌问一次「DWM 能不能接管」——squareRight 分支要靠它决定左角半径。
         const bool dwmShaped = applySystemChrome(handle, logical);
-        if (dwmShaped || logical <= 0) {
-            // DWM 已经按系统圆角裁切（或当前应保持直角）：清掉可能残留的 Region，
-            // 避免两套掩码叠加在四角留下透明缝。
-            SetWindowRgn(hwnd, nullptr, TRUE);
+        if (!squareRight) {
+            if (dwmShaped || logical <= 0) {
+                // DWM 已经按系统圆角裁切（或当前应保持直角）：清掉可能残留的 Region，
+                // 避免两套掩码叠加在四角留下透明缝。
+                SetWindowRgn(hwnd, nullptr, TRUE);
+                return;
+            }
+            // Win10 等无 DWM 圆角的系统：Region 是唯一的形状来源。
+            RECT rc{};
+            GetWindowRect(hwnd, &rc);
+            const int w = rc.right - rc.left;
+            const int h = rc.bottom - rc.top;
+            HRGN region = CreateRoundRectRgn(0, 0, w + 1, h + 1, radius * 2, radius * 2);
+            if (SetWindowRgn(hwnd, region, TRUE) == 0)
+                DeleteObject(region);
             return;
         }
-        // Win10 等无 DWM 圆角的系统：Region 是唯一的形状来源。
+        // 让位态：先把 DWM 切成不圆角，再把形状整个交给 Region（两套掩码不许同时在）。
+        if (dwmShaped)
+            applySystemChrome(handle, 0);
         RECT rc{};
         GetWindowRect(hwnd, &rc);
         const int w = rc.right - rc.left;
         const int h = rc.bottom - rc.top;
-        HRGN region = CreateRoundRectRgn(0, 0, w + 1, h + 1, radius * 2, radius * 2);
+        // 左两角半径必须和 DWM 实际画出来的那个圆角一样大（Win11 固定 8 逻辑像素），
+        // 否则开合侧栏时窗角会跳一下；DWM 不可用时才退回主题令牌。
+        const int corner = dwmShaped ? qRound(kDwmCornerLogical * dpr) : radius;
+        HRGN region = CreateRoundRectRgn(0, 0, w + 1, h + 1, corner * 2, corner * 2);
+        if (region && corner > 0) {
+            // 右半幅整块并进来：右两角的圆弧被矩形盖住，只剩左两角是圆的。
+            HRGN rightHalf = CreateRectRgn(w - corner, 0, w + 1, h + 1);
+            if (rightHalf) {
+                CombineRgn(region, region, rightHalf, RGN_OR);
+                DeleteObject(rightHalf);
+            }
+        }
         if (SetWindowRgn(hwnd, region, TRUE) == 0)
             DeleteObject(region);
     };
     if (m_overlay)
-        applyRegion(m_overlay->winId());
+        applyRegion(m_overlay->winId(), false);
     if (m_video)
-        applyRegion(m_video->winId());
+        applyRegion(m_video->winId(), videoSquareRight);
 #else
     Q_UNUSED(m_cornerRadius)
 #endif

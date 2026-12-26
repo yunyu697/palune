@@ -133,7 +133,13 @@ Item {
 
     // 两档都是「通高的列」：卡片 = 四周留 spaceM 的浮起卡片（圆角 + 描边），
     // 通高列 = 贴死窗缘（直角 + 左缘一条分隔线）。让位口径两档相同，差的只是材料。
-    Rectangle {
+    //
+    // 4.3.5：卡片的**左缘两角改直角**——画面与队列列是同一条连续表面，交界处不能再有
+    // 圆角。以前卡片四角都圆，左缘那两段弧正好落在视频画面上，深色桌面下接缝上下各被
+    // 抠掉一个亮缺口（用户批注图的红箭头所指；缺口是窗口外的桌面，不是卡片漏色）。
+    // Rectangle 只有单一 radius，做不到「左直右圆」，所以拆成「容器 + 卡面」：
+    // 卡面向左多画一个 radius，由容器方框把左半段的圆弧裁掉，只剩右两角是圆的。
+    Item {
         id: dock
         objectName: "queueDock"
         width: queuePanel.columnWidth
@@ -141,15 +147,26 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: queuePanel.cardMode ? tokens.spaceM : 0
         y: queuePanel.cardMode ? tokens.spaceM : 0
-        // 4.3.1：卡片四周的缝是 spaceM，圆角取「窗口圆角 − 缝」，与主窗口同心；
-        // 写 radiusL 时卡片比窗口更圆，卡片角与窗角之间那点缝忽宽忽窄。
-        radius: queuePanel.cardMode ? tokens.concentric(win.windowRadius, tokens.spaceM) : 0
-        // 必须不透明：layerCard 带 95% 透明度，视频亮部会从下面透上来，
-        // 实机表现为条目文字后面有影子、长列表整体发花。队列走 layerPopover（不透明）。
-        color: tokens.layerPopover
-        // 贴窗沿的列画外框会多出一条贴边的线，只在左缘留一条分隔。
-        border.width: queuePanel.cardMode ? tokens.stroke : 0
-        border.color: tokens.borderStrong
+        // 只有卡片档需要裁（左弧越出容器）。通高列不裁，省一层离屏。
+        clip: queuePanel.cardMode
+
+        Rectangle {
+            id: dockFace
+            // 左缘：把圆角矩形整体左移一个 radius，多出来的那段弧在容器外，被裁掉。
+            x: queuePanel.cardMode ? -radius : 0
+            width: dock.width + (queuePanel.cardMode ? radius : 0)
+            height: dock.height
+            // 4.3.1：卡片四周的缝是 spaceM，圆角取「窗口圆角 − 缝」，与主窗口同心；
+            // 写 radiusL 时卡片比窗口更圆，卡片角与窗角之间那点缝忽宽忽窄。
+            radius: queuePanel.cardMode ? tokens.concentric(win.windowRadius, tokens.spaceM) : 0
+            // 必须不透明：layerCard 带 95% 透明度，视频亮部会从下面透上来，
+            // 实机表现为条目文字后面有影子、长列表整体发花。队列走 layerPopover（不透明）。
+            color: tokens.layerPopover
+            // 贴窗沿的列画外框会多出一条贴边的线，只在左缘留一条分隔。
+            border.width: queuePanel.cardMode ? tokens.stroke : 0
+            border.color: tokens.borderStrong
+            // 左缘那段描边也一起被容器裁掉，避免在接缝上多画一条竖线。
+        }
 
         // 卡片自身吃掉点击：不吃的话单击会落到下层视频层，变成"点队列却暂停了播放"。
         MouseArea { anchors.fill: parent }

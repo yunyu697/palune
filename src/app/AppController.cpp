@@ -25,6 +25,7 @@
 #include "window/SettingsWindow.h"
 #include "window/OverlayWindow.h"
 #include "window/VideoWindow.h"
+#include "window/SurfaceShape.h"
 
 #include <QAction>
 #include <QApplication>
@@ -954,6 +955,59 @@ void AppController::startNormal()
                                       .arg(m_options.uiScreenCapture).arg(shot.width()).arg(shot.height()));
                     else
                         Log::warn(QStringLiteral("整屏截图失败：%1").arg(m_options.uiScreenCapture));
+                });
+
+            // 形状取证：把每个窗口的 Region 四角读回来落盘。
+            //
+            // 为什么不是截图：DWM 开启时 QScreen::grabWindow(0) 只回桌面背景层，
+            // 窗口内容根本不在里面（2026-12-26 实测两次输出字节完全相同，都是同一张壁纸），
+            // 所以「画面与右侧栏的交界处有没有桌面透底」这类贴窗缘缺陷，整屏截图永远拍不到。
+            // Region 是形状本身的真身，直接读它不依赖屏幕分辨率、不依赖合成通道。
+            //
+            // 判读口径：让位态下视频窗右边两角必须是 0（直角），左边两角是系统圆角 8；
+            // 主窗（overlay）四角同为系统圆角。任一角不对，接缝就会透底。
+            const QString rgnDump = qEnvironmentVariable("PALUNE_SHOT_RGN");
+            if (!rgnDump.isEmpty())
+                QTimer::singleShot(delay + 400, this, [this, rgnDump]() {
+                    if (!m_windows)
+                        return;
+                    QStringList lines;
+                    lines << QStringLiteral("Palune 形状取证（逻辑像素；0=直角）");
+                    if (OverlayWindow *ow = m_windows->overlay()) {
+                        lines << QStringLiteral("主窗几何 %1,%2 %3x%4")
+                                     .arg(ow->geometry().x())
+                                     .arg(ow->geometry().y())
+                                     .arg(ow->geometry().width())
+                                     .arg(ow->geometry().height());
+                        lines << palune::describeSurfaceShape(QStringLiteral("  overlay"),
+                                                              qintptr(ow->winId()),
+                                                              ow->devicePixelRatio());
+                    }
+                    if (VideoWindow *vw = m_windows->videoWindow()) {
+                        lines << QStringLiteral("视频窗几何 %1,%2 %3x%4  可见=%5")
+                                     .arg(vw->geometry().x())
+                                     .arg(vw->geometry().y())
+                                     .arg(vw->geometry().width())
+                                     .arg(vw->geometry().height())
+                                     .arg(vw->isVisible() ? QStringLiteral("是") : QStringLiteral("否"));
+                        lines << palune::describeSurfaceShape(QStringLiteral("  video"),
+                                                              qintptr(vw->winId()),
+                                                              vw->devicePixelRatio());
+                    }
+                    if (SettingsWindow *sw = m_windows->settingsWindow(); sw && sw->isVisible()) {
+                        lines << palune::describeSurfaceShape(QStringLiteral("  settings"),
+                                                              qintptr(sw->winId()),
+                                                              sw->devicePixelRatio());
+                    }
+                    QFile f(rgnDump);
+                    if (f.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                        f.write(lines.join(QLatin1Char('\n')).toUtf8());
+                        f.write("\n");
+                        f.close();
+                        Log::info(QStringLiteral("形状取证：%1（%2 行）").arg(rgnDump).arg(lines.size()));
+                    } else {
+                        Log::warn(QStringLiteral("形状取证写入失败：%1").arg(rgnDump));
+                    }
                 });
 
             // 抓图通道自己收尾：以前拍完不退出，只能由外部脚本按进程名杀。残留进程

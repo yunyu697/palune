@@ -281,6 +281,7 @@ Start-Process -FilePath $Exe -ArgumentList $args -PassThru -Wait
 - **像素回归门禁（C9）**：`python tools\ci\check_pixels.py --exe build-693\Release\Palune.exe --clip D:\palune-qa\c421\sample60.mp4 --out D:\palune-qa\pixels` 现场按 8 场景出图并比对；已有图时用 `--shots <目录>` 免构建；`--measure` 只打读数、`--bless` 把实测导出到 `pixel_baseline.measured.json`（人工确认后才改 `pixel_baseline.json`）、`--only <场景>` 单跑。
 - `--ui-capture` 现在自动把动效档位设为 `off`（动画中间帧不进判据），所以不必为等动画放大 `PALUNE_SHOT_DELAY`；截图若拿到全透明帧（遮罩窗口没渲染出内容），进程以退出码 **3** 结束且不保存文件——看到 3 就是通道问题，不是界面问题。
 - 每场景必须用**全新 cfg 目录**，并在运行前重写 `settings.toml`（只留 `[ui] appearance/theme`）：续播断点写在 `[resume]` 段，只删 `watch-history.json` 清不掉，会拍出「已从 xx 继续」toast 污染画面。
+- **每次跑之前先 `Get-Process Palune | %{ $_.Kill() }`**：残留进程会让新实例的遮罩窗口拿不到 exposed 帧，截图出来是纯黑（或只有 toast），而 `PALUNE_SHOT_GEOM` 照样能读出完整对象树、`chrome*` 照样报 `可见=是`——两路读数一个有一个没有，很容易被当成界面 bug 查半天。退出码 3、图 < 15 KB、图里只剩 toast，三者任一出现就先去查进程，不要先查 QML。
 
 ## 11. 交接物怎么生成（2026-12-26 定论）
 

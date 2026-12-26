@@ -922,12 +922,14 @@ Item {
 
     // 拖动进入时的落点提示：以前把文件拖到窗口上完全没反应，用户不知道松手会做什么。
     // 提示只在拖动期间显示，不占布局；边框用 accent，和「可点击」的强调色同一口径。
+    // 4.3.2：这圈边框离窗缘一个 spaceS，是贴窗缘的面，圆角必须与窗口同心（原来写死 radiusM，
+    // A 上缝 6 却画 12 的角、B 的窗口只有 8 更歪），同心值 = 窗口圆角 − spaceS。
     Rectangle {
         anchors.fill: parent
         anchors.margins: tokens.spaceS
         visible: dropArea.containsDrag
         color: "transparent"
-        radius: tokens.radiusM
+        radius: tokens.concentric(win.windowRadius, tokens.spaceS)
         border.width: tokens.strokeFocus
         border.color: tokens.accent
 

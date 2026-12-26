@@ -27,6 +27,7 @@ TOKENS = ROOT / "qml" / "tokens" / "Tokens.qml"
 LAYOUT_A = ROOT / "qml" / "layouts" / "LayoutA" / "LayoutA.qml"
 LAYOUT_B = ROOT / "qml" / "layouts" / "LayoutB" / "LayoutB.qml"
 QUEUE = ROOT / "qml" / "QueuePanel.qml"
+MAIN = ROOT / "qml" / "Main.qml"
 
 failures: list[str] = []
 
@@ -43,6 +44,7 @@ def main() -> int:
     a = read(LAYOUT_A)
     b = read(LAYOUT_B)
     queue = read(QUEUE)
+    main = read(MAIN)
 
     # R1 同心算式唯一
     if "function concentric(outer, inset)" not in tokens:
@@ -70,6 +72,10 @@ def main() -> int:
     if "radius: tokens.concentric(win.windowRadius, layoutB.barGap)" not in b:
         failures.append("R4 LayoutB 控制条圆角必须走 tokens.concentric(win.windowRadius, layoutB.barGap)")
 
+    # R6 拖放提示框离窗缘 spaceS，也必须同心（4.3.2）
+    drop_pattern = r"anchors\.margins:\s*tokens\.spaceS[\s\S]{0,220}?radius:\s*tokens\.concentric\(win\.windowRadius,\s*tokens\.spaceS\)"
+    if not re.search(drop_pattern, main):
+        failures.append("R6 Main 的拖放提示框圆角必须走 tokens.concentric(win.windowRadius, tokens.spaceS)")
     # R5 sheen 跟父级
     for name, text in (("LayoutB", b), ("QueuePanel", queue)):
         for m in re.finditer(r"ChromeSheen\s*\{[^}]*cornerRadius:\s*([^\s;}]+)", text):

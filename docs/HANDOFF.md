@@ -2,17 +2,20 @@
 
 > **维护约定**：本文件是项目唯一的交接入口。每个 RC / 里程碑结束必须更新 §2（仓库状态）与 §3（待办），改名或新增文档时同步 §6.1 的索引；**改完先 `git add` 再提交**——它曾因长期未入库，从 RC2 起失同步到 RC4 才补齐。
 
-> 生成时间：2026-12-26（**4.3.1 已收口**：贴窗缘 chrome 的圆角改为与主窗口同心（`Tokens.concentric`），A 控制条与队列卡片 4、B 控制条直角板，见 §0 与 `docs/release-notes/4.3.1.md`）
+> 生成时间：2026-12-26（**4.3.2 已收口**：同心判据补上拖放提示框，三皮肤角缝统一 6；A 控制条/队列卡片 4、B 控制条直角板，见 §0 与 `docs/release-notes/4.3.2.md`）
 > 仓库：https://github.com/yunyu697/palune （main）
-> 当前版本：`VERSION` = `4.3.1`
-> 最新已发布 tag：`4.3.1`
-> 上一 tag：`4.3.0`（2026-12-26）
+> 当前版本：`VERSION` = `4.3.2`
+> 最新已发布 tag：`4.3.2`
+> 上一 tag：`4.3.1`（2026-12-26）
 
 ---
 
-## 0. 当前状态：4.3.1（2026-12-26）
+## 0. 当前状态：4.3.2（2026-12-26）
 
-**最新版本：`4.3.1`** —— 贴窗缘的 chrome 圆角与主窗口同心，别再写死 `radiusL`。
+**最新版本：`4.3.2`** —— 同心判据覆盖到拖放提示框，贴窗缘的圆角不再有漏网的面。
+
+- **4.3.2 补的一处**：`Main.qml` 的拖放提示框（`anchors.fill + margins: spaceS` 的 accent 边框）原来写死 `radiusM` 12，A 上角缝 8.5 对直边 6、B 上 10.1 对 6（B 窗口圆角才 8）。改成 `concentric(win.windowRadius, tokens.spaceS)` → 三皮肤 6 / 2 / 12，角缝恒等于 6。门禁加 R6 并做了反证。
+- **4.3.1 立下的判据**：内层圆角 = 窗口圆角 − 与窗缘的缝，唯一算式 `Tokens.concentric(outer, inset)`；角上缝 = `d + 0.414·(d − (R − r))`，只有 `r = R − d` 时才与直边同缝。
 
 - **同心圆角**：新增唯一算式 `Tokens.concentric(outer, inset) = max(0, round(outer − inset))`。A 的顶栏 / 控制条 / 队列卡片统一「缝 `spaceM` 8 + 圆角 4」（窗口圆角 12），A 控制条的底/左/右缝由 `spaceL` 改 `spaceM`；B 控制条改 `concentric(8, barGap 12)` = 0（直角板，与 B 的直角顶栏和右列一致）；C 的胶囊按 `height/2` 取，属皮肤身份，豁免。`ChromeSheen` 的 `cornerRadius` 跟父级 `radius`。
 - **判据**：`tools/ci/check_concentric.py`（R1 算式唯一 / R2 A 三处必须调算式 / R3 A 一个缝 / R4 B 同一算式 / R5 sheen 跟父级），已接进 `ci.yml` 与 `release.yml`。

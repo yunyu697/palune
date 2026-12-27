@@ -80,5 +80,8 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestPipSnap)
+// 吸附是纯几何（QRect 进、QRect 出），不需要 GUI：用 GUILESS 而不是 MAIN。
+// QTEST_MAIN 会拉起 QApplication，在没有 X/Wayland 的 Linux CI 上直接
+// 「no Qt platform plugin could be initialized」子进程崩掉，整条 Release 卡在打包前。
+QTEST_GUILESS_MAIN(TestPipSnap)
 #include "tst_pipsnap.moc"

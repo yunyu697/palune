@@ -18,6 +18,7 @@ duration 里还跑直播 DVR 判定与 updateLiveState()，track-list / video-pa
 """
 import argparse
 import io
+import os
 import re
 import sys
 
@@ -125,6 +126,9 @@ def main():
     if not args.out:
         sys.stderr.write("[gen_mpv_props] 需要 --out 或 --print\n")
         return 2
+    # 干净检出时 build/generated 还不存在：Windows 上碰巧早被建过，Linux CI 会
+    # FileNotFoundError 直接断构建。生成器自己把父目录建出来，别赌构建树的状态。
+    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with io.open(args.out, "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
     sys.stderr.write("[gen_mpv_props] 写出 %s（simple %d / manual %d）\n"

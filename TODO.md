@@ -1,6 +1,6 @@
 # Palune 待办（唯一清单）
 
-**待办 56 · 进行中 0 · 待验收 0 · 已完成 34 · 挂账 6 · 待开工 16**
+**待办 57 · 进行中 0 · 待验收 0 · 已完成 35 · 挂账 6 · 待开工 16**
 
 主线（2026-12-26 四次校准）：产品目标是「原生感标杆的上手体验 + 高控制粒度播放器的可控性 + 媒体库连接，整体体验超过两者」，**不是**复刻 mpv 配置生态。执行顺序改为**先有全局设计，再谈功能**：
 
@@ -137,3 +137,4 @@
 | T-33 | **B2** 入口去重与同名同路 | 4.5.0：右键菜单前 6 项 = 播放 / 从头 / 全屏 / 音轨 / 字幕 / 打开文件（窗口置顶、迷你模式降到第二组），媒体库从底部杂项挪到队列同组；`showAudioMenu` / `showSubtitleMenu` / `showChapterMenu` 三处 QML 不再直派 `showTrackMenu`（声明名 = 派发名）；队列「清空」改走 `win.action("clearQueue")`，与快捷键同一条路径（原来按钮那条不刷新来源态，清了队列界面还显示旧当前项） |
 | T-56 | **B2** C9 像素门禁的三条假红与一条真缺陷 | 4.5.0：①`capture()` 收 `scene` 却按 `shot` 取值 → `--exe` 直跑分支必 `KeyError`，而历次「绿」都走 `--shots` 复用旧图，这条分支从 4.4.0 起从未执行（断言长期没人真跑）；②默认 `PALUNE_SHOT_DELAY=5000` 低于 runbook 第 10 节的 20000，截到 chromeReveal 过渡帧，彩色表面按绝对色值比对必误红；③抢在渲染停摆前把亮相量钉死：`PALUNE_SHOT_PIN=chrome-hover` 只钉 hovered 不够，chromeFader 在 pin 下把 progress 直接置 1、关掉 Behavior；④**真缺陷**：启动遮罩靠渲染循环推进，窗口被遮挡/连跑多场景时淡出停在中途（整图夹 15.8% 黑幕，浅色右栏读 208 而非 247、面板读 214 而非 255），且 C++ 1.5s 的 `firstFrameReady` 可能早于 QML 就绪发出、Connections 挂上时信号已丢 → 遮罩永久挂着。修法：兜底轮询按进程时钟 2.5s 自收 + 400ms guard 收尾；取证侧加 `no-cover` pin 让基线只判稳态。⑤C 队列场景两条「chrome 全隐」判据是归属错误（那是覆盖式媒体库的行为，队列是让位列），改判「控制条止于面板左侧 + 左上胶囊仍在」。结果：`--exe` 直跑 **8 场景 / 49 条断言连续两次全绿**（`pixels-450j1`、`j2`） |
 | T-57 | **B2 前置** UFA 界面自查与功能对账（对 4.5.0 全量过一遍） | 结构化对账：101 动作 / 72 command **0 零入口**、键位冲突 0、`rank` 1–15 连续无缺号、105 条设置行全进搜索索引（`SettingRow` 105 = `paletteEntries` 105）、三皮肤控制条 `actionId` 12 项同集（A 另有条件态 `abLoopClear`）；**三处判据口径自纠**（把 `qml/layouts/*` 全量 grep 当「控制条入口」→ 误报 `openRecent` 差集；`showTrackMenu` 系 `showAudioMenu` 等的兼容路由名，C++ 侧有分支，非漏派发；「表首列编号」简写正则把 `T-32b` 误算重号）；**发现真问题 2 条** → T-58 / T-59；未覆盖：`Ctrl+K` 真按键链（T-29 遗留）、PACES 的实测操作数、10 页设置行逐行 id 对照 ；2026-12-27 完成 |
+| T-60 | **B2 发版前置** QML 门禁的假绿（台账 WT-741） | 2026-12-27：CI `e163330` 红在 `qml/CommandPalette.qml` 的 `Qt.application.font.family`（`missing-property`），本机同一份 qmllint 6.9.3 却全绿。根因：`Start-Process -ArgumentList $files` 不做引号转义，仓库路径含空格 → 44 个路径被切成碎片、qmllint 一个文件没扫却 `exit 0`，脚本又用 `$files.Count` 替它作证「44 个文件」。实测同一文件：不加引号 **0 行**、加引号 **217 行**。修法四条：路径自己加引号；新增前置判据「输出里数不到 `.qml` 就 `exit 6`（判据未生效不算绿）」；qmllint 版本非 6.9.x 改判 `exit 5`（要放行必须显式 `-AllowOlderQmllint`，不再只打印提示）；新增 `-SkipLint` 让自带三条判据能脱开 qmllint 自证。自证 `D:\palune-qa\ufa\verify_qml_gate_red.py` 4/4 PASS（注入代码版 `Qt.application.font` → 4 / 含 qmllint → 2；去掉 ` as SettingsPanel` → 3；恢复后全量 0 且两份文件 SHA256 与原始一致）。修后本机输出「qmllint 输出涉及 29 / 44 个文件（其余无告警）」，与 CI 同口径 |

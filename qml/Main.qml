@@ -1461,6 +1461,27 @@ Item {
                 const seasonPanel = libraryLoader.item as LibraryPanel
                 if (seasonPanel)
                     seasonPanel.openShotSeasonMenu()
+            } else if (name === "metaFilter" || name === "metaMenu") {
+                // 截图用：value 形如 "genre=动画" / "genre" —— 停到「筛选生效中」或「下拉展开」那一屏。
+                const metaPanel = libraryLoader.item as LibraryPanel
+                if (!metaPanel) {
+                    root.openPanel("library")
+                }
+                const applyMeta = function () {
+                    const panel = libraryLoader.item as LibraryPanel
+                    if (!panel)
+                        return
+                    const text = String(value || "")
+                    const split = text.indexOf("=")
+                    if (name === "metaFilter")
+                        panel.openShotMetaFilter(split > 0 ? text.slice(0, split) : "", split > 0 ? text.slice(split + 1) : text)
+                    else
+                        panel.openShotMetaMenu(text)
+                }
+                if (libraryLoader.item)
+                    applyMeta()
+                else
+                    Qt.callLater(applyMeta)
             } else if (name === "openStoragePage") {
                 // 截图用：打开设置并翻到「存储」页，再把内容区滚到 value 指定的位置。
                 root.openSettingsAt(6, Number(value || 0))

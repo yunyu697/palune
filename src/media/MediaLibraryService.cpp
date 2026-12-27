@@ -1747,6 +1747,20 @@ QVariantMap MediaLibraryService::mapRemoteItem(const MediaItem &item, const QStr
     map.insert(QStringLiteral("played"), item.played);
     map.insert(QStringLiteral("videoCodec"), item.videoCodec);
     map.insert(QStringLiteral("audioCodec"), item.audioCodec);
+    // 检索元数据（T-37）。字符串列表转 QVariantList：QML 侧要能直接 .length / 下标，
+    // QStringList 在 JS 里不是数组。服务器没给的项原样给出空数组 / 0，界面显示「未知」。
+    QVariantList genres;
+    genres.reserve(item.genres.size());
+    for (const QString &genre : item.genres)
+        genres.append(genre);
+    QVariantList actors;
+    actors.reserve(item.actors.size());
+    for (const QString &actor : item.actors)
+        actors.append(actor);
+    map.insert(QStringLiteral("genres"), genres);
+    map.insert(QStringLiteral("year"), item.year);
+    map.insert(QStringLiteral("actors"), actors);
+    map.insert(QStringLiteral("lastPlayedMs"), item.lastPlayedMs);
     return map;
 }
 
@@ -2051,6 +2065,71 @@ void MediaLibraryService::useShotSeriesFixture()
     m_sessions.clear();
     m_sessions.append(session);
     rebuildRemoteItems();
+    setServerStatus(QStringLiteral("已连接"));
+}
+
+void MediaLibraryService::useShotMetaFixture()
+{
+    // 检索与去重取证（B4 / T-37）：三部服务器电影带类型/年份/演员/最近观看，
+    // 其中「迷宫」与下面那条本地条目同片 —— 界面应只出现一条，并标「本机也有」。
+    struct Row
+    {
+        const char *name;
+        const char *genre;
+        int year;
+        const char *actor;
+        qint64 lastPlayedMs;
+    };
+    const Row rows[] = {
+        {"迷宫", "动画", 2024, "张三", 1766743200000LL}, // 2026-12-26T10:00Z
+        {"长夜", "剧情", 2019, "王五", 1766656800000LL}, // 2026-12-25T10:00Z
+        {"星际", "科幻", 2024, "张三", 0},
+    };
+
+    ServerSession session;
+    session.profileId = QStringLiteral("shot-server");
+    session.kind = QStringLiteral("jellyfin");
+    session.url = QStringLiteral("http://shot.local:8096");
+    session.account = QStringLiteral("shot");
+    session.alias = QStringLiteral("家庭影音");
+    session.displayName = session.alias;
+
+    int index = 0;
+    for (const Row &row : rows) {
+        MediaItem item;
+        item.id = QStringLiteral("shot-meta-%1").arg(++index);
+        item.name = QString::fromUtf8(row.name);
+        item.type = QStringLiteral("movie");
+        item.durationSeconds = 6900.0;
+        item.container = QStringLiteral("mkv");
+        item.genres = QStringList{QString::fromUtf8(row.genre)};
+        item.year = row.year;
+        item.actors = QStringList{QString::fromUtf8(row.actor)};
+        item.lastPlayedMs = row.lastPlayedMs;
+        item.streamUrl = QUrl(QStringLiteral("http://shot.local:8096/video/%1").arg(item.id));
+        session.items.append(item);
+    }
+
+    // 与「迷宫」同片的本地条目：本地扫描不认元数据，只认文件名 —— 判重靠归一化标题。
+    QVariantMap local;
+    local.insert(QStringLiteral("id"), QStringLiteral("local-shot-maze"));
+    local.insert(QStringLiteral("title"), QString::fromUtf8("迷宫"));
+    local.insert(QStringLiteral("fileName"), QStringLiteral("迷宫.2024.1080p.mkv"));
+    local.insert(QStringLiteral("path"), QStringLiteral("D:/shot/迷宫.2024.1080p.mkv"));
+    local.insert(QStringLiteral("folder"), QString::fromUtf8("本地影片"));
+    local.insert(QStringLiteral("suffix"), QStringLiteral("mkv"));
+    local.insert(QStringLiteral("size"), qint64{1288490188});
+    local.insert(QStringLiteral("sizeText"), QStringLiteral("1.2 GB"));
+    local.insert(QStringLiteral("modified"), QStringLiteral("2026-12-20T10:00:00"));
+    local.insert(QStringLiteral("modifiedText"), QStringLiteral("2026-12-20"));
+    local.insert(QStringLiteral("type"), QStringLiteral("video"));
+    local.insert(QStringLiteral("remote"), false);
+    m_localItems = QVariantList{local};
+
+    m_sessions.clear();
+    m_sessions.append(session);
+    rebuildRemoteItems();
+    rebuildItems();
     setServerStatus(QStringLiteral("已连接"));
 }
 

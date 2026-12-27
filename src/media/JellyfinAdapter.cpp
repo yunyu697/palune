@@ -47,6 +47,55 @@ QString firstMediaSourceId(const QJsonObject &item)
     return sources.first().toObject().value(QLatin1String("Id")).toString();
 }
 
+// 服务器时间戳转 UTC 毫秒。.NET 的 ISO 时间带 7 位小数秒（2026-12-26T10:00:00.1234567Z），
+// Qt 的 ISODateWithMs 只认 3 位，直接喂进去会 isValid()==false 而静默丢成 0——
+// 「最近观看」全变 0 后按时间排序就成了随机顺序，所以这里先把小数截到毫秒。
+qint64 isoToMs(const QString &value)
+{
+    if (value.isEmpty())
+        return 0;
+    QString text = value;
+    const int dot = text.indexOf(QLatin1Char('.'));
+    if (dot >= 0) {
+        int end = dot + 1;
+        while (end < text.size() && text.at(end).isDigit())
+            ++end;
+        if (end - dot - 1 > 3)
+            text = text.left(dot + 4) + text.mid(end);
+    }
+    const QDateTime dt = QDateTime::fromString(text, Qt::ISODateWithMs);
+    if (dt.isValid())
+        return dt.toMSecsSinceEpoch();
+    return QDateTime::fromString(text, Qt::ISODate).toMSecsSinceEpoch();
+}
+
+// 演员只收前 kMaxActors 位：列表里塞满配角等于没有筛选。
+constexpr int kMaxActors = 3;
+
+void readGenres(const QJsonObject &obj, QStringList *out)
+{
+    for (const auto &value : obj.value(QLatin1String("Genres")).toArray()) {
+        const QString genre = value.toString();
+        if (!genre.isEmpty() && !out->contains(genre))
+            out->append(genre);
+    }
+}
+
+void readActors(const QJsonObject &obj, QStringList *out)
+{
+    for (const auto &value : obj.value(QLatin1String("People")).toArray()) {
+        const QJsonObject person = value.toObject();
+        if (person.value(QLatin1String("Type")).toString() != QLatin1String("Actor"))
+            continue;
+        const QString name = person.value(QLatin1String("Name")).toString();
+        if (name.isEmpty() || out->contains(name))
+            continue;
+        out->append(name);
+        if (out->size() >= kMaxActors)
+            break;
+    }
+}
+
 } // namespace
 
 JellyfinAdapter::JellyfinAdapter(Kind kind, QUrl baseUrl)
@@ -292,7 +341,7 @@ MediaServerAdapter::CatalogPage JellyfinAdapter::fetchItems(const QString &libra
     q.addQueryItem(QStringLiteral("Fields"),
                    QStringLiteral("PrimaryImageAspectRatio,MediaSources,RunTimeTicks,"
                                   "SeriesId,SeriesName,SeriesPrimaryImageTag,IndexNumber,"
-                                  "ParentIndexNumber,UserData"));
+                                  "ParentIndexNumber,UserData,Genres,ProductionYear,People"));
     q.addQueryItem(QStringLiteral("ImageTypeLimit"), QStringLiteral("1"));
     q.addQueryItem(QStringLiteral("EnableImageTypes"), QStringLiteral("Primary"));
     q.addQueryItem(QStringLiteral("SortBy"), QStringLiteral("SortName"));
@@ -338,6 +387,12 @@ MediaServerAdapter::CatalogPage JellyfinAdapter::fetchItems(const QString &libra
             ticksToSeconds(static_cast<qint64>(userData.value(QLatin1String("PlaybackPositionTicks"))
                                                    .toDouble()));
         item.played = userData.value(QLatin1String("Played")).toBool();
+        // 检索元数据：服务器给就给，没给就留空（不猜文件名里的年份/演员）。
+        readGenres(obj, &item.genres);
+        item.year = obj.value(QLatin1String("ProductionYear")).toInt();
+        readActors(obj, &item.actors);
+        item.lastPlayedMs =
+            isoToMs(userData.value(QLatin1String("LastPlayedDate")).toString());
         const QJsonObject source =
             obj.value(QLatin1String("MediaSources")).toArray().first().toObject();
         item.container = source.value(QLatin1String("Container")).toString();

@@ -36,6 +36,9 @@ QString joinUrl(const QUrl &base, const QString &path)
     return base.toString() + path;
 }
 
+// 演员只收前三位：列表里塞满配角等于没有筛选。
+constexpr int kMaxActors = 3;
+
 // Plex 的时间字段是毫秒。
 double msToSeconds(const QString &value)
 {
@@ -331,6 +334,12 @@ MediaServerAdapter::CatalogPage PlexAdapter::fetchItems(const QString &libraryId
                 current.resumeSeconds =
                     msToSeconds(attrs.value(QLatin1String("viewOffset")).toString());
                 current.played = attrs.value(QLatin1String("viewCount")).toInt() > 0;
+                // 检索元数据：year 是属性，lastViewedAt 是 epoch 秒；
+                // Genre / Role 是 Video 的子元素，在下面的 StartElement 分支里收。
+                current.year = attrs.value(QLatin1String("year")).toInt();
+                const qint64 lastViewed =
+                    attrs.value(QLatin1String("lastViewedAt")).toString().toLongLong();
+                current.lastPlayedMs = lastViewed > 0 ? lastViewed * 1000 : 0;
                 QString thumb = attrs.value(QLatin1String("thumb")).toString();
                 // 剧集没有自己的海报时用剧集所属剧的封面。
                 if (current.type == QLatin1String("episode")) {
@@ -351,6 +360,16 @@ MediaServerAdapter::CatalogPage PlexAdapter::fetchItems(const QString &libraryId
                         m_base, QStringLiteral("%1?download=1&%2").arg(key, tokenParam())));
                 current.container = attrs.value(QLatin1String("container")).toString();
                 current.directPlayable = true;
+            } else if (inItem && xml.name() == QLatin1String("Genre")) {
+                const QString tag = xml.attributes().value(QLatin1String("tag")).toString();
+                if (!tag.isEmpty() && !current.genres.contains(tag))
+                    current.genres.append(tag);
+            } else if (inItem && xml.name() == QLatin1String("Role")) {
+                // 只收演员前三：`<Role>` 是演员，`<Director>`/`<Writer>` 不进这一列。
+                const QString tag = xml.attributes().value(QLatin1String("tag")).toString();
+                if (!tag.isEmpty() && !current.actors.contains(tag)
+                    && current.actors.size() < kMaxActors)
+                    current.actors.append(tag);
             } else if (inItem && xml.name() == QLatin1String("Stream")) {
                 const auto attrs = xml.attributes();
                 const QString type = attrs.value(QLatin1String("streamType")).toString();

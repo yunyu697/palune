@@ -763,6 +763,10 @@ void AppController::startNormal()
             // 用来拍剧集钻取与「继续第 N 集」（正常启动不会触发）。
             if (qEnvironmentVariableIsSet("PALUNE_SHOT_SERIES") && m_library)
                 m_library->useShotSeriesFixture();
+            // 截图造数：PALUNE_SHOT_META=1 时塞入带元数据的服务器电影 + 一条同片本地条目
+            // （T-37 的筛选与去重只在这份数据上看得出来）。正常启动不会触发。
+            if (qEnvironmentVariableIsSet("PALUNE_SHOT_META") && m_library)
+                m_library->useShotMetaFixture();
             // 截图造数：PALUNE_SHOT_SEED_QUEUE=<目录> 时按目录递归铺一条队列。
             // 宽屏「长列表 + 按文件夹分组」以前拍不出来：队列面板读的是真实 PlayQueue，
             // 空态就是空态，靠手点一条条加又没法自动化。这里只给取证用，正常启动不触发。

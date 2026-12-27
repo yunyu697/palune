@@ -125,6 +125,7 @@
 | `AspectPopup.qml` | 画面比例弹层 | 1 | 保留 |
 | `SpeedMenu.qml` | 倍速菜单 | 3 | 保留 |
 | `SeasonMenu.qml` | 季/集选择 | 1 | 保留 |
+| `MetaFilterMenu.qml` | 元数据筛选（类型/年份/演员） | 3 | 保留 |
 | `BypassChain.qml` | 直通链路示意（音频页） | 1 | 保留 |
 | `ChannelField.qml` | 声场图 | 1 | 保留 |
 | `DynamicsPreview.qml` | 动态范围示意 | 3 | 保留 |
@@ -165,6 +166,7 @@
 | `qml/components/PosterGrid.js` | L1 | 海报墙列预算 | 无 | 🧩 单源 |
 | `qml/components/RangeRail.qml` | L1 | 只读刻度轨 | 无 | ✅ |
 | `qml/components/SeasonMenu.qml` | L1 | 季/集选择 | 无 | ✅ |
+| `qml/components/MetaFilterMenu.qml` | L1 | 元数据筛选（类型/年份/演员） | 无 | ✅ |
 | `qml/components/SeekBar.qml` | L1 | 进度条 | 无 | ✅ |
 | `qml/components/SettingGroupHead.qml` | L1 | 设置分组头 | 无 | ✅ |
 | `qml/components/SettingRow.qml` | L1 | 设置行（统一行制度） | 无 | ✅ |

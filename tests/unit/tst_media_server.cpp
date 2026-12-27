@@ -465,6 +465,8 @@ private slots:
     void jellyfinSessionIdentityAndPlaybackUrl();
     void jellyfinFetchItemsPaging();
     void jellyfinFetchItemsErrors();
+    // T-37：检索元数据（类型/年份/演员/最近观看）必须从服务器字段读出来。
+    void jellyfinFetchItemsMetadata();
     void jellyfinReportProgressLifecycle();
     void jellyfinReportProgressErrors();
 
@@ -476,6 +478,7 @@ private slots:
     void plexFetchLibraries();
     void plexFetchItems();
     void plexFetchItemsErrors();
+    void plexFetchItemsMetadata();
     void plexPlaybackUrlAndProgress();
 
     // MediaLibraryService
@@ -933,6 +936,73 @@ void TestMediaServer::jellyfinFetchItemsErrors()
     const auto unreachable = adapter.fetchItems(QString(), 0, 10);
     QVERIFY(unreachable.items.isEmpty());
     QVERIFY(!unreachable.error.isEmpty());
+}
+
+// T-37：库内检索要按类型/年份/演员筛，还要按「最近观看」排序。
+// 这几项只能从服务器字段读：Genres / ProductionYear / People / UserData.LastPlayedDate。
+void TestMediaServer::jellyfinFetchItemsMetadata()
+{
+    MockServer server;
+    QVERIFY(server.start());
+    server.setHandler([](const MockServer::Record &record) {
+        if (pathOf(record) != "/Users/user-1/Items")
+            return failure(404);
+        QJsonObject movie = jellyfinMovieItem();
+        movie.insert(QStringLiteral("Genres"),
+                     QJsonArray{QStringLiteral("动画"), QStringLiteral("科幻")});
+        movie.insert(QStringLiteral("ProductionYear"), 2024);
+        movie.insert(QStringLiteral("People"),
+                     QJsonArray{
+                         QJsonObject{{QStringLiteral("Name"), QStringLiteral("张三")},
+                                     {QStringLiteral("Type"), QStringLiteral("Actor")}},
+                         QJsonObject{{QStringLiteral("Name"), QStringLiteral("李四")},
+                                     {QStringLiteral("Type"), QStringLiteral("Actor")}},
+                         QJsonObject{{QStringLiteral("Name"), QStringLiteral("导演甲")},
+                                     {QStringLiteral("Type"), QStringLiteral("Director")}},
+                     });
+        // .NET 的时间带 7 位小数秒，Qt 的 ISODateWithMs 只认 3 位——必须自己截。
+        movie.insert(QStringLiteral("UserData"),
+                     QJsonObject{{QStringLiteral("Played"), false},
+                                 {QStringLiteral("PlaybackPositionTicks"), 6000000.0},
+                                 {QStringLiteral("LastPlayedDate"),
+                                  QStringLiteral("2026-12-26T10:00:00.1234567Z")}});
+        return okJson(QJsonObject{{QStringLiteral("Items"), QJsonArray{movie}},
+                                  {QStringLiteral("TotalRecordCount"), 1}});
+    });
+
+    JellyfinAdapter adapter(MediaServerAdapter::Kind::Jellyfin);
+    adapter.restoreSession(server.base(), QStringLiteral("user-1"), QStringLiteral("tok-123"));
+    const auto page = adapter.fetchItems(QString(), 0, 10);
+    QVERIFY2(page.error.isEmpty(), qPrintable(page.error));
+    QCOMPARE(page.items.size(), 1);
+
+    // 不请求这几列，服务器就不会把它们放回来——请求参数本身就是判据。
+    const QString fields = queryValue(server.requests.at(0), QStringLiteral("Fields"));
+    QVERIFY2(fields.contains(QStringLiteral("Genres")), qPrintable(fields));
+    QVERIFY2(fields.contains(QStringLiteral("ProductionYear")), qPrintable(fields));
+    QVERIFY2(fields.contains(QStringLiteral("People")), qPrintable(fields));
+
+    const MediaItem movie = page.items.at(0);
+    QCOMPARE(movie.genres, QStringList({QStringLiteral("动画"), QStringLiteral("科幻")}));
+    QCOMPARE(movie.year, 2024);
+    // 只收演员：导演不能混进「演员」筛选里。
+    QCOMPARE(movie.actors, QStringList({QStringLiteral("张三"), QStringLiteral("李四")}));
+    const QDateTime expected(QDate(2026, 12, 26), QTime(10, 0, 0, 123), Qt::UTC);
+    QCOMPARE(movie.lastPlayedMs, expected.toMSecsSinceEpoch());
+    QCOMPARE(movie.resumeSeconds, 0.6); // PlaybackPositionTicks 6000000 = 0.6s
+
+    // 服务器没给这几项时留空/0，不能凭文件名猜。
+    server.setHandler([](const MockServer::Record &) {
+        return okJson(QJsonObject{{QStringLiteral("Items"),
+                                   QJsonArray{jellyfinMovieItem()}},
+                                  {QStringLiteral("TotalRecordCount"), 1}});
+    });
+    const auto bare = adapter.fetchItems(QString(), 0, 10);
+    QCOMPARE(bare.items.size(), 1);
+    QVERIFY(bare.items.at(0).genres.isEmpty());
+    QCOMPARE(bare.items.at(0).year, 0);
+    QVERIFY(bare.items.at(0).actors.isEmpty());
+    QCOMPARE(bare.items.at(0).lastPlayedMs, qint64{0});
 }
 
 void TestMediaServer::jellyfinReportProgressLifecycle()
@@ -1399,6 +1469,49 @@ void TestMediaServer::plexFetchItems()
     QCOMPARE(other.items.size(), 1);
     QCOMPARE(other.items.at(0).id, QStringLiteral("900"));
     QCOMPARE(pathOf(server.requests.last()), QStringLiteral("/library/sections/9/all"));
+}
+
+// Plex 的同一组元数据走 XML：year / lastViewedAt 是属性，Genre / Role 是子元素。
+void TestMediaServer::plexFetchItemsMetadata()
+{
+    MockServer server;
+    QVERIFY(server.start());
+    server.setHandler([](const MockServer::Record &record) {
+        const QString path = pathOf(record);
+        if (path == "/library/sections")
+            return okXml(plexSectionsXml());
+        if (path == "/library/sections/1/all") {
+            return okXml(QByteArray("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
+                                    "<MediaContainer size=\"1\">"
+                                    "<Video ratingKey=\"201\" type=\"movie\" title=\"元数据\""
+                                    " year=\"2024\" lastViewedAt=\"1766743200\""
+                                    " duration=\"600000\" viewOffset=\"0\">"
+                                    "<Media><Part key=\"/library/parts/201/file.mkv\""
+                                    " container=\"mkv\"/></Media>"
+                                    "<Genre tag=\"动画\"/><Genre tag=\"科幻\"/>"
+                                    "<Role tag=\"张三\"/><Role tag=\"李四\"/>"
+                                    "<Role tag=\"王五\"/><Role tag=\"赵六\"/>"
+                                    "<Director tag=\"导演甲\"/>"
+                                    "</Video></MediaContainer>"));
+        }
+        return failure(404);
+    });
+
+    PlexAdapter adapter;
+    adapter.restoreSession(server.base(), QStringLiteral("tok"));
+    const auto page = adapter.fetchItems(QString(), 0, 10);
+    QVERIFY2(page.error.isEmpty(), qPrintable(page.error));
+    QCOMPARE(page.items.size(), 1);
+
+    const MediaItem movie = page.items.at(0);
+    QCOMPARE(movie.year, 2024);
+    QCOMPARE(movie.genres, QStringList({QStringLiteral("动画"), QStringLiteral("科幻")}));
+    // 演员只取前三位：列表里塞满配角等于没有筛选。
+    QCOMPARE(movie.actors.size(), 3);
+    QCOMPARE(movie.actors.at(0), QStringLiteral("张三"));
+    QCOMPARE(movie.actors.at(1), QStringLiteral("李四"));
+    QCOMPARE(movie.actors.at(2), QStringLiteral("王五"));
+    QCOMPARE(movie.lastPlayedMs, qint64{1766743200} * 1000);
 }
 
 void TestMediaServer::plexFetchItemsErrors()
@@ -1870,6 +1983,18 @@ void TestMediaServer::mediaServiceAggregatesSavedServers()
                                        {QStringLiteral("Name"), name},
                                        {QStringLiteral("Type"), QStringLiteral("Movie")},
                                        {QStringLiteral("RunTimeTicks"), 600000000.0},
+                                       // T-37 检索元数据：一路要透到 items()。
+                                       {QStringLiteral("Genres"),
+                                        QJsonArray{QStringLiteral("动画")}},
+                                       {QStringLiteral("ProductionYear"), 2024},
+                                       {QStringLiteral("People"),
+                                        QJsonArray{QJsonObject{
+                                            {QStringLiteral("Name"), QStringLiteral("演员甲")},
+                                            {QStringLiteral("Type"), QStringLiteral("Actor")}}}},
+                                       {QStringLiteral("UserData"),
+                                        QJsonObject{{QStringLiteral("LastPlayedDate"),
+                                                     QStringLiteral(
+                                                         "2026-12-26T08:00:00.0000000Z")}}},
                                        {QStringLiteral("MediaSources"), sources}};
                 return okJson(QJsonObject{{QStringLiteral("Items"), QJsonArray{item}}});
             }
@@ -1925,6 +2050,19 @@ void TestMediaServer::mediaServiceAggregatesSavedServers()
     }
     QCOMPARE(serverIds.size(), 2);
     QVERIFY(serverIds.at(0) != serverIds.at(1));
+
+    // T-37：检索元数据要从适配器一路透到 QML 用的 items()，否则界面无从筛选。
+    for (const QVariant &entry : service.items()) {
+        const QVariantMap map = entry.toMap();
+        const QVariantList genres = map.value(QStringLiteral("genres")).toList();
+        QCOMPARE(genres.size(), 1);
+        QCOMPARE(genres.at(0).toString(), QStringLiteral("动画"));
+        QCOMPARE(map.value(QStringLiteral("year")).toInt(), 2024);
+        const QVariantList actors = map.value(QStringLiteral("actors")).toList();
+        QCOMPARE(actors.size(), 1);
+        QCOMPARE(actors.at(0).toString(), QStringLiteral("演员甲"));
+        QVERIFY(map.value(QStringLiteral("lastPlayedMs")).toLongLong() > 0);
+    }
 
     // 配置列表带类型与真实在线状态（刷新成功后两台的 failure 都为空）。
     const QVariantList profiles = service.serverProfiles();

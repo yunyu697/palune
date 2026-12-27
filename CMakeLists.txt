@@ -309,6 +309,7 @@ qt_add_resources(Palune "app_resources"
         qml/components/TransportOverflowRow.qml
         qml/components/ViewModeToggle.qml
         qml/components/SeasonMenu.qml
+        qml/components/MetaFilterMenu.qml
         qml/components/EmptyState.qml
         qml/components/WindowButtons.qml
         qml/components/AdjustOsd.qml

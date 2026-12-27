@@ -3,6 +3,7 @@
 #include <QDateTime>
 #include <QList>
 #include <QString>
+#include <QStringList>
 #include <QUrl>
 
 namespace palune {
@@ -28,6 +29,14 @@ struct MediaItem {
     QUrl posterUrl;
     QUrl backdropUrl;
     bool directPlayable = false;
+
+    // 检索用的元数据（B4 / T-37）：服务器给什么就存什么，服务器没给的一律留空/0，
+    // 不用文件名猜年份、也不从标题里抠演员——猜出来的筛选结果比筛不出来更坏。
+    // 本地目录扫描只认得文件本身，因此本地条目这几项恒为空，界面按「未知」处理。
+    QStringList genres;
+    int year = 0;
+    QStringList actors;       // 只留演员，导演/编剧不进这一列
+    qint64 lastPlayedMs = 0;  // 最近一次观看（UTC 毫秒，0 = 从未看过）
 };
 
 struct UserState {

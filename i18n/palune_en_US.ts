@@ -1017,6 +1017,46 @@
         <source>点击此处返回播放</source>
         <translation>Click here to return to playback</translation>
     </message>
+    <message>
+        <location filename="../qml/LibraryPanel.qml" line="1"/>
+        <source>%1 年</source>
+        <translation>%1</translation>
+    </message>
+    <message>
+        <location filename="../qml/LibraryPanel.qml" line="1"/>
+        <source>全部类型</source>
+        <translation>All genres</translation>
+    </message>
+    <message>
+        <location filename="../qml/LibraryPanel.qml" line="1"/>
+        <source>全部年份</source>
+        <translation>All years</translation>
+    </message>
+    <message>
+        <location filename="../qml/LibraryPanel.qml" line="1"/>
+        <source>全部演员</source>
+        <translation>All actors</translation>
+    </message>
+    <message>
+        <location filename="../qml/LibraryPanel.qml" line="1"/>
+        <source>清除筛选</source>
+        <translation>Clear filters</translation>
+    </message>
+    <message>
+        <location filename="../qml/LibraryPanel.qml" line="1"/>
+        <source>本机也有</source>
+        <translation>Also on this device</translation>
+    </message>
+    <message>
+        <location filename="../qml/LibraryPanel.qml" line="1"/>
+        <source>主演：%1</source>
+        <translation>Starring: %1</translation>
+    </message>
+    <message>
+        <location filename="../qml/LibraryPanel.qml" line="1"/>
+        <source>最近观看</source>
+        <translation>Recently watched</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>
@@ -5332,6 +5372,14 @@ Log: </translation>
         <location filename="../src/window/TaskbarThumbs.cpp" line="237"/>
         <source>下一集</source>
         <translation>Next episode</translation>
+    </message>
+</context>
+<context>
+    <name>MetaFilterMenu</name>
+    <message>
+        <location filename="../qml/components/MetaFilterMenu.qml" line="1"/>
+        <source>全部</source>
+        <translation>All</translation>
     </message>
 </context>
 </TS>

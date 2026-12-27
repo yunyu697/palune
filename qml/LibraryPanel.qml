@@ -308,6 +308,27 @@ Item {
         seasonMenu.openMenu()
     }
 
+    // 截图专用：直接把某一档元数据筛选设成给定值（--ui-actions metaFilter:genre=动画 走这里）。
+    // 真实路径是点下拉选一项；这里只为自动化能停在「筛选中」那一屏。
+    function openShotMetaFilter(kind, value) {
+        if (kind === "year")
+            yearFilter = String(value)
+        else if (kind === "actor")
+            actorFilter = String(value)
+        else
+            genreFilter = String(value)
+    }
+
+    // 截图专用：展开某一档筛选的下拉（--ui-actions metaMenu:genre 走这里）。
+    function openShotMetaMenu(kind) {
+        if (kind === "year")
+            yearMenu.openMenu()
+        else if (kind === "actor")
+            actorMenu.openMenu()
+        else
+            genreMenu.openMenu()
+    }
+
     // 截图专用：直接进到第一部剧的钻取层（--ui-actions openSeries 走这里）。
     function openShotSeries() {
         sourceFilter = "server"
@@ -326,7 +347,179 @@ Item {
         seriesTitle = ""
         seasonFilter = -1
         serverFilter = ""
+        // 换页签等于换了一批条目：上一页签的筛选值在这里多半不存在，留着会让新页签空列表。
+        clearMetaFilters()
     }
+    // ── 检索与去重（B4 / T-37）───────────────────────────────────────────
+    // 三个筛选维度只对「服务器给了元数据」的条目有效：本地目录扫描只认得文件本身，
+    // 类型/年份/演员恒为空。所以选项集合直接从当前页签的条目里长出来——
+    // 没有可筛的值时控件不出现（同 EX-04：空态里不摆无效操作）。
+    property string genreFilter: ""
+    property string yearFilter: ""
+    property string actorFilter: ""
+
+    // 归一化：去扩展名、去清晰度/编码/来源标记、去括号内容与分隔符。
+    // 只用于「跨源同片」判重，不参与任何展示。
+    function normName(text) {
+        let s = String(text || "").toLowerCase()
+        s = s.replace(/\.[a-z0-9]{2,5}$/, "")
+        s = s.replace(/[\(\[【（][^\)\]】）]*[\)\]】）]/g, " ")
+        s = s.replace(/\b(2160p|1080p|720p|480p|4k|uhd|hdr|sdr|10bit|8bit|x264|x265|h264|h265|hevc|avc|aac|ac3|dts|ddp|web-?dl|webrip|bluray|bdrip|remux|proper|repack)\b/g, " ")
+        s = s.replace(/[\s\-_\.·:：,，、]+/g, "")
+        return s
+    }
+
+    readonly property var metaOptions: {
+        const genres = []
+        const actors = []
+        const years = []
+        const seenGenre = ({})
+        const seenActor = ({})
+        const seenYear = ({})
+        const list = libraryPanel.visibleItems
+        for (let i = 0; i < list.length; ++i) {
+            const item = list[i]
+            const itemGenres = item.genres
+            if (itemGenres && itemGenres.length) {
+                for (let k = 0; k < itemGenres.length; ++k) {
+                    const name = String(itemGenres[k] || "")
+                    if (name !== "" && !seenGenre[name]) {
+                        seenGenre[name] = true
+                        genres.push(name)
+                    }
+                }
+            }
+            const year = Number(item.year || 0)
+            if (year > 0 && !seenYear[year]) {
+                seenYear[year] = true
+                years.push(year)
+            }
+            const itemActors = item.actors
+            if (itemActors && itemActors.length) {
+                for (let k = 0; k < itemActors.length; ++k) {
+                    const name = String(itemActors[k] || "")
+                    if (name !== "" && !seenActor[name]) {
+                        seenActor[name] = true
+                        actors.push(name)
+                    }
+                }
+            }
+        }
+        genres.sort()
+        actors.sort()
+        years.sort(function (a, b) { return b - a })
+        const genreOut = []
+        for (let i = 0; i < genres.length; ++i)
+            genreOut.push({ value: genres[i], text: genres[i] })
+        const yearOut = []
+        for (let i = 0; i < years.length; ++i)
+            yearOut.push({ value: String(years[i]), text: qsTr("%1 年").arg(years[i]) })
+        const actorOut = []
+        for (let i = 0; i < actors.length; ++i)
+            actorOut.push({ value: actors[i], text: actors[i] })
+        return { genres: genreOut, years: yearOut, actors: actorOut }
+    }
+    readonly property bool hasMetaFilters: metaOptions.genres.length > 0
+                                            || metaOptions.years.length > 0
+                                            || metaOptions.actors.length > 0
+    readonly property bool metaFilterActive: genreFilter !== "" || yearFilter !== ""
+                                             || actorFilter !== ""
+
+    // 跨源同片只出一条（T-37 口径，写进 DESIGN-SYSTEM §17）：
+    // 1) 只合并「电影」：远程剧集的标题是「剧名 S01E01 — 集名」，和本地文件名不是一套写法，
+    //    硬合会把不同集并成一条；
+    // 2) 键是归一化标题（本地取文件名 stem），不做模糊匹配——宁可两条，不可误并；
+    // 3) 保留服务器那条（带海报、续播位置，进度也能写回服务器），本地那条不再重复出现，
+    //    只在服务器条目上标 alsoLocal，界面显示「本机也有」。
+    function dedupeCrossSource(list) {
+        const localKeys = ({})
+        for (let i = 0; i < list.length; ++i) {
+            const item = list[i]
+            if (item.remote === true)
+                continue
+            const key = normName(item.title || item.fileName)
+            if (key !== "")
+                localKeys[key] = true
+        }
+        const remoteKeys = ({})
+        for (let i = 0; i < list.length; ++i) {
+            const item = list[i]
+            if (item.remote !== true || String(item.contentType || "") !== "movie")
+                continue
+            const key = normName(item.title)
+            if (key !== "")
+                remoteKeys[key] = true
+        }
+        const out = []
+        for (let i = 0; i < list.length; ++i) {
+            const item = list[i]
+            if (item.remote === true) {
+                if (String(item.contentType || "") === "movie")
+                    item.alsoLocal = localKeys[normName(item.title)] === true
+                out.push(item)
+                continue
+            }
+            const key = normName(item.title || item.fileName)
+            if (key !== "" && remoteKeys[key] === true)
+                continue
+            out.push(item)
+        }
+        return out
+    }
+
+    function matchesMeta(item) {
+        if (genreFilter !== "") {
+            const list = item.genres
+            let hit = false
+            if (list) {
+                for (let i = 0; i < list.length; ++i) {
+                    if (String(list[i]) === genreFilter) {
+                        hit = true
+                        break
+                    }
+                }
+            }
+            if (!hit)
+                return false
+        }
+        if (yearFilter !== "" && String(Number(item.year || 0)) !== yearFilter)
+            return false
+        if (actorFilter !== "") {
+            const list = item.actors
+            let hit = false
+            if (list) {
+                for (let i = 0; i < list.length; ++i) {
+                    if (String(list[i]) === actorFilter) {
+                        hit = true
+                        break
+                    }
+                }
+            }
+            if (!hit)
+                return false
+        }
+        return true
+    }
+
+    function clearMetaFilters() {
+        genreFilter = ""
+        yearFilter = ""
+        actorFilter = ""
+    }
+    // 演员不进副行（卡片一行只放得下两段），进悬停提示：位置不够但信息不能丢。
+    function actorText(item) {
+        const people = item.actors
+        if (!people || people.length === 0)
+            return ""
+        const names = []
+        for (let i = 0; i < people.length; ++i) {
+            const name = String(people[i] || "")
+            if (name !== "")
+                names.push(name)
+        }
+        return names.length > 0 ? qsTr("主演：%1").arg(names.join(" / ")) : ""
+    }
+
     property string searchText: ""
     property string sortMode: "name" // name | size | date
     property bool sortDescending: false
@@ -343,18 +536,39 @@ Item {
         }
     }
     readonly property var displayItems: {
-        let list = visibleItems.slice(0)
+        // 先去重再筛：否则「本机也有」的那条会被当成两条分别参与筛选与计数。
+        let list = dedupeCrossSource(visibleItems.slice(0))
         if (typeFilter !== "all") {
             list = list.filter(function (item) {
                 return String(item.type || "video") === typeFilter
             })
         }
+        if (metaFilterActive)
+            list = list.filter(matchesMeta)
         const query = searchText.trim().toLowerCase()
         if (query !== "") {
             list = list.filter(function (item) {
                 const title = String(item.title || "").toLowerCase()
                 const file = String(item.fileName || "").toLowerCase()
-                return title.indexOf(query) >= 0 || file.indexOf(query) >= 0
+                if (title.indexOf(query) >= 0 || file.indexOf(query) >= 0)
+                    return true
+                // 检索也要认演员/类型/年份：库里收了这几列却不给搜，等于白收。
+                const people = item.actors
+                if (people) {
+                    for (let i = 0; i < people.length; ++i) {
+                        if (String(people[i] || "").toLowerCase().indexOf(query) >= 0)
+                            return true
+                    }
+                }
+                const genres = item.genres
+                if (genres) {
+                    for (let i = 0; i < genres.length; ++i) {
+                        if (String(genres[i] || "").toLowerCase().indexOf(query) >= 0)
+                            return true
+                    }
+                }
+                const year = Number(item.year || 0)
+                return year > 0 && String(year) === query
             })
         }
         const direction = sortDescending ? -1 : 1
@@ -368,6 +582,14 @@ Item {
             list.sort(function (a, b) {
                 return direction * String(a.modified || "").localeCompare(String(b.modified || ""))
             })
+        } else if (sortMode === "recent") {
+            // 最近观看（T-36）：服务器条目带 lastPlayedMs，本地条目没有这一列（恒 0），
+            // 排在同值之后——不拿文件修改时间冒充「看过」。
+            list.sort(function (a, b) {
+                const av = Number(a.lastPlayedMs || 0)
+                const bv = Number(b.lastPlayedMs || 0)
+                return sortDescending ? (bv - av) : (av - bv)
+            })
         } else {
             list.sort(function (a, b) {
                 return direction * String(a.title || "").localeCompare(String(b.title || ""))
@@ -380,8 +602,27 @@ Item {
         if (item.isGroup === true)
             return item.resumeText || ""
         const parts = []
+        // 跨源同片只在服务器那条出现（T-37 去重口径），这里说明本机也存了一份。
+        if (item.alsoLocal === true)
+            parts.push(qsTr("本机也有"))
         if (item.resumeText)
             parts.push(item.resumeText)
+        // 年份与类型必须写在条目上：筛完「动画 2024」如果列表里看不出每条为什么命中，
+        // 筛选结果就没法核对，等于只给了一个会动的控件。服务器没给就留空，不猜。
+        const year = Number(item.year || 0)
+        if (year > 0)
+            parts.push(String(year))
+        const genres = item.genres
+        if (genres && genres.length > 0) {
+            const shown = []
+            for (let i = 0; i < Math.min(2, genres.length); ++i) {
+                const g = String(genres[i] || "")
+                if (g !== "")
+                    shown.push(g)
+            }
+            if (shown.length > 0)
+                parts.push(shown.join(" / "))
+        }
         const size = String(item.sizeText || "")
         const modified = String(item.modifiedText || "")
         if (size !== "" && size !== "—")
@@ -688,6 +929,57 @@ Item {
                 Item { Layout.fillWidth: true }
             }
 
+            // 元数据筛选（B4 / T-37）：类型 / 年份 / 演员。
+            // 只在「当前页签真有这几列的值」时出现——本地目录没有元数据，
+            // 纯本地库不摆三个永远空着的下拉（EX-04：空态里不给无效操作）。
+            RowLayout {
+                Layout.fillWidth: true
+                visible: libraryPanel.filterRelevant && libraryPanel.seriesFilter === ""
+                         && libraryPanel.listFits && libraryPanel.hasMetaFilters
+                spacing: tokens.spaceS
+                MetaFilterMenu {
+                    id: genreMenu
+                    objectName: "genreFilterMenu"
+                    visible: libraryPanel.metaOptions.genres.length > 0
+                    allLabel: qsTr("全部类型")
+                    options: libraryPanel.metaOptions.genres
+                    current: libraryPanel.genreFilter
+                    onPicked: function (value) {
+                        libraryPanel.genreFilter = value
+                    }
+                }
+                MetaFilterMenu {
+                    id: yearMenu
+                    objectName: "yearFilterMenu"
+                    visible: libraryPanel.metaOptions.years.length > 0
+                    allLabel: qsTr("全部年份")
+                    options: libraryPanel.metaOptions.years
+                    current: libraryPanel.yearFilter
+                    onPicked: function (value) {
+                        libraryPanel.yearFilter = value
+                    }
+                }
+                MetaFilterMenu {
+                    id: actorMenu
+                    objectName: "actorFilterMenu"
+                    visible: libraryPanel.metaOptions.actors.length > 0
+                    allLabel: qsTr("全部演员")
+                    options: libraryPanel.metaOptions.actors
+                    current: libraryPanel.actorFilter
+                    onPicked: function (value) {
+                        libraryPanel.actorFilter = value
+                    }
+                }
+                // 筛过就留一个显式出口：否则用户得挨个下拉点回「全部」。
+                PillButton {
+                    objectName: "clearMetaFilters"
+                    visible: libraryPanel.metaFilterActive
+                    label: qsTr("清除筛选")
+                    onClicked: libraryPanel.clearMetaFilters()
+                }
+                Item { Layout.fillWidth: true }
+            }
+
             // 剧集钻取：返回剧集 → 季筛选 → 集列表。
             RowLayout {
                 Layout.fillWidth: true
@@ -788,11 +1080,15 @@ Item {
                     visible: libraryPanel.listFits
                     label: (libraryPanel.sortMode === "name" ? qsTr("名称")
                            : libraryPanel.sortMode === "size" ? qsTr("大小")
-                           : qsTr("日期")) + (libraryPanel.sortDescending ? " ↓" : " ↑")
+                           : libraryPanel.sortMode === "date" ? qsTr("日期")
+                           : qsTr("最近观看"))
+                           + (libraryPanel.sortDescending ? " ↓" : " ↑")
                     onClicked: {
-                        const next = libraryPanel.sortMode === "name" ? "size"
-                                   : libraryPanel.sortMode === "size" ? "date"
-                                   : "name"
+                        // 四档循环：名称 → 大小 → 日期 → 最近观看。最近观看是 T-36 的排序口径，
+                        // 数据来自服务器条目的 lastPlayedMs，本地条目没有这一列。
+                        const order = ["name", "size", "date", "recent"]
+                        const next = order[(order.indexOf(libraryPanel.sortMode) + 1)
+                                           % order.length]
                         libraryPanel.setSortMode(next)
                     }
                 }
@@ -1297,6 +1593,10 @@ Item {
                             color: tokens.textFaint
                             font.pixelSize: tokens.fontCaption
                             elide: Text.ElideRight
+                            ToolTip.visible: hoverArea.containsMouse
+                                             && libraryPanel.actorText(modelData) !== ""
+                            ToolTip.text: libraryPanel.actorText(modelData)
+                            ToolTip.delay: 500
                         }
                     }
                 }

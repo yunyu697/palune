@@ -1,6 +1,6 @@
 # Palune 待办（唯一清单）
 
-**待办 58 · 进行中 0 · 待验收 0 · 已完成 39 · 挂账 6 · 待开工 13**
+**待办 59 · 进行中 0 · 待验收 0 · 已完成 40 · 挂账 6 · 待开工 13**
 
 主线（2026-12-26 四次校准）：产品目标是「原生感标杆的上手体验 + 高控制粒度播放器的可控性 + 媒体库连接，整体体验超过两者」，**不是**复刻 mpv 配置生态。执行顺序改为**先有全局设计，再谈功能**：
 
@@ -39,7 +39,7 @@
 
 **压缩省在哪**：原 9 批是 9 次完整发版链（构建 → 官方产物 → 三皮肤取证 → 文档 → 台账 → tag → Release → 交付），固定开销占大头；改 4 批只走 4 次，省 5 次。**代码总量不变，省的是流程开销，不是开发量**——这一点不能自我欺骗。
 
-**B3 为什么拆成 B3a / B3b 两次出包**（2026-12-27 决定）：B3a 是「界面重排」，回归面覆盖三皮肤 × 两档宽 × 溢出/常驻/循环三种状态，任何一个读数不对都要整批重拍；B3b 是「新增操作能力」，写的是新代码而不是改既有几何。两者混在一次出包里，功能段一旦反复，会把已经验证干净的界面段一起拖住重出包。拆开后 B3a 先把已证完的部分交付，B3b 单独走自己的发版链，批次总数仍是 4 → 5，不是拆成两次「界面批」。
+**B3 拆成 B3a / B3b 的理由**（2026-12-27）：B3a 改的是界面几何，回归面 = 三皮肤 × 两档宽 × 常驻/溢出/循环三态，一处读数不对就整批重拍；B3b 写的是新功能代码。混在一批里，功能段返工会把已验干净的界面段一起拖住重出包。批次总数 4 → 5。
 
 **四条降固定开销的纪律**（不写进批表，写进执行纪律）：
 
@@ -142,3 +142,4 @@
 | T-57 | **B2 前置** UFA 界面自查与功能对账（对 4.5.0 全量过一遍） | 结构化对账：101 动作 / 72 command **0 零入口**、键位冲突 0、`rank` 1–15 连续无缺号、105 条设置行全进搜索索引（`SettingRow` 105 = `paletteEntries` 105）、三皮肤控制条 `actionId` 12 项同集（A 另有条件态 `abLoopClear`）；**三处判据口径自纠**（把 `qml/layouts/*` 全量 grep 当「控制条入口」→ 误报 `openRecent` 差集；`showTrackMenu` 系 `showAudioMenu` 等的兼容路由名，C++ 侧有分支，非漏派发；「表首列编号」简写正则把 `T-32b` 误算重号）；**发现真问题 2 条** → T-58 / T-59；未覆盖：`Ctrl+K` 真按键链（T-29 遗留）、PACES 的实测操作数、10 页设置行逐行 id 对照 ；2026-12-27 完成 |
 | T-60 | **B2 发版前置** QML 门禁的假绿（台账 WT-741） | 2026-12-27：CI `e163330` 红在 `qml/CommandPalette.qml` 的 `Qt.application.font.family`（`missing-property`），本机同一份 qmllint 6.9.3 却全绿。根因：`Start-Process -ArgumentList $files` 不做引号转义，仓库路径含空格 → 44 个路径被切成碎片、qmllint 一个文件没扫却 `exit 0`，脚本又用 `$files.Count` 替它作证「44 个文件」。实测同一文件：不加引号 **0 行**、加引号 **217 行**。修法四条：路径自己加引号；新增前置判据「输出里数不到 `.qml` 就 `exit 6`（判据未生效不算绿）」；qmllint 版本非 6.9.x 改判 `exit 5`（要放行必须显式 `-AllowOlderQmllint`，不再只打印提示）；新增 `-SkipLint` 让自带三条判据能脱开 qmllint 自证。自证 `D:\palune-qa\ufa\verify_qml_gate_red.py` 4/4 PASS（注入代码版 `Qt.application.font` → 4 / 含 qmllint → 2；去掉 ` as SettingsPanel` → 3；恢复后全量 0 且两份文件 SHA256 与原始一致）。修后本机输出「qmllint 输出涉及 29 / 44 个文件（其余无告警）」，与 CI 同口径 |
 | T-61 | **B2** 4.5.0 升版与出包 | 2026-12-27：CI `52042724125`（`5bd52c5`）五 job 绿 → tag `4.5.0`（annotated）→ Release `499098403`「Palune 4.5.0」**17 资产**（published 02:33:06Z，draft/prerelease 均 false）；win exe 65,979,980 B sha `af378c2b…ec90`、msi 88,214,922 B、dmg 70,464,739 B、AppImage 125,704,696 B、deb 109,561,970 B、rpm 133,732,534 B；`latest.json` 4,052 B `payload.version=4.5.0`（注意字段在 `payload.` 下）；资产匿名 HEAD 全 200 且 Content-Length 与 API size 逐项一致；下载 exe 65,979,980 B 本地 SHA256 与 `SHA256SUMS` 行完全一致；`check_release_lag.py` 带代理跑 `[OK] 当前版本已发布`；Release workflow `52043848368` 六步全绿、macOS 补发 `52043848361` 绿（首轮 cancelled 的是 CI 旧 sha） |
+| T-62 | **B3a** 4.6.0 升版与出包 | 2026-12-27：CI `52052120381`（`3c2833c`）绿 → tag `4.6.0`（annotated）→ Release `499158685` **16 资产**（draft/prerelease 均 false，published 03:53:48Z）；win exe 65,983,368 B sha `ddd90128…92c1`、msi 88,219,018 B、AppImage 125,708,792 B、deb 109,563,596 B、rpm 133,733,372 B；下载 Release 的 win exe 到 `D:\palune-qa\dl\` 共 65,983,368 B、本地 SHA256 与 `SHA256SUMS` 行逐字符一致。本地出包踩到 DT-1030 同坑：`VERSION` 改 4.6.0 后直接 build 仍打出 `Palune-4.5.0-win-x64.exe`，必须重跑 `cmake -S . -B build-693` 并确认 `Palune.exe --version`；`package_windows.ps1` 内的 `cpack` 还依赖 PATH 带 CMake bin |

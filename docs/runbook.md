@@ -72,6 +72,8 @@ gh run view <最新 main 的 run-id> --json jobs | ConvertFrom-Json |
 
 **版本已收敛（2026-12-19）**：本机装了 Qt 6.9.3（`C:\Qt\6.9.3\msvc2022_64`），`check_qml.ps1` 优先用它并在输出里打印版本——跑门禁时先看那行是不是 `qmllint 6.9.3 (…)`，不是就说明还落回了 6.8.3，结论不能当放行依据。本机构建树是 `build-693`（`cmake --build build-693 --config Release --parallel 4`、`ctest -C Release --test-dir build-693`），旧的 `build\` 是 6.8.3 历史树，别再拿它出结论。
 
+**路径含空格会让 qmllint 空转（2026-12-27 查明）**：`Start-Process -ArgumentList` 不做引号转义，仓库路径 `D:\Users\Tyler Zhang\…` 里的空格把每个文件参数切成碎片，qmllint 一个文件都没扫却照样 `exit 0`，脚本还用「44 个文件」的计数替它作证——本地全绿、CI 红一次（4.5.0 的 `CommandPalette.qml` 写了 `Qt.application.font.family`）。现在脚本自己给每个路径加引号，并且多了一条前置判据：**输出里必须能数出被扫到的 `.qml` 文件，数到 0 就 `exit 6`**（判据没生效不算绿）。另外版本不符不再只提示，直接 `exit 5`，要按旧版本出结论必须显式 `-AllowOlderQmllint`。自证脚本：`D:\palune-qa\ufa\verify_qml_gate_red.py`（4 案例，含「注入真缺陷必须红」与「恢复后 SHA256 一致」）。
+
 ## 4. 打 tag 并推送
 
 ```powershell

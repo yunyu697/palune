@@ -104,6 +104,12 @@ SPECS = [
     ("20-h264-1080p-wav.mkv", testsrc(1920, 1080, 30),
      ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"],
      ["-c:a", "pcm_s16le", "-ac", "2"], "matroska", []),
+    # 双字幕样本：字幕菜单的「第二字幕」段只有 ≥2 条字幕轨时才出现。
+    # 这一份过去是手工做的一次性文件（14-h264-1080p-dualsub.mkv），换个工作机或清过
+    # qa/runtime 就没了，N 链的三主题双字幕场景因此长期拍不出来。现在由本脚本产出。
+    ("24-h264-1080p-dualsub.mkv", testsrc(1920, 1080, 30),
+     ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"],
+     ["-c:a", "aac", "-b:a", "128k", "-ac", "2"], "matroska", ["dualsub"]),
 ]
 
 # 某些 ffmpeg 发行版（如 Homebrew 的精简构建）不带 libvorbis 编码器；
@@ -140,6 +146,12 @@ Palune 字幕轨测试
 SRT_ALWAYS = """1
 00:00:00,000 --> 00:09:59,000
 字幕样式预览：这一行用来对比字号、描边与底部位置
+"""
+
+# 第二条字幕轨（英文）：与主字幕同时可选，用来验证「第二字幕」段与两轨同显。
+SRT_EN = """1
+00:00:00,000 --> 00:09:59,000
+Secondary subtitle track (English) for dual-subtitle checks
 """
 
 # 三章各 20 秒，与 LONG_DURATION 对齐：章节列表、上一章/下一章都要有东西可跳。
@@ -188,6 +200,18 @@ def build_one(out: Path, spec, tmpdir: Path) -> None:
         cmd += ["-f", "srt", "-i", str(sub)]
         maps += [f"{next_input}:s"]
         next_input += 1
+    if "dualsub" in extra:
+        # 两条字幕轨：0 号 default（打开即有主字幕），1 号可选——第二字幕段要两条才出现。
+        sub1 = tmpdir / "sample-zh.srt"
+        sub1.write_text(SRT_ALWAYS, encoding="utf-8")
+        sub2 = tmpdir / "sample-en.srt"
+        sub2.write_text(SRT_EN, encoding="utf-8")
+        cmd += ["-f", "srt", "-i", str(sub1)]
+        maps += [f"{next_input}:s"]
+        next_input += 1
+        cmd += ["-f", "srt", "-i", str(sub2)]
+        maps += [f"{next_input}:s"]
+        next_input += 1
 
     chapter_input = None
     if "chapters" in extra:
@@ -229,6 +253,9 @@ def build_one(out: Path, spec, tmpdir: Path) -> None:
         cmd += aargs
     if "subtitle" in extra or "subtitle-always" in extra:
         cmd += ["-c:s", "srt"]
+    if "dualsub" in extra:
+        cmd += ["-c:s", "srt", "-disposition:s:0", "default", "-metadata:s:s:0", "language=chi",
+                "-metadata:s:s:1", "language=eng"]
     if "subtitle-always" in extra:
         # 内嵌轨默认选中：样式即时生效取证要求一打开就有字幕，不靠人工选轨。
         cmd += ["-disposition:s:0", "default"]

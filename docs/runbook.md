@@ -141,6 +141,17 @@ gh api repos/yunyu697/palune/releases/latest | ConvertFrom-Json | % { $_.tag_nam
 
 核对完补文档：`docs/RELEASES.md` 的版本索引加一行、`docs/release-notes/<版本>.md` 写本版事实（详细清单见 §8）。**不再回填交接文件**——交接物按 本文的交接物一节现场生成。
 
+### 6.1 发布产物对账（必做）
+
+CI 出的包和本机打包链出的包**不是同一个集合**：本机 `windeployqt` 用 `C:\Qt\6.9.3`（没有 `translations\*.qm`、没有 `opengl32sw.dll`），CI 用 aqt 拉的同版本 Qt（两样都带）。4.8.0 实测 CI 66,018,859 B / 本机 59,238,886 B，差 33 个文件、26.55 MB，全部是 Qt 自带语言包与软件 OpenGL 兜底——代码相同，部署集合不同。
+
+```powershell
+pwsh -File tools\release\verify_release_artifact.ps1 -LocalStageDir build-693\stage-record `
+     -WorkDir D:\palune-qa\verify -Proxy http://127.0.0.1:7897 -SmokeShots -ShotDir D:\palune-qa\verify\shots
+```
+
+脚本先按 `SHA256SUMS` 校验下载到的安装器（对不上直接失败），再解包逐文件比。**红只有一种**：发布产物缺本地安装树里存在的文件——那意味着「你验过的东西用户拿不到」。发布多出的 Qt 语言包、`opengl32sw.dll`、D3D 编译器、NSIS 的 `$PLUGINSDIR` 属允许清单。`-SmokeShots` 用解包出来的发布产物抓两张关键状态图，证明发的能跑、画面与本地一致；结论贴进发行说明。
+
 ## 7. 回退
 
 | 情形 | 动作 |

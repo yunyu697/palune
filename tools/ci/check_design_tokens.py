@@ -931,16 +931,44 @@ def main() -> int:
     ladder = {v.strip() for v in (tokens.get(n, "") for n in RADIUS_TOKENS)}
     ladder = {v for v in ladder if re.match(r"^\d+$", v)}
     tr = ROOT / "src/theme/ThemeRegistry.cpp"
-    if tr.is_file() and ladder:
+    if tr.is_file():
         body = tr.read_text(encoding="utf-8")
         m = re.search(r"int ThemeRegistry::windowRadius\(.*?\n\}", body, re.S)
         if m:
-            for v in re.findall(r"return\s+(\d+)\s*;", m.group(0)):
-                if v not in ladder:
+            body_txt = m.group(0)
+            named = re.findall(r"return\s+RadiusTokens::(\w+)\s*;", body_txt)
+            numeric = re.findall(r"return\s+(\d+)\s*;", body_txt)
+            # D8a 只能写具名常量。字面量能过「值在阶梯内」这条老判据，却判不出
+            # 用的是哪一档：把 A 的 12 换成 8 依然绿，但外框圆角与内部卡片就不同心了。
+            for v in numeric:
+                failures.append(
+                    f"src/theme/ThemeRegistry.cpp D8 窗口圆角写死字面量 {v}，"
+                    f"应改为 RadiusTokens::<档位>（由 gen_radius_tokens.py 从 Tokens.qml 生成）"
+                )
+            cpp_to_qml = {"xs": "radiusXS", "chip": "radiusChip", "s": "radiusS",
+                          "m": "radiusM", "l": "radiusL"}
+            for name in named:
+                qml_name = cpp_to_qml.get(name)
+                if qml_name is None:
                     failures.append(
-                        f"src/theme/ThemeRegistry.cpp D8 窗口圆角 {v} 不在 Token 阶梯 "
-                        f"{sorted(ladder, key=int)} 内"
+                        f"src/theme/ThemeRegistry.cpp D8 引用了未知圆角档位 RadiusTokens::{name}"
                     )
+                elif not re.match(r"^\d+$", tokens.get(qml_name, "").strip()):
+                    # 判「Tokens.qml 里这一档有没有数字值」，而不是比对 RADIUS_TOKENS 集合：
+                    # 后者不含 radiusChip（它是链路节点档），拿它当全集会把合法档位判红。
+                    failures.append(
+                        f"src/theme/ThemeRegistry.cpp D8 RadiusTokens::{name} 在 Tokens.qml "
+                        f"里找不到对应档位 {qml_name} 的数字值"
+                    )
+            # D8b 三套主题不得共用同一档，否则两套皮肤外框圆角一样、区分度丢失。
+            if len(named) >= 2 and len(set(named)) != len(named):
+                failures.append(
+                    "src/theme/ThemeRegistry.cpp D8 三套主题共用了同一圆角档位：%s" % named
+                )
+            if not named and not numeric:
+                failures.append(
+                    "src/theme/ThemeRegistry.cpp D8 windowRadius 没有任何 return 分支"
+                )
     sw = ROOT / "src/window/SettingsWindow.cpp"
     if sw.is_file() and "ThemeRegistry::windowRadius" not in sw.read_text(encoding="utf-8"):
         failures.append(

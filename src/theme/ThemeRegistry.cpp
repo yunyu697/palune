@@ -3,6 +3,9 @@
 #include "diag/Log.h"
 #include "settings/Settings.h"
 
+// 圆角阶梯的 C++ 投影（由 tools/gen/gen_radius_tokens.py 从 Tokens.qml 生成）
+#include "generated/RadiusTokens.inc"
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -46,16 +49,18 @@ bool ThemeRegistry::isValidTheme(const QString &themeId)
 
 int ThemeRegistry::windowRadius(const QString &themeId)
 {
-    // 窗口圆角只能取 qml/tokens/Tokens.qml 的圆角阶梯（4/8/12/18），
-    // 三套主题只允许在这个阶梯里选值，不能另造一套。
-    // 以前这里是 14/10/20，SettingsWindow 又另有一张 B?8:18 的表，同一个主题下
-    // 主窗口与设置窗的圆角就不一样，这是「不同界面圆角不一致」的根因。
-    // tools/ci/check_design_tokens.py D8 会校验这里的返回值都在阶梯内。
+    // 圆角阶梯的真值是 qml/tokens/Tokens.qml（五档 4/6/8/12/18），C++ 侧只写
+    // 具名常量（RadiusTokens 由 tools/gen/gen_radius_tokens.py 生成）。
+    // 以前这里写 8/18/12 再靠注释标「// radiusS」对齐：D8 能判「值在阶梯内」，
+    // 判不出「用的是哪一档」——把 A 从 radiusM 换成 radiusS，D8 依然绿，
+    // 而外框圆角与内部卡片就不同心了。写具名常量后，改阶梯值自动跟随。
+    // tools/ci/check_design_tokens.py D8 校验：返回值只允许是 RadiusTokens::*、
+    // 每档必须存在于阶梯、三套主题不得共用同一档。
     if (themeId == QLatin1String("B"))
-        return 8;   // radiusS
+        return RadiusTokens::s;
     if (themeId == QLatin1String("C"))
-        return 18;  // radiusL
-    return 12;      // radiusM
+        return RadiusTokens::l;
+    return RadiusTokens::m;
 }
 
 bool ThemeRegistry::resourceExists(const QString &themeId) const

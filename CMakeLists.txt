@@ -46,7 +46,23 @@ add_custom_command(
         "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen/gen_capabilities.py"
     COMMENT "生成 ActionTable.inc（来自 specs/capabilities.tsv）"
     VERBATIM)
-add_custom_target(palune_generated DEPENDS "${PALUNE_ACTION_INC}")
+# 圆角阶梯 → C++ 常量（唯一真值是 qml/tokens/Tokens.qml）
+#
+# 为什么生成：窗口圆角真身在 Tokens.qml，C++ 侧原本写字面量 8/18/12 再靠注释对齐。
+# D8 只能判「值在阶梯内」，判不出「C++ 用的是哪一档」——把 A 从 radiusM 换成 radiusS，
+# D8 依然绿，而外框圆角与内部卡片就不再同心。生成后 C++ 只能写 RadiusTokens::m 这类具名常量。
+set(PALUNE_RADIUS_INC "${PALUNE_GENERATED_DIR}/RadiusTokens.inc")
+add_custom_command(
+    OUTPUT "${PALUNE_RADIUS_INC}"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen/gen_radius_tokens.py"
+            --out "${PALUNE_RADIUS_INC}"
+            --tokens "${CMAKE_CURRENT_SOURCE_DIR}/qml/tokens/Tokens.qml"
+    DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/tokens/Tokens.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen/gen_radius_tokens.py"
+    COMMENT "生成 RadiusTokens.inc（来自 qml/tokens/Tokens.qml）"
+    VERBATIM)
+add_custom_target(palune_generated DEPENDS "${PALUNE_ACTION_INC}" "${PALUNE_RADIUS_INC}")
 
 add_library(palune_core STATIC
     src/core/AppPaths.cpp

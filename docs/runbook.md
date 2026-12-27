@@ -74,6 +74,8 @@ gh run view <最新 main 的 run-id> --json jobs | ConvertFrom-Json |
 
 **路径含空格会让 qmllint 空转（2026-12-27 查明）**：`Start-Process -ArgumentList` 不做引号转义，仓库路径 `D:\Users\Tyler Zhang\…` 里的空格把每个文件参数切成碎片，qmllint 一个文件都没扫却照样 `exit 0`，脚本还用「44 个文件」的计数替它作证——本地全绿、CI 红一次（4.5.0 的 `CommandPalette.qml` 写了 `Qt.application.font.family`）。现在脚本自己给每个路径加引号，并且多了一条前置判据：**输出里必须能数出被扫到的 `.qml` 文件，数到 0 就 `exit 6`**（判据没生效不算绿）。另外版本不符不再只提示，直接 `exit 5`，要按旧版本出结论必须显式 `-AllowOlderQmllint`。自证脚本：`D:\palune-qa\ufa\verify_qml_gate_red.py`（4 案例，含「注入真缺陷必须红」与「恢复后 SHA256 一致」）。
 
+**生成器必须自己建输出目录（2026-12-27 查明）**：`gen_mpv_props.py` / `gen_radius_tokens.py` 直接 `io.open(..., "w")` 写 `<build>/generated/*.inc`，而 `gen_capabilities.py` 里那句 `os.makedirs(exist_ok=True)` 它们没有。本机 `build-693/generated` 早被建过，所以本地永远绿；CI 干净检出 → `FileNotFoundError: …/build/generated/MpvProps.inc`，Linux 构建与覆盖率构建双双 `gmake Error 1`（4.5.0 的 `3d289a5` 上暴露）。两个生成器已补 `os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)`。教训：gen 类工具要往「测试用的不存在的深层目录」写一次才算验过，本轮写到 `D:\palune-qa\gentest\nope1\nope2\`，产物与 `build-693\generated` 现有文件 SHA256 一致。
+
 ## 4. 打 tag 并推送
 
 ```powershell

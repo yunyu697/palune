@@ -90,7 +90,6 @@ Item {
     readonly property bool showVolume: capacity.showVolume
     readonly property bool showSpeed: capacity.showSpeed
     readonly property bool showTracks: capacity.showTracks
-    readonly property bool showAspect: capacity.showAspect
 
     // B 的控制条横跨整窗、右侧检查器不占控制条那一行，所以只要扣两侧内边距、
     // 进度条最小宽度与常驻动作；不做「宽窗多给一点」的额外补偿。
@@ -102,7 +101,7 @@ Item {
         freeWidth: Math.max(0, layoutB.width - layoutB.columnW
                                - (layoutB.compact ? tokens.spaceM : tokens.spaceXL) * 2
                                - (tokens.seekLabelW * 2 + tokens.spaceM * 2 + tokens.seekTrackMin)
-                               - ((tokens.ctrlH + 8) + tokens.ctrlH * 5 + tokens.spaceM * 6))
+                               - capacity.permanentCost)
     }
 
     EmptyState {
@@ -663,6 +662,28 @@ Item {
                 actionId: "seekForward10"
                 onClicked: win.action("seekForward10")
             }
+            // 追剧动线（4.6.0 / T-53）：播放 → 前后 10 秒 → 上一集 → 下一集 → 跳片头。
+            IconButton {
+                label: qsTr("上一集")
+                icon: layoutB.iconBase + "prev-episode.svg"
+                actionId: "prevEpisode"
+                onClicked: win.action("prevEpisode")
+            }
+            IconButton {
+                label: qsTr("下一集")
+                icon: layoutB.iconBase + "next-episode.svg"
+                actionId: "nextEpisode"
+                onClicked: win.action("nextEpisode")
+            }
+            // 跳片头：判据是设置里的片头秒数（skipIntro 走 introSkipSeconds 定点跳转），
+            // 没配就压暗但仍可点，点开由回执说明原因。
+            IconButton {
+                label: qsTr("跳过片头")
+                icon: layoutB.iconBase + "skip-intro.svg"
+                opacity: (typeof prefs !== "undefined" && prefs.introSkipSeconds > 0) ? 1 : 0.55
+                actionId: "skipIntro"
+                onClicked: win.action("skipIntro")
+            }
             VolumeBar {
                 visible: layoutB.showVolume
                 Layout.preferredWidth: tokens.transportVolumeW
@@ -688,14 +709,14 @@ Item {
                 onSeekRequested: function (value) { win.action("seekTo", value) }
             }
             SpeedMenu { visible: layoutB.showSpeed }
-            // 画面比例：非自动档点亮，提示画面已被改过。
-            IconButton {
-                visible: layoutB.showAspect
-                label: qsTr("画面比例")
-                icon: layoutB.iconBase + "aspect.svg"
-                active: player.aspectRatio !== "" && player.aspectRatio !== "auto"
-                actionId: "showAspectMenu"
-                onClicked: win.action("showAspectMenu")
+            // 低频动作进溢出菜单（4.6.0 / T-53）。B 的右侧检查器已经常显章节与音轨，
+            // 菜单里不再重复列章节一行（showChapters: false）。
+            TransportOverflow {
+                iconBase: layoutB.iconBase
+                visibleWhen: true
+                showChapters: false
+                // 菜单要越过整条技术条：只抬 -height-spaceS 会压在码率/帧率那一行上。
+                riseExtra: controlBar.techVisible ? layoutB.techBarHeight + tokens.spaceS : 0
             }
             IconButton {
                 visible: layoutB.showTracks
@@ -712,15 +733,7 @@ Item {
                 actionId: "showSubtitleMenu"
                 onClicked: win.action("showSubtitleMenu")
             }
-            // A7：无章节也保留入口，只在视觉上压暗；点开由菜单空态文案解释。
-            IconButton {
-                visible: layoutB.showTracks
-                label: qsTr("章节：%1 个").arg(player.chapters.length)
-                icon: layoutB.iconBase + "chapters.svg"
-                opacity: player.chapters.length > 0 ? 1 : 0.55
-                actionId: "showChapterMenu"
-                onClicked: win.action("showChapterMenu")
-            }
+            // 章节入口搬进溢出菜单（4.6.0 / T-53），B 由检查器常显，菜单里不重复。
             // 设置与全屏（U-01）：从顶栏搬到控制条右端，和 A/C 同一位置——
             // 同一个动作在三套皮肤里不该一个在顶、一个在底。
             IconButton {

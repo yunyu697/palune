@@ -7,9 +7,13 @@
   每一条 actionId（用 `actionId: "xxx"` 声明）；少一条即失败——这就是"某主题悄悄少一个入口"。
 - 布局里出现 actionId: "xxx" 但 action_map 里没有的，也失败（先登记再实现，避免各主题私加）。
 - 只在布局文件里查：面板、菜单不属于三主题对照范围。
+- 4.6.0（T-53）起加一条**顺序**判据：transport 区在三主题里的出现顺序必须等于
+  action_map.transport 的数组顺序。理由不是洁癖——播放→前后 10 秒→上一集→下一集→
+  跳片头是一条动线，某皮肤把它排成「播放→下一集→后退」时，用户的肌肉记忆每换一次
+  皮肤就要重建一次；此前只查「有没有」，这类错位全绿。
 
 说明：同一动作在不同主题的**位置**可以不同（A/C 在控制条右端、B 在顶栏与检查器页签），
-门禁管的是"有没有"，位置差异由 action_map.json 的 _zones 说明约束。
+门禁管的是"有没有"与"transport 相对顺序"，位置差异由 action_map.json 的 _zones 说明约束。
 
 违规即退出码 1，供 CI 直接判红。
 """
@@ -62,7 +66,8 @@ def main() -> int:
         return 1
 
     data = json.loads(MAP_PATH.read_text(encoding="utf-8"))
-    required: list[str] = list(data.get("transport", [])) + list(data.get("session", []))
+    transport: list[str] = list(data.get("transport", []))
+    required: list[str] = transport + list(data.get("session", []))
     optional: list[str] = list(data.get("optional", []))
     canonical: list[str] = required + optional
     if not required:
@@ -81,7 +86,8 @@ def main() -> int:
 
     for path in LAYOUTS:
         text = path.read_text(encoding="utf-8")
-        found = set(ACTION_RE.findall(text))
+        found_list = ACTION_RE.findall(text)
+        found = set(found_list)
         missing = [a for a in required if a not in found]
         extra = sorted(a for a in found if a not in canonical)
         rel = path.relative_to(ROOT).as_posix()
@@ -89,7 +95,19 @@ def main() -> int:
             failures.append(f"{rel} 缺少 {len(missing)} 项：{', '.join(missing)}")
         if extra:
             failures.append(f"{rel} 多出未登记的动作：{', '.join(extra)}")
-        print(f"{rel}: {len(found)} 个动作项，缺 {len(missing)}，未登记 {len(extra)}")
+        # 顺序判据：只看 transport 区，按源文件出现顺序比。
+        order = [a for a in found_list if a in transport]
+        seen: list[str] = []
+        for name in order:
+            if name not in seen:
+                seen.append(name)
+        if not missing and seen != transport:
+            failures.append(
+                f"{rel} 的 transport 顺序与 action_map 不符："
+                f"实际 {' → '.join(seen)}；应为 {' → '.join(transport)}"
+            )
+        print(f"{rel}: {len(found)} 个动作项，缺 {len(missing)}，未登记 {len(extra)}，"
+              f"transport 顺序 {'一致' if seen == transport else '不一致'}")
 
     if failures:
         print("\n三主题动作不一致：")

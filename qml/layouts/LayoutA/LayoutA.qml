@@ -49,7 +49,11 @@ Item {
     // 以及给中间弹簧留的最小 0 宽——这是「收按钮之前必须先扣掉的账」。
     // 4.5.0：状态提示带的宽度只在容量账本里扣一次（capacity.statusCost，从余额里花），
     // 这里不重复预扣——两处都扣等于双重收费，别的皮肤会凭空少两个按钮。
-    readonly property real permanentWidth: (tokens.ctrlH + 8) + tokens.ctrlH * 5 + tokens.spaceM * 6
+    // 常驻动作的成本（4.6.0 / T-53）：公式搬进 TransportCapacity.permanentCost，
+    // 三皮肤共用一份，加常驻键只改那里。
+    // 4.5.0：状态提示带的宽度只在容量账本里扣一次（capacity.statusCost，从余额里花），
+    // 这里不重复预扣——两处都扣等于双重收费，别的皮肤会凭空少两个按钮。
+    readonly property real permanentWidth: capacity.permanentCost
     // 设计稿 §1.5：A 的空态隐藏标题条与控制条，只留空态卡。
     readonly property bool hasFile: player.filePath !== ""
 
@@ -62,6 +66,8 @@ Item {
     TransportCapacity {
         id: capacity
         compact: layoutA.compact
+        // 状态带没内容就不计票（4.6.0）：否则普通片源也要白扣 104px。
+        chipsActive: playerState.chipKeys.length > 0
         freeWidth: Math.max(0, layoutA.barWidth - tokens.spaceXXL * 2
                                - layoutA.permanentWidth - tokens.spaceM * 2)
     }
@@ -259,6 +265,31 @@ Item {
                     actionId: "seekForward10"
                     onClicked: win.action("seekForward10")
                 }
+                // 追剧动线（4.6.0 / T-53）：播放 → 前后 10 秒 → 上一集 → 下一集 → 跳片头。
+                // 「接着看下一集」是剧集场景里比任何设置都高频的动作，此前只在右键菜单和
+                // 快捷键 N/P 里，等于让用户去背键位。
+                IconButton {
+                    label: qsTr("上一集")
+                    icon: layoutA.iconBase + "prev-episode.svg"
+                    actionId: "prevEpisode"
+                    onClicked: win.action("prevEpisode")
+                }
+                IconButton {
+                    label: qsTr("下一集")
+                    icon: layoutA.iconBase + "next-episode.svg"
+                    actionId: "nextEpisode"
+                    onClicked: win.action("nextEpisode")
+                }
+                // 跳片头：真正的判据是「设置 → 播放 里的片头秒数」，不是有没有章节——
+                // skipIntro 走的是 introSkipSeconds 定点跳转（WindowController::skipTo）。
+                // 没配秒数就压暗，点了仍有回执说明「设置里还没填片头秒数」，不藏。
+                IconButton {
+                    label: qsTr("跳过片头")
+                    icon: layoutA.iconBase + "skip-intro.svg"
+                    opacity: (typeof prefs !== "undefined" && prefs.introSkipSeconds > 0) ? 1 : 0.55
+                    actionId: "skipIntro"
+                    onClicked: win.action("skipIntro")
+                }
 
                 VolumeBar {
                     visible: capacity.showVolume
@@ -281,25 +312,12 @@ Item {
                 // 数据来自 playerState，宽不够时由 capacity.showStatus 一票收起。
                 StatusChips { visible: capacity.showStatus; maxChips: capacity.showStatusTwo ? 2 : 1 }
                 SpeedMenu { visible: capacity.showSpeed }
-                // 画面比例：与倍速同属「改变观看方式」的一组，播放中随手可切；
-                // 非自动档点亮，方便一眼看出画面被改过（不然用户会以为是片源问题）。
-                IconButton {
-                    visible: capacity.showAspect
-                    label: qsTr("画面比例")
-                    icon: layoutA.iconBase + "aspect.svg"
-                    active: player.aspectRatio !== "" && player.aspectRatio !== "auto"
-                    actionId: "showAspectMenu"
-                    onClicked: win.action("showAspectMenu")
-                }
-                // A-B 循环进行中才出现：这条按钮本身就是「现在在循环」的状态灯，
-                // 点一下就是取消，不需要再去找快捷键。
-                IconButton {
-                    visible: player.abLoopB >= 0
-                    label: qsTr("A-B 循环中，点击取消")
-                    icon: layoutA.iconBase + "repeat.svg"
-                    active: true
-                    actionId: "abLoopClear"
-                    onClicked: win.action("abLoopClear")
+                // 低频动作统一进溢出菜单（4.6.0 / T-53）：章节 / 画面比例 / A-B 循环 / 书签。
+                // 它们此前各占一枚图标，把「下一集」这类高频动作挤出了条外。
+                // 循环进行中这枚按钮会点亮，菜单项改成「取消 A-B 循环」——T-58 的出口之一。
+                TransportOverflow {
+                    iconBase: layoutA.iconBase
+                    visibleWhen: true
                 }
                 // 收起的入口仍可从右键菜单进入（音轨/字幕/章节/媒体库/播放队列）。
                 IconButton {
@@ -321,16 +339,8 @@ Item {
                     actionId: "showSubtitleMenu"
                     onClicked: win.action("showSubtitleMenu")
                 }
-                // A7：无章节不再藏按钮（藏起来等于告诉用户「这播放器没有章节功能」）。
-                // 按钮常显、提示语带章数，点开由菜单空态文案解释「当前文件没有章节」。
-                IconButton {
-                    visible: capacity.showTracks
-                    label: qsTr("章节：%1 个").arg(player.chapters.length)
-                    icon: layoutA.iconBase + "chapters.svg"
-                    opacity: player.chapters.length > 0 ? 1 : 0.55
-                    actionId: "showChapterMenu"
-                    onClicked: win.action("showChapterMenu")
-                }
+                // 章节入口搬进溢出菜单（4.6.0 / T-53）：A7 的「常显不藏」原则由菜单延续——
+                // 菜单里「章节：N 个 / 无」一行常显，点开仍是同一个 showChapterMenu。
                 IconButton {
                     visible: win.libraryEnabled && capacity.showPanels
                     label: qsTr("媒体库")

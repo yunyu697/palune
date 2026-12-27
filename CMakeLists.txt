@@ -300,6 +300,8 @@ qt_add_resources(Palune "app_resources"
         qml/components/SeekBar.qml
         qml/components/VolumeBar.qml
         qml/components/TransportCapacity.qml
+        qml/components/TransportOverflow.qml
+        qml/components/TransportOverflowRow.qml
         qml/components/ViewModeToggle.qml
         qml/components/SeasonMenu.qml
         qml/components/EmptyState.qml
@@ -338,6 +340,7 @@ qt_add_resources(Palune "app_resources"
         resources/icons/library.svg
         resources/icons/load.svg
         resources/icons/media.svg
+        resources/icons/more.svg
         resources/icons/next-episode.svg
         resources/icons/pause.svg
         resources/icons/pin.svg
@@ -351,6 +354,7 @@ qt_add_resources(Palune "app_resources"
         resources/icons/seek-back.svg
         resources/icons/seek-forward.svg
         resources/icons/settings.svg
+        resources/icons/skip-intro.svg
         resources/icons/sort.svg
         resources/icons/speed.svg
         resources/icons/subtitle.svg

@@ -27,6 +27,9 @@ PlayerState::PlayerState(MpvClient *player, QObject *parent)
     connect(m_player, &MpvClient::tracksChanged, this, &PlayerState::changed);
     connect(m_player, &MpvClient::videoInfoChanged, this, &PlayerState::changed);
     connect(m_player, &MpvClient::bufferingChanged, this, &PlayerState::changed);
+    // A-B 循环（4.6.0 / T-58）：三皮肤的「正在循环」信号都从这里来，
+    // 漏一条 connect 就会变成「状态带了但循环结束不消失」。
+    connect(m_player, &MpvClient::abLoopChanged, this, &PlayerState::changed);
 }
 
 bool PlayerState::hasFile() const
@@ -134,6 +137,13 @@ QString PlayerState::videoCodec() const
     return m_player ? m_player->videoCodec() : QString();
 }
 
+// 「A-B 循环是否在进行」：B 点已设（>= 0）即算。A 点单独存在不算循环——那只是
+// 「选好了起点还在等终点」，此时界面上不该出现「循环中」的说法。
+bool PlayerState::abLoopActive() const
+{
+    return m_player && m_player->abLoopB() >= 0.0;
+}
+
 bool PlayerState::buffering() const
 {
     return m_player ? m_player->cacheBuffering() : false;
@@ -154,6 +164,10 @@ QStringList PlayerState::chipKeys() const
     if (!hasFile())
         return keys;
 
+    // A-B 循环排第一：它改变的是「片子怎么放」，用户最可能不知道自己进了循环
+    //（按了 [ 和 ] 就走开了），也最需要一键退出。
+    if (abLoopActive())
+        keys << QStringLiteral("abLoop");
     if (subtitleTrackCount() > 0 && !subtitlesOn())
         keys << QStringLiteral("subtitleOff");
     if (audioTrackCount() > 1 && audioTrackIndex() > 1)

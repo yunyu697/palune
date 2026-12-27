@@ -31,6 +31,8 @@ Row {
     spacing: tokens.spaceS
 
     function textOf(key) {
+        if (key === "abLoop")
+            return qsTr("A-B 循环")
         if (key === "subtitleOff")
             return qsTr("字幕关")
         if (key === "audioAlt")
@@ -42,6 +44,8 @@ Row {
 
     // 提示语：胶囊本身很短，说清「点它会发生什么」。
     function hintOf(key) {
+        if (key === "abLoop")
+            return qsTr("正在 A-B 区间内循环，点击取消")
         if (key === "subtitleOff")
             return qsTr("有 %1 条字幕但没显示，点击打开").arg(playerState.subtitleTrackCount)
         if (key === "audioAlt")
@@ -54,7 +58,9 @@ Row {
 
     // 点哪儿去哪：字幕就地开关（最快），音轨进菜单选，解码进设置查。
     function run(key) {
-        if (key === "subtitleOff")
+        if (key === "abLoop")
+            win.action("abLoopClear")
+        else if (key === "subtitleOff")
             win.action("toggleSubtitle")
         else if (key === "audioAlt")
             win.action("showAudioMenu")

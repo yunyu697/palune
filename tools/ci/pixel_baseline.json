@@ -764,6 +764,95 @@
           "why": "C 队列面板是让位列，左上文件胶囊仍在（退出只在媒体库覆盖时）"
         }
       ]
+    },
+    {
+      "id": "C-dark-library",
+      "shot": {
+        "theme": "C",
+        "appearance": "dark",
+        "panel": "library",
+        "library": true
+      },
+      "control_surface": [
+        16,
+        20,
+        26
+      ],
+      "asserts": [
+        {
+          "id": "panel-left-edge",
+          "why": "媒体库是覆盖式：左沿 160（1600 窗口留 160 舞台），与队列让位列 1220 明确区分",
+          "probe": "segments",
+          "band": [
+            650,
+            660
+          ],
+          "count": 1,
+          "edge_left": 0,
+          "edge_right": 159,
+          "tol": 2
+        },
+        {
+          "id": "panel-face-opaque",
+          "why": "面板区不透窗口底：舞台是众数色时这条查不出来，所以反过来数窗口底色出现 0 次",
+          "probe": "no_color",
+          "rect": [
+            200,
+            600,
+            1560,
+            760
+          ],
+          "color": [
+            4,
+            5,
+            6
+          ],
+          "ctol": 2,
+          "max": 0
+        },
+        {
+          "id": "strip-no-panel",
+          "why": "左侧 160px 是舞台，不能被面板色侵入（面板一旦左移覆盖，这条红）",
+          "probe": "no_color",
+          "rect": [
+            8,
+            300,
+            150,
+            760
+          ],
+          "color": "stage",
+          "ctol": 2,
+          "max": 0
+        },
+        {
+          "id": "pill-gone",
+          "why": "覆盖式媒体库连左上文件胶囊一起退出（队列让位列才保留胶囊，两条判据互为反例）",
+          "probe": "no_color",
+          "rect": [
+            8,
+            8,
+            150,
+            60
+          ],
+          "color": "stage",
+          "ctol": 2,
+          "max": 0
+        },
+        {
+          "id": "bar-gone",
+          "why": "覆盖式媒体库连控制条一起退出：从进度条到胶囊整条带里没有面板色",
+          "probe": "no_color",
+          "rect": [
+            8,
+            800,
+            150,
+            888
+          ],
+          "color": "stage",
+          "ctol": 2,
+          "max": 0
+        }
+      ]
     }
   ]
 }

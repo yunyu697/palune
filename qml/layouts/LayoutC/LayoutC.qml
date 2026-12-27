@@ -20,10 +20,10 @@ Item {
     readonly property bool overlayAny: typeof uiState !== "undefined" && uiState.overlayOpen
     // C 的控制条只有一行：进度条有最小宽度，窗口一窄就必须按优先级收按钮，
     // 否则整行溢出、图标被窗口边缘裁掉（2026-12-18 实测 660 宽时章节图标被切）。
-    // 优先级：播放/±10/进度/静音/设置/全屏 常驻 → 音量条 → 倍速 → 轨道 → 媒体库/队列。
+    // 优先级：播放/±10/追剧三键/进度/静音/设置/全屏 常驻 → 音量条 → 倍速 → 轨道 → 媒体库/队列；
+    // 章节、画面比例、A-B、书签不占走带位，收进「⋯」溢出菜单（4.6.0）。
     readonly property bool showVolume: capacity.showVolume
     readonly property bool showSpeed: capacity.showSpeed
-    readonly property bool showAspect: capacity.showAspect
     readonly property bool showTracks: capacity.showTracks
     readonly property bool showPanelEntries: capacity.showPanels
     // 胶囊自身宽度：封顶 980（紧凑 720）。判断容量必须用胶囊宽度，不是窗口宽度——
@@ -54,9 +54,11 @@ Item {
     TransportCapacity {
         id: capacity
         compact: layoutC.compact
+        // 状态带没内容就不计票（4.6.0）：胶囊只有 980 宽，白扣 104px 会挤掉媒体库入口。
+        chipsActive: playerState.chipKeys.length > 0
         freeWidth: Math.max(0, layoutC.capsuleW - tokens.spaceM - tokens.spaceL
                                - (tokens.seekLabelW * 2 + tokens.spaceM * 2 + tokens.seekTrackMin)
-                               - ((tokens.ctrlH + 8) + tokens.ctrlH * 5 + tokens.spaceM * 6))
+                               - capacity.permanentCost)
     }
 
     EmptyState {
@@ -188,6 +190,28 @@ Item {
                 actionId: "seekForward10"
                 onClicked: win.action("seekForward10")
             }
+            // 追剧动线（4.6.0 / T-53）：播放 → 前后 10 秒 → 上一集 → 下一集 → 跳片头。
+            // 窄胶囊里这三枚比章节/画面比例更值钱，所以换出。
+            IconButton {
+                label: qsTr("上一集")
+                icon: layoutC.iconBase + "prev-episode.svg"
+                actionId: "prevEpisode"
+                onClicked: win.action("prevEpisode")
+            }
+            IconButton {
+                label: qsTr("下一集")
+                icon: layoutC.iconBase + "next-episode.svg"
+                actionId: "nextEpisode"
+                onClicked: win.action("nextEpisode")
+            }
+            IconButton {
+                label: qsTr("跳过片头")
+                icon: layoutC.iconBase + "skip-intro.svg"
+                // 判据是设置里的片头秒数（skipIntro 走 introSkipSeconds 定点跳转）。
+                opacity: (typeof prefs !== "undefined" && prefs.introSkipSeconds > 0) ? 1 : 0.55
+                actionId: "skipIntro"
+                onClicked: win.action("skipIntro")
+            }
 
             VolumeBar {
                 visible: layoutC.showVolume
@@ -223,14 +247,10 @@ Item {
             SpeedMenu {
                 visible: layoutC.showSpeed
             }
-            // 画面比例：非自动档点亮，提示画面已被改过。
-            IconButton {
-                visible: layoutC.showAspect
-                label: qsTr("画面比例")
-                icon: layoutC.iconBase + "aspect.svg"
-                active: player.aspectRatio !== "" && player.aspectRatio !== "auto"
-                actionId: "showAspectMenu"
-                onClicked: win.action("showAspectMenu")
+            // 低频动作进溢出菜单（4.6.0 / T-53）：章节 / 画面比例 / A-B 循环 / 书签。
+            TransportOverflow {
+                iconBase: layoutC.iconBase
+                visibleWhen: true
             }
             IconButton {
                 visible: layoutC.showTracks
@@ -247,15 +267,7 @@ Item {
                 actionId: "showSubtitleMenu"
                 onClicked: win.action("showSubtitleMenu")
             }
-            // A7：无章节也保留入口，只在视觉上压暗；点开由菜单空态文案解释。
-            IconButton {
-                visible: layoutC.showTracks
-                label: qsTr("章节：%1 个").arg(player.chapters.length)
-                icon: layoutC.iconBase + "chapters.svg"
-                opacity: player.chapters.length > 0 ? 1 : 0.55
-                actionId: "showChapterMenu"
-                onClicked: win.action("showChapterMenu")
-            }
+            // 章节入口搬进溢出菜单（4.6.0 / T-53），A7 的「常显不藏」由菜单一行延续。
             IconButton {
                 visible: win.libraryEnabled && layoutC.showPanelEntries
                 label: qsTr("媒体库")

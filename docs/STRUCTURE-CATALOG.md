@@ -112,6 +112,8 @@
 | `SeekBar.qml` | 进度条（含缩略图预览） | 4 | 保留 |
 | `VolumeBar.qml` | 音量条 | 4 | 保留 |
 | `TransportCapacity.qml` | 传输区容量指示 | 3 | 保留 |
+| `TransportOverflow.qml` | 控制条低频动作溢出菜单（章节 / 画面比例 / A-B 循环 / 书签） | 3 | 保留，4.6.0（T-53）新增，三皮肤同一份菜单 |
+| `TransportOverflowRow.qml` | 溢出菜单行（名称 + 右值 + 高亮） | 4 | 保留，只被 `TransportOverflow` 使用 |
 | `RangeRail.qml` | 区间滑轨（A-B / 片段） | 2 | 保留 |
 | `StackBar.qml` | 堆叠条（设置页存储占用） | 1 | 保留；2026-12-26 复核：`SettingsPanel.qml` 存储页在用，此前记「0 引用」是判据错误 |
 | `AdjustOsd.qml` | 音量/亮度浮条 OSD | 1 | 保留；2026-12-26 复核：`Main.qml` OSD 层在用（action / readout 两态），此前记「0 引用」是判据错误 |
@@ -177,7 +179,9 @@
 | `src/player/PlayerState.*` | L0 | 播放状态唯一出口（chipKeys 判据单点） | 无 | ✅ 主窗 `playerState` |
 | `qml/components/TimeText.js` | L1 | 秒 → 时长文本 | 无 | 🧩 单源 |
 | `qml/components/TintedIcon.qml` | L1 | 单色图标（描边着色） | 无 | ✅ |
-| `qml/components/TransportCapacity.qml` | L1 | 传输区容量账本 | 无 | ✅ |
+| `qml/components/TransportCapacity.qml` | L1 | 传输区容量账本（含常驻成本 `permanentCost` 单点） | 无 | ✅ |
+| `qml/components/TransportOverflow.qml` | L1 | 控制条低频动作溢出菜单 | 无 | ✅ 3（A/B/C 控制条各一） |
+| `qml/components/TransportOverflowRow.qml` | L1 | 溢出菜单行 | 无 | ✅ 4（只被 TransportOverflow 用） |
 | `qml/components/ViewModeToggle.qml` | L1 | 海报 / 列表切换 | 无 | ✅ |
 | `qml/components/VolumeBar.qml` | L1 | 音量条 | 无 | ✅ |
 | `qml/components/WheelAction.js` | L1 | 滚轮语义唯一份 | 无 | 🧩 单源 |

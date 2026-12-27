@@ -1811,4 +1811,31 @@ Item {
             urlField.forceActiveFocus()
         }
     }
+
+    // 走查钩子（PALUNE_SHOT_PIN=abloop）：A-B 循环「循环中」那一屏没法靠一次按键拍到——
+    // 一键三段，第二次按键要求终点在起点之后，所以必须先把位置拉开再按下一次。
+    // 这里替人做三步：设起点 → 跳到 45 秒 → 设终点，之后状态带与控制条溢出菜单都会报「循环中」。
+    Timer {
+        interval: 2500
+        running: typeof win !== "undefined" && win.shotPin("abloop")
+        onTriggered: {
+            win.action("abLoopCycle")
+            abLoopSeek.restart()
+        }
+    }
+    Timer {
+        id: abLoopSeek
+        interval: 600
+        running: false
+        onTriggered: {
+            win.action("seekTo", 45)
+            abLoopSetEnd.restart()
+        }
+    }
+    Timer {
+        id: abLoopSetEnd
+        interval: 600
+        running: false
+        onTriggered: win.action("abLoopCycle")
+    }
 }

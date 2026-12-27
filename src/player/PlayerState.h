@@ -47,6 +47,9 @@ class PlayerState : public QObject
     Q_PROPERTY(bool hwdecActive READ hwdecActive NOTIFY changed)
     Q_PROPERTY(QString hwdecMode READ hwdecMode NOTIFY changed)
     Q_PROPERTY(QString videoCodec READ videoCodec NOTIFY changed)
+    // A-B 循环是否正在进行（4.6.0 / T-58）：B 点已设置就算「在循环」。
+    // 界面不再各自写 `player.abLoopB >= 0`——三皮肤同一判据一次定义。
+    Q_PROPERTY(bool abLoopActive READ abLoopActive NOTIFY changed)
     // 非默认状态清单，按优先级排好序（见 .cpp 的 chipKeys()）。界面只负责翻文案。
     Q_PROPERTY(QStringList chipKeys READ chipKeys NOTIFY changed)
     Q_PROPERTY(bool buffering READ buffering NOTIFY changed)
@@ -72,6 +75,7 @@ public:
     bool hwdecActive() const;
     QString hwdecMode() const;
     QString videoCodec() const;
+    bool abLoopActive() const;
     QStringList chipKeys() const;
     bool buffering() const;
     int bufferingPercent() const;

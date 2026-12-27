@@ -81,6 +81,16 @@
         <source>这条片源未启用硬解，点击打开设置</source>
         <translation>Hardware decoding is off for this file — click to open settings</translation>
     </message>
+    <message>
+        <location filename="../qml/components/StatusChips.qml" line="35"/>
+        <source>A-B 循环</source>
+        <translation>A-B loop</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/StatusChips.qml" line="48"/>
+        <source>正在 A-B 区间内循环，点击取消</source>
+        <translation>Looping the A-B range - click to cancel</translation>
+    </message>
 </context>
 <context>
     <name>CommandPalette</name>
@@ -287,6 +297,21 @@
     <message>
         <source>A-B 循环中</source>
         <translation type="vanished">A-B looping</translation>
+    </message>
+    <message>
+        <location filename="../qml/layouts/LayoutA/LayoutA.qml" line="266"/>
+        <source>上一集</source>
+        <translation>Previous episode</translation>
+    </message>
+    <message>
+        <location filename="../qml/layouts/LayoutA/LayoutA.qml" line="266"/>
+        <source>下一集</source>
+        <translation>Next episode</translation>
+    </message>
+    <message>
+        <location filename="../qml/layouts/LayoutA/LayoutA.qml" line="284"/>
+        <source>跳过片头</source>
+        <translation>Skip intro</translation>
     </message>
 </context>
 <context>
@@ -541,6 +566,21 @@
         <source>清空队列</source>
         <translation type="vanished">Clear queue</translation>
     </message>
+    <message>
+        <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="666"/>
+        <source>上一集</source>
+        <translation>Previous episode</translation>
+    </message>
+    <message>
+        <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="666"/>
+        <source>下一集</source>
+        <translation>Next episode</translation>
+    </message>
+    <message>
+        <location filename="../qml/layouts/LayoutB/LayoutB.qml" line="681"/>
+        <source>跳过片头</source>
+        <translation>Skip intro</translation>
+    </message>
 </context>
 <context>
     <name>LayoutC</name>
@@ -642,6 +682,21 @@
     <message>
         <source>音轨</source>
         <translation type="vanished">Audio</translation>
+    </message>
+    <message>
+        <location filename="../qml/layouts/LayoutC/LayoutC.qml" line="191"/>
+        <source>上一集</source>
+        <translation>Previous episode</translation>
+    </message>
+    <message>
+        <location filename="../qml/layouts/LayoutC/LayoutC.qml" line="191"/>
+        <source>下一集</source>
+        <translation>Next episode</translation>
+    </message>
+    <message>
+        <location filename="../qml/layouts/LayoutC/LayoutC.qml" line="206"/>
+        <source>跳过片头</source>
+        <translation>Skip intro</translation>
     </message>
 </context>
 <context>
@@ -5152,6 +5207,64 @@ Log: </translation>
         <location filename="../qml/components/BypassChain.qml"/>
         <source>功放解码</source>
         <translation>Decoded by receiver</translation>
+    </message>
+</context>
+<context>
+    <name>TransportOverflow</name>
+    <message>
+        <location filename="../qml/components/TransportOverflow.qml" line="54"/>
+        <source>更多：章节 / 画面比例 / A-B 循环</source>
+        <translation>More: chapters / aspect / A-B loop</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/TransportOverflow.qml" line="90"/>
+        <source>章节</source>
+        <translation>Chapters</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/TransportOverflow.qml" line="91"/>
+        <source>%1 个</source>
+        <translation>%1</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/TransportOverflow.qml" line="91"/>
+        <source>无</source>
+        <translation>None</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/TransportOverflow.qml" line="99"/>
+        <source>画面比例</source>
+        <translation>Aspect ratio</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/TransportOverflow.qml" line="37"/>
+        <source>自动</source>
+        <translation>Auto</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/TransportOverflow.qml" line="108"/>
+        <source>取消 A-B 循环</source>
+        <translation>Cancel A-B loop</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/TransportOverflow.qml" line="108"/>
+        <source>设置 A-B 循环</source>
+        <translation>Set A-B loop</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/TransportOverflow.qml" line="111"/>
+        <source>未设置</source>
+        <translation>Not set</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/TransportOverflow.qml" line="120"/>
+        <source>书签</source>
+        <translation>Bookmarks</translation>
+    </message>
+    <message>
+        <location filename="../qml/components/TransportOverflow.qml" line="123"/>
+        <source>Ctrl+B</source>
+        <translation>Ctrl+B</translation>
     </message>
 </context>
 </TS>

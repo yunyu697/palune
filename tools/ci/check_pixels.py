@@ -140,11 +140,14 @@ def capture(exe: Path, clip: Path, out_dir: Path, scene: dict) -> tuple[Path, st
     if cfg.exists():
         subprocess.run(["cmd", "/c", "rd", "/s", "/q", str(cfg)], check=False)
     cfg.mkdir(parents=True, exist_ok=True)
-    (cfg / "settings.toml").write_text(
-        '[ui]\nappearance = "{ap}"\ntheme = "{th}"\nchromeAutoHide = "never"\n'.format(
-            ap=shot["appearance"], th=shot["theme"]),
-        encoding="utf-8",
-    )
+    toml = '[ui]\nappearance = "{ap}"\ntheme = "{th}"\nchromeAutoHide = "never"\n'.format(
+        ap=shot["appearance"], th=shot["theme"])
+    # 媒体库默认是关的（MediaLibraryService::load 在缺键时按「配过目录才开」推断，
+    # 全新安装不背后台索引）。覆盖态场景必须自己把库打开并把索引根指向素材目录，
+    # 否则 openLibrary 会被 libraryEnabled 拦掉，拍到的是一张空窗，断言全绿也毫无意义。
+    if shot.get("library"):
+        toml += '\n[library]\nenabled = true\nroots = ["{}"]\n'.format(clip.parent.as_posix())
+    (cfg / "settings.toml").write_text(toml, encoding="utf-8")
     env = dict(os.environ)
     env["PALUNE_CONFIG_DIR"] = str(cfg)
     # 默认 20 s：runbook 第 10 节实测 12 s 会抓到 chromeReveal≈0.5 的中间帧，

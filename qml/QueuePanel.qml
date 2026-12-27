@@ -383,7 +383,7 @@ Item {
                 }
             }
 
-            // 来源条（4.6.1 起只是标记）：说清这份顺序从哪来，并留一个摘标记的出口。
+            // 来源条（4.6.1 起只是标记）：说清这份顺序从哪来，并留一个带字的出口。
             // 4.3.0 时这条同时是「为什么不能改」的解释条；既然不再锁编辑，
             // 文案就从「只读」改成「仍可编辑」，否则界面在骗人。
             Rectangle {
@@ -422,10 +422,12 @@ Item {
                             elide: Text.ElideRight
                         }
                     }
-                    IconButton {
+                    PillButton {
                         objectName: "queueAdopt"
-                        label: qsTr("摘掉来源标记（队列不再自称来自媒体库）")
-                        icon: queuePanel.iconBase + "edit.svg"
+                        // 4.8.0（T-14）：出口从纯图标换成带字胶囊。它换的是「队列的来源语义」，
+                        // 一个 edit 图标加悬停提示太轻，不悬停没人知道点下去会发生什么；
+                        // 文案说人话，不用「摘掉来源标记」这种内部术语。
+                        label: qsTr("改为我的顺序")
                         actionId: "queueAdopt"
                         onClicked: queue.adoptManual()
                     }

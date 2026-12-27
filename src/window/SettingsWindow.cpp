@@ -117,6 +117,9 @@ SettingsWindow::SettingsWindow(WindowController *controller,
     }
     const QString current = theme ? theme->currentTheme() : QStringLiteral("A");
     ctx->setContextProperty(QStringLiteral("settingsPanelRadius"), radiusForTheme(current));
+    // 4.8.0（T-20）：内容块宽度基准，宽窗里按它居中（与 refreshForTheme 同一口径）。
+    ctx->setContextProperty(QStringLiteral("settingsDesignWidth"),
+                            designWidthForTheme(current));
 
     setSource(QUrl(QStringLiteral("qrc:/qml/SettingsWindow.qml")));
     QSize windowSize = sizeForTheme(current);
@@ -151,13 +154,19 @@ QSize SettingsWindow::sizeForTheme(const QString &theme)
 
 int SettingsWindow::maxWidthForTheme(const QString &theme)
 {
-    // 4.3.4：设置窗「只能变窄，不能变宽」。宽度上限就是各主题的设计宽。
+    // 4.8.0（T-20）：上限从「设计宽」放宽到「设计宽 ×1.25」——高分屏（4K/200%）上音轨映射、
+    // 链路图这类长行需要更宽的窗口，而硬钳在设计宽时窗口根本拉不动。
     //
-    // 以前设置窗可以拖到任意宽，而内容列封顶 660——窗口一拉宽，右侧就空出一大块
-    // （实测 A 设计宽 1020 下已有 160+ 空白，拉宽到 1160 时那块空白成了窗口的 1/4）。
-    // 现在两件事各归各位：内容列铺满内容区（SettingsPanel 里不再封顶），
-    // 窗口宽度的上限由设计宽决定，行内「标签 → 控件」的空隙自然回不到封顶前那种
-    // 「一行横跳半屏」的长度。
+    // 关键：窗口变宽不等于内容变长。内容块仍按设计宽居中（SettingsPanel 的 padH 按设计宽
+    // 均分两侧留白），所以放宽只增加左右空白，不会把行内弹簧拉成 4.3.4 抱怨的
+    // 「一行横跳半屏」。取整到 10，读数是 A 1280 / B 1350 / C 700。
+    const double widened = sizeForTheme(theme).width() * 1.25;
+    return static_cast<int>(qRound(widened / 10.0) * 10);
+}
+
+int SettingsWindow::designWidthForTheme(const QString &theme)
+{
+    // 内容块的宽度基准仍然是设计宽（不是上面那个放宽上限）：宽窗里内容块不铺满整窗。
     return sizeForTheme(theme).width();
 }
 
@@ -221,8 +230,12 @@ void SettingsWindow::refreshForTheme(const QRect &ownerLogical)
         return;
     const QString theme = m_theme->currentTheme();
     const int radius = radiusForTheme(theme);
-    if (QQmlContext *ctx = engine() ? engine()->rootContext() : nullptr)
+    if (QQmlContext *ctx = engine() ? engine()->rootContext() : nullptr) {
         ctx->setContextProperty(QStringLiteral("settingsPanelRadius"), radius);
+        // 4.8.0（T-20）：内容块按设计宽居中，宽窗只加两侧留白。
+        ctx->setContextProperty(QStringLiteral("settingsDesignWidth"),
+                                designWidthForTheme(theme));
+    }
     QSize windowSize = sizeForTheme(theme);
     // 与构造函数保持一致：QA 截图可指定更高的逻辑高度，容纳 Plex 列表等长内容。
     if (const int shotHeight = qEnvironmentVariableIntValue("PALUNE_SHOT_SETTINGS_HEIGHT");
@@ -235,9 +248,9 @@ void SettingsWindow::refreshForTheme(const QRect &ownerLogical)
     if (shotWidth > 0) {
         windowSize.setWidth(shotWidth);
     }
-    // 4.3.4：宽度上限 = 该主题设计宽（只允许变窄，不允许拖宽）。
-    // 走查用 PALUNE_SHOT_SETTINGS_WIDTH 指定更宽的窗口时上限跟着放，否则
-    // 「窗口被拖宽后右侧一大块空白」这种形态在 QA 通道里复现不出来。
+    // 4.8.0（T-20）：宽度上限 = 该主题设计宽 ×1.25（见 maxWidthForTheme 的注释）。
+    // 走查用 PALUNE_SHOT_SETTINGS_WIDTH 指定更宽的窗口时上限跟着放，否则「窗口被拖宽后
+    // 右侧一大块空白」这种形态在 QA 通道里复现不出来。
     setMaximumWidth(qMax(maxWidthForTheme(theme), shotWidth));
     resize(shotSizePinned() ? windowSize : fitToScreen(windowSize, screen()));
     applyNativeRegion();

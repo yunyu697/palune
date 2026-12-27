@@ -847,8 +847,8 @@ Item {
                 Item { Layout.fillWidth: true }
                 PillButton {
                     label: qsTr("关闭")
-                    // C 的抽屉顶到窗口右缘，关闭键会被右上角窗口按钮压住，向右让出按钮组宽度。
-                    Layout.rightMargin: libraryPanel.drawerMode ? tokens.windowButtonsReserve : 0
+                    // 4.8.0（T-13）：C 抽屉打开时右上三键已随面板一起收起，这里不再为它让位——
+                    // 留着 windowButtonsReserve 会在右缘空出一段无主的空白，关闭键整体偏左。
                     onClicked: libraryPanel.closeRequested()
                 }
             }

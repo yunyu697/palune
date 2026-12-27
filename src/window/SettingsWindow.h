@@ -33,8 +33,10 @@ public:
 
     // 按主题决定尺寸（A 1020×660 / B 1080×660 / C 560×452）。
     static QSize sizeForTheme(const QString &theme);
-    // 设置窗宽度上限 = 该主题设计宽（4.3.4：只允许变窄，不允许拖宽）。
+    // 设置窗宽度上限 = 该主题设计宽 ×1.25（4.8.0 / T-20：高分屏长行需要更宽，取整到 10）。
     static int maxWidthForTheme(const QString &theme);
+    // 内容块宽度基准 = 该主题设计宽：宽窗里内容块按它居中，不铺满整窗（4.8.0 / T-20）。
+    static int designWidthForTheme(const QString &theme);
     // 面板圆角（A/C 18、B 8），与设计稿 --radius-panel 一致。
     static int radiusForTheme(const QString &theme);
 

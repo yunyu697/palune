@@ -19,6 +19,21 @@ Item {
     // 独立顶层窗口模式：隐藏压暗层，卡片铺满自身窗口，圆角与原生 Region 共用 panelRadius。
     property bool windowMode: false
     property int panelRadius: tokens.radiusL
+    // 4.8.0（T-20）：内容块的宽度基准 = 该主题设计宽（C++ 经 settingsDesignWidth 下发）。
+    // 窗口上限是设计宽 ×1.25，多出来的部分只变成两侧留白——内容块自己也按设计宽居中，
+    // 所以放宽窗口不会把行内弹簧拉成「一行横跳半屏」（4.3.4 的原始缺陷）。
+    // 值缺失（浮层态/独立预览）时退化为 0，即「不居中，铺满」。
+    readonly property int designWidth: typeof settingsDesignWidth !== "undefined"
+                                       ? settingsDesignWidth : 0
+    // 卡片内边距：竖向沿用原值；横向在宽窗里均分多出来的宽度，让内容块恒为设计宽。
+    readonly property int padV: panelRoot.narrow ? tokens.spaceL : tokens.space3XL
+    readonly property int padH: {
+        const base = panelRoot.padV
+        if (!panelRoot.windowMode || panelRoot.designWidth <= 0)
+            return base
+        const extra = Math.max(0, panelRoot.width - panelRoot.designWidth)
+        return base + Math.round(extra / 2)
+    }
 
     Tokens { id: tokens }
 
@@ -615,7 +630,11 @@ Item {
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.margins: panelRoot.narrow ? tokens.spaceL : tokens.space3XL
+            // 4.8.0（T-20）：横向内边距单独算（padH），宽窗里内容块恒为设计宽并居中。
+            anchors.topMargin: panelRoot.padV
+            anchors.bottomMargin: panelRoot.padV
+            anchors.leftMargin: panelRoot.padH
+            anchors.rightMargin: panelRoot.padH
             spacing: panelRoot.narrow ? tokens.spaceM : tokens.spaceL
 
             RowLayout {

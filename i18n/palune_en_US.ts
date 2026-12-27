@@ -1902,8 +1902,8 @@
         <translation>The order started as the series order; add, remove and drag freely now</translation>
     </message>
     <message>
-        <source>摘掉来源标记（队列不再自称来自媒体库）</source>
-        <translation>Clear the source tag (stop calling this queue a library queue)</translation>
+        <source>改为我的顺序</source>
+        <translation>Make this order mine</translation>
     </message>
     <message>
         <source>保存队列…（m3u8 可给别的播放器用）</source>

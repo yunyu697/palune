@@ -114,8 +114,12 @@ Item {
     }
 
     // 右上圆形窗口按钮
+    // 4.8.0（T-13）：媒体库抽屉打开时三键一起收起，与 A/B 同一口径（A 的滑出面板、B 的
+    // 覆盖面板都藏三键）。以前这里保留三键、只把 overVideo 切成界面色，结果三皮肤里只有 C
+    // 一直浮着三个钮压在抽屉标题行上方——靠换色掩盖重叠，不是真解决。抽屉自己有「关闭」，
+    // Esc 与露出的 1/10 也都能收，关窗退到「先收面板」这一步与 A/B 一致。
     WindowButtons {
-        visible: uiState.chromeReveal > 0.004
+        visible: uiState.chromeReveal > 0.004 && !layoutC.drawerCovering
         opacity: uiState.chromeReveal
         transform: Translate { y: (1 - uiState.chromeReveal) * -6 }
         // 有画面才压在画面上；空态时舞台是界面底色，三个键要跟着变浅。

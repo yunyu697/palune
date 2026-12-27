@@ -1,4 +1,4 @@
-# Palune 体验走查（task-chain audit）
+﻿# Palune 体验走查（task-chain audit）
 #
 # 目的：把"体验不好"落成可核对的截图与数字——每条真实任务链按步骤抓图，记录
 #       从启动到可抓图耗时、是否产出、进程是否早退。
@@ -26,7 +26,8 @@ param(
     [int]$ShotWidth = 1440,
     [int]$ShotHeight = 900,
     [string]$ConfigDir,
-    [switch]$KeepConfig
+    [switch]$KeepConfig,
+    [switch]$UpdateStartupBaseline
 )
 
 $ErrorActionPreference = 'Stop'
@@ -672,13 +673,50 @@ foreach ($mode in @('squeeze', 'float')) {
         throw ("主题 C 缺少「列表视图 + {0} 档」的媒体库场景：列表末行被胶囊截断这件事没有任何覆盖。" -f $mode)
     }
 }
-if ($Only) { $scenarios = $scenarios | Where-Object { $_.Id -match $Only -or $_.Chain -match $Only } }
+if ($Only) {
+    $all = @($scenarios).Count
+    $scenarios = $scenarios | Where-Object { $_.Id -match $Only -or $_.Chain -match $Only }
+    # 过滤后一个都没剩必须炸：`-Only` 是正则（对 id / 链名 -match），写 `"A1-,N1-"` 这种逗号串
+    # 一个都不匹配，脚本照样走完、照样 exit 0 —— 读的人只会看到「完成：0 个场景」并且当成通过。
+    if (@($scenarios).Count -eq 0) {
+        throw ("-Only '{0}' 一个场景都没匹配（共 {1} 个场景）。它是正则，多场景请写交替，如 -Only ""^(A1|N1)-""" -f $Only, $all)
+    }
+}
 # OutDir 必须是绝对路径：Start-Process 的 WorkingDirectory 是 exe 目录，
 # 相对路径会被应用按自己的 CWD 解析，截图就写进了 build\Release\docs\... 而脚本永远等不到文件。
 $OutDir = [IO.Path]::GetFullPath($OutDir, (Get-Location).Path)
 if (-not (Test-Path -LiteralPath $OutDir)) { New-Item -ItemType Directory -Path $OutDir -Force | Out-Null }
 
 $results = @()
+# 判据红项先收集、报告先落盘，最后统一 exit —— 一条判据红了不许把整轮证据带走。
+# 2026-12-28 起因：A1 冷启动超阈在写 results.json 之前 throw，148 个场景、141 张图只剩 PNG，
+# 没有一行判定记录：红在哪、其余 147 个场景什么结果，全都无从复核。
+$script:Reds = New-Object System.Collections.Generic.List[string]
+function Add-Red {
+    param([string]$Id, [string]$Why)
+    $script:Reds.Add(('{0}：{1}' -f $Id, $Why)) | Out-Null
+    Write-Host ("[红] {0}：{1}" -f $Id, $Why)
+}
+
+# 冷启动判据的基准按机器定，不拿开发机的绝对毫秒当门槛：
+# 2026-12-28 这台验证机上 qtReady→qmlLoaded 稳定约 1.9s（丢弃式预热前后几乎一样 → 是 QML 树加载成本，
+# 不是磁盘冷读，冷读假说被实测否掉），interactive 恒在 2.1–2.5s。1500ms 是开发机 200%DPI 上标的
+# 1277+18%，换机器就必红，红了也不说明产品变慢 —— 它测的成了「哪台机器」。
+# 改法：本机基线 + 回归容许度，另加 4000ms 绝对天花板管「能不能开」；无基线的新机器只判天花板不红。
+$baselinePath = Join-Path $RepoRoot 'tools\qa\baselines\startup.json'
+$machineKey = ('{0}|{1}x{2}' -f $env:COMPUTERNAME, $ShotWidth, $ShotHeight)
+$startupBaseline = $null
+if (Test-Path -LiteralPath $baselinePath) {
+    $blob0 = Get-Content -LiteralPath $baselinePath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $hit0 = @($blob0.machines | Where-Object { $_.key -eq $machineKey })
+    if ($hit0.Count -gt 0) { $startupBaseline = $hit0[0] }
+}
+if ($startupBaseline) {
+    $limPre = [int]($startupBaseline.interactiveMs * (1 + $startupBaseline.tolerancePct / 100) + $startupBaseline.toleranceMs)
+    Write-Host ("冷启动基线（{0}）：interactive {1}ms，红阈 {2}ms（+{3}% +{4}ms）" -f $machineKey, $startupBaseline.interactiveMs, $limPre, $startupBaseline.tolerancePct, $startupBaseline.toleranceMs)
+} else {
+    Write-Host ("[WARN] 本机无冷启动基线（key={0}）：本轮只判 4000ms 天花板；要判回归先跑 -UpdateStartupBaseline" -f $machineKey)
+}
 foreach ($s in $scenarios) {
     Get-Process -Name Palune -ErrorAction SilentlyContinue | Stop-Process -Force
     # 杀完要等它真的消失再起下一个：Stop-Process 返回时进程可能还在退出，
@@ -780,6 +818,14 @@ foreach ($s in $scenarios) {
     # 媒体库默认按「开启」跑：A/B/C/E/F 各链的取证对象就是库存在时的界面，
     # 全新安装默认关闭这件事由 G 链显式覆盖（'off'），两边不能混。
     $runEnv = @{ PALUNE_CONFIG_DIR = $sceneCfg; PALUNE_SHOT_LIBRARY_STATE = 'on' }
+    # 一律自己杀进程，不让应用自己退（PALUNE_SHOT_KEEP=1）。原因是一个真实竞态：
+    # 应用在起抓图通道时按「抓图延迟 + 700ms」排了个自退定时器，而抓图本身要先等启动底色淡出
+    # （最多 6000ms）再等遮罩 exposed（最多 5000ms）。机器一慢，自退定时器先到 → 窗口开始收，
+    # 抓图这时才去 grabWindow，拿到的全透明 → 应用按「遮罩窗口没有渲染出任何内容」exit 3、不存图。
+    # 2026-12-28 实测：D24 与 I3 单跑都复现，日志里「抓图完成，退出进程」比「截图失败」早 8 秒。
+    # 脚本本来就会在拿到图之后 Stop-Process（见下方 $proc.HasExited 分支），所以关掉自退没有副作用；
+    # 抓图失败那条 exit 3 不受 KEEP 影响，KnownGap 判定照旧。
+    if (-not $runEnv.ContainsKey('PALUNE_SHOT_KEEP')) { $runEnv['PALUNE_SHOT_KEEP'] = '1' }
     foreach ($k in $s.Env.Keys) { $runEnv[$k] = $s.Env[$k] }
     # 空态「继续上次」只在有最近记录时出现：给场景种一条（路径;续播秒）。
     if ($s.SeedRecent) {
@@ -866,7 +912,14 @@ foreach ($s in $scenarios) {
     # 那是产品侧的正确行为，不是缺陷；这类场景单独记一档，既不冒充 OK，也不把整轮走查判红。
     # 判据仍然收口在它该收口的地方：钉住那张必须有控件亮像素（见下方 T 链判定）。
     $knownGap = if ($s.KnownGap -and -not $captured -and $exitCode -eq 3) { [string]$s.KnownGap } else { '' }
-    $status = if ($captured) { 'OK' } elseif ($knownGap) { '已知缺口' } elseif ($earlyExit) { '进程提前退出' } else { '未拿到截图' }
+    # exit 3 = 应用自己判「遮罩窗口没有渲染出任何内容」并拒存（AppController 里那道防假图守卫）。
+    # 没声明 KnownGap 时这也算失败，但原因不是「进程提前退出」而是「抓到的是一张空覆盖层」——
+    # 两种因由混在一个标签下，读报告的人会去查崩溃，实际该查的是抓图时机（见上方 PALUNE_SHOT_KEEP 注释）。
+    $status = if ($captured) { 'OK' }
+              elseif ($knownGap) { '已知缺口' }
+              elseif ($exitCode -eq 3) { '空覆盖层（拒存）' }
+              elseif ($earlyExit) { '进程提前退出' }
+              else { '未拿到截图' }
     $errText = if (Test-Path -LiteralPath $stderr) { Get-Content -LiteralPath $stderr -Raw -ErrorAction SilentlyContinue } else { '' }
     if ($errText -and $errText.Length -gt 400) { $errText = $errText.Substring(0, 400) }
     $openName = if ($s.Open) { Split-Path $s.Open -Leaf } else { '' }
@@ -932,6 +985,7 @@ if ($frameScenes.Count -ge 2 -and (Test-Path -LiteralPath $shotDir)) {
 }
 $f1 = if ($frameFiles.Count -ge 1) { $frameFiles[0] } else { '' }
 $f3 = if ($frameFiles.Count -ge 2) { $frameFiles[1] } else { '' }
+try {
 if ($f1 -and $f3 -and (Test-Path -LiteralPath $f1) -and (Test-Path -LiteralPath $f3)) {
     $ratio = Compare-ShotPixels -A $f1 -B $f3
     if ($ratio -lt 0) {
@@ -942,9 +996,11 @@ if ($f1 -and $f3 -and (Test-Path -LiteralPath $f1) -and (Test-Path -LiteralPath 
         Write-Host ("逐帧核对通过：+1 帧与 +3 帧落盘帧差异 {0:P2}" -f $ratio)
     }
 }
+} catch { Add-Red 'I5/I6-逐帧' $_.Exception.Message }
 # 字幕样式判定（A6）：同一帧、两套样式各一张 mpv 截图，字幕块必须真的变了。
 # 只比应用内抓图没意义——字幕由 libass 画在 mpv 子窗里，QML 抓图看不到。
 $styleScenes = @($results | Where-Object { $_.actions -match 'screenshot' -and $_.open -match '23-subs' })
+try {
 if ($styleScenes.Count -ge 2 -and (Test-Path -LiteralPath $shotDir)) {
     # 同一秒两次截图：第二张会带 "-1" 后缀。按写入时间取最新的两张，避免跨轮残留。
     $styleShots = @(Get-ChildItem -LiteralPath $shotDir -Filter '23-subs-480p-*.png' |
@@ -961,6 +1017,7 @@ if ($styleScenes.Count -ge 2 -and (Test-Path -LiteralPath $shotDir)) {
         Write-Host ("字幕样式核对通过：默认 vs 放大 画面差异 {0:P2}（{1} vs {2}）" -f $ratio, $styleShots[0].Name, $styleShots[1].Name)
     }
 }
+} catch { Add-Red 'A6-字幕样式' $_.Exception.Message }
 # 控制条显隐判定（T 链）：逐主题比「钉住 vs 静置」两张。
 # 这条判据防的不是产品代码，是取证链路：抓图前那段强制常显一旦复活，
 # 两张图会重新变成同一张常显图，而运行记录照样是 OK、字节数也照样有值。
@@ -989,6 +1046,7 @@ function Measure-BrightPixels {
 $chromeShots = @($results | Where-Object { $_.chain -match 'T 控制条显隐' })
 $chromeThemes = @($chromeShots | Group-Object theme | Sort-Object Name)
 foreach ($g in $chromeThemes) {
+  try {
     $theme = $g.Name
     $pinShot = @($g.Group | Where-Object { $_.id -match '钉住热区' })[0]
     $idleShot = @($g.Group | Where-Object { $_.id -match '静置隐藏' })[0]
@@ -1062,51 +1120,136 @@ foreach ($g in $chromeThemes) {
         throw ("主题 {0} 隐藏态还有亮像素 {1:P3}（阀 0.02%）：控制条只藏走了一部分，面板/信息条之类的控件留在了画面上" -f $theme, $idleBright)
     }
     Write-Host ("控制条显隐核对通过（主题 {0}）：钉住 vs 静置 画面差异 {1:P2}，亮像素 {2:P3} vs {3:P3}" -f $theme, $ratio, $pinBright, $idleBright)
+  } catch { Add-Red ("T-控制条-" + $g.Name) $_.Exception.Message }
 }
 # 冷启动判据（A1）：日志里的 interactive 打点＝覆盖层开始淡出、界面可点的时刻。
-# 阈值 1500ms 写在 MAINPATH §3，只对「无文件冷启动」成立——有文件时遮罩要等首帧，
-# 那是 A4 的指标，混在一起会把两个阶段的问题算成一个。
-# 1500 = 本机 200% DPI 连跑实测上限 1277ms + 约 18% 余量（原按 1200 钉，连跑会偶发超阈，
-# 那是机器抖动不是回归，判据要能区分「慢了」和「抖了」）。
-# 日志每次启动写一组「启动时间轴」（以 qtReady 开头），按出现顺序与本轮场景一一对应。
-if (@($results | Where-Object { $_.chain -match 'J 冷启动' }).Count -gt 0) {
-    $logFiles = @(Get-ChildItem -LiteralPath $ConfigDir -Recurse -Filter 'palune.log' -ErrorAction SilentlyContinue |
-        Sort-Object LastWriteTime)
-    if ($logFiles.Count -eq 0) {
-        throw "找不到 palune.log：冷启动时长无法判定（A1）"
-    }
-    # 每场景一个配置目录之后，日志按场景分散在各子目录：必须按写入时间把所有文件串起来再分组。
-    # 只看最后一个文件（改动前的写法）会把 N 次启动读成 1 次，判据直接抛「分组不足」。
-    $marks = @(foreach ($lf in $logFiles) {
-        Select-String -Path $lf.FullName -Pattern '启动时间轴：(\w+) = (-?\d+)ms' |
-            ForEach-Object { [pscustomobject]@{ Name = $_.Matches[0].Groups[1].Value; Ms = [int]$_.Matches[0].Groups[2].Value } }
-    })
-    $groups = @()
-    $cur = @{}
-    foreach ($m in $marks) {
-        if ($m.Name -eq 'qtReady' -and $cur.Count -gt 0) { $groups += ,$cur; $cur = @{} }
-        $cur[$m.Name] = $m.Ms
-    }
-    if ($cur.Count -gt 0) { $groups += ,$cur }
-    $n = @($results).Count
-    if ($groups.Count -lt $n) {
-        throw ("日志启动分组不足：{0} 组 < 本轮 {1} 次启动（每次启动都应写一组启动时间轴）" -f $groups.Count, $n)
-    }
-    $tail = $groups[($groups.Count - $n)..($groups.Count - 1)]
-    for ($i = 0; $i -lt $n; $i++) {
-        $scene = $results[$i]
-        $group = $tail[$i]
-        if (-not $group.ContainsKey('interactive')) {
-            throw ("场景 {0} 没有 interactive 打点：覆盖层没淡出过，冷启动判据不成立" -f $scene.id)
+# 只对「无文件冷启动」成立：有文件时遮罩要等首帧，那段归 A4，混在一起会把两个阶段算成一个。
+#
+# 2026-12-28 重订口径（原口径：绝对 1500ms）。原口径在两台机器上互相打架：
+#   开发机 200% DPI 连跑上限 1277ms → 定了 1500（+18% 余量）；
+#   验证机实测 qtReady→qmlLoaded 稳定约 1.9s、interactive 恒在 2.1–2.5s，从未有一次低于 1500。
+# 先怀疑「冷读」并做了丢弃式预热，预热前后读数几乎不变（2273 / 2092 / 2482）——冷读假说被实测否掉，
+# 差价是 QML 树加载成本，属机器差异。于是 1500ms 这条门槛在这台机器上必红，红了也不说明产品变慢，
+# 它测的是「哪台机器」。判据要能区分「比本机以前慢了」和「这台机器本来就慢」。
+# 现口径三条，**只对 A1（无文件空态首启）成立**：
+#   R1 时间轴必须齐（qtReady → qmlLoaded → firstFrame → interactive 都在，缺一条红）；
+#   R2 本机回归：interactive ≤ 本机基线 ×(1+tolerancePct%) + toleranceMs（基线在 tools/qa/baselines/startup.json，
+#      按「机器名|抓图尺寸」分条；换机器就换条目，不互相牵连）；
+#   R3 绝对天花板 4000ms：跟基线无关，只管「这台机器上还开得起来」。
+# 别的场景只记时间轴、不判时长：借 A1 的门槛没证据，第五轮就误红两条
+# （Y2 6928 / Y22 4924ms，单跑复测 2004 / 2055ms —— 全量长跑里的瞬时争用）。
+# 没有基线的新机器只判 R3 并打印采样提示（不红）——否则每换一台机器都要重演一次今天的误判。
+# 采样：pwsh -File tools\qa\run_experience_audit.ps1 -Only "A1-" -UpdateStartupBaseline
+$coldChain = @($results | Where-Object { $_.chain -match 'J 冷启动' -or $_.id -match '^A1' })
+if ($coldChain.Count -gt 0) {
+    try {
+        $logFiles = @(Get-ChildItem -LiteralPath $ConfigDir -Recurse -Filter 'palune.log' -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime)
+        if ($logFiles.Count -eq 0) {
+            throw "找不到 palune.log：冷启动时长无法判定（A1）"
         }
-        # 有文件时遮罩要等首帧，那段时长归 A4；空态与「启动即海报墙」都算冷启动，一并判。
-        if ($scene.open -eq '' -and $group['interactive'] -gt 1500) {
-            throw ("冷启动到可交互超过阈值：{0} = {1}ms（阈 1500ms）" -f $scene.id, $group['interactive'])
+        # 每场景一个配置目录之后，日志按场景分散在各子目录：必须按写入时间把所有文件串起来再分组。
+        # 只看最后一个文件（改动前的写法）会把 N 次启动读成 1 次，判据直接抛「分组不足」。
+        $marks = @(foreach ($lf in $logFiles) {
+            Select-String -Path $lf.FullName -Pattern '启动时间轴：(\w+) = (-?\d+)ms' |
+                ForEach-Object { [pscustomobject]@{ Name = $_.Matches[0].Groups[1].Value; Ms = [int]$_.Matches[0].Groups[2].Value } }
+        })
+        $groups = @()
+        $cur = @{}
+        foreach ($m in $marks) {
+            if ($m.Name -eq 'qtReady' -and $cur.Count -gt 0) { $groups += ,$cur; $cur = @{} }
+            $cur[$m.Name] = $m.Ms
         }
-        Write-Host ("冷启动时间轴：{0} → interactive {1}ms（firstFrame {2}ms）" -f $scene.id, $group['interactive'],
-            $(if ($group.ContainsKey('firstFrame')) { $group['firstFrame'] } else { '-' }))
+        if ($cur.Count -gt 0) { $groups += ,$cur }
+        $n = @($results).Count
+        if ($groups.Count -lt $n) {
+            throw ("日志启动分组不足：{0} 组 < 本轮 {1} 次启动（每次启动都应写一组启动时间轴）" -f $groups.Count, $n)
+        }
+        $tailGroups = $groups[($groups.Count - $n)..($groups.Count - 1)]
+        $a1Samples = @()
+        for ($i = 0; $i -lt $n; $i++) {
+            $scene = $results[$i]
+            $group = $tailGroups[$i]
+            # R1：时间轴必须齐。缺打点说明那次启动没走到「可点」，或打点被删了 —— 两种都不能当通过。
+            $missing = @(@('qtReady', 'qmlLoaded', 'firstFrame', 'interactive') | Where-Object { -not $group.ContainsKey($_) })
+            if ($missing.Count -gt 0) {
+                Add-Red ("{0}-冷启动" -f $scene.id) ("启动时间轴缺打点：{0}（判据不成立，不能当通过）" -f ($missing -join '、'))
+                continue
+            }
+            $tv = [int]$group['interactive']
+            $readSeg = [int]$group['qmlLoaded'] - [int]$group['qtReady']
+            $phases = "qtReady {0} / qmlLoaded {1} / firstFrame {2} / interactive {3}ms（读盘段 {4}ms）" -f `
+                $group['qtReady'], $group['qmlLoaded'], $group['firstFrame'], $tv, $readSeg
+            # 每个场景的启动时间轴都记进 results：不判的场景也要留读数，
+            # 否则以后查「这版启动是不是慢了」只能翻日志，而日志跑完就被清掉。
+            $scene | Add-Member -NotePropertyName startup -NotePropertyValue ([pscustomobject]@{
+                    qtReady     = [int]$group['qtReady']
+                    qmlLoaded   = [int]$group['qmlLoaded']
+                    firstFrame  = [int]$group['firstFrame']
+                    interactive = $tv
+                    readSeg     = $readSeg
+                }) -Force
+            # 时长判据只对 A1 成立：4000ms 天花板与基线都是用 A1 的无文件空态采出来的。
+            # 2026-12-28 第五轮把门槛套到所有无文件场景，误红两条（Y2 6928ms / Y22 4924ms）。
+            # 单跑复测这两条是 2004 / 2055ms，同批其余场景 1.9–2.6s —— 那两跳是全量长跑里的瞬时争用，
+            # 既不是这两个场景的固有成本，也不是产品变慢。所以别的场景只记读数不判；
+            # 要判就给它们各自采基线，不能借 A1 的。
+            if ($scene.id -notmatch '^A1') {
+                Write-Host ("启动时间轴（只记录）：{0} {1}" -f $scene.id, $phases)
+                continue
+            }
+            $a1Samples += $tv
+            if ($tv -gt 4000) {
+                Add-Red ("{0}-冷启动" -f $scene.id) ("interactive {0}ms 超 4000ms 天花板（{1}）：这台机器上已经开不动" -f $tv, $phases)
+                continue
+            }
+            if ($startupBaseline) {
+                $lim = [int]($startupBaseline.interactiveMs * (1 + $startupBaseline.tolerancePct / 100) + $startupBaseline.toleranceMs)
+                if ($tv -gt $lim) {
+                    Add-Red ("{0}-冷启动" -f $scene.id) ("interactive {0}ms 超本机红阈 {1}ms（基线 {2}ms，本次 +{3:P0}；{4}）" -f `
+                        $tv, $lim, $startupBaseline.interactiveMs, (($tv - $startupBaseline.interactiveMs) / $startupBaseline.interactiveMs), $phases)
+                    continue
+                }
+                Write-Host ("冷启动：{0} interactive {1}ms ≤ 本机红阈 {2}ms（{3}）" -f $scene.id, $tv, $lim, $phases)
+            } else {
+                Write-Host ("冷启动：{0} interactive {1}ms（无本机基线，只判 4000ms 天花板；{2}）" -f $scene.id, $tv, $phases)
+            }
+        }
+        if ($UpdateStartupBaseline -and $a1Samples.Count -gt 0) {
+            # 一次运行只采样一个 A1：基线按「历次采样累积后取中位数」算，别让一次读数定生死。
+            # 每跑一次 -UpdateStartupBaseline 追加一个样本（只留最近 9 个），中位数随之更新。
+            $blob = if (Test-Path -LiteralPath $baselinePath) {
+                Get-Content -LiteralPath $baselinePath -Raw -Encoding UTF8 | ConvertFrom-Json
+            } else { [pscustomobject]@{ schemaVersion = 1; machines = @() } }
+            $prev = @($blob.machines | Where-Object { $_.key -eq $machineKey })
+            $hist = @()
+            if ($prev.Count -gt 0 -and $prev[0].samples) { $hist = @($prev[0].samples | ForEach-Object { [int]$_ }) }
+            $hist += @($a1Samples | ForEach-Object { [int]$_ })
+            if ($hist.Count -gt 9) { $hist = @($hist[($hist.Count - 9)..($hist.Count - 1)]) }
+            $sorted = @($hist | Sort-Object)
+            $median = [int]$sorted[[int][Math]::Floor(($sorted.Count - 1) / 2)]
+            $machines = @($blob.machines | Where-Object { $_.key -ne $machineKey })
+            $machines += [pscustomobject][ordered]@{
+                key = $machineKey
+                interactiveMs = $median
+                # 40% + 200ms：本机实测同构建连跑抖动区间 2092–2847ms（±27%），
+                # 留窄了就是每轮抽签（实测 +15% 那档连红两次），留宽了才只抓真回归。
+                tolerancePct = 40
+                toleranceMs = 200
+                sampledAt = (Get-Date -Format 'yyyy-MM-dd')
+                samples = $hist
+                note = 'A1 无文件冷启动 interactive：历次采样中位数；换机器另起一条'
+            }
+            $outBlob = [ordered]@{ schemaVersion = 1; machines = $machines }
+            New-Item -ItemType Directory -Force -Path (Split-Path $baselinePath -Parent) | Out-Null
+            [IO.File]::WriteAllText($baselinePath, ($outBlob | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding($false)))
+            Write-Host ("冷启动基线已写入：{0} → interactive {1}ms（{2} 次采样中位数）" -f $machineKey, $median, $a1Samples.Count)
+        }
+    } catch {
+        Add-Red 'A1-冷启动' $_.Exception.Message
     }
 }
+# 报告先落盘，判据红项最后统一 exit：证据不许被判据带走。
 $results | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $OutDir 'results.json') -Encoding UTF8
 
 $md = @()
@@ -1116,11 +1259,23 @@ $md += ('- 生成时间：' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))
 $md += ('- 可执行文件：`' + $Exe + '`')
 $md += '- `qml` = 应用内截图（只含 QML 覆盖层，播放态视频区为黑）；`os` = 系统级窗口截图（含视频子窗与控件条）。'
 $md += '- 判定：`OK` 产出截图；`已知缺口` = 该场景要证明的状态使覆盖层本就全透明、抓图器拒存空图（真值记在 knownGap）；`进程提前退出` / `未拿到截图` 记为缺陷候选。'
+if ($startupBaseline) {
+    $md += ('- 冷启动判据：本机基线 `{0}` interactive {1}ms，红阈 {2}ms（+{3}% +{4}ms），另加 4000ms 天花板。' -f `
+        $machineKey, $startupBaseline.interactiveMs, [int]($startupBaseline.interactiveMs * (1 + $startupBaseline.tolerancePct / 100) + $startupBaseline.toleranceMs), $startupBaseline.tolerancePct, $startupBaseline.toleranceMs)
+} else {
+    $md += ('- 冷启动判据：本机 `{0}` 无基线，本轮只判 4000ms 天花板；回归判据需先 `-UpdateStartupBaseline` 采样。' -f $machineKey)
+}
 $md += ''
 $md += '| 场景 | 链 | 说明 | 主题 | 方式 | 结果 | 启动→抓图 | 截图 |'
 $md += '| --- | --- | --- | --- | --- | --- | --- | --- |'
 foreach ($r in $results) {
     $md += ('| {0} | {1} | {2} | {3} | {4} | {5} | {6} ms | {7} |' -f $r.id, $r.chain, $r.title, $r.theme, $r.mode, $r.status, $r.elapsedMs, $(if ($r.png) { $r.png } else { '—' }))
+}
+if ($script:Reds.Count -gt 0) {
+    $md += ''
+    $md += ('## 判据红项（{0} 条）' -f $script:Reds.Count)
+    $md += ''
+    foreach ($r in $script:Reds) { $md += ('- ' + $r) }
 }
 $md | Set-Content -LiteralPath (Join-Path $OutDir 'summary.md') -Encoding UTF8
 
@@ -1128,10 +1283,15 @@ $failed = @($results | Where-Object { $_.status -ne 'OK' -and $_.status -ne '已
 $gaps = @($results | Where-Object { $_.status -eq '已知缺口' })
 $declared = @($results | Where-Object { $_.declaredGap })
 Write-Host ''
-Write-Host ("完成：{0} 个场景，{1} 个未拿到截图，{2} 个已知缺口（声明 {3} 条）" -f $results.Count, $failed.Count, $gaps.Count, $declared.Count)
+Write-Host ("完成：{0} 个场景，{1} 个未拿到截图，{2} 个已知缺口（声明 {3} 条），判据红 {4} 条" -f $results.Count, $failed.Count, $gaps.Count, $declared.Count, $script:Reds.Count)
 foreach ($g in $gaps) { Write-Host ("  已知缺口：{0}（{1}）" -f $g.id, $g.knownGap) }
 foreach ($d in $declared) {
     Write-Host ("  声明缺口：{0} —— 静置隐藏态取证受真实指针影响，本次能不能用见上面该主题那一行" -f $d.id)
 }
+if ($script:Reds.Count -gt 0) {
+    Write-Host ''
+    Write-Host "判据红项（证据已写盘，红项只在这里列）："
+    foreach ($r in $script:Reds) { Write-Host ("  [红] " + $r) }
+}
 Write-Host ("产物目录：{0}" -f $OutDir)
-exit $(if ($failed.Count -gt 0) { 1 } else { 0 })
+exit $(if ($failed.Count -gt 0 -or $script:Reds.Count -gt 0) { 1 } else { 0 })

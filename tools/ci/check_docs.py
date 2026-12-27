@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """文档预算与职责边界门禁（4.4.0 起）。
 
@@ -43,7 +43,7 @@ BUDGET = {
     "docs/RELEASES.md": (240, 24),
     "docs/HISTORY.md": (120, 12),
     "docs/decisions": (1600, 120),          # 目录合计
-    "TODO.md": (470, 36),             # 台账随批次增长：B6 起 32 -> 34 -> 36 KB（B6 收 4 条成项 + 1 条待开工，35.2 KB）
+    "TODO.md": (480, 40),             # 台账随批次增长：B6 起 32 -> 34 -> 36 KB；B7 收 T-66/T-67 后 35.8 KB -> 40 KB（成项正文带读数，逐条压缩得不偿失）
 }
 
 # D2：允许出现在根目录的 md

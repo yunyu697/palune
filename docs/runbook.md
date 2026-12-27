@@ -297,8 +297,20 @@ Start-Process -FilePath $Exe -ArgumentList $args -PassThru -Wait
 - `--ui-capture` 现在自动把动效档位设为 `off`（动画中间帧不进判据），所以不必为等动画放大 `PALUNE_SHOT_DELAY`；截图若拿到全透明帧（遮罩窗口没渲染出内容），进程以退出码 **3** 结束且不保存文件——看到 3 就是通道问题，不是界面问题。
 - 每场景必须用**全新 cfg 目录**，并在运行前重写 `settings.toml`（只留 `[ui] appearance/theme`）：续播断点写在 `[resume]` 段，只删 `watch-history.json` 清不掉，会拍出「已从 xx 继续」toast 污染画面。
 - **取媒体库形态必须显式开库**：全新 cfg 里 `MediaLibraryService::load()` 在 `library.enabled` 缺键时按「配过目录或服务器才开」推断，默认是关。只写 `[ui]` 的话 `openLibrary` 会被 `libraryEnabled` 拦成空窗，看起来像「媒体库按钮消失了」——这是配置问题，不是界面问题。取证时补 `[library]` + `enabled = true` + `roots = ["<素材目录>"]`；C9 的 `pixel_baseline.json` 场景直接写 `shot.library` 让 `capture()` 自动补这一段。
-- **两行控制条的皮肤（B）拍浮层要抬整条技术带**：`TransportOverflow` 只按一行高度抬时，弹层会压住技术条的码率/帧率。B 传 `riseExtra: controlBar.techVisible ? layoutB.techBarHeight + tokens.spaceS : 0`，拍之前确认技术条可见，否则拍不到这个问题。
-- **每次跑之前先 `Get-Process Palune | %{ $_.Kill() }`**：残留进程会让新实例的遮罩窗口拿不到 exposed 帧，截图出来是纯黑（或只有 toast），而 `PALUNE_SHOT_GEOM` 照样能读出完整对象树、`chrome*` 照样报 `可见=是`——两路读数一个有一个没有，很容易被当成界面 bug 查半天。退出码 3、图 < 15 KB、图里只剩 toast，三者任一出现就先去查进程，不要先查 QML。
+- **两行控制条皮肤（B）拍浮层要抬整条技术带**：`TransportOverflow` 只按一行高度抬会压住码率/帧率；B 传 `riseExtra: controlBar.techVisible ? layoutB.techBarHeight + tokens.spaceS : 0`，拍前确认技术条可见。
+- **每次跑之前先 `Get-Process Palune | %{ $_.Kill() }`**：残留进程会让新实例的遮罩窗口拿不到 exposed 帧，截图纯黑或只剩 toast，而 `PALUNE_SHOT_GEOM` 照样读出完整对象树、`chrome*` 照样报 `可见=是`——两路读数一个有一个没有，极易被当成界面 bug 查半天。图 < 15 KB 或只剩 toast，先查进程，别先查 QML。
+
+### 10.1 体验走查脚本（全界面，约 45 分钟起）
+
+```powershell
+pwsh -File tools\qa\run_experience_audit.ps1 -Exe <Palune.exe> -OutDir D:\palune-qa\<批次>\audit [-Only "^(A1|N1)-"]
+```
+
+- **独占机器**（并行会让读数漂）；缺样本调 `tools\qa\provision_samples.ps1` 补齐。`-Only` 是**正则**（匹配场景 id 或链名，多场景写交替 `^(A1|N1)-`），过滤剩 0 个场景直接抛错，不再假绿。
+- **单跑不等于判据通过**：判定按链触发（现为「J 链或 A1 任一存在即判」），读到 `exit=0` 先去 summary 确认那行判定真的在。
+- **报告先落盘**：`results.json` / `summary.md` 在判定前写完，红项集中列在「判据红项」段；修之前 A1 一红就带走整轮记录、只剩 PNG。
+- **冷启动只判 A1**，按本机基线（`tools\qa\baselines\startup.json`，键为「机器名|抓图尺寸」）：interactive ≤ 基线×(1+40%)+200ms，另有 4000ms 天花板；本机同构建抖动 2092–2847ms，容差留窄就是每轮抽签。换机器首跑只判天花板并提示采样：`-Only "A1-" -UpdateStartupBaseline`。其余场景只把时间轴记进 `startup` 字段，不判时长。
+- **退出码 3 有两个来由**：①`KnownGap` —— 静置隐藏画面本就全透明、抓图器拒存，只判对照那张（钉住热区）要有控件亮像素；②自退竞态 —— 应用按「抓图延迟+700ms」自退，抓图却先等淡出（≤6s）与 exposed（≤5s），机器慢时自退先到、窗口已收 → 全透明被拒存；脚本一律 `PALUNE_SHOT_KEEP=1` 自己收进程，应用侧待修。
 
 ## 11. 交接物怎么生成（2026-12-26 定论）
 

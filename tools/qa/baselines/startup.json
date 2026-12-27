@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "machines": [
+    {
+      "key": "MS-7B54|1440x900",
+      "interactiveMs": 2452,
+      "tolerancePct": 40,
+      "toleranceMs": 200,
+      "sampledAt": "2026-12-28",
+      "samples": [
+        2503,
+        2452,
+        2358
+      ],
+      "note": "A1 无文件冷启动 interactive：历次采样中位数；换机器另起一条"
+    }
+  ]
+}

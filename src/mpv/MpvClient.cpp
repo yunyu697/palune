@@ -350,6 +350,30 @@ void MpvClient::refreshFrame()
         Log::warn(QStringLiteral("刷新帧失败（暂停态 seek %1s）").arg(m_position));
 }
 
+// 生成的纯镜像标量属性的比较口径（值没变就不发信号，避免界面空转）。
+#define PALUNE_CMP_FUZZY_CASE(name) (!qFuzzyCompare(value_##name + 1.0, m_##name + 1.0))
+#define PALUNE_CMP_FUZZY_NEW(name, nv) (!qFuzzyCompare(nv + 1.0, m_##name + 1.0))
+#define PALUNE_CMP_EXACT_CASE(name) (value_##name != m_##name)
+#define PALUNE_CMP_EXACT_NEW(name, nv) (nv != m_##name)
+
+// 生成属性的 setter：只写 mpv 与本地缓存，不做任何别的动作。
+// 要「写完还要改界面或内核别的项」的属性不属于这一类，留在手写路径里。
+#define PALUNE_PROP_SETTER_IMPL(Enum, Cap, name, type, fmt, mpvProp, cmp) \
+    void MpvClient::set##Cap(type value) \
+    { \
+        if (!m_initialized) \
+            return; \
+        type v = value; \
+        if (m_api->setProperty(m_mpv, mpvProp, fmt, &v) < 0) \
+            return; \
+        if (PALUNE_CMP_##cmp##_NEW(name, v)) { \
+            m_##name = v; \
+            emit name##Changed(); \
+        } \
+    }
+PALUNE_MPV_SIMPLE_PROPS(PALUNE_PROP_SETTER_IMPL)
+#undef PALUNE_PROP_SETTER_IMPL
+
 void MpvClient::setVolume(double volume)
 {
     if (!m_initialized)
@@ -1772,6 +1796,11 @@ void MpvClient::setupPropertyObservers()
 // 真值随后用 get_property_async 去取：既不用每 5ms 同步拉，也不用管节点内存归属。
     observe(ObsTrackList, "track-list", MPV_FORMAT_NONE);
     observe(ObsVideoParams, "video-params", MPV_FORMAT_NONE);
+    // 生成的纯镜像标量：属性名与格式都来自 specs/mpv-props.tsv
+#define PALUNE_PROP_OBSERVE(Enum, Cap, name, type, fmt, mpvProp, cmp) \
+    observe(Enum, mpvProp, fmt);
+    PALUNE_MPV_SIMPLE_PROPS(PALUNE_PROP_OBSERVE)
+#undef PALUNE_PROP_OBSERVE
 }
 
 // 直播判定只看网络源：本地文件 duration 为 0 属于「读不出时长/文件坏了」，不是直播，
@@ -1934,6 +1963,20 @@ void MpvClient::handlePropertyChange(uint64_t id, mpv_event_property *prop)
         }
         break;
     }
+    // 生成的纯镜像标量：赋值 + 通知，没有副作用（有副作用的走上面的手写分支）
+#define PALUNE_PROP_CASE(Enum, Cap, name, type, fmt, mpvProp, cmp) \
+    case Enum: { \
+        if (prop->format != fmt) \
+            break; \
+        const type value_##name = *static_cast<type *>(prop->data); \
+        if (PALUNE_CMP_##cmp##_CASE(name)) { \
+            m_##name = value_##name; \
+            emit name##Changed(); \
+        } \
+        break; \
+    }
+    PALUNE_MPV_SIMPLE_PROPS(PALUNE_PROP_CASE)
+#undef PALUNE_PROP_CASE
     default:
         break;
     }

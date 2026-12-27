@@ -62,7 +62,24 @@ add_custom_command(
         "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen/gen_radius_tokens.py"
     COMMENT "生成 RadiusTokens.inc（来自 qml/tokens/Tokens.qml）"
     VERBATIM)
-add_custom_target(palune_generated DEPENDS "${PALUNE_ACTION_INC}" "${PALUNE_RADIUS_INC}")
+# mpv 纯镜像标量属性 → Q_PROPERTY / getter / setter / 观察分支
+#
+# 为什么生成：这类属性「声明、访问器、观察注册、switch 分支、成员缓存」五处必须同步，
+# 手写时漏一处就是静默不生效（值写不进、或写进了界面不动）。带业务副作用的属性
+# （duration 判直播、track-list 刷轨表等）不能由生成器表达，它们在 TSV 里标 manual。
+set(PALUNE_MPV_INC "${PALUNE_GENERATED_DIR}/MpvProps.inc")
+add_custom_command(
+    OUTPUT "${PALUNE_MPV_INC}"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen/gen_mpv_props.py"
+            --out "${PALUNE_MPV_INC}"
+            --tsv "${CMAKE_CURRENT_SOURCE_DIR}/specs/mpv-props.tsv"
+    DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/specs/mpv-props.tsv"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen/gen_mpv_props.py"
+    COMMENT "生成 MpvProps.inc（来自 specs/mpv-props.tsv）"
+    VERBATIM)
+add_custom_target(palune_generated DEPENDS "${PALUNE_ACTION_INC}" "${PALUNE_RADIUS_INC}"
+                                         "${PALUNE_MPV_INC}")
 
 add_library(palune_core STATIC
     src/core/AppPaths.cpp

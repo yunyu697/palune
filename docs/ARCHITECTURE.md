@@ -135,6 +135,7 @@
 - 生命周期：create → 设置属性（渲染上下文必须早于 VO 创建）→ 加载 → 关闭。
 - 命令：统一命令队列，`loadfile`/`seek` 等长耗时命令走 async 并带请求 ID，UI 可取消/去重；连续 seek 合并为最后一次。
 - 属性：只观察需要的属性（`time-pos`、`duration`、`pause`、`core-idle`、`eof-reached`、`track-list`、`chapter-list`、`video-params`、`current-vo`、`decoder`、`demuxer-cache-state`、`frame-drop-count`、`mistimed-frame-count`），按频率分档（时间码 4Hz、状态事件驱动、统计 1Hz）。
+- 属性账本：`specs/mpv-props.tsv` 是 `MpvClient` 暴露属性的唯一清单，一行一项（`id / qml / type / mpv / format / group / mode / note`）。`mode=simple` 是「mpv 有同名属性、动作只有赋值 + 发信号」的纯镜像标量，由 `tools/gen/gen_mpv_props.py` 生成 `build/generated/MpvProps.inc`（X-macro 清单 + 从 100 起的观察 id），`.h` 用五个展开器接声明/访问器/信号/成员/枚举位，`.cpp` 用三个展开器接 setter/observe/switch 分支——新增一个画面调参属性只改表里一行。`mode=manual` 是必须手写的属性（`duration` 还要跑直播判定、`track-list` 要刷轨表、`live`/`available` 是计算值），在表里留账而不是留空，避免「下一个改的人不知道它存在」。C11 守「每个手写 Q_PROPERTY 都有账 / 每条 manual 行都有实现者 / 生成项不与手写项或手写 `observe()` 撞车 / 三处消费都接线」。
 - 错误映射：mpv 的错误码/日志统一映射为 `PlayerError{code, file, stage, recoverable}`，驱动 UI 的错误页与自动回退。
 - 选项策略：内置一组“安全基线”选项；用户可覆盖白名单；`--script`、`--input-ipc-server`、`--config` 等危险项不允许从 UI 直接写入。
 - 版本适配：所有选项名/命令名集中在 `MpvCompat` 表，启动时自检，缺失即降级并记录。

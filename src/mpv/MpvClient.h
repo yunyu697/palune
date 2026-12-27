@@ -3,6 +3,7 @@
 #include <QLibrary>
 #include <QObject>
 #include <QTimer>
+#include <cstdint>
 
 struct mpv_handle;
 struct mpv_event;
@@ -57,6 +58,15 @@ class MpvClient : public QObject
     // 两者都是「看片时的临时视角」，换片自动复位（见 MpvClient.cpp 的 START_FILE 分支）。
     Q_PROPERTY(int videoRotation READ videoRotation NOTIFY videoOrientationChanged)
     Q_PROPERTY(bool videoMirrored READ videoMirrored NOTIFY videoOrientationChanged)
+    // 纯镜像标量属性：声明源是 specs/mpv-props.tsv 里 mode=simple 的行，由
+    // tools/gen/gen_mpv_props.py 生成。加一个画面调参属性 = 表里加一行，不用再改
+    // .h / .cpp 三处。带业务副作用的属性不在这里（TSV 的 manual 行是它们的账）。
+    // 表里必须写清「比较方式」：double 走 qFuzzyCompare，整数/布尔走精确比较。
+#include "generated/MpvProps.inc"
+#define PALUNE_PROP_QL(Enum, Cap, name, type, fmt, mpvProp, cmp) \
+    Q_PROPERTY(type name READ name WRITE set##Cap NOTIFY name##Changed)
+    PALUNE_MPV_SIMPLE_PROPS(PALUNE_PROP_QL)
+#undef PALUNE_PROP_QL
 
 public:
     explicit MpvClient(QObject *parent = nullptr);
@@ -66,6 +76,13 @@ public:
     bool available() const { return m_available; }
     QString loadError() const { return m_loadError; }
     bool setVideoWindow(qintptr wid);
+
+    // 生成属性的读写入口（getter 就地返回缓存值，写回走 setter）
+#define PALUNE_PROP_ACCESSOR(Enum, Cap, name, type, fmt, mpvProp, cmp) \
+    type name() const { return m_##name; } \
+    void set##Cap(type value);
+    PALUNE_MPV_SIMPLE_PROPS(PALUNE_PROP_ACCESSOR)
+#undef PALUNE_PROP_ACCESSOR
 
     Q_INVOKABLE bool openFile(const QString &path);
     bool openTestPattern();
@@ -248,6 +265,12 @@ QString hdrMode() const { return m_hdrMode; }
     QString backendDescription() const;
 
 signals:
+
+    // 生成属性的通知信号
+#define PALUNE_PROP_SIGNAL(Enum, Cap, name, type, fmt, mpvProp, cmp) \
+    void name##Changed();
+    PALUNE_MPV_SIMPLE_PROPS(PALUNE_PROP_SIGNAL)
+#undef PALUNE_PROP_SIGNAL
     void positionChanged();
     void durationChanged();
     void pausedChanged();
@@ -298,6 +321,9 @@ private:
         // mpv 0.35 之后没有 TRACKS_CHANGED / TRACK_SWITCHED 事件了，改为观察这两个属性。
         ObsTrackList,
         ObsVideoParams,
+        // 生成的纯镜像标量：id 由 specs/mpv-props.tsv 派发（100 起），与手写项
+        // 是同一个枚举类型，所以 observe() 与 switch 不需要任何 cast。
+        PALUNE_MPV_SIMPLE_IDS
     };
     void setupPropertyObservers();
     void handlePropertyChange(uint64_t id, mpv_event_property *prop);
@@ -332,6 +358,12 @@ private:
     QString m_loadError;
     double m_position = 0;
     double m_duration = 0;
+
+    // 生成属性的缓存值：由 mpv 观察事件写回，界面读的是这里
+#define PALUNE_PROP_MEMBER(Enum, Cap, name, type, fmt, mpvProp, cmp) \
+    type m_##name = type();
+    PALUNE_MPV_SIMPLE_PROPS(PALUNE_PROP_MEMBER)
+#undef PALUNE_PROP_MEMBER
     double m_volume = 100;
     bool m_paused = false;
     bool m_cacheBuffering = false;

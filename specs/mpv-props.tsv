@@ -1,0 +1,51 @@
+# 播放器属性账（唯一声明源）
+#
+# 一行一个 Q_PROPERTY。mode 只有两个值：
+#   simple —— 纯镜像标量：mpv 有同名属性、只做「赋值 + 发信号」，没有业务副作用。
+#             由 tools/gen/gen_mpv_props.py 生成声明/实现，新增一项只在这里加一行。
+#   manual —— 手写：带业务副作用或在 C++ 里算出来的。
+#             例：duration 里还跑直播 DVR 判定与 updateLiveState()；
+#                 track-list / video-params 要走 refreshTrackList()、updateVideoInfo() 解析；
+#                 live / available 是计算值，没有对应的 mpv 属性。
+#             这些不能生成——生成器只表达得了「赋值 + notify」。
+#
+# mpv 列填 "-" 表示没有直接映射（派生值、常量、或由别的观察回调顺带算出）。
+# tools/ci/check_mpv_props.py 判三件事：MpvClient.h 里每个 Q_PROPERTY 都在本表里、
+# 本表每行都在 .h 里、simple 行的 mpv 名不重复。
+id	qml	type	mpv	format	group	mode	note
+position	position	double	time-pos	MPV_FORMAT_DOUBLE	playback	manual	高频位置，章节与进度缓存都吃它
+duration	duration	double	duration	MPV_FORMAT_DOUBLE	playback	manual	附带直播 DVR 窗口判定与 updateLiveState()
+paused	paused	bool	pause	MPV_FORMAT_FLAG	playback	manual	暂停还牵连 OSD 与 chrome 自动隐藏
+cacheBuffering	cacheBuffering	bool	paused-for-cache	MPV_FORMAT_FLAG	playback	manual	与 bufferingPercent 共用一个 notify
+bufferingPercent	bufferingPercent	int	cache-buffering-state	MPV_FORMAT_INT64	playback	manual	与 cacheBuffering 共用一个 notify
+live	live	bool	-	-	playback	manual	由 seekable / duration / idle 三路算出来
+volume	volume	double	volume	MPV_FORMAT_DOUBLE	audio	manual	夹到 0..100 再写回
+muted	muted	bool	mute	MPV_FORMAT_FLAG	audio	manual	与音量淡出联动
+title	title	QString	media-title	MPV_FORMAT_STRING	playback	manual	空标题要回落到文件名
+filePath	filePath	QString	-	-	playback	manual	客户端自己记的当前文件
+available	available	bool	-	-	playback	manual	libmpv 加载成功与否，CONSTANT
+loadError	loadError	QString	-	-	playback	manual	加载失败原因，CONSTANT
+speed	speed	double	speed	MPV_FORMAT_DOUBLE	playback	manual	夹到 0.25..4.0，还要同步 OSD
+audioTracks	audioTracks	QVariantList	track-list	MPV_FORMAT_NONE	audio	manual	低层通知，走 refreshTrackList() 解析
+subtitleTracks	subtitleTracks	QVariantList	track-list	MPV_FORMAT_NONE	subtitle	manual	同上，同一次解析出两张表
+secondarySubtitleId	secondarySubtitleId	int	secondary-sid	MPV_FORMAT_INT64	subtitle	manual	与位置一起发 change
+secondarySubtitlePos	secondarySubtitlePos	int	-	-	subtitle	manual	由次级字幕轨在轨表里的序号算出
+chapters	chapters	QVariantList	chapter-list	MPV_FORMAT_NONE	chapter	manual	低层通知，走解析
+currentChapter	currentChapter	int	-	-	chapter	manual	由 position 与章节表推出，复用 positionChanged
+backendVersion	backendVersion	QString	-	-	playback	manual	来自 mpv_client_api_version()，CONSTANT
+aspectRatio	aspectRatio	QString	video-aspect-override	MPV_FORMAT_STRING	video	manual	可写，空串表示 auto
+startFileCount	startFileCount	int	-	-	playback	manual	播放开始次数，供界面判定「换片了」
+endFileCount	endFileCount	int	-	-	playback	manual	播放结束次数
+errorMessage	errorMessage	QString	-	-	playback	manual	错误回执文案
+videoCodec	videoCodec	QString	video-codec	MPV_FORMAT_NONE	video	manual	从 video-params 一次性解析
+videoFps	videoFps	double	video-params/fps	MPV_FORMAT_NONE	video	manual	同上
+videoBitrate	videoBitrate	double	video-params/bitrate	MPV_FORMAT_NONE	video	manual	同上
+hwdec	hwdec	QString	hwdec-current	MPV_FORMAT_NONE	video	manual	实测取的是 hwdec-current，不是 hwdec
+hdrMode	hdrMode	QString	video-params/primaries	MPV_FORMAT_NONE	video	manual	同上
+abLoopA	abLoopA	double	ab-loop-a	MPV_FORMAT_DOUBLE	playback	manual	与 B 一起发 abLoopChanged
+abLoopB	abLoopB	double	ab-loop-b	MPV_FORMAT_DOUBLE	playback	manual	>= 0 表示循环中，控制条靠它显状态
+videoRotation	videoRotation	int	video-rotate	MPV_FORMAT_INT64	video	manual	与镜像一起发 change
+videoMirrored	videoMirrored	bool	video-flip	MPV_FORMAT_FLAG	video	manual	同上
+brightness	brightness	double	brightness	MPV_FORMAT_DOUBLE	video	simple	画面调参：mpv 自带属性，纯镜像
+contrast	contrast	double	contrast	MPV_FORMAT_DOUBLE	video	simple	同上
+saturation	saturation	double	saturation	MPV_FORMAT_DOUBLE	video	simple	同上

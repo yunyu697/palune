@@ -1,6 +1,6 @@
 # Palune 待办（唯一清单）
 
-**待办 60 · 进行中 0 · 待验收 0 · 已完成 53 · 挂账 7 · 待开工 0**
+**待办 61 · 进行中 0 · 待验收 0 · 已完成 53 · 挂账 8 · 待开工 0**
 
 主线（2026-12-26 四次校准）：产品目标是「原生感标杆的上手体验 + 高控制粒度播放器的可控性 + 媒体库连接，整体体验超过两者」，**不是**复刻 mpv 配置生态。执行顺序改为**先有全局设计，再谈功能**：
 
@@ -72,6 +72,7 @@
 | T-14 | 队列只读来源出口是否够显眼 | 机侧截图 + 判定 | 已完成（改胶囊「改为我的顺序」，机侧图证） |
 | T-15 | 全屏态下入口顺序复核 | 全屏四态截图 | 已完成（媒体库→队列→设置→全屏，四态同序） |
 | T-20 | 设置窗宽上限怎么取 | 定论入 DESIGN-SYSTEM | 已完成（上限 ×1.25、内容按设计宽居中；A1280/B1350/C700） |
+| T-62 | 4.8.0 Release 的 win exe（CI 66.0MB）与本地打包链产物（59.2MB）不是同一份，机侧取证用的是本地那份 | 同一 commit 双产物对比，或收敛成一条链 | 挂账 |
 | T-27 | **B3** 拖入语义可配：默认立即播放、`Shift` 追加队列；列表文件（m3u/m3u8）按列表展开 | 三皮肤实机：拖 1 个文件立即播；`Shift` 拖 3 个只入队不打断当前；拖 m3u8 展开 N 项 | 已完成（4.6.1 已发布）：偏好 `playback.dropAction`（`play`/`append`，坏值归 `play`）+ Shift 取反由纯函数 `dropAppendOnly` 定档；`readPlaylist` 展开 m3u/m3u8（跳 `#` 行、相对路径按列表目录解析、`file://` 转本地、网络地址原样留），空列表退回原文件交 mpv 报错；设置页播放页新增「拖入文件时」两档；单测 3 例（展开 / 空列表回退 / 四组合定档），红验证把 `shiftHeld ? !append : append` 改成双向 `append` → `red_exit=1`，还原 `green_exit=0`；i18n 1083 条 / 124135 B；三皮肤证据 `t27\{a,b,c}-1600-dropaction.png`（页尾落点 `settings-scroll-end` 才拍得到该行） |
 | T-28 | **B3** 队列自由：拖拽排序、多选删除、保存/载入 m3u8；只读来源降级为「来源标记」不再锁编辑 | 实机：拖拽换序后实际播放顺序随动；存 m3u8 再载入项序一致；只读镜像项仍标来源但可排序 | 已完成（4.6.1 已发布）：`source` 降级为来源标记——`append`/`removeAt`/`moveUp`/`moveDown`/`sortByName`/`clear` 全部去掉 `readOnly()` 早退，`readOnly()` 只供界面显示「来自媒体库」；新增 `moveTo(from,to)`（`to` 夹到 `[0,count-1]`，当前项按 path 重定位）、`removeMany`（去重 + 只留合法下标 + 降序一次删，一次 changed 一次写盘，当前项 `qBound` 与 `removeAt` 同落点）、`saveM3u`/`loadM3u`（`#EXTM3U` + `#EXTINF:-1,`，本地写绝对路径，载入按列表目录解相对路径）、`saveAny`/`loadAny`（先看 64 字节头是否 `#EXTM3U` 再退扩展名，存载对话框同序 `*.m3u8 *.m3u` → `*.json`）；`WindowController::openSeries` 让「同剧再挑一集」只 `setCurrentIndex` 不重建队列（否则刚拖好的顺序一选集就回到剧集序）；面板加多选（Ctrl 切换 / Shift 范围 / 普通点击清选）与拖拽插入线，删除选中独立成「已选 N 项 · 删除 · 取消选择」一条，避免与「清空队列」两个同款垃圾桶并排误点；单测 18 例（新增 `moveToKeepsCurrentAndOrder`/`removeManyIsAtomic`/`m3u8RoundTrip`/`m3uResolvesRelativePaths`，`sourceLocksEditingUntilAdopted` 反向改写为 `sourceStaysEditableUntilMarkCleared`），红验证把降序 `std::sort` 改升序 → `red_exit=-1073741819`（0xC0000005 越界崩溃被抓住），还原 `green_exit=0`；i18n 1094 条 / 126084 B；证据 `t28\{a,b,c}-1600-queue-select.png`（e01/e03 描边 + 多选条）与 `t28\{a,b,c}-1600-queue-drag.png`（e04 淡到 0.45 的拖动源 + 插入线落在 e02 上缘，像素核验 accent `207,160,106` 各有 2 行）。插入线两次拍不到后改向：从「ListView 外层浮层 + 内容坐标 − contentY 算 y」搬进 delegate 自身，只由 `dropTo` 决定顶/底，不再有任何一层 clip 或布局能接管它的坐标 |
 | T-54 | **B2** 设置项并入命令面板：面板结果分「动作 / 设置」两类，设置类运行期向设置窗要索引（行文案的唯一真身在 `SettingRow`，不抄进 `capabilities.tsv`），选中即打开设置窗、切到该页、滚到该行并高亮 | 面板搜「硬件」能同时给出动作与设置项；执行设置项后设置窗停在该页且目标行高亮；面板与设置页的行文案一致（改一处两边都变）；门禁判「面板不得出现设置项字面量」 | 已完成（4.5.0，见已完成表） |

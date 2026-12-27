@@ -1331,12 +1331,10 @@ Item {
             const sequence = panel ? panel.episodeSequence(path) : []
             root.closePanel()
             if (sequence.length > 1) {
-                win.openSequence(sequence, sequence.indexOf(path))
-                // 队列在这条路上是「这一串」的镜像：顺序归剧集所有，增删排序全锁掉，
-                // 要改顺序得在队列面板里点「转为可编辑队列」显式接管（4.3.0）。
+                // 队列在这条路上是「这一串」的镜像：4.6.1 起队列可编辑，同剧换集只挪当前项，
+                // 用户在队列里拖过的顺序与加进来的条目不会被冲掉（见 openSeries）。
                 const title = panel && panel.seriesTitle ? String(panel.seriesTitle) : ""
-                if (typeof queue !== "undefined" && typeof queue.setSource === "function")
-                    queue.setSource("library", title)
+                win.openSeries(sequence, sequence.indexOf(path), title)
             } else {
                 win.openPath(path)
             }

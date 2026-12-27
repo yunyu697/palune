@@ -1,7 +1,11 @@
 #include "window/WindowController.h"
 
 #include "window/DropPaths.h"
+#include "window/PipSnap.h"
+#include "window/TaskbarThumbs.h"
 #include "window/WindowFit.h"
+#include "ui/SpeedStep.h"
+#include "ui/AbExport.h"
 
 #include "core/AppPaths.h"
 #include "core/StartupClock.h"
@@ -14,6 +18,7 @@
 #include "mpv/LiveRetry.h"
 #include "mpv/LoopMode.h"
 #include "mpv/MpvClient.h"
+#include "mpv/AbClipExporter.h"
 #include "mpv/SkipWindow.h"
 #include "player/PlayerState.h"
 #include "settings/Preferences.h"
@@ -59,6 +64,7 @@
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QScreen>
+#include <QStandardPaths>
 #include <QSystemTrayIcon>
 #include <QMessageBox>
 #include <QTimer>
@@ -805,6 +811,50 @@ bool WindowController::start(int width, int height)
         m_layerWatchdog->start();
     }
     connect(m_overlay, &OverlayWindow::nativeStateChanged, this, [this]() { enforceLayering(); });
+    // 迷你窗贴角吸附：位置变化时重启去抖，停手后由 applyMiniSnap 贴边。
+    // 只在迷你态生效——主窗有自己的 Aero Snap（WS_THICKFRAME 命中），
+    // 再叠一层吸附会和系统的贴边手势打架。
+    if (!m_miniSnapTimer) {
+        m_miniSnapTimer = new QTimer(this);
+        m_miniSnapTimer->setSingleShot(true);
+        m_miniSnapTimer->setInterval(::Palune::PipSnap::kSettleMs);
+        connect(m_miniSnapTimer, &QTimer::timeout, this, [this]() { applyMiniSnap(); });
+    }
+    connect(m_overlay, &QWindow::xChanged, this, [this]() { scheduleMiniSnap(); });
+    connect(m_overlay, &QWindow::yChanged, this, [this]() { scheduleMiniSnap(); });
+    // 任务栏缩略图三键（上一集 / 播放暂停 / 下一集）：窗口真正出现在任务栏里之后才挂得上，
+    // 所以放在 show 之后的下一轮，并给任务栏一点时间。挂不上（系统过旧 / 任务栏不在）
+    // 只是没有这三颗按钮，界面不提示、不留空壳。
+    QTimer::singleShot(600, this, [this]() {
+        if (!m_overlay || !m_overlay->setupTaskbarThumbs())
+            return;
+        if (m_player) {
+            m_overlay->setTaskbarPlaying(!m_player->paused());
+            connect(m_player, &MpvClient::pausedChanged, m_overlay, [this]() {
+                if (m_overlay && m_player)
+                    m_overlay->setTaskbarPlaying(!m_player->paused());
+            });
+        }
+        connect(m_overlay, &OverlayWindow::taskbarThumbClicked, this, [this](int id) {
+            // 与键盘 P / Space / N 走同一个命令入口：任务栏不是第二条播放路径。
+            QString name;
+            switch (id) {
+            case TaskbarThumbs::PrevEpisode:
+                name = QStringLiteral("prevEpisode");
+                break;
+            case TaskbarThumbs::PlayPause:
+                name = QStringLiteral("playPause");
+                break;
+            case TaskbarThumbs::NextEpisode:
+                name = QStringLiteral("nextEpisode");
+                break;
+            default:
+                return;
+            }
+            Log::info(QStringLiteral("任务栏缩略图按钮 → %1").arg(name));
+            action(name);
+        });
+    });
     connect(m_overlay, &QWindow::screenChanged, this, [this]() {
         syncVideoToOverlay();
         if (m_player && m_player->paused() && !m_player->filePath().isEmpty())
@@ -2281,15 +2331,39 @@ void WindowController::handleDrop(const QVariantList &urls)
     QVariantList queueUrls;
     for (const QString &path : media)
         queueUrls.append(path);
-    if (idle) {
+
+    // 拖入语义（4.6.1 / T-27）：默认档由设置项定，拖动时按住 Shift 取反。
+    // Shift 在拖放期间仍按着，直接问键盘比在 QML 侧找修饰键可靠——
+    // Quick 的 DropEvent 没有 modifiers，绕一圈只会多一个「某些平台读不到」的分支。
+    const bool shiftHeld = QGuiApplication::queryKeyboardModifiers().testFlag(Qt::ShiftModifier);
+    const bool appendOnly = dropAppendOnly(m_preferences ? m_preferences->dropAction()
+                                                        : QStringLiteral("play"),
+                                           shiftHeld);
+
+    if (appendOnly && !idle)
+        return appendDropped(expansion, media, queueUrls);
+
+    // 「拖进来就播」：队列就地换成这一批，第一项开始播。播放中拖入时先换队列再切片，
+    // 否则新一批会接在旧片单后面，"拖进来播"变成"排在十几集之后播"。
+    if (m_queue) {
         m_queue->setUrls(queueUrls, 0);
-        beginQueuePlayback(media.first());
-        if (media.size() > 1)
-            emit uiActionRequested(QStringLiteral("notice"),
-                                   QStringLiteral("已加入队列：%1 个文件").arg(media.size()));
-        return;
+        // 队列来源回到 manual：拖来的片单不是某部剧的集数序列，不能被上一条只读标记锁住。
+        m_queue->setSource(QStringLiteral("manual"));
     }
-    // 正在播放时只追加，不打断当前播放；这与「拖放替换当前播放」的旧行为相反。
+    beginQueuePlayback(media.first());
+    if (media.size() > 1)
+        emit uiActionRequested(
+            QStringLiteral("notice"),
+            QStringLiteral("已播放：%1（队列 %2 项）").arg(QFileInfo(media.first()).fileName())
+                .arg(media.size()));
+    return;
+}
+
+void WindowController::appendDropped(const DropExpansion &expansion, const QStringList &media,
+                                     const QVariantList &queueUrls)
+{
+    Q_UNUSED(media)
+    // 播放中只追加，不打断当前播放（这是「只入队」那一档的全部内容）。
     const int before = m_queue->count();
     const int first = m_queue->append(queueUrls);
     if (first < 0) {
@@ -2409,12 +2483,12 @@ void WindowController::saveQueueDialog()
     }
     const QString path = QFileDialog::getSaveFileName(
         nullptr, QStringLiteral("保存播放队列"),
-        QDir(AppPaths::configDir()).filePath(QStringLiteral("queue-export.json")),
-        QStringLiteral("播放队列 (*.json)"));
+        QDir(AppPaths::configDir()).filePath(QStringLiteral("queue-export.m3u8")),
+        QStringLiteral("播放列表 (*.m3u8 *.m3u);;Palune 队列文件 (*.json)"));
     if (path.isEmpty())
         return;
     QString error;
-    if (m_queue->save(path, &error)) {
+    if (m_queue->saveAny(path, &error)) {
         emit uiActionRequested(QStringLiteral("notice"), QStringLiteral("队列已保存"));
     } else {
         emit uiActionRequested(
@@ -2428,11 +2502,11 @@ void WindowController::loadQueueDialog()
 {
     const QString path = QFileDialog::getOpenFileName(
         nullptr, QStringLiteral("载入播放队列"), QString(),
-        QStringLiteral("播放队列 (*.json);;所有文件 (*)"));
+        QStringLiteral("播放列表 (*.m3u8 *.m3u);;Palune 队列文件 (*.json);;所有文件 (*)"));
     if (path.isEmpty())
         return;
     QString error;
-    if (m_queue->load(path, &error)) {
+    if (m_queue->loadAny(path, &error)) {
         emit uiActionRequested(QStringLiteral("notice"),
                                QStringLiteral("队列已载入：%1 个文件").arg(m_queue->count()));
     } else {
@@ -2641,11 +2715,140 @@ void WindowController::showSpeedOsd()
 {
     if (!m_player)
         return;
-    const double speed = qBound(0.25, m_player->speed(), 4.0);
-    // 倍速的比值映射到 0.25–4.00 这一段，1.0 落在 20%——轨只是「在档位里的大致位置」，
+    const double speed = qBound(::Palune::Speed::kMin, m_player->speed(), ::Palune::Speed::kMax);
+    // 倍速的比值映射到 0.10–4.00 这一段，1.0 落在 23%——轨只是「在档位里的大致位置」，
     // 真正的读数是右边的数字，别让轨假装自己是线性刻度。
     showOsd(QStringLiteral("readout"), QStringLiteral("speed.svg"),
-            QString::number(speed, 'g', 3), QStringLiteral("×"), (speed - 0.25) / 3.75);
+            QString::number(speed, 'g', 3), QStringLiteral("×"),
+            (speed - ::Palune::Speed::kMin) / (::Palune::Speed::kMax - ::Palune::Speed::kMin));
+}
+
+QString WindowController::userScreenshotDir() const
+{
+    const QString override = qEnvironmentVariable("PALUNE_SHOT_SCREENSHOT_DIR");
+    if (!override.isEmpty())
+        return override;
+    return m_preferences ? m_preferences->screenshotDir() : QString();
+}
+
+void WindowController::startBurstShots()
+{
+    if (!m_player)
+        return;
+    // 连拍中再按一次 = 提前收工：用户看到想要的帧就想停，这里不该逼他等满 5 张。
+    if (m_burstLeft > 0) {
+        finishBurstShots();
+        return;
+    }
+    if (!m_burstTimer) {
+        m_burstTimer = new QTimer(this);
+        connect(m_burstTimer, &QTimer::timeout, this, &WindowController::takeBurstShot);
+    }
+    m_burstPaths.clear();
+    m_burstLeft = 5;
+    m_burstTimer->setInterval(700);
+    takeBurstShot(); // 第一张立刻拍，别让用户先等 700ms 才看到反应
+    if (m_burstLeft > 0)
+        m_burstTimer->start();
+}
+
+void WindowController::takeBurstShot()
+{
+    const QString saved = m_player ? m_player->screenshotToDir(userScreenshotDir(), true) : QString();
+    if (saved.isEmpty() && m_burstPaths.isEmpty()) {
+        if (m_burstTimer)
+            m_burstTimer->stop();
+        m_burstLeft = 0;
+        emit uiActionRequested(QStringLiteral("notice"),
+                               QStringLiteral("连拍未开始：当前没有正在播放的画面"));
+        return;
+    }
+    if (!saved.isEmpty())
+        m_burstPaths << saved;
+    if (--m_burstLeft <= 0)
+        finishBurstShots();
+}
+
+void WindowController::finishBurstShots()
+{
+    if (m_burstTimer)
+        m_burstTimer->stop();
+    m_burstLeft = 0;
+    const int count = m_burstPaths.size();
+    if (count > 0) {
+        emit uiActionRequested(QStringLiteral("notice"),
+                               QStringLiteral("已连拍 %1 张，首张：%2")
+                                   .arg(count)
+                                   .arg(QFileInfo(m_burstPaths.first()).fileName()));
+    }
+    CrashBreadcrumb::record(QStringLiteral("连拍：%1 张").arg(count));
+    m_burstPaths.clear();
+}
+
+// A-B 片段导出（4.6.1 / T-34）。真正的编码在 AbClipExporter 里另起一个 libmpv 实例做，
+// 这一层只管三件事：判区间、问路径、把结果翻成一句人能读的话。
+// 不用 dump-cache：实测它在 v0.42 上忽略起止（不同区间产出同样字节数），导出就成了「整段缓存」。
+void WindowController::exportAbSegment(const QString &targetPath)
+{
+    if (!m_player)
+        return;
+    const double a = m_player->abLoopA();
+    const double b = m_player->abLoopB();
+    if (!Palune::AbExport::validRange(a, b)) {
+        emit uiActionRequested(QStringLiteral("notice"),
+                               QStringLiteral("导出前先设好 A、B 两点，区间至少半秒"));
+        return;
+    }
+    if (!m_abExporter) {
+        m_abExporter = new AbClipExporter(this);
+        connect(m_abExporter, &AbClipExporter::finished, this,
+                [this](bool ok, const QString &message, qint64 bytes) {
+                    if (!ok) {
+                        Log::warn(QStringLiteral("A-B 片段导出未成立：%1").arg(message));
+                        emit uiActionRequested(QStringLiteral("notice"),
+                                               QStringLiteral("导出失败：%1").arg(message));
+                        return;
+                    }
+                    const QString size = bytes >= 1024 * 1024
+                                             ? QStringLiteral("%1 MB").arg(double(bytes) / (1024.0 * 1024.0), 0, 'f', 1)
+                                             : QStringLiteral("%1 KB").arg(double(bytes) / 1024.0, 0, 'f', 0);
+                    emit uiActionRequested(QStringLiteral("notice"),
+                                           QStringLiteral("已导出片段（%1）").arg(size));
+                    CrashBreadcrumb::record(QStringLiteral("A-B 导出：%1 %2").arg(m_abExportName, size));
+                });
+    }
+    if (m_abExporter->busy()) {
+        emit uiActionRequested(QStringLiteral("notice"), QStringLiteral("上一段还在导出"));
+        return;
+    }
+    const QString source = m_player->filePath();
+    if (source.isEmpty()) {
+        emit uiActionRequested(QStringLiteral("notice"), QStringLiteral("当前没有正在播放的文件"));
+        return;
+    }
+    const QString title = m_player->title().isEmpty() ? QFileInfo(source).fileName()
+                                                      : m_player->title();
+    QString path = targetPath.trimmed();
+    if (path.isEmpty()) {
+        QString dir = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
+        if (dir.isEmpty())
+            dir = userScreenshotDir();
+        path = QFileDialog::getSaveFileName(nullptr, QStringLiteral("导出 A-B 片段"),
+                                           QDir(dir).filePath(Palune::AbExport::defaultFileName(title, a, b)),
+                                           QStringLiteral("Matroska 视频 (*.mkv)"));
+        if (path.isEmpty())
+            return;
+    }
+    if (QFileInfo(path).suffix().isEmpty())
+        path += QStringLiteral(".mkv");
+    const QFileInfo info(path);
+    if (!info.absoluteDir().exists())
+        QDir().mkpath(info.absolutePath());
+
+    m_abExportName = info.fileName();
+    emit uiActionRequested(QStringLiteral("notice"),
+                           QStringLiteral("正在导出 %1 片段…").arg(Palune::AbExport::stamp(b - a)));
+    m_abExporter->start(source, a, b, path);
 }
 
 void WindowController::showSeekOsd(const QString &icon, double targetPosition)
@@ -2847,6 +3050,9 @@ void WindowController::action(const QString &name, const QVariant &value)
         } else {
             emit uiActionRequested(QStringLiteral("notice"), QStringLiteral("当前没有 A-B 循环"));
         }
+    } else if (name == QLatin1String("exportAbSegment")) {
+        // value 有值 = 走查直接落盘（不弹保存框），空值 = 正常点按走保存对话框。
+        exportAbSegment(value.toString());
     } else if (name == QLatin1String("openScreenshotFolder")) {
         if (m_preferences)
             m_preferences->revealScreenshotDir();
@@ -2900,12 +3106,12 @@ void WindowController::action(const QString &name, const QVariant &value)
         }
     } else if (name == QLatin1String("speedUp")) {
         if (m_player) {
-            m_player->setSpeed(qMin(4.0, m_player->speed() * 1.25));
+            m_player->setSpeed(::Palune::Speed::step(m_player->speed(), +1));
             showSpeedOsd();
         }
     } else if (name == QLatin1String("speedDown")) {
         if (m_player) {
-            m_player->setSpeed(qMax(0.25, m_player->speed() / 1.25));
+            m_player->setSpeed(::Palune::Speed::step(m_player->speed(), -1));
             showSpeedOsd();
         }
     } else if (name == QLatin1String("speedReset")) {
@@ -3018,18 +3224,16 @@ void WindowController::action(const QString &name, const QVariant &value)
         if (m_player)
             m_player->setChapter(value.toInt());
     } else if (name == QLatin1String("screenshot")) {
-        // 走查时截图必须落到隔离目录：默认目录是家目录，取证会往用户桌面/家目录扔 PNG。
-        QString dir = qEnvironmentVariable("PALUNE_SHOT_SCREENSHOT_DIR");
-        if (dir.isEmpty() && m_preferences)
-            dir = m_preferences->screenshotDir();
         // 用户截图期望「所见即所得」：带字幕与 OSD，而不是纯画面。
-        const QString saved = m_player ? m_player->screenshotToDir(dir, true) : QString();
+        const QString saved = m_player ? m_player->screenshotToDir(userScreenshotDir(), true) : QString();
         // 文件名是「片内时间码」，正文只报文件名就够定位；整条路径留给日志与「打开截图目录」。
         emit uiActionRequested(QStringLiteral("notice"),
                                saved.isEmpty() ? QStringLiteral("截图失败，请检查保存目录")
                                                : QStringLiteral("截图已保存：%1")
                                                      .arg(QFileInfo(saved).fileName()));
         CrashBreadcrumb::record(QStringLiteral("截图：%1").arg(saved));
+    } else if (name == QLatin1String("burstShot")) {
+        startBurstShots();
     } else if (name == QLatin1String("openUrl")) {
         emit uiActionRequested(QStringLiteral("openUrlDialog"), QVariant());
     } else if (name == QLatin1String("openPath")) {
@@ -3330,6 +3534,36 @@ void WindowController::skipTo(SkipKind kind)
     emit uiActionRequested(QStringLiteral("notice"), reason);
 }
 
+void WindowController::scheduleMiniSnap()
+{
+    // 只在迷你态排队：主窗拖动走系统 Aero Snap，这里再加一层会和贴边手势互相拉扯。
+    if (!m_miniMode || !m_miniSnapTimer || m_syncing)
+        return;
+    m_miniSnapTimer->start();
+}
+
+void WindowController::applyMiniSnap()
+{
+    if (!m_miniMode || !m_overlay)
+        return;
+    const QRect current = m_overlay->geometry();
+    QScreen *screen = m_overlay->screen();
+    if (!screen)
+        screen = QGuiApplication::primaryScreen();
+    if (!screen)
+        return;
+    const QRect snapped = ::Palune::PipSnap::snap(current, screen->availableGeometry());
+    if (snapped == current)
+        return;
+    // applyGeometry 会再触发 x/yChanged：这里先停掉计时器，贴完就不再排队，
+    // 否则每次吸附都会多跑一轮「位置没变」的空转。
+    if (m_miniSnapTimer)
+        m_miniSnapTimer->stop();
+    applyGeometry(snapped);
+    Log::debug(QStringLiteral("迷你窗贴边：%1,%2 → %3,%4")
+                   .arg(current.x()).arg(current.y()).arg(snapped.x()).arg(snapped.y()));
+}
+
 void WindowController::toggleMiniMode()
 {
     if (!m_overlay || !m_video)
@@ -3388,6 +3622,8 @@ void WindowController::toggleMiniMode()
 
     // 退出迷你：还原主窗几何与置顶状态，迷你几何留在 settings 里下次继续用。
     m_miniMode = false;
+    if (m_miniSnapTimer)
+        m_miniSnapTimer->stop();
     if (m_settings && m_overlay) {
         const QRect mini = m_overlay->geometry();
         m_settings->setValue(QStringLiteral("ui.miniX"), mini.x());
@@ -3464,6 +3700,48 @@ void WindowController::openSequence(const QVariantList &paths, int index)
     m_playingSequence = true;
     // openFile 里看到「不是从队列来的」会把队列重置成单条，这里先按住，
     // 让它保留整部剧的顺序；播完再把标志还原（后续换集由队列驱动）。
+    const bool wasFromQueue = m_playingFromQueue;
+    m_playingFromQueue = true;
+    openPath(list.at(at));
+    m_playingFromQueue = wasFromQueue;
+}
+
+void WindowController::openSeries(const QVariantList &paths, int index, const QString &title)
+{
+    QStringList list;
+    list.reserve(paths.size());
+    for (const QVariant &raw : paths) {
+        const QString path = raw.toString();
+        if (!path.isEmpty())
+            list.append(path);
+    }
+    if (list.isEmpty())
+        return;
+    const int at = qBound(0, index, list.size() - 1);
+    // 4.6.1（T-28）：媒体库队列不再锁编辑，于是「同剧再点另一集」必须走「只挪当前项」，
+    // 不能整队重建——否则用户刚拖过的顺序、加进来的花絮，换个集就全被冲掉，
+    // 「可编辑」就成了只在当前这一集里成立的空话。
+    if (m_queue && m_queue->source() == QStringLiteral("library") && m_queue->sourceTitle() == title) {
+        const QVariantList items = m_queue->items();
+        for (int i = 0; i < items.size(); ++i) {
+            if (items.at(i).toMap().value(QStringLiteral("path")).toString() == list.at(at)) {
+                m_playingSequence = true;
+                m_queue->setCurrentIndex(i);
+                beginQueuePlayback(list.at(at));
+                return;
+            }
+        }
+    }
+    // 队列里放脱敏路径（和单条打开一致），播放器再还原成可播地址。
+    QVariantList persist;
+    persist.reserve(list.size());
+    for (const QString &path : list)
+        persist.append(m_library ? m_library->canonicalPersistUrl(path) : path);
+    if (m_queue) {
+        m_queue->setUrls(persist, at);
+        m_queue->setSource(QStringLiteral("library"), title);
+    }
+    m_playingSequence = true;
     const bool wasFromQueue = m_playingFromQueue;
     m_playingFromQueue = true;
     openPath(list.at(at));

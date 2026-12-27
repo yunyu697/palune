@@ -7,6 +7,7 @@
 #include <QtTest>
 
 using palune::DropExpansion;
+using palune::dropAppendOnly;
 using palune::expandDropUrls;
 using palune::isRemoteUrl;
 using palune::splitPastedPaths;
@@ -26,6 +27,11 @@ private slots:
     void splitsPastedTextLinesAndQuotes();
     void splitsFileUrls();
     void classifiesRemoteUrls();
+    // 4.6.1 / T-27：拖 m3u8 进来要展开成 N 条，而不是一条「打不开的 .m3u8」。
+    void expandsPlaylistIntoEntries();
+    void keepsPlaylistFileWhenItHasNoEntries();
+    // 4.6.1 / T-27：设置项与 Shift 的四种组合，先定死语义再让界面去调它。
+    void resolvesDropSemantics();
 
 private:
     static bool touch(const QString &path)
@@ -161,6 +167,55 @@ void TstDropPaths::classifiesRemoteUrls()
     const DropExpansion result = expandDropUrls(
         {QStringLiteral("https://example.com/a.mkv")});
     QCOMPARE(result.media.size(), 1);
+}
+
+void TstDropPaths::expandsPlaylistIntoEntries()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    QVERIFY(touch(root.filePath(QStringLiteral("E01.mkv"))));
+    QVERIFY(touch(root.filePath(QStringLiteral("E02.mkv"))));
+    const QString listPath = root.filePath(QStringLiteral("片单.m3u8"));
+    QFile list(listPath);
+    QVERIFY(list.open(QIODevice::WriteOnly | QIODevice::Text));
+    // 相对路径 + 注释 + 网络地址三种行都要按 m3u 语义处理：
+    // 相对路径按列表所在目录解析，注释跳过，网络地址原样保留。
+    list.write("#EXTM3U\n#EXTINF:42,E01\nE01.mkv\nE02.mkv\nhttps://example.com/live.m3u8\n");
+    list.close();
+
+    const DropExpansion result = expandDropUrls({listPath});
+    QCOMPARE(result.media.size(), 3);
+    QCOMPARE(result.media.at(0), QDir(root.path()).absoluteFilePath(QStringLiteral("E01.mkv")));
+    QCOMPARE(result.media.at(1), QDir(root.path()).absoluteFilePath(QStringLiteral("E02.mkv")));
+    QCOMPARE(result.media.at(2), QStringLiteral("https://example.com/live.m3u8"));
+}
+
+void TstDropPaths::keepsPlaylistFileWhenItHasNoEntries()
+{
+    QTemporaryDir root;
+    QVERIFY(root.isValid());
+    const QString listPath = root.filePath(QStringLiteral("空.m3u"));
+    QFile list(listPath);
+    QVERIFY(list.open(QIODevice::WriteOnly | QIODevice::Text));
+    list.write("#EXTM3U\n\n");
+    list.close();
+
+    // 解析不出条目时退回原文件：让 mpv 自己报错，比静默丢掉用户明确拖进来的文件好查。
+    const DropExpansion result = expandDropUrls({listPath});
+    QCOMPARE(result.media.size(), 1);
+    QCOMPARE(result.media.front(), listPath);
+}
+
+void TstDropPaths::resolvesDropSemantics()
+{
+    // 默认档 play：直接拖 = 立刻播（不追加）；按住 Shift = 只入队。
+    QVERIFY(!dropAppendOnly(QStringLiteral("play"), false));
+    QVERIFY(dropAppendOnly(QStringLiteral("play"), true));
+    // 默认档 append：直接拖 = 只入队；按住 Shift = 取反成"立刻播"。
+    QVERIFY(dropAppendOnly(QStringLiteral("append"), false));
+    QVERIFY(!dropAppendOnly(QStringLiteral("append"), true));
+    // 写坏的值按 play 处理，不能因为配置文件脏了就把拖入变成"点了没反应"。
+    QVERIFY(!dropAppendOnly(QStringLiteral("whatever"), false));
 }
 
 QTEST_GUILESS_MAIN(TstDropPaths)

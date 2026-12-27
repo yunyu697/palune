@@ -73,6 +73,7 @@ const QString kSharpenLevel = QStringLiteral("picture.sharpenLevel");
 const QString kResume = QStringLiteral("playback.resume");
 const QString kAutoNext = QStringLiteral("playback.autoNext");
 const QString kLoopMode = QStringLiteral("playback.loop");
+const QString kDropAction = QStringLiteral("playback.dropAction");
 const QString kIntroSkip = QStringLiteral("playback.introSkip");
 const QString kOutroSkip = QStringLiteral("playback.outroSkip");
 const QString kFitWindowToVideo = QStringLiteral("ui.fitWindowToVideo");
@@ -409,6 +410,10 @@ void Preferences::reload()
     m_resumePlayback = boolValue(kResume, true);
     m_autoNext = boolValue(kAutoNext, false);
     m_loopMode = normalizeLoopMode(stringValue(kLoopMode, QStringLiteral("off")));
+    // 只认 play / append；写坏的值按 play 处理（默认档是「拖进来就播」，符合大多数人的直觉）。
+    m_dropAction = stringValue(kDropAction, QStringLiteral("play")) == QStringLiteral("append")
+                       ? QStringLiteral("append")
+                       : QStringLiteral("play");
     // 上限 600 秒：片头/片尾都是「几分钟级」的配置，比这更长的更像误输入，
     // 直接夹住比让它跳到一个随意位置好。
     m_introSkipSeconds = qBound(0, intValue(kIntroSkip, 0), 600);
@@ -896,6 +901,16 @@ void Preferences::setLoopMode(const QString &value)
     // all 档这里不写任何 mpv 属性，由 WindowController 在 end-file 时处理队列回绕。
     if (m_player)
         m_player->setLoopFile(loopFileEnabled(mode));
+    emit preferencesChanged();
+}
+
+void Preferences::setDropAction(const QString &value)
+{
+    const QString mode = value == QStringLiteral("append") ? QStringLiteral("append")
+                                                          : QStringLiteral("play");
+    if (mode == m_dropAction) return;
+    m_dropAction = mode;
+    store(kDropAction, mode);
     emit preferencesChanged();
 }
 

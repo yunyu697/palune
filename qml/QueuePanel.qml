@@ -44,10 +44,174 @@ Item {
     readonly property string dockMode: Dock.queueMode(typeof prefs !== "undefined" ? prefs.panelDock : "auto",
                                                       queuePanel.themeId)
     readonly property bool cardMode: queuePanel.dockMode === "float"
-    // 只读来源（4.3.0）：从媒体库的剧集/夹序列起播时队列就是「这一串」，顺序归剧集所有，
-    // 队列只当镜像，不许在这里增删排序；要改顺序得点「转为可编辑队列」显式接管。
-    readonly property bool locked: typeof queue !== "undefined" && queue.readOnly
-    readonly property string lockedTitle: typeof queue !== "undefined" ? queue.sourceTitle : ""
+    // 来源标记（4.6.1 起只是标记，不再锁编辑）：从媒体库的剧集序列起播时，
+    // 队列会自称「来自 X」。4.3.0 时它同时锁掉增删排序，理由是「两份顺序会打架」，
+    // 代价是「想挪一集、删条花絮都做不到」——那比两份顺序更碍事，所以 4.6.1 起放行编辑，
+    // 标记留在条上说明「这份顺序最初从哪来」，按钮只负责把标记摘掉。
+    readonly property bool fromLibrary: typeof queue !== "undefined" && queue.readOnly
+    readonly property string sourceTitle: typeof queue !== "undefined" ? queue.sourceTitle : ""
+
+    // ---- 多选与拖拽（4.6.1 / T-28）----
+    // 选中集合用 path 当键：index 会随增删整体前移，用 index 存选中会在删一条后选错行。
+    property var selection: ({})
+    property int selectionAnchor: -1
+    property int dragFrom: -1
+    property int dropTo: -1
+
+    function isSelected(path) {
+        return queuePanel.selection[String(path)] === true
+    }
+
+    function selectedIndexes() {
+        const items = (typeof queue !== "undefined") ? queue.items : []
+        const indexes = []
+        for (let i = 0; i < items.length; ++i) {
+            if (queuePanel.selection[String(items[i].path)] === true)
+                indexes.push(i)
+        }
+        return indexes
+    }
+
+    function selectionCount() {
+        return queuePanel.selectedIndexes().length
+    }
+
+    function selectOnly(index) {
+        const items = (typeof queue !== "undefined") ? queue.items : []
+        if (index < 0 || index >= items.length)
+            return
+        const next = ({})
+        next[String(items[index].path)] = true
+        queuePanel.selection = next
+        queuePanel.selectionAnchor = index
+    }
+
+    function toggleSelect(index) {
+        const items = (typeof queue !== "undefined") ? queue.items : []
+        if (index < 0 || index >= items.length)
+            return
+        const next = ({})
+        for (const key in queuePanel.selection) {
+            if (queuePanel.selection[key] === true)
+                next[key] = true
+        }
+        const key = String(items[index].path)
+        if (next[key] === true)
+            delete next[key]
+        else
+            next[key] = true
+        queuePanel.selection = next
+        queuePanel.selectionAnchor = index
+    }
+
+    function selectRange(index) {
+        const items = (typeof queue !== "undefined") ? queue.items : []
+        if (index < 0 || index >= items.length)
+            return
+        const from = queuePanel.selectionAnchor >= 0 ? queuePanel.selectionAnchor : index
+        const lo = Math.min(from, index)
+        const hi = Math.max(from, index)
+        const next = ({})
+        for (let i = lo; i <= hi; ++i)
+            next[String(items[i].path)] = true
+        queuePanel.selection = next
+    }
+
+    function clearSelection() {
+        if (queuePanel.selectionCount() === 0 && queuePanel.selectionAnchor === -1)
+            return
+        queuePanel.selection = ({})
+        queuePanel.selectionAnchor = -1
+    }
+
+    function deleteSelected() {
+        const indexes = queuePanel.selectedIndexes()
+        if (indexes.length === 0)
+            return
+        queuePanel.clearSelection()
+        queue.removeMany(indexes)
+    }
+
+    // 落点换算：把列表内的 y 换成「插入到 items 的第几个下标之前」。
+    // 组头也占行，所以按 rows 逐行累计高度，遇到组头只推进累计值、不推进 items 下标。
+    function dropIndexAt(listY) {
+        if (typeof queue === "undefined")
+            return -1
+        const rowsData = queuePanel.rows
+        let itemsIdx = 0
+        let acc = 0
+        for (let r = 0; r < rowsData.length; ++r) {
+            const h = rowsData[r].kind === "header" ? tokens.rowH : tokens.rowHL
+            const mid = acc + h / 2
+            if (listY < mid)
+                return { index: rowsData[r].kind === "item" ? rowsData[r].index : itemsIdx,
+                         lineY: acc }
+            if (rowsData[r].kind === "item")
+                itemsIdx = rowsData[r].index + 1
+            acc += h + queueList.spacing
+        }
+        return { index: itemsIdx, lineY: acc }
+    }
+
+    function beginDrag(index, listY) {
+        queuePanel.dragFrom = index
+        queuePanel.updateDrop(listY)
+    }
+
+    function updateDrop(listY) {
+        const hit = queuePanel.dropIndexAt(listY)
+        if (!hit)
+            return
+        queuePanel.dropTo = hit.index
+    }
+
+    function endDrag(commit) {
+        const from = queuePanel.dragFrom
+        const to = queuePanel.dropTo
+        queuePanel.dragFrom = -1
+        queuePanel.dropTo = -1
+        if (!commit || from < 0 || to < 0)
+            return
+        // dropTo 是「插到第 to 个之前」；落点在自身之后时，移走后原位置空出来，目标要减 1。
+        const target = to > from ? to - 1 : to
+        if (target !== from)
+            queue.moveTo(from, target)
+    }
+
+    // 走查钩子（PALUNE_SHOT_QUEUE_SELECT / _DRAG）：把「选中了哪几行、插入线在哪」钉住，
+    // 否则多选态和拖动中态只能人手进入，截图通道永远拍不到。
+    // 依赖 items 数量变化重跑：队列在这一轮里可能刚被灌进条目。
+    readonly property int shotItemCount: (typeof queue !== "undefined") ? queue.count : 0
+    Component.onCompleted: queuePanel.applyShotHooks()
+    onShotItemCountChanged: queuePanel.applyShotHooks()
+
+    function applyShotHooks() {
+        if (typeof win === "undefined" || typeof queue === "undefined")
+            return
+        const sel = win.shotQueueSelect()
+        if (sel !== "") {
+            const next = ({})
+            const parts = String(sel).split(",")
+            for (let i = 0; i < parts.length; ++i) {
+                const idx = parseInt(parts[i], 10)
+                if (!isNaN(idx) && idx >= 0 && idx < queue.count)
+                    next[String(queue.items[idx].path)] = true
+            }
+            queuePanel.selection = next
+            if (parts.length > 0)
+                queuePanel.selectionAnchor = parseInt(parts[0], 10)
+        }
+        const drag = win.shotQueueDrag()
+        if (drag !== "") {
+            const parts = String(drag).split(",")
+            const from = parseInt(parts[0], 10)
+            const to = parseInt(parts[1], 10)
+            if (!isNaN(from) && !isNaN(to) && from >= 0 && from < queue.count) {
+                queuePanel.dragFrom = from
+                queuePanel.dropTo = Math.max(0, Math.min(to, queue.count))
+            }
+        }
+    }
     readonly property int columnWidth: Dock.columnWidth(tokens, width, queuePanel.compact)
     // 两档都通高（chrome 已让开，队列不再需要躲顶栏与控制条）；卡片再扣掉自己上下各 8。
     readonly property int usableHeight: Math.max(0, height - (queuePanel.cardMode ? tokens.spaceM * 2 : 0))
@@ -219,11 +383,12 @@ Item {
                 }
             }
 
-            // 来源条（只读态）：队列是哪来的、为什么改不了、从哪儿接管，都写在这一条里。
-            // 从媒体库逐集看剧时用户要的是「下一集是什么」，不是「编辑播放队列」。
+            // 来源条（4.6.1 起只是标记）：说清这份顺序从哪来，并留一个摘标记的出口。
+            // 4.3.0 时这条同时是「为什么不能改」的解释条；既然不再锁编辑，
+            // 文案就从「只读」改成「仍可编辑」，否则界面在骗人。
             Rectangle {
                 objectName: "queueSourceBar"
-                visible: queuePanel.locked
+                visible: queuePanel.fromLibrary
                 Layout.fillWidth: true
                 implicitHeight: sourceRow.implicitHeight + tokens.spaceS * 2
                 radius: tokens.radiusM
@@ -241,8 +406,8 @@ Item {
                         spacing: 0
                         Text {
                             Layout.fillWidth: true
-                            text: queuePanel.lockedTitle.length > 0
-                                  ? qsTr("来自媒体库 · %1").arg(queuePanel.lockedTitle)
+                            text: queuePanel.sourceTitle.length > 0
+                                  ? qsTr("来自媒体库 · %1").arg(queuePanel.sourceTitle)
                                   : qsTr("来自媒体库")
                             color: tokens.text
                             font.pixelSize: tokens.fontS
@@ -251,7 +416,7 @@ Item {
                         }
                         Text {
                             Layout.fillWidth: true
-                            text: qsTr("顺序由剧集决定，队列只读")
+                            text: qsTr("顺序最初按剧集排，现在可以随意增删和拖动")
                             color: tokens.textMuted
                             font.pixelSize: tokens.fontSmall
                             elide: Text.ElideRight
@@ -259,7 +424,7 @@ Item {
                     }
                     IconButton {
                         objectName: "queueAdopt"
-                        label: qsTr("转为可编辑队列（顺序交给队列，之后可以增删排序）")
+                        label: qsTr("摘掉来源标记（队列不再自称来自媒体库）")
                         icon: queuePanel.iconBase + "edit.svg"
                         actionId: "queueAdopt"
                         onClicked: queue.adoptManual()
@@ -267,12 +432,11 @@ Item {
                 }
             }
 
-            // 动作行：加/排序/存/取 + （启用监控时）同步。只读来源下增删排序整行隐掉，
-            // 不留灰按钮——灰按钮既不能点也没告诉人「为什么不能点」，来源条已经把出口说明白了。
+            // 动作行：加/排序/存/取 + （启用监控时）同步 +（多选时）删除选中。
+            // 4.6.1 起不再因来源是媒体库而整行隐掉——队列处处可编辑，动作行必须一直在。
             RowLayout {
                 Layout.fillWidth: true
                 spacing: tokens.spaceXS
-                visible: !queuePanel.locked
 
                 IconButton {
                     label: qsTr("添加文件到队列")
@@ -286,13 +450,13 @@ Item {
                     onClicked: queue.sortByName()
                 }
                 IconButton {
-                    label: qsTr("保存队列…")
+                    label: qsTr("保存队列…（m3u8 可给别的播放器用）")
                     icon: queuePanel.iconBase + "save.svg"
                     actionId: "saveQueue"
                     onClicked: win.action("saveQueue")
                 }
                 IconButton {
-                    label: qsTr("载入队列…")
+                    label: qsTr("载入队列…（m3u8 / m3u / json）")
                     icon: queuePanel.iconBase + "load.svg"
                     actionId: "loadQueue"
                     onClicked: win.action("loadQueue")
@@ -313,6 +477,45 @@ Item {
                 }
             }
 
+            // 多选条：选中了就单独占一条，写明选了几项 + 删除 + 取消。
+            // 不放回动作行：那里已经有一个「清空队列」的垃圾桶，两个同款图标并排，
+            // 点错一个是不可逆的（删 3 条 vs 清全队）。文案在这里比图标明确。
+            Rectangle {
+                objectName: "queueSelectionBar"
+                visible: queuePanel.selectionCount() > 0
+                Layout.fillWidth: true
+                implicitHeight: selRow.implicitHeight + tokens.spaceS * 2
+                radius: tokens.radiusM
+                color: tokens.stateRow
+
+                RowLayout {
+                    id: selRow
+                    anchors.fill: parent
+                    anchors.leftMargin: tokens.spaceS
+                    anchors.rightMargin: tokens.spaceXS
+                    spacing: tokens.spaceXS
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: qsTr("已选 %1 项").arg(queuePanel.selectionCount())
+                        color: tokens.text
+                        font.pixelSize: tokens.fontS
+                        elide: Text.ElideRight
+                    }
+                    PillButton {
+                        objectName: "queueDeleteSelected"
+                        label: qsTr("删除")
+                        danger: true
+                        onClicked: queuePanel.deleteSelected()
+                    }
+                    PillButton {
+                        objectName: "queueClearSelection"
+                        label: qsTr("取消选择")
+                        onClicked: queuePanel.clearSelection()
+                    }
+                }
+            }
+
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: tokens.border }
 
             Text {
@@ -324,33 +527,38 @@ Item {
                 wrapMode: Text.Wrap
             }
 
-            ListView {
-                id: queueList
-                objectName: "queueList"
+            // 列表：外面这层 Item 只负责把「至少 3 行高」的 Layout 约束传给 ListView，
+            // 不画任何东西（插入线在行内画，见 delegate 里的 queueDropLine）。
+            Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 // 队列本体不许被下面的「监控中 / 最近打开」挤没：至少留 3 行高度，
                 // 否则 1000×640 下最后一行被裁成半截、而且没有任何"这里还能滚"的线索。
                 Layout.minimumHeight: tokens.rowH * 3
-                clip: true
-                model: queuePanel.rows
-                spacing: tokens.spaceHair
 
-                // 可滚动必须有可见线索：浮窗没有滚动条时，用户会以为列表就是这么短。
-                // Basic 样式的默认滑块在深色底上几乎看不见，这里自己给 contentItem 上色。
-                ScrollBar.vertical: ScrollBar {
-                    id: queueScroll
-                    width: tokens.spaceM
-                    policy: queueList.contentHeight > queueList.height
-                            ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
-                    contentItem: Rectangle {
-                        implicitWidth: tokens.spaceXS
-                        radius: tokens.spaceXS / 2
-                        color: queueScroll.pressed ? tokens.textMuted : tokens.borderStrong
+                ListView {
+                    id: queueList
+                    objectName: "queueList"
+                    anchors.fill: parent
+                    clip: true
+                    model: queuePanel.rows
+                    spacing: tokens.spaceHair
+
+                    // 可滚动必须有可见线索：浮窗没有滚动条时，用户会以为列表就是这么短。
+                    // Basic 样式的默认滑块在深色底上几乎看不见，这里自己给 contentItem 上色。
+                    ScrollBar.vertical: ScrollBar {
+                        id: queueScroll
+                        width: tokens.spaceM
+                        policy: queueList.contentHeight > queueList.height
+                                ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+                        contentItem: Rectangle {
+                            implicitWidth: tokens.spaceXS
+                            radius: tokens.spaceXS / 2
+                            color: queueScroll.pressed ? tokens.textMuted : tokens.borderStrong
+                        }
                     }
-                }
 
-                delegate: Item {
+                    delegate: Item {
                     id: rowItem
                     required property var modelData
                     required property int index
@@ -399,6 +607,11 @@ Item {
                         radius: tokens.radiusS
                         color: rowItem.modelData.current ? tokens.selFill
                                                          : (queueHover.containsMouse ? tokens.stateRow : "transparent")
+                        // 多选：选中的行加一圈细描边。不能用 selFill——那是「正在播」的底色，
+                        // 两者叠在同一行就分不清「选中要删」和「正在播」。
+                        border.width: queuePanel.isSelected(rowItem.modelData.path) ? tokens.stroke : 0
+                        border.color: tokens.accent
+                        opacity: queuePanel.dragFrom === rowItem.modelData.index ? 0.45 : 1.0
 
                         // 当前项左侧标记条：靠一条 2px 的边标，而不是在标题里塞「▶ 」。
                         // 塞进文字会让当前行整行右移十几像素，扫列表时行首参差。
@@ -461,12 +674,62 @@ Item {
                             elide: Text.ElideRight
                         }
 
+                        // 点击 = 播这一条；Ctrl+点击 = 加/减选；Shift+点击 = 从锚点连选；
+                        // 按住上下拖 = 换序（超过 8px 才算拖，略动一下不改变顺序）。
                         MouseArea {
                             id: queueHover
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: queue.setCurrentIndex(rowItem.modelData.index)
+                            property real pressY: 0
+                            property bool dragging: false
+
+                            function listYOf(mouseY) {
+                                // queueRow 在 contentItem 里，mapFromItem 得到的是视口坐标；
+                                // 落点换算按内容从头累计，所以要补回 contentY，否则滚过一屏就错位。
+                                const p = queueList.mapFromItem(queueRow, 0, mouseY)
+                                return p.y + queueList.contentY
+                            }
+
+                            onPressed: (mouse) => {
+                                pressY = mouse.y
+                                dragging = false
+                            }
+                            onPositionChanged: (mouse) => {
+                                if (!pressed || rowItem.modelData.kind !== "item")
+                                    return
+                                if (!dragging && Math.abs(mouse.y - pressY) > 8) {
+                                    dragging = true
+                                    queuePanel.beginDrag(rowItem.modelData.index, listYOf(mouse.y))
+                                }
+                                if (dragging)
+                                    queuePanel.updateDrop(listYOf(mouse.y))
+                            }
+                            onReleased: {
+                                if (dragging) {
+                                    dragging = false
+                                    queuePanel.endDrag(true)
+                                }
+                            }
+                            onCanceled: {
+                                if (dragging) {
+                                    dragging = false
+                                    queuePanel.endDrag(false)
+                                }
+                            }
+                            onClicked: (mouse) => {
+                                const index = rowItem.modelData.index
+                                if (rowItem.modelData.kind !== "item")
+                                    return
+                                if (mouse.modifiers & Qt.ControlModifier) {
+                                    queuePanel.toggleSelect(index)
+                                } else if (mouse.modifiers & Qt.ShiftModifier) {
+                                    queuePanel.selectRange(index)
+                                } else {
+                                    queuePanel.clearSelection()
+                                    queue.setCurrentIndex(index)
+                                }
+                            }
                         }
 
                         Row {
@@ -475,7 +738,8 @@ Item {
                             anchors.rightMargin: tokens.spaceXS
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: tokens.spaceHair
-                            visible: queueHover.containsMouse && !queuePanel.locked
+                            // 4.6.1：悬停动作不再因来源是媒体库而隐藏（队列处处可编辑）。
+                            visible: queueHover.containsMouse && rowItem.modelData.kind === "item"
 
                             IconButton {
                                 buttonSize: tokens.ctrlHS
@@ -500,6 +764,24 @@ Item {
                             }
                         }
                     }
+
+                    // 插入线：画在行自身里，位置只由 dropTo 决定。
+                    // 早前放在 ListView 外层并拿「内容坐标 − contentY」算 y，两次都拍不到线：
+                    // 只要有一层 clip 或布局接管它的 x/y，整条线就消失，而截图不会告诉你为什么。
+                    Rectangle {
+                        objectName: "queueDropLine"
+                        property bool atEnd: queuePanel.dropTo >= queue.count
+                                              && rowItem.modelData.index === queue.count - 1
+                        visible: queuePanel.dragFrom >= 0
+                                 && rowItem.modelData.kind === "item"
+                                 && (queuePanel.dropTo === rowItem.modelData.index || atEnd)
+                        x: 0
+                        width: parent.width
+                        height: tokens.spaceHair
+                        color: tokens.accent
+                        y: atEnd ? parent.height - height : 0
+                    }
+                }
                 }
             }
 

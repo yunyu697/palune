@@ -26,7 +26,7 @@ WHITELIST = {
     # 产品名与示例地址不参与翻译。
     "Jellyfin", "Emby", "Plex", "http://jellyfin.local:8096",
 }
-NEUTRAL = re.compile(r"^[0-9+\-.,:%/ ]*$")
+NEUTRAL = re.compile(r"^[0-9+\-\u2212.,:%/ ]*$")
 COLOR = re.compile(r"^#[0-9a-fA-F]{3,8}$")
 
 

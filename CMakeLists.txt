@@ -108,9 +108,11 @@ add_library(palune_core STATIC
     src/media/Bookmarks.cpp
     src/media/Bookmarks.h
     src/mpv/MpvClient.cpp
+    src/mpv/MpvClient.h
+    src/mpv/AbClipExporter.cpp
+    src/mpv/AbClipExporter.h
     src/player/PlayerState.cpp
     src/player/PlayerState.h
-    src/mpv/MpvClient.h
     src/settings/Settings.cpp
     src/settings/Settings.h
     src/settings/Preferences.cpp
@@ -261,6 +263,9 @@ qt_add_executable(Palune
     src/window/VideoWindow.h
     src/window/OverlayWindow.cpp
     src/window/OverlayWindow.h
+    src/window/PipSnap.h
+    src/window/TaskbarThumbs.cpp
+    src/window/TaskbarThumbs.h
     src/window/WindowController.cpp
     src/window/WindowController.h
     src/window/SettingsWindow.cpp
@@ -720,6 +725,21 @@ add_executable(tst_playqueue tests/unit/tst_playqueue.cpp)
 target_link_libraries(tst_playqueue PRIVATE palune_core Qt6::Test)
 add_test(NAME playqueue COMMAND tst_playqueue)
 
+# 倍速步进：加法 + 0.1 网格，判「按一次显示值就是属性值」且连按不漂。
+add_executable(tst_speedstep tests/unit/tst_speedstep.cpp)
+target_link_libraries(tst_speedstep PRIVATE palune_core Qt6::Test)
+add_test(NAME speedstep COMMAND tst_speedstep)
+
+# A-B 片段导出：区间判据 + 默认文件名（非法字符、扩展名、空标题）。
+add_executable(tst_abexport tests/unit/tst_abexport.cpp)
+target_link_libraries(tst_abexport PRIVATE palune_core Qt6::Test)
+add_test(NAME abexport COMMAND tst_abexport)
+
+# 迷你窗贴角吸附：四角 / 单边 / 阈值内不动 / 副屏原点 / 幂等 / 窗比屏大不动。
+add_executable(tst_pipsnap tests/unit/tst_pipsnap.cpp)
+target_link_libraries(tst_pipsnap PRIVATE palune_core Qt6::Test)
+add_test(NAME pipsnap COMMAND tst_pipsnap)
+
 # 适配器真机联调：未设置 PALUNE_LIVE_JELLYFIN_* 时自动跳过，不依赖网络。
 add_executable(tst_adapter_live tests/unit/tst_adapter_live.cpp)
 target_link_libraries(tst_adapter_live PRIVATE palune_core Qt6::Test)
@@ -807,7 +827,7 @@ set_tests_properties(subtitle_autoselect PROPERTIES ENVIRONMENT
 # 所有测试程序一律获得与 Palune 同等的部署：Qt DLL、platforms 插件、Qt6Test.dll、
 # CRT、qt.conf、运行时库。它们和 Palune.exe 同目录，同样会被直接双击。
 foreach(_tst_target tst_version tst_manifest tst_settings tst_theme tst_media tst_core
-                     tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server
+                     tst_actions tst_playqueue tst_speedstep tst_abexport tst_pipsnap tst_adapter_live tst_preferences tst_media_server
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
                      tst_droppaths tst_subtitlesearch tst_subtitlememory tst_seriesresume tst_watchhistory
                      tst_live_detection tst_playback_polish tst_docklayout)
@@ -825,7 +845,7 @@ if(WIN32 AND Python3_Interpreter_FOUND)
         VERBATIM)
     add_dependencies(check_exe_deps Palune
                      tst_version tst_manifest tst_settings tst_theme tst_media tst_core
-                     tst_actions tst_playqueue tst_adapter_live tst_preferences tst_media_server
+                     tst_actions tst_playqueue tst_speedstep tst_abexport tst_pipsnap tst_adapter_live tst_preferences tst_media_server
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
                      tst_droppaths tst_subtitlesearch tst_subtitlememory tst_seriesresume tst_watchhistory
                      tst_live_detection tst_playback_polish tst_docklayout)

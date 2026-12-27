@@ -35,8 +35,8 @@ subtitleDelayUp	command	subtitle	global	Shift+Z	字幕提前 0.1s	Subtitle delay
 subtitleDelayDown	command	subtitle	global	Shift+X	字幕延后 0.1s	Subtitle delay -0.1s	0
 cycleSecondarySubtitle	command	subtitle	global	Shift+B	切换第二字幕	Cycle secondary subtitle	0
 toggleSecondarySubtitle	command	subtitle	global	Ctrl+Shift+V	显示/隐藏第二字幕	Toggle secondary subtitles	0
-speedUp	command	speed	global	Shift+]	加速	Speed up	8
-speedDown	command	speed	global	Shift+[	减速	Speed down	9
+speedUp	command	speed	global	Shift+]	加速 +0.1x	Speed up by 0.1x	8
+speedDown	command	speed	global	Shift+[	减速 −0.1x	Speed down by 0.1x	9
 speedReset	command	speed	global	0	恢复 1x	Reset speed	0
 themeA	command	theme	ui	1	主题 A	Theme A	0
 themeB	command	theme	ui	2	主题 B	Theme B	0
@@ -66,7 +66,9 @@ rotateVideo	command	video	global	Shift+R	旋转画面 90°	Rotate picture 90°	0
 toggleMirror	command	video	global	Shift+M	左右镜像	Mirror horizontally	0
 resetOrientation	command	video	global		复位画面方向	Reset picture orientation	0
 screenshot	command	video	global	Ctrl+S	截图	Screenshot	15
+burstShot	command	video	global	Ctrl+Alt+S	连拍截图（5 张）	Burst screenshots	0
 openScreenshotFolder	command	video	global	Ctrl+Shift+S	打开截图目录	Open screenshot folder	0
+exportAbSegment	command	video	global	Ctrl+Alt+E	导出 A-B 片段	Export A-B segment	0
 chapterPrev	command	chapter	global	PageUp	上一章	Previous chapter	0
 chapterNext	command	chapter	global	PageDown	下一章	Next chapter	0
 showChapterMenu	command	chapter	global	Ctrl+Shift+C	打开章节菜单	Open chapter menu	0

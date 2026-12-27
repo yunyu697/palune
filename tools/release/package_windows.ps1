@@ -146,9 +146,13 @@ $compilerText = if ($generator) {
                     $parts -join ' '
                 } else { "" }
 
+# 通道口径与 CI 的 release.yml 对齐：alpha 预览 / stable 正式，只有这两档。
+# 以前这里写死 "rc"，于是正式版与候选版的出包记录长得一样，事后无法区分。
+$channel = if ($version -like "*-alpha*") { "alpha" } else { "stable" }
+
 $record = [ordered]@{
     version        = $version
-    channel        = "rc"
+    channel        = $channel
     generatedAt    = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ss")
     gitCommit      = (& git rev-parse HEAD 2>$null)
     buildType      = "Release"

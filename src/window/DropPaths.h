@@ -19,6 +19,11 @@ struct DropExpansion {
 // 带 scheme 且不是 file: 的地址（http/rtsp/rtmp…），入队后直接交给后端。
 bool isRemoteUrl(const QString &path);
 
+// 拖入语义（4.6.1）：设置项 + 按住 Shift 的修饰键 → 是否「只入队、不打断当前播放」。
+// 抽成纯函数是为了让这条判定能被单测一次走完四种组合；写在 WindowController 里
+// 就只能靠人手拖四次，而"Shift 取反"这种逻辑一旦写错，肉眼很难发现。
+bool dropAppendOnly(const QString &preference, bool shiftHeld);
+
 // 目录会递归展开：最多 kMaxDepth 层、最多 kMaxFiles 个媒体文件。
 // 同一个目录里先按自然序取文件，再按自然序进子目录——这样「E02 排在 E10 前面」，
 // 而整棵树的前后顺序也符合用户对文件夹的直觉。

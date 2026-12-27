@@ -99,9 +99,8 @@ int PlayQueue::appendPath(const QString &path)
 
 int PlayQueue::append(const QVariantList &urls)
 {
-    // 只读队列不接受用户追加：来源是媒体库的一条序列，插一条进来就破坏了集序。
-    if (readOnly())
-        return -1;
+    // 4.6.1：媒体库来源不再锁编辑——插一条花絮进剧集队列是常见需求，
+    // 顺序被改乱的代价小于「想加一条但它不给加」。
     int first = -1;
     for (const QVariant &value : urls) {
         const QString path = normalizedPath(normalizePath(value).trimmed());
@@ -137,8 +136,6 @@ void PlayQueue::setUrls(const QVariantList &urls, int startIndex)
 
 void PlayQueue::removeAt(int index)
 {
-    if (readOnly())
-        return;
     if (index < 0 || index >= m_items.size())
         return;
     m_items.removeAt(index);
@@ -152,10 +149,50 @@ void PlayQueue::removeAt(int index)
     notifyChanged();
 }
 
+void PlayQueue::removeMany(const QVariantList &indexes)
+{
+    if (m_items.isEmpty())
+        return;
+    // 去重 + 只留合法下标 + 降序删：正序删会把后面的下标整体前移，第二条就删错行。
+    QList<int> targets;
+    targets.reserve(indexes.size());
+    for (const QVariant &value : indexes) {
+        bool ok = false;
+        const int index = value.toInt(&ok);
+        if (!ok || index < 0 || index >= m_items.size() || targets.contains(index))
+            continue;
+        targets.append(index);
+    }
+    if (targets.isEmpty())
+        return;
+    std::sort(targets.begin(), targets.end(), std::greater<int>());
+    // 当前项按路径认：批量删里包含当前项时，原来「跳到下一项」的语义没法逐条维护，
+    // 这里退回「当前项没了就清空当前」（界面显示未选中，播放不受影响）。
+    const int currentBefore = m_current;
+    QString currentPath;
+    if (m_current >= 0 && m_current < m_items.size())
+        currentPath = m_items.at(m_current).toMap().value(QStringLiteral("path")).toString();
+    for (const int index : targets)
+        m_items.removeAt(index);
+    if (m_items.isEmpty()) {
+        m_current = -1;
+    } else if (!currentPath.isEmpty()) {
+        int found = -1;
+        for (int i = 0; i < m_items.size(); ++i) {
+            if (m_items.at(i).toMap().value(QStringLiteral("path")).toString() == currentPath) {
+                found = i;
+                break;
+            }
+        }
+        // 当前项被删掉时，把「删之前的当前位置」夹到剩下的范围里，与 removeAt 的落点一致，
+        // 免得界面跳回第一行看不出刚删了哪。
+        m_current = found >= 0 ? found : qBound(0, currentBefore, int(m_items.size()) - 1);
+    }
+    notifyChanged();
+}
+
 void PlayQueue::moveUp(int index)
 {
-    if (readOnly())
-        return;
     if (index <= 0 || index >= m_items.size())
         return;
     m_items.swapItemsAt(index, index - 1);
@@ -168,8 +205,6 @@ void PlayQueue::moveUp(int index)
 
 void PlayQueue::moveDown(int index)
 {
-    if (readOnly())
-        return;
     if (index < 0 || index + 1 >= m_items.size())
         return;
     m_items.swapItemsAt(index, index + 1);
@@ -177,6 +212,31 @@ void PlayQueue::moveDown(int index)
         ++m_current;
     else if (m_current == index + 1)
         --m_current;
+    notifyChanged();
+}
+
+void PlayQueue::moveTo(int from, int to)
+{
+    const int n = m_items.size();
+    if (from < 0 || from >= n)
+        return;
+    const int target = qBound(0, to, n - 1);
+    if (target == from)
+        return;
+    // 当前项按路径重定位：拖一行跨十几行时，靠加减 1 维护下标很容易错一格，
+    // 而路径在队列里唯一（append/setUrls 都会去重）。
+    QString currentPath;
+    if (m_current >= 0 && m_current < n)
+        currentPath = m_items.at(m_current).toMap().value(QStringLiteral("path")).toString();
+    m_items.move(from, target);
+    if (!currentPath.isEmpty()) {
+        for (int i = 0; i < m_items.size(); ++i) {
+            if (m_items.at(i).toMap().value(QStringLiteral("path")).toString() == currentPath) {
+                m_current = i;
+                break;
+            }
+        }
+    }
     notifyChanged();
 }
 
@@ -224,9 +284,8 @@ bool naturalLess(const QString &lhs, const QString &rhs)
 
 void PlayQueue::sortByName()
 {
-    // 剧集序列按季/集排好了，按文件名重排只会打乱它（E10 排到 E2 前面那种）。
-    if (readOnly())
-        return;
+    // 4.6.1：剧集队列也允许重排——用户主动点「按名称排序」就是接管顺序，
+    // 与「锁着不给点」相比，点了之后能看到结果才叫可控。
     if (m_items.size() < 2)
         return;
     const QString currentPath = (m_current >= 0 && m_current < m_items.size())
@@ -251,8 +310,6 @@ void PlayQueue::sortByName()
 
 void PlayQueue::clear()
 {
-    if (readOnly())
-        return;
     if (m_items.isEmpty() && m_current < 0)
         return;
     m_items.clear();
@@ -354,7 +411,7 @@ bool PlayQueue::load(const QString &path, QString *error)
 bool PlayQueue::saveTo(const QString &path)
 {
     QString error;
-    if (!save(path, &error)) {
+    if (!saveAny(path, &error)) {
         Log::warn(QStringLiteral("队列保存失败：%1").arg(error));
         return false;
     }
@@ -364,11 +421,109 @@ bool PlayQueue::saveTo(const QString &path)
 bool PlayQueue::loadFrom(const QString &path)
 {
     QString error;
-    if (!load(path, &error)) {
+    if (!loadAny(path, &error)) {
         Log::warn(QStringLiteral("队列载入失败：%1").arg(error));
         return false;
     }
     return true;
+}
+
+bool PlayQueue::saveM3u(const QString &path, QString *error) const
+{
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        if (error)
+            *error = file.errorString();
+        return false;
+    }
+    QString text = QStringLiteral("#EXTM3U\n");
+    for (const QVariant &value : m_items) {
+        const QVariantMap item = value.toMap();
+        text += QStringLiteral("#EXTINF:-1,%1\n").arg(item.value(QStringLiteral("name")).toString());
+        // 网络地址原样写；本地路径写绝对路径（m3u 里相对路径必须相对于列表所在目录，
+        // 而队列可以存到任意位置，写相对路径等于换个地方打开就全断）。
+        text += item.value(QStringLiteral("path")).toString();
+        text += QLatin1Char('\n');
+    }
+    // m3u 传统上是本地 8 位编码，但现代播放器（VLC 3+/mpv/foobar2000）都按 UTF-8 读，
+    // 而中文文件名用 GBK 写出后跨机必乱码，这里统一 UTF-8。
+    file.write(text.toUtf8());
+    if (!file.commit()) {
+        if (error)
+            *error = file.errorString();
+        return false;
+    }
+    return true;
+}
+
+bool PlayQueue::loadM3u(const QString &path, QString *error)
+{
+    QFile file(path);
+    if (!file.exists()) {
+        if (error)
+            *error = QStringLiteral("文件不存在");
+        return false;
+    }
+    if (!file.open(QIODevice::ReadOnly)) {
+        if (error)
+            *error = file.errorString();
+        return false;
+    }
+    const QString text = QString::fromUtf8(file.readAll());
+    file.close();
+    // 相对路径按列表所在目录解析：m3u 的通行约定就是「相对于列表文件」。
+    const QDir base = QFileInfo(path).absoluteDir();
+    QVariantList items;
+    const QStringList lines = text.split(QLatin1Char('\n'));
+    for (const QString &raw : lines) {
+        const QString line = raw.trimmed();
+        if (line.isEmpty() || line.startsWith(QLatin1Char('#')))
+            continue;
+        QString itemPath = normalizePath(line);
+        if (itemPath.contains(QStringLiteral("://")))
+            itemPath = normalizedPath(itemPath);
+        else if (!QFileInfo(itemPath).isAbsolute())
+            itemPath = normalizedPath(QDir::cleanPath(base.absoluteFilePath(itemPath)));
+        else
+            itemPath = normalizedPath(itemPath);
+        if (!itemPath.isEmpty())
+            items.append(makeItem(itemPath));
+    }
+    if (items.isEmpty()) {
+        if (error)
+            *error = QStringLiteral("列表里没有可播放的条目");
+        return false;
+    }
+    m_items = items;
+    m_source = QStringLiteral("manual");
+    m_sourceTitle.clear();
+    m_current = 0;
+    emit changed();
+    return true;
+}
+
+bool PlayQueue::saveAny(const QString &path, QString *error) const
+{
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    if (suffix == QLatin1String("m3u") || suffix == QLatin1String("m3u8"))
+        return saveM3u(path, error);
+    return save(path, error);
+}
+
+bool PlayQueue::loadAny(const QString &path, QString *error)
+{
+    // 先看文件头再退回扩展名：`.m3u8` 但内容是旧版 JSON、`.json` 但内容是 m3u，
+    // 两种都在用户手里真实出现过，按扩展名一刀切会读失败。
+    QFile probe(path);
+    QString head;
+    if (probe.open(QIODevice::ReadOnly)) {
+        head = QString::fromUtf8(probe.read(64));
+        probe.close();
+    }
+    const QString suffix = QFileInfo(path).suffix().toLower();
+    const bool looksM3u = head.trimmed().startsWith(QStringLiteral("#EXTM3U"))
+        || suffix == QLatin1String("m3u") || suffix == QLatin1String("m3u8");
+    return looksM3u ? loadM3u(path, error) : load(path, error);
 }
 
 void PlayQueue::autoSave()

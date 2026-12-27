@@ -46,6 +46,26 @@ Item {
             width: speedPopup.availableWidth
             spacing: tokens.spaceHair
 
+            // 0.1 步进：预设只能跳到档位，想「慢一点点」得靠这里。
+            // 与 Shift+] / Shift+[ 走同一个动作，键盘与鼠标不是两条路径。
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: tokens.spaceHair
+
+                PillButton {
+                    Layout.fillWidth: true
+                    label: "−0.1"
+                    actionId: "speedDown"
+                    onClicked: win.action("speedDown")
+                }
+                PillButton {
+                    Layout.fillWidth: true
+                    label: "+0.1"
+                    actionId: "speedUp"
+                    onClicked: win.action("speedUp")
+                }
+            }
+
             Repeater {
                 model: root.presets
                 delegate: Rectangle {

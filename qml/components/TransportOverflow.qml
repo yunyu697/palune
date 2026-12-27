@@ -120,6 +120,22 @@ Item {
                 }
             }
             TransportOverflowRow {
+                // 只在 A-B 已设好时出现：没设两点时这一行点了只会弹「先设 A、B」，
+                // 与其放一条按下去就报错的入口，不如让菜单跟着状态长出来。
+                visible: root.abActive
+                name: qsTr("导出 A-B 片段")
+                // 时长与上一行端点取同一口径：先把两个端点各自 floor 成显示值再相减。
+                // 直接对差值 floor 会出现「00:04 → 00:06」却「00:01」的自相矛盾（4.6.1 取证）。
+                // 不足 1 秒按 1 秒显示：下限 0.5 秒即可导出，写 00:00 等于说这段不存在。
+                value: root.abActive
+                       ? root.timeShort(Math.max(1, Math.floor(player.abLoopB) - Math.floor(player.abLoopA)))
+                       : qsTr("未设置")
+                onActivated: {
+                    overflow.close()
+                    win.action("exportAbSegment")
+                }
+            }
+            TransportOverflowRow {
                 visible: root.showBookmarks
                 name: qsTr("书签")
                 // 只写键位：这一行的右值放不下「B 记 / Ctrl+B 看」，实测会挤到一起。

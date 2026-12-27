@@ -83,6 +83,9 @@ class Preferences : public QObject
     // 循环档位：off / one / all（见 mpv/LoopMode.h）。one 写 mpv loop-file，
     // all 由 WindowController 在 end-file 时回到队列首项。即时生效并落盘。
     Q_PROPERTY(QString loopMode READ loopMode WRITE setLoopMode NOTIFY preferencesChanged)
+    // 拖入语义（4.6.1）：play = 拖进来就播（队列就地替换）；append = 只入队、不打断当前播放。
+    // 拖动时按住 Shift 取相反的一档——这是两边都顺手的最小约定，不另设第二种修饰键。
+    Q_PROPERTY(QString dropAction READ dropAction WRITE setDropAction NOTIFY preferencesChanged)
     // 跳片头 / 片尾的秒数：0 = 不做（手动入口会给「没设时长」的提示）。即时生效。
     Q_PROPERTY(int introSkipSeconds READ introSkipSeconds WRITE setIntroSkipSeconds
                    NOTIFY preferencesChanged)
@@ -380,6 +383,8 @@ public:
     void setAutoNext(bool value);
     QString loopMode() const { return m_loopMode; }
     void setLoopMode(const QString &value);
+    QString dropAction() const { return m_dropAction; }
+    void setDropAction(const QString &value);
     int introSkipSeconds() const { return m_introSkipSeconds; }
     void setIntroSkipSeconds(int value);
     int outroSkipSeconds() const { return m_outroSkipSeconds; }
@@ -694,6 +699,7 @@ private:
     bool m_resumePlayback = true;
     bool m_autoNext = false;
     QString m_loopMode = QStringLiteral("off");
+    QString m_dropAction = QStringLiteral("play");
     int m_introSkipSeconds = 0;
     int m_outroSkipSeconds = 0;
     bool m_fitWindowToVideo = true;

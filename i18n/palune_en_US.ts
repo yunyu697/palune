@@ -1857,6 +1857,38 @@
         <source>转为可编辑队列（顺序交给队列，之后可以增删排序）</source>
         <translation>Make queue editable (order moves to the queue; adding, removing and sorting come back)</translation>
     </message>
+    <message>
+        <source>顺序最初按剧集排，现在可以随意增删和拖动</source>
+        <translation>The order started as the series order; add, remove and drag freely now</translation>
+    </message>
+    <message>
+        <source>摘掉来源标记（队列不再自称来自媒体库）</source>
+        <translation>Clear the source tag (stop calling this queue a library queue)</translation>
+    </message>
+    <message>
+        <source>保存队列…（m3u8 可给别的播放器用）</source>
+        <translation>Save queue… (m3u8 opens in other players)</translation>
+    </message>
+    <message>
+        <source>载入队列…（m3u8 / m3u / json）</source>
+        <translation>Load queue… (m3u8 / m3u / json)</translation>
+    </message>
+    <message>
+        <source>从队列移除选中的 %1 项</source>
+        <translation>Remove the %1 selected from the queue</translation>
+    </message>
+    <message>
+        <source>已选 %1 项</source>
+        <translation>%1 selected</translation>
+    </message>
+    <message>
+        <source>删除</source>
+        <translation>Delete</translation>
+    </message>
+    <message>
+        <source>取消选择</source>
+        <translation>Clear selection</translation>
+    </message>
 </context>
 <context>
     <name>SeasonMenu</name>
@@ -4805,6 +4837,18 @@ Log: </translation>
         <source>通高列</source>
         <translation>Full-height column</translation>
     </message>
+    <message>
+        <source>拖入文件时</source>
+        <translation>When files are dropped</translation>
+    </message>
+    <message>
+        <source>只入队</source>
+        <translation>Queue only</translation>
+    </message>
+    <message>
+        <source>播放＝立刻播放拖进来的这批（队列换成它们）；只入队＝不打断正在看的。拖动时按住 Shift 取相反的一档。列表文件（m3u/m3u8）一律按条目展开</source>
+        <translation>Play = start the dropped files right away (they replace the queue); Queue only = keep what is playing. Hold Shift while dropping to get the other one. Playlist files (m3u/m3u8) always expand into their entries</translation>
+    </message>
 </context>
 <context>
     <name>SubtitleSearch</name>
@@ -5212,6 +5256,11 @@ Log: </translation>
 <context>
     <name>TransportOverflow</name>
     <message>
+        <location filename="../qml/components/TransportOverflow.qml" line="124"/>
+        <source>导出 A-B 片段</source>
+        <translation>Export A-B segment</translation>
+    </message>
+    <message>
         <location filename="../qml/components/TransportOverflow.qml" line="54"/>
         <source>更多：章节 / 画面比例 / A-B 循环</source>
         <translation>More: chapters / aspect / A-B loop</translation>
@@ -5265,6 +5314,24 @@ Log: </translation>
         <location filename="../qml/components/TransportOverflow.qml" line="123"/>
         <source>Ctrl+B</source>
         <translation>Ctrl+B</translation>
+    </message>
+</context>
+<context>
+    <name>TaskbarThumbs</name>
+    <message>
+        <location filename="../src/window/TaskbarThumbs.cpp" line="237"/>
+        <source>上一集</source>
+        <translation>Previous episode</translation>
+    </message>
+    <message>
+        <location filename="../src/window/TaskbarThumbs.cpp" line="237"/>
+        <source>播放/暂停</source>
+        <translation>Play/Pause</translation>
+    </message>
+    <message>
+        <location filename="../src/window/TaskbarThumbs.cpp" line="237"/>
+        <source>下一集</source>
+        <translation>Next episode</translation>
     </message>
 </context>
 </TS>

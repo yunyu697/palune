@@ -17,10 +17,12 @@ class QTimer;
 #include "subtitle/SubtitleMemory.h"
 #include "media/Bookmarks.h"
 #include "mpv/SkipWindow.h"
+#include "window/DropPaths.h"
 
 namespace palune {
 
 class MpvClient;
+class AbClipExporter;
 class UpdateService;
 class Settings;
 class ThemeRegistry;
@@ -152,6 +154,17 @@ public:
     // 它只替换输入本身（鼠标在不在），不绕过由该输入驱动的规则，所以拍出来的仍是真规则的结果。
     // 注：别用它代替动作——「钉住 hovered」不能当「把面板打开」用，那是两件事。
     Q_INVOKABLE bool shotPin(const QString &token) const;
+    // 队列多选/拖拽的走查钩子（4.6.1 / T-28）：这两态只能靠鼠标进，截图通道拍不到。
+    // 返回逗号分隔的下标；未设置时返回空串。它只钉输入（选中了哪几行、插入线在哪），
+    // 不代替动作本身——真正按下删除/松手换序仍要人点。
+    Q_INVOKABLE QString shotQueueSelect() const
+    {
+        return qEnvironmentVariable("PALUNE_SHOT_QUEUE_SELECT");
+    }
+    Q_INVOKABLE QString shotQueueDrag() const
+    {
+        return qEnvironmentVariable("PALUNE_SHOT_QUEUE_DRAG");
+    }
     // 4.2.0：光标是否落在窗口上下两条「界面带」里（顶栏/三键那条 + 底条那条）。
     // 四条 hover 判定（底热区、顶热区、底条本体、按钮）互相抢独占 hover，任何一条
     // 在某个子控件上失效都会让控制条「隐藏 → 光标落回热区 → 再亮」。这里退化成
@@ -260,6 +273,9 @@ public:
     // 走这条路等于用户明确点了「继续第 N 集」，所以演完一集自动接下一集，
     // 不依赖「自动播放下一集」这个全局偏好（它默认关，单文件播放不该被改行为）。
     Q_INVOKABLE void openSequence(const QVariantList &paths, int index);
+    // 从媒体库播一整部剧：同样的序列语义，但带上剧名，让队列能标「来自媒体库」，
+    // 并在同剧换集时只挪当前项、保住用户对队列做的编辑（4.6.1 / T-28）。
+    Q_INVOKABLE void openSeries(const QVariantList &paths, int index, const QString &title);
     // 无边框窗口的原生拖拽 / 边缘缩放 / 最大化：交给系统处理，保证与 Snap、多屏 DPI 一致。
     Q_INVOKABLE void startSystemMove();
     Q_INVOKABLE void startSystemResize(int edges);
@@ -343,6 +359,21 @@ private:
     void showVolumeOsd();
     void showSpeedOsd();
     void showSeekOsd(const QString &icon, double targetPosition = -1.0);
+    // 连拍（4.6.1 / T-34）：一次按出 5 张、间隔 700ms，再按一次提前收工。
+    // 单拍解决「这一帧好看」，连拍解决「这一秒里哪一帧好看」——手动连点做不到稳定间隔。
+    void startBurstShots();
+    void takeBurstShot();
+    void finishBurstShots();
+    // 用户截图目录：走查时可被 PALUNE_SHOT_SCREENSHOT_DIR 顶掉，避免取证往家目录扔 PNG。
+    QString userScreenshotDir() const;
+    // A-B 片段导出（4.6.1 / T-34）：value 非空 = 走查直接落盘，空 = 弹保存框。
+    void exportAbSegment(const QString &targetPath);
+    // 导出器按需创建：多数会话从不导出，没必要一启动就多一个线程与 libmpv 实例。
+    AbClipExporter *m_abExporter = nullptr;
+    QString m_abExportName;
+    QTimer *m_burstTimer = nullptr;
+    int m_burstLeft = 0;
+    QStringList m_burstPaths;
     QVariantMap m_osd;
     int m_osdSerial = 0;
     QTimer *m_osdTimer = nullptr;
@@ -387,6 +418,10 @@ private:
     void saveResumePosition();
     void playQueueIndex(int index);
     void beginQueuePlayback(const QString &path);
+    // 拖入的第二档（只入队、不打断当前播放）：handleDrop 决定走哪一档，
+    // 这里只管「追加 + 说清楚加了几个」。
+    void appendDropped(const DropExpansion &expansion, const QStringList &media,
+                       const QVariantList &queueUrls);
     void setAspectAndNotify(const QString &mode);
     // 循环档位落到 mpv 的唯一入口：只有「单个文件」或「队列只剩一项」才开 loop-file。
     void applyLoopToPlayer();
@@ -462,6 +497,10 @@ private:
     bool m_miniMode = false;
     bool m_preMiniAlwaysOnTop = false;
     QRect m_preMiniGeometry;
+    // 迷你态贴角吸附（4.6.1 / T-35）：系统拖动期间没有「松手」事件，用停手去抖判定。
+    QTimer *m_miniSnapTimer = nullptr;
+    void scheduleMiniSnap();
+    void applyMiniSnap();
     bool m_syncing = false;
     bool m_forceQuit = false;
     int m_cornerRadius = 14;

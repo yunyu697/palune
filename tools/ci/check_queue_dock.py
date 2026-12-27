@@ -10,7 +10,8 @@ Q1 形态判定只有一处（Dock.queueMode / squeezePanel），且两档都返
 Q2 队列宽度只用 Dock.columnWidth（不许再自己夹窗口比，三处数字必须同源）；
 Q3 卡片 = 四周 spaceM + radiusL；通高列 = 0 边距 + 直角（材料分叉只允许在这一处）；
 Q4 让位带必须有底色：Main 里 dockInsetRight 驱动 setVideoInsets，且 dockBand 铺 stage 色；
-Q5 只读来源：cardMode 与 locked 都在用，来源条 + 接管出口 + 增删排序按 locked 隐藏；
+Q5 来源可辨（T-28 起队列自由）：来源条 + 摘标记出口必须都在，且不得再用 locked 门控
+   隐藏增删排序；
 Q6 偏好层认 auto（默认 auto，写坏回 auto）；
 Q7 接缝连续：卡片左两角与视频窗让位态右两角都必须是直角，且 A 的 chrome 右缝 = 左缝。
 """
@@ -100,15 +101,19 @@ def main() -> int:
         if "stageVideo" not in band or "stageIdle" not in band:
             failures.append("Q4 dockBand 没铺 stage 色：边距区域仍是透明的")
 
-    # Q5 只读来源
+    # Q5 来源可辨（T-28 起队列自由）：来源只标「这份顺序从哪来」，任何来源都可编辑，
+    #    所以 4.3.0 的锁定态已从设计里退场。反过来若有人把 locked 门控加回来，剧集序列下
+    #    增删排序会点了没反应——所以这一条查的是「来源可见 + 编辑不被门控」。
     if 'objectName: "queueSourceBar"' not in queue:
-        failures.append("Q5 队列缺来源条：用户看不出「这串是哪来的、为什么改不了」")
+        failures.append("Q5 队列缺来源条：用户看不出「这串是从哪来的」")
     if "queue.adoptManual()" not in queue:
-        failures.append("Q5 队列缺「转为可编辑队列」出口：只读态没有接管路径")
-    if "queuePanel.locked" not in queue:
-        failures.append("Q5 QueuePanel 没用 locked：只读来源下增删排序还能点")
+        failures.append("Q5 队列缺「摘掉来源标记」出口：来源态没有接管路径")
+    if "queuePanel.locked" in queue:
+        failures.append("Q5 QueuePanel 又在用 locked 门控：T-28 后队列处处可编辑，锁定态应已退场")
+    if "queuePanel.fromLibrary" not in queue:
+        failures.append("Q5 QueuePanel 没把来源接到界面：来源条永远不亮")
     if "queue.setSource(" not in main:
-        failures.append("Q5 Main 起播时没标记来源：剧集序列不会锁队列")
+        failures.append("Q5 Main 起播时没标记来源：来源条不会亮")
 
     # Q6 偏好层 auto
     if not re.search(r'QString m_panelDock = QStringLiteral\("auto"\)', prefs_h):
@@ -157,7 +162,7 @@ def main() -> int:
             print("  " + item)
         return 1
     print("播放队列形态判据通过：两档都成列 / 宽度同源 / 材料只在卡片与通高列之间分叉 / "
-          "让位带有不透明底 / 只读来源有出口 / 偏好认 auto")
+          "让位带有不透明底 / 来源可辨且不被门控 / 偏好认 auto")
     return 0
 
 

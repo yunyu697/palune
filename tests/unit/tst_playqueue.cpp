@@ -40,12 +40,17 @@ private slots:
     void windowsDrivePathNotPercentEncoded();
     void windowsUncPathKeptLocal();
     void pathNormalizerRedactsBeforePersist();
-    void sourceLocksEditingUntilAdopted();
+    void sourceStaysEditableUntilMarkCleared();
+    void moveToKeepsCurrentAndOrder();
+    void removeManyIsAtomic();
+    void m3u8RoundTrip();
+    void m3uResolvesRelativePaths();
 };
 
-// 剧集来源的队列是「这一串」的镜像：增删排序一律不生效，只能换集；
-// 用户点「转为可编辑队列」后回到 manual，增删排序恢复。
-void TstPlayQueue::sourceLocksEditingUntilAdopted()
+// 4.6.1（T-28）：来源从「编辑锁」降级为「纯标记」。
+// 媒体库灌进来的队列照样能增删排序——剧集顺序只是初始顺序，不是所有权。
+// 这条用例与 4.3.0 的版本正好相反，是有意改的：锁编辑让「挪一集 / 删条花絮」做不到。
+void TstPlayQueue::sourceStaysEditableUntilMarkCleared()
 {
     PlayQueue queue;
     QCOMPARE(queue.readOnly(), false);
@@ -55,31 +60,27 @@ void TstPlayQueue::sourceLocksEditingUntilAdopted()
     queue.setSource(QStringLiteral("library"), QStringLiteral("示例剧集"));
     QCOMPARE(queue.source(), QStringLiteral("library"));
     QCOMPARE(queue.sourceTitle(), QStringLiteral("示例剧集"));
+    // readOnly 仍在（界面靠它显示「来自媒体库」），但它不再代表「不能改」。
     QCOMPARE(queue.readOnly(), true);
 
-    // 只读态：追加/删除/移动/排序/清空全部无效，且不发变更信号。
     QSignalSpy spy(&queue, &PlayQueue::changed);
-    QCOMPARE(queue.append({QStringLiteral("extra.mkv")}), -1);
+    // 追加、删除、移动、排序、清空在标记态下全部生效。
+    QCOMPARE(queue.append({QStringLiteral("extra.mkv")}), 3);
+    queue.moveUp(3);
+    QCOMPARE(paths(queue).at(2), QStringLiteral("extra.mkv"));
     queue.removeAt(0);
-    queue.moveDown(0);
-    queue.moveUp(1);
-    queue.sortByName();
-    queue.clear();
     QCOMPARE(queue.count(), 3);
-    QCOMPARE(paths(queue), QStringList({QStringLiteral("e01.mkv"), QStringLiteral("e02.mkv"),
-                                        QStringLiteral("e03.mkv")}));
-    QCOMPARE(spy.count(), 0);
+    QVERIFY(spy.count() >= 3);
 
-    // 换集不受限：只读锁的是「队列结构」，不是「播哪一集」。
-    queue.setCurrentIndex(2);
-    QCOMPARE(queue.currentIndex(), 2);
+    // 换集不受限。
+    queue.setCurrentIndex(1);
+    QCOMPARE(queue.currentIndex(), 1);
 
-    // 显式接管：回到 manual，编辑恢复。
+    // 摘标记：只剩「来源」这一项变化，条目一条不少。
     queue.adoptManual();
     QCOMPARE(queue.source(), QStringLiteral("manual"));
     QCOMPARE(queue.readOnly(), false);
-    QCOMPARE(queue.append({QStringLiteral("extra.mkv")}), 3);
-    QCOMPARE(queue.count(), 4);
+    QCOMPARE(queue.count(), 3);
 
     // 载入队列文件等于换成另一份队列，来源随之复位（不能残留「来自媒体库」）。
     QTemporaryDir dir;
@@ -91,6 +92,104 @@ void TstPlayQueue::sourceLocksEditingUntilAdopted()
     QCOMPARE(queue.source(), QStringLiteral("manual"));
     QCOMPARE(queue.sourceTitle(), QString());
     QCOMPARE(queue.readOnly(), false);
+}
+
+// 拖拽换序：跨任意距离，当前项按路径重定位不丢。
+void TstPlayQueue::moveToKeepsCurrentAndOrder()
+{
+    PlayQueue queue;
+    queue.setUrls({QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c"),
+                   QStringLiteral("d")}, 1);
+    queue.moveTo(3, 0);
+    QCOMPARE(paths(queue), QStringList({QStringLiteral("d"), QStringLiteral("a"),
+                                        QStringLiteral("b"), QStringLiteral("c")}));
+    QCOMPARE(queue.currentIndex(), 2); // b 被挪到第 3 位（下标 2）
+
+    queue.moveTo(0, 3);
+    QCOMPARE(paths(queue), QStringList({QStringLiteral("a"), QStringLiteral("b"),
+                                        QStringLiteral("c"), QStringLiteral("d")}));
+    QCOMPARE(queue.currentIndex(), 1);
+
+    // 越界与原地移动都是空操作，且不发信号。
+    QSignalSpy spy(&queue, &PlayQueue::changed);
+    queue.moveTo(1, 1);
+    queue.moveTo(-1, 0);
+    queue.moveTo(0, 99); // 夹到末位：a 挪到末尾
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(paths(queue).last(), QStringLiteral("a"));
+}
+
+// 批量删：一次 changed；包含当前项时落点与单条删除一致，不越界。
+void TstPlayQueue::removeManyIsAtomic()
+{
+    PlayQueue queue;
+    queue.setUrls({QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c"),
+                   QStringLiteral("d"), QStringLiteral("e")}, 2);
+    QSignalSpy spy(&queue, &PlayQueue::changed);
+    queue.removeMany({0, 2, 4, 99, -3, 0}); // 越界与重复要忽略，不能删错行
+    QCOMPARE(paths(queue), QStringList({QStringLiteral("b"), QStringLiteral("d")}));
+    QCOMPARE(spy.count(), 1);
+    // 当前项 c（原下标 2）被删，落点按 removeAt 的口径夹到剩下的末位 → d。
+    QCOMPARE(queue.currentIndex(), 1);
+
+    queue.removeMany({});
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(queue.count(), 2);
+}
+
+// m3u8 往返：别的播放器能读，读回来项序一致。
+void TstPlayQueue::m3u8RoundTrip()
+{
+    PlayQueue queue;
+    queue.setUrls({QStringLiteral("/media/a.mkv"), QStringLiteral("/media/b.mkv")}, 0);
+    QTemporaryDir dir;
+    const QString file = dir.filePath(QStringLiteral("list.m3u8"));
+    QVERIFY(queue.saveAny(file));
+
+    QFile raw(file);
+    QVERIFY(raw.open(QIODevice::ReadOnly));
+    const QString text = QString::fromUtf8(raw.readAll());
+    raw.close();
+    QVERIFY(text.startsWith(QStringLiteral("#EXTM3U")));
+    QVERIFY(text.contains(QStringLiteral("#EXTINF:-1,a.mkv")));
+    QVERIFY(text.contains(QStringLiteral("/media/a.mkv")));
+
+    PlayQueue loaded;
+    QVERIFY(loaded.loadAny(file));
+    QCOMPARE(loaded.count(), 2);
+    QCOMPARE(loaded.items().at(0).toMap().value(QStringLiteral("name")).toString(),
+             QStringLiteral("a.mkv"));
+}
+
+// 相对路径按列表所在目录解析；坏列表退回失败而不是塞进一堆打不开的条目。
+void TstPlayQueue::m3uResolvesRelativePaths()
+{
+    QTemporaryDir dir;
+    const QString file = dir.filePath(QStringLiteral("list.m3u"));
+    QFile out(file);
+    QVERIFY(out.open(QIODevice::WriteOnly));
+    out.write("#EXTM3U\n#EXTINF:-1,一\none.mkv\n# 注释行\nsub/two.mkv\nhttp://host/three.mkv\n");
+    out.close();
+
+    PlayQueue queue;
+    QVERIFY(queue.loadAny(file));
+    QCOMPARE(queue.count(), 3);
+    const QString root = QDir(dir.path()).absolutePath();
+    QCOMPARE(queue.items().at(0).toMap().value(QStringLiteral("path")).toString(),
+             root + QStringLiteral("/one.mkv"));
+    QCOMPARE(queue.items().at(1).toMap().value(QStringLiteral("path")).toString(),
+             root + QStringLiteral("/sub/two.mkv"));
+    QCOMPARE(queue.items().at(2).toMap().value(QStringLiteral("path")).toString(),
+             QStringLiteral("http://host/three.mkv"));
+
+    const QString empty = dir.filePath(QStringLiteral("empty.m3u"));
+    QFile emptyFile(empty);
+    QVERIFY(emptyFile.open(QIODevice::WriteOnly));
+    emptyFile.write("#EXTM3U\n#EXTINF:-1,只有注释\n");
+    emptyFile.close();
+    QString error;
+    QVERIFY(!queue.loadM3u(empty, &error));
+    QVERIFY(!error.isEmpty());
 }
 
 void TstPlayQueue::appendDeduplicates()

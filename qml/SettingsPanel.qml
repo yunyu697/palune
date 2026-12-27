@@ -26,6 +26,10 @@ Item {
     readonly property color textColor: tokens.text
     readonly property color mutedColor: tokens.textMuted
     readonly property color lineColor: tokens.border
+    // 内容视口背后那一层（滚动收边用的就是它）：独立窗口是 panelElevated，
+    // 浮层态是卡片的 layerCard。渐变两端必须是「视口真正压住的那个底色」，
+    // 换成别的色阶会在上下缘留下一条比卡片更亮/更暗的带。
+    readonly property color viewportBase: panelRoot.windowMode ? tokens.panelElevated : tokens.layerCard
 
     // 换页即回顶：各页共用同一个 Flickable，contentY 不复位就会把新页首标题裁在视口外。
     onPageChanged: contentScrollY = 0
@@ -365,6 +369,32 @@ Item {
     // 滚动位置：截图/走查通过 alias 读写，页签切换时必须回到顶部，
     // 否则从长页（存储/关于）滚下来再切到短页，新页的第一个标题就贴在裁切边上。
     property alias contentScrollY: contentFlick.contentY
+
+    // 走查钩子（PALUNE_SHOT_PIN=settings-scroll）：视口上缘的收边只在「滚到中间」时
+    // 才看得见，抓图通道没有滚动这类输入。落地 1.2s（内容高度已定型）后滚到正中间，
+    // 上下两侧都还有余量，一张图能把上下两条收边同时拍进来。
+    readonly property bool shotScrollPin: typeof win !== "undefined"
+                                         && (win.shotPin("settings-scroll")
+                                             || win.shotPin("settings-scroll-deep")
+                                             || win.shotPin("settings-scroll-end"))
+    // 三档落点：0.36 落在「外观」页的布局卡带上（最容易切出半张卡的深度），0.62 落在长页中段
+    // （切在正文行中间），0.95 落在页尾（长页最下面几行只有到这儿才看得到）。
+    // 只拍一档永远可能正好落在两行之间的空隙，那种图"很干净"，但那不是判据成立，只是没切到东西。
+    readonly property bool shotScrollDeep: typeof win !== "undefined" && win.shotPin("settings-scroll-deep")
+    readonly property bool shotScrollEnd: typeof win !== "undefined" && win.shotPin("settings-scroll-end")
+    readonly property real shotScrollFactor: shotScrollEnd ? 0.95 : (shotScrollDeep ? 0.62 : 0.36)
+    // 对照钩子（PALUNE_SHOT_PIN=settings-scroll,settings-nofade）：把收边关掉，
+    // 用同一个滚动位置拍"修前"那一张。判据要能被证伪——拿不出"没有收边就露残片"的
+    // 同位置对照图，就没法证明这条判据在管什么（只能证明"看起来还行"）。
+    readonly property bool shotFadeOff: typeof win !== "undefined" && win.shotPin("settings-nofade")
+    Timer {
+        running: panelRoot.shotScrollPin
+                 && contentFlick.contentHeight > contentFlick.height + 0.5
+        interval: 1200
+        onTriggered: contentScrollY = Math.round(Math.max(0, contentFlick.contentHeight
+                                                              - contentFlick.height)
+                                                  * panelRoot.shotScrollFactor)
+    }
 
     // 截图/自检用：翻到「关于」页并打开下载通道下拉，取证看得到展开态。
     function openUpdateChannels() {
@@ -2114,6 +2144,21 @@ ColumnLayout {
                             SettingSwitch {
                                 checked: prefs.autoNext
                                 onToggled: function (v) { prefs.autoNext = v }
+                            }
+                        }
+                        SettingRow {
+                            // 4.6.1 / T-27：拖入的默认语义。两档都常用，所以做成可配而不是硬选一边；
+                            // 另一档不必进设置——拖动时按住 Shift 就是取反，提示里写明。
+                            label: qsTr("拖入文件时")
+                            hint: qsTr("播放＝立刻播放拖进来的这批（队列换成它们）；只入队＝不打断正在看的。拖动时按住 Shift 取相反的一档。列表文件（m3u/m3u8）一律按条目展开")
+                            tech: "[playback] dropAction"
+                            SettingSegments {
+                                current: prefs.dropAction
+                                options: [
+                                    { label: qsTr("播放"), value: "play" },
+                                    { label: qsTr("只入队"), value: "append" }
+                                ]
+                                onPicked: function (v) { prefs.dropAction = v }
                             }
                         }
                         SettingRow {
@@ -5788,6 +5833,85 @@ ColumnLayout {
                             }
                         }
                     }
+                }
+            }
+        }
+        // ---------- 滚动视口边界（4.6.1 / T-55） ----------
+        // Flickable 的 clip 是一条硬边：内容滚到中间时，上一屏最后一张卡/一个标题
+        // 会被沿视口上缘切成半截横条（4.5.0 取证 pal-set-7.png 里「缓存与索引占用」
+        // 上方那条浅带）。收口不走描边、也不走常驻受光带——2026-12-23 那条顶部渐变
+        // 在真机上被读成「窗口里脏了一块阴影」，已从设计里下线。这里让内容在视口两端
+        // 各 12px 内淡进面板底色：看到的是"内容在这里结束"，不是"盖了一层东西"。
+        // 两侧各自只在还有内容可滚时出现，滚到头就退场——静止的页上一条遮罩也没有。
+        Item {
+            id: contentEdgeMask
+            // mapToItem 是函数调用，不会自己跟布局建立依赖：设置窗可以被拖大拖小，
+            // 尺寸一变就得把 origin 重算一次，否则遮罩停在旧位置（比不画更难查）。
+            property int viewportStamp: 0
+            readonly property point viewportOrigin: {
+                if (viewportStamp < 0)
+                    return Qt.point(0, 0)
+                return contentFlick.mapToItem(card, 0, 0)
+            }
+            readonly property bool scrollable: contentFlick.contentHeight > contentFlick.height + 0.5
+            x: viewportOrigin.x
+            y: viewportOrigin.y
+            width: contentFlick.width
+            height: contentFlick.height
+            // 搜索态下这块位置整片让给结果列表，遮罩跟着内容区一起退场。
+            // settings-nofade 只用于取证对照：同一滚动位置上关掉收边，拍出"修前"那张。
+            visible: contentFlick.visible && scrollable && !panelRoot.shotFadeOff
+
+            Connections {
+                target: contentFlick
+                function onWidthChanged() { contentEdgeMask.viewportStamp++ }
+                function onHeightChanged() { contentEdgeMask.viewportStamp++ }
+            }
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                // 让开浮在右缘的滚动条（spaceM = 8）：收边不该把滚动条的头削掉一截。
+                anchors.rightMargin: tokens.spaceM
+                anchors.top: parent.top
+                // 16（spaceXL）而不是 12：设置行正文行高 ~16，12px 只能把半截字压到六成，
+                // 仍读得出"这行还在"。取满一行行高，切到行中间时那一行已经淡到看不出来。
+                height: tokens.spaceXL
+                opacity: Math.min(1, Math.max(0, contentFlick.contentY) / tokens.spaceXL)
+                visible: opacity > 0.01
+                gradient: Gradient {
+                    // 前 40% 全遮、后 60% 淡出：纯线性淡出时贴边那一行仍有约六成可见，
+                    // 看着还是"半截卡"。先把贴边 6–7px 压到底色，再让它浮出来，
+                    // 眼睛读到的是"内容从这里开始"，不是"这里有个切面"。
+                    GradientStop { position: 0.0; color: panelRoot.viewportBase }
+                    GradientStop { position: 0.4; color: panelRoot.viewportBase }
+                    GradientStop {
+                        position: 1.0
+                        color: Qt.rgba(panelRoot.viewportBase.r, panelRoot.viewportBase.g,
+                                       panelRoot.viewportBase.b, 0)
+                    }
+                }
+            }
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                // 与上缘收边同一口径：让开右缘滚动条（spaceM = 8）。
+                anchors.rightMargin: tokens.spaceM
+                anchors.bottom: parent.bottom
+                height: tokens.spaceXL
+                opacity: Math.min(1, Math.max(0, contentFlick.contentHeight
+                                                 - contentFlick.height
+                                                 - contentFlick.contentY) / tokens.spaceXL)
+                visible: opacity > 0.01
+                gradient: Gradient {
+                    GradientStop {
+                        position: 0.0
+                        color: Qt.rgba(panelRoot.viewportBase.r, panelRoot.viewportBase.g,
+                                       panelRoot.viewportBase.b, 0)
+                    }
+                    GradientStop { position: 0.6; color: panelRoot.viewportBase }
+                    GradientStop { position: 1.0; color: panelRoot.viewportBase }
                 }
             }
         }

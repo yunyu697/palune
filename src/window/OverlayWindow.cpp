@@ -1,6 +1,7 @@
 #include "window/OverlayWindow.h"
 
 #include "diag/Log.h"
+#include "window/TaskbarThumbs.h"
 
 #include <QCloseEvent>
 #include <QShowEvent>
@@ -39,6 +40,22 @@ void OverlayWindow::scheduleRepaint()
 {
     // 放到事件循环下一拍：避免在 WM_NCACTIVATE 等同步消息里重入 Qt 的渲染路径。
     QTimer::singleShot(0, this, &OverlayWindow::forceRepaint);
+}
+
+bool OverlayWindow::setupTaskbarThumbs()
+{
+    if (!m_thumbs) {
+        m_thumbs = new TaskbarThumbs(this);
+        connect(m_thumbs, &TaskbarThumbs::buttonClicked, this,
+                &OverlayWindow::taskbarThumbClicked);
+    }
+    return m_thumbs->install(this);
+}
+
+void OverlayWindow::setTaskbarPlaying(bool playing)
+{
+    if (m_thumbs)
+        m_thumbs->setPlaying(playing);
 }
 
 void OverlayWindow::forceRepaint()
@@ -108,6 +125,12 @@ LRESULT CALLBACK OverlayWindow::nativeEventProc(HWND hwnd, UINT msg, WPARAM wPar
     Q_UNUSED(lParam)
     Q_UNUSED(id)
     auto *self = reinterpret_cast<OverlayWindow *>(ref);
+    // 任务栏缩略图按钮的点击从 shell 以 WM_COMMAND 发回：LOWORD 是按钮 id，
+    // HIWORD 是 THBN_CLICKED。转给 TaskbarThumbs 派发成业务命令，本窗不吃这条消息。
+    if (msg == WM_COMMAND && self && self->m_thumbs) {
+        if (self->m_thumbs->handleCommand(UINT(LOWORD(wParam)), UINT(HIWORD(wParam))))
+            return 0;
+    }
     if (msg == WM_NCCALCSIZE && wParam == TRUE)
         return 0; // 客户区 = 整窗，不留系统非客户区边框
     // 失焦时 Windows 会按 WS_THICKFRAME 重画一圈浅灰非客户区边框（实机表现为窗口外缘方框）。

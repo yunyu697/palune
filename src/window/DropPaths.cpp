@@ -4,9 +4,12 @@
 
 #include <QCollator>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <QSet>
+#include <QTextStream>
+#include <QStringConverter>
 #include <QUrl>
 
 namespace palune {
@@ -43,6 +46,39 @@ bool isMediaFile(const QFileInfo &info)
 bool isSubtitleFile(const QFileInfo &info)
 {
     return info.isFile() && subtitleSuffixes().contains(info.suffix().toLower());
+}
+
+const QStringList &playlistSuffixes()
+{
+    static const QStringList list = {QStringLiteral("m3u"), QStringLiteral("m3u8")};
+    return list;
+}
+
+// 展开播放列表（4.6.1）：一行一个地址，`#` 开头的是注释与扩展标签（#EXTINF / #EXT-X-…）。
+// 相对路径按列表文件所在目录解析——这是 m3u 的既有语义，也是「自己导出的片单拖回来」能直接成立的
+// 前提。网络地址原样保留，不拼目录。
+QStringList readPlaylist(const QString &filePath)
+{
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return {};
+    QTextStream stream(&file);
+    stream.setEncoding(QStringConverter::Utf8);
+    const QString baseDir = QFileInfo(filePath).absolutePath();
+    QStringList out;
+    while (!stream.atEnd()) {
+        QString entry = stream.readLine().trimmed();
+        if (entry.isEmpty() || entry.startsWith(QLatin1Char('#')))
+            continue;
+        const QUrl url(entry);
+        if (url.isLocalFile()) {
+            entry = url.toLocalFile();
+        } else if (!isRemoteUrl(entry) && !QDir::isAbsolutePath(entry)) {
+            entry = QDir(baseDir).absoluteFilePath(entry);
+        }
+        out << entry;
+    }
+    return out;
 }
 
 // 自然序（E02 < E10）。QCollator 的 numericMode 正好是这个语义，不必自己写逐字符比较。
@@ -161,6 +197,14 @@ bool isRemoteUrl(const QString &path)
     return scheme != QStringLiteral("file");
 }
 
+bool dropAppendOnly(const QString &preference, bool shiftHeld)
+{
+    const bool append = preference == QStringLiteral("append");
+    // Shift 是「这次换另一档」，不是「总是追加」：默认 append 的人按 Shift 应该变成立刻播放，
+    // 否则这个修饰键在两个默认档下行为不一致，用户记不住。
+    return shiftHeld ? !append : append;
+}
+
 DropExpansion expandDropUrls(const QVariantList &urls)
 {
     DropExpansion out;
@@ -182,7 +226,7 @@ DropExpansion expandDropUrls(const QVariantList &urls)
             walkDirectory(info.absoluteFilePath(), 0, &out, &seen, &visitedDirs);
             continue;
         }
-        // 明确点名的文件不再按后缀过滤：mpv 能播的东西比扩展名列表多（.m3u、.rmvb…）。
+        // 明确点名的文件不再按后缀过滤：mpv 能播的东西比扩展名列表多（.rmvb…）。
         if (isSubtitleFile(info)) {
             const QString absolute = info.absoluteFilePath();
             if (!seen.contains(absolute)) {
@@ -193,6 +237,26 @@ DropExpansion expandDropUrls(const QVariantList &urls)
         }
         if (info.isFile()) {
             const QString absolute = info.absoluteFilePath();
+            // 播放列表先按条目展开：拖一个 m3u8 进来要看到 N 条，而不是一条「打不开的 .m3u8」。
+            // 解析不出任何条目（空列表 / 全是注释）时退回原文件交给 mpv，让内核自己报错——
+            // 静默丢掉一个用户明确拖进来的文件比报错更难查。
+            if (playlistSuffixes().contains(info.suffix().toLower())) {
+                const QStringList entries = readPlaylist(absolute);
+                int taken = 0;
+                for (const QString &entry : entries) {
+                    if (seen.contains(entry))
+                        continue;
+                    if (out.media.size() >= kMaxFiles) {
+                        ++out.skipped;
+                        continue;
+                    }
+                    seen.insert(entry);
+                    out.media << entry;
+                    ++taken;
+                }
+                if (taken > 0)
+                    continue;
+            }
             if (!seen.contains(absolute)) {
                 seen.insert(absolute);
                 out.media << absolute;

@@ -31,7 +31,8 @@ public:
                    QQuickView *owner,
                    QObject *parent = nullptr);
 
-    // 按主题决定尺寸（A 1020×660 / B 1080×660 / C 560×452）。
+    // 设置窗尺寸（三皮肤同值 1020×660）：尺寸不随皮肤变，T-77 起由
+    // tools/ci/check_settings_geometry.py 守着。
     static QSize sizeForTheme(const QString &theme);
     // 设置窗宽度上限 = 该主题设计宽 ×1.25（4.8.0 / T-20：高分屏长行需要更宽，取整到 10）。
     static int maxWidthForTheme(const QString &theme);

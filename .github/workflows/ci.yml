@@ -52,6 +52,8 @@ jobs:
         run: python tools/ci/check_qml_registered.py
       - name: 媒体库形态判据（覆盖式 9:10 面板 / chrome 让位 / 不成列）
         run: python tools/ci/check_library_sheet.py
+      - name: 设置窗几何判据（尺寸不随皮肤变）
+        run: python tools/ci/check_settings_geometry.py
       - name: 播放队列形态判据（两档都让位 / 材料只分卡片与通高列 / 只读来源）
         run: python tools/ci/check_queue_dock.py
 

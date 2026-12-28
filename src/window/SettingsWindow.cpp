@@ -145,10 +145,13 @@ SettingsWindow::SettingsWindow(WindowController *controller,
 
 QSize SettingsWindow::sizeForTheme(const QString &theme)
 {
-    if (theme == QLatin1String("C"))
-        return QSize(560, 452);
-    if (theme == QLatin1String("B"))
-        return QSize(1080, 660);
+    // 4.9.0（T-77）：设置窗尺寸**与皮肤无关**，三皮肤同一个窗。
+    //
+    // 以前这里是 A 1020×660 / B 1080×660 / C 560×452 一张按皮肤分叉的表，C 那条
+    // 来自「沉浸 = 右下角弹出卡」的旧形态。但设置页内容只有一套排版：560 宽塞不下
+    // 三档分段控件（机侧实测「界面动效 完整/精简/无动画」的第三档被窗口右缘裁掉），
+    // 而且切皮肤时窗口会当场跳尺寸。换皮肤只该改配色、圆角、材质与内距。
+    Q_UNUSED(theme)
     return QSize(1020, 660);
 }
 
@@ -159,7 +162,7 @@ int SettingsWindow::maxWidthForTheme(const QString &theme)
     //
     // 关键：窗口变宽不等于内容变长。内容块仍按设计宽居中（SettingsPanel 的 padH 按设计宽
     // 均分两侧留白），所以放宽只增加左右空白，不会把行内弹簧拉成 4.3.4 抱怨的
-    // 「一行横跳半屏」。取整到 10，读数是 A 1280 / B 1350 / C 700。
+    // 「一行横跳半屏」。取整到 10，读数是 1280（T-77 起三皮肤同值）。
     const double widened = sizeForTheme(theme).width() * 1.25;
     return static_cast<int>(qRound(widened / 10.0) * 10);
 }

@@ -13,9 +13,12 @@ Item {
     anchors.fill: parent
 
     // 舞台底色由调用方给（有片=黑场，无片=界面明暗对应的空态色），
-    // 与 Tokens.stageVideo / stageIdle 同一口径；组件自己不去猜主题。
-    // 渲染项挂在下面，无片时 mpv 用同一底色（MpvClient::setStageBackground）填满输出面。
-    property color stageColor: "#0b0c10"
+    // 与 Tokens.stageVideo / stageIdle 同一口径；组件自己不去猜主题，也不写死颜色
+    // （裸色归设计令牌管，见 qml/tokens/Tokens.qml 与 D15 门禁）。
+    // 默认取全透明：这一层只是「壳」，真正铺底色的是调用方（Main.qml 传 tokens.stageVideo
+    // 或 tokens.stageIdle），以及无片时 mpv 自己按同一底色填输出面
+    // （MpvClient::setStageBackground）。壳不抢先画一块颜色，才不会与主题抢跑一帧。
+    property color stageColor: "transparent"
 
     Rectangle {
         objectName: "videoStage"

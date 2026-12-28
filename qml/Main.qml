@@ -202,8 +202,12 @@ Item {
         asynchronous: false
     }
 
+    // 画面自己画（T-74）：窗口里不再有「视频窗」这一层，
+    // 舞台底色与画面都在这一项里，界面各层叠在它上面。
     VideoHost {
         anchors.fill: parent
+        anchors.rightMargin: root.dockInsetRight
+        stageColor: root.hasFile ? tokens.stageVideo : tokens.stageIdle
     }
 
     // 队列让位带的不透明底（4.3.0）。原生视频窗只覆盖画面那部分，覆盖窗其余像素是透明的；

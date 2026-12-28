@@ -6,6 +6,7 @@
 #include <cstdint>
 
 struct mpv_handle;
+struct mpv_render_context;
 struct mpv_event;
 struct mpv_event_property;
 struct mpv_node;
@@ -75,7 +76,20 @@ public:
     bool initialize();
     bool available() const { return m_available; }
     QString loadError() const { return m_loadError; }
+    // wid = 0 表示「不建原生输出窗」：mpv 走 libmpv 的 VO，由调用方用
+    // mpv_render_context 把画面画进自己的帧缓冲（T-74 单窗渲染管线）。
     bool setVideoWindow(qintptr wid);
+
+    // ── 单窗渲染管线（T-74）─────────────────────────────────────────────
+    // 三个入口都必须在「目标 GL 上下文当前」的线程调用：QQuickFramebufferObject 的
+    // 渲染线程满足这个条件，GUI 线程不满足。
+    bool ensureRenderContext(void *(*getProcAddress)(void *, const char *), QString *error);
+    bool hasRenderContext() const { return m_render != nullptr; }
+    bool initialized() const { return m_initialized; }
+    // 把当前帧画进调用方**已经绑定**的那个帧缓冲：fbo 传它的 id，w/h 是物理像素。
+    void renderFrame(int fbo, int width, int height);
+    // 无片时的舞台底色：渲染管线下没有「视频窗调色板」可刷，改成 mpv 的背景色。
+    void setStageBackground(const QString &color);
 
     // 生成属性的读写入口（getter 就地返回缓存值，写回走 setter）
 #define PALUNE_PROP_ACCESSOR(Enum, Cap, name, type, fmt, mpvProp, cmp) \
@@ -293,6 +307,8 @@ signals:
     void errorMessageChanged();
 void videoInfoChanged();
     void abLoopChanged();
+    // mpv 有新帧可画（由 mpv 的渲染线程回调转投到 GUI 线程）：QML 侧的渲染项据此重绘。
+    void renderFrameReady();
 
 private slots:
     void poll();
@@ -349,7 +365,12 @@ private:
     bool resolve(T &fn, const char *name);
 
     struct Api;
+    struct RenderApi;
+    // mpv 渲染上下文的更新回调（在 mpv 的渲染线程上跑，必须转投 GUI 线程）。
+    static void renderUpdateThunk(void *ctx);
     Api *m_api = nullptr;
+    RenderApi *m_renderApi = nullptr;
+    mpv_render_context *m_render = nullptr;
     QLibrary *m_library = nullptr;
     mpv_handle *m_mpv = nullptr;
     QTimer m_timer;
@@ -392,6 +413,8 @@ private:
     int m_videoHeight = 0;
     int m_videoReconfigCount = 0;
     bool m_initialized = false;
+    // 单窗渲染管线（wid==0）标志：applyOptions 里定，setHwdecMode 等运行时开关按它换口径。
+    bool m_singleWindowPipeline = false;
     bool m_pendingFile = false;
     double m_speed = 1.0;
     double m_subtitleDelay = 0.0;

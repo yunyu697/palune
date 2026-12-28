@@ -36,7 +36,12 @@
 #include "update/UpdateService.h"
 #include "window/SettingsWindow.h"
 #include "window/SystemChrome.h"
+#include "window/MpvRenderItem.h"
 #include "window/SurfaceShape.h"
+#include <QCoreApplication>
+#include <QElapsedTimer>
+#include <QEventLoop>
+#include <QThread>
 
 #include <QCoreApplication>
 #include <QClipboard>
@@ -55,6 +60,7 @@
 #include <QCursor>
 #include <QCryptographicHash>
 #include <QImage>
+#include <QQuickItem>
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QPlainTextEdit>
@@ -662,8 +668,6 @@ WindowController::~WindowController()
     m_settingsWindow = nullptr;
     delete m_overlay;
     m_overlay = nullptr;
-    delete m_video;
-    m_video = nullptr;
 }
 
 QColor WindowController::stageColor() const
@@ -679,8 +683,12 @@ QColor WindowController::stageColor() const
 
 void WindowController::updateStageColor()
 {
-    if (m_video)
-        m_video->setStageColor(stageColor());
+    // 单窗之后舞台底色由 QML 自绘（VideoHost.stageColor ← root.hasFile ? stageVideo : stageIdle），
+    // 原生侧没有第二块底色要刷；这里只让界面重画一次，明暗切换立刻反映。
+    if (m_player)
+        m_player->setStageBackground(stageColor().name());
+    if (m_overlay)
+        m_overlay->update();
 }
 
 bool WindowController::start(int width, int height)
@@ -693,7 +701,7 @@ bool WindowController::start(int width, int height)
         width = 1100;
         height = 680;
     }
-    m_video = new VideoWindow();
+    // 单窗模型（T-74）：画面画在覆盖窗的场景图里，不再有独立的视频顶层窗。
     m_overlay = new OverlayWindow();
     updateStageColor();
 
@@ -722,20 +730,13 @@ bool WindowController::start(int width, int height)
     r = clampRectInto(r, available);
     m_normalGeometry = r;
 
-    // 先按目标逻辑几何摆好两窗再显示：QQuickView 的默认尺寸是 320×320，
-    // 若先 show 再 resize，会先闪一帧小尺寸透明窗、透出下层内容（首帧前瞬态闪烁）。
+    // 先按目标逻辑几何摆好再显示：QQuickView 的默认尺寸是 320×320，
+    // 若先 show 再 resize，会先闪一帧小尺寸窗口（首帧前瞬态闪烁）。
     // 这里先把逻辑几何交给 Qt，show() 时就直接以正确尺寸创建原生窗；随后
     // applyGeometry 再用物理像素精确对齐（含 200% DPI 换算）。
-    if (m_video)
-        m_video->setGeometry(r);
     if (m_overlay)
         m_overlay->setGeometry(r);
 
-    m_video->show();
-    // 视频窗是不透明黑底。先让它的首次显示/绘制跑完，覆盖窗随后显示时，透明区下方
-    // 已是黑底，不会在「已可见但尚未绘制」的瞬间透出桌面或其它窗口（首帧前瞬态闪烁）。
-    QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
-    Log::debug(QStringLiteral("启动计时：视频窗口显示 %1ms").arg(step.elapsed()));
     m_overlay->show();
 #if defined(Q_OS_WIN)
     // 位移/缩放循环里的两窗同步（4.3.3）：必须在覆盖窗第一次上屏前挂上，
@@ -761,21 +762,16 @@ bool WindowController::start(int width, int height)
         if (m_compactMode && m_overlay)
             m_compactMode->feedWidth(m_overlay->width());
     });
-    // 用户用系统拖拽/边缘缩放改变覆盖窗后，视频窗必须跟随，否则画面和 UI 会错位。
-    connect(m_overlay, &QWindow::xChanged, this, &WindowController::syncVideoToOverlay);
-    connect(m_overlay, &QWindow::yChanged, this, &WindowController::syncVideoToOverlay);
+    // 几何一变就要重落一次窗口形状（圆角/让位直角）：单窗之后这是唯一还需要跟几何走的东西。
+    // 画面不必跟随——它就在这个窗口里，是同一帧。
     connect(m_overlay, &QWindow::widthChanged, this, &WindowController::syncVideoToOverlay);
     connect(m_overlay, &QWindow::heightChanged, this, &WindowController::syncVideoToOverlay);
-    // 失焦再获焦 / 最小化恢复：视频窗与覆盖窗是**两个同级顶层窗口**。
-    // 用户切到其它窗口时，那个窗口会被插到两者之间；切回播放器时只有覆盖窗被抬到最前，
-    // 视频窗仍留在其它窗口下面，而覆盖窗在视频区域是透明的 —— 于是「上一个窗口的画面
-    // 残留在播放器上」（暂停态最明显，因为画面不变）。
-    // 修复：每次重新激活时把视频窗重新插回覆盖窗正下方（SetWindowPos 的第二参数即 z 序锚点），
-    // 并补一次同位置 seek，确保暂停态的视频 swapchain 重新提交当前帧。
+    // 失焦再获焦：单窗之后不存在「上一个窗口的像素残留在视频区」这条路径，
+    // 但暂停态画面本身不产新帧，合成层恢复后要主动重画一次。
     connect(m_overlay, &QWindow::activeChanged, this, [this]() {
         if (!m_overlay || !m_overlay->isActive())
             return;
-        syncVideoToOverlay();
+        m_overlay->requestRepaint();
         if (m_player && m_player->paused())
             m_player->refreshFrame();
     });
@@ -793,7 +789,6 @@ bool WindowController::start(int width, int height)
         }
         if (m_minimized)
             applyMinimizedState(false);
-        syncVideoToOverlay();
         if (m_player && m_player->paused())
             m_player->refreshFrame();
     });
@@ -941,7 +936,8 @@ bool WindowController::start(int width, int height)
     }
 
     if (m_player && m_player->available())
-        m_player->setVideoWindow(m_video->videoSurfaceHandle());
+        // wid = 0：不建原生输出窗，画面交给渲染上下文画进场景图（T-74）。
+        m_player->setVideoWindow(0);
     if (m_player && m_player->available()) {
         // mpv 实例是在 setVideoWindow 里才 create/initialize 的，上面那次 applyAll
         // 早于它，player 相关属性全部落空（A6 字幕样式一直没真生效的根因）。
@@ -961,16 +957,81 @@ bool WindowController::start(int width, int height)
         StartupClock::checkpoint(QStringLiteral("mpvReady"));
     }
 
+    // 视频渲染项：挂在 QML 声明的 videoHost 宿主上，跟随宿主尺寸。
+    // 由 C++ 创建而不是 QML 实例化 —— QML 里出现外部 C++ 类型会让 qmllint 判 missing-property
+    // （没有 .qmltypes 就解析不出成员），静态门禁会因此变红；挂宿主这条路两件事都不欠。
+    if (m_overlay) {
+        QQuickItem *host = nullptr;
+        if (QQuickItem *root = m_overlay->rootObject())
+            host = root->findChild<QQuickItem *>(QStringLiteral("videoHost"));
+        if (host) {
+            auto *item = new MpvRenderItem();
+            item->setPlayerObject(m_player);
+            item->setParentItem(host);
+            item->setSize(host->size());
+            auto fit = [host, item]() { item->setSize(host->size()); };
+            QObject::connect(host, &QQuickItem::widthChanged, item, fit);
+            QObject::connect(host, &QQuickItem::heightChanged, item, fit);
+            m_renderItem = item;
+            Log::info(QStringLiteral("视频渲染项已挂上：%1x%2")
+                          .arg(host->width()).arg(host->height()));
+        } else {
+            Log::error(QStringLiteral("找不到 videoHost 宿主：视频渲染项无法挂载"));
+        }
+    }
+
+    // 渲染管线就绪闸（T-74）：mpv 打开第一个文件之前必须已经有渲染上下文，
+    // 否则视频输出拿不到输出面（mpv 报 "No render context set" 并直接放弃这个文件）。
+    // 窗口已经 show，渲染线程会建上下文；万一还没建，就抓一帧把它推起来。
+    if (m_player && m_overlay) {
+        QElapsedTimer pipeline;
+        pipeline.start();
+        while (!m_player->hasRenderContext() && pipeline.elapsed() < 1500) {
+            m_overlay->grabWindow();
+            QCoreApplication::processEvents(QEventLoop::ExcludeUserInputEvents);
+            QThread::msleep(10);
+        }
+        if (m_player->hasRenderContext())
+            Log::info(QStringLiteral("渲染管线就绪：%1ms").arg(pipeline.elapsed()));
+        else
+            Log::error(QStringLiteral("渲染管线未就绪：%1ms 内未建立 mpv 渲染上下文").arg(pipeline.elapsed()));
+    }
+
+    // 取证钩子（PALUNE_GRAB_FRAME=<png 路径>）：按 PALUNE_GRAB_DELAY_MS 等待后抓一帧场景图。
+    // 单窗管线下画面就在场景图里，所以这张图是「用户真看到的画面」的证据；
+    // 锁屏/窗口未 exposed 时也能拿到（grabWindow 走离屏渲染）。
+    const QString grabPath = qEnvironmentVariable("PALUNE_GRAB_FRAME");
+    if (!grabPath.isEmpty() && m_overlay) {
+        int grabDelay = qEnvironmentVariableIntValue("PALUNE_GRAB_DELAY_MS");
+        if (grabDelay <= 0)
+            grabDelay = 3000;
+        Log::info(QStringLiteral("抓帧已排期：%1ms 后写 %2").arg(grabDelay).arg(grabPath));
+        QTimer::singleShot(grabDelay, this, [this, grabPath]() {
+            if (!m_overlay)
+                return;
+            Log::info(QStringLiteral("抓帧开始：grabWindow"));
+            const QImage shot = m_overlay->grabWindow();
+            if (shot.isNull()) {
+                Log::error(QStringLiteral("抓帧失败：grabWindow 返回空图"));
+                return;
+            }
+            const bool ok = shot.save(grabPath, "PNG");
+            Log::info(QStringLiteral("抓帧完成：%1（%2x%3，%4）")
+                          .arg(grabPath)
+                          .arg(shot.width())
+                          .arg(shot.height())
+                          .arg(ok ? QStringLiteral("已保存") : QStringLiteral("保存失败")));
+        });
+    }
+
     connect(m_overlay, &OverlayWindow::closed, this, &WindowController::close);
     if (m_player) {
         connect(m_player, &MpvClient::titleChanged, this, &WindowController::updateTitle);
         connect(m_player, &MpvClient::filePathChanged, this, &WindowController::updateTitle);
         connect(m_player, &MpvClient::filePathChanged, this, [this]() {
-            m_video->setVideoSurfaceVisible(!m_player->filePath().isEmpty());
-            // 打开文件 → 舞台切成黑场；关掉文件 → 切回界面底色。
+            // 打开文件 → 舞台切成黑场；关掉文件 → 切回界面底色（QML 侧同一口径）。
             updateStageColor();
         });
-        m_video->setVideoSurfaceVisible(false);
     }
 
     // 明暗一换，舞台底色跟着换（无画面时）；有画面时它是黑场，不参与明暗。
@@ -1120,33 +1181,13 @@ void WindowController::dumpWindowState(const QString &tag)
         const QRect g = w->geometry();
         return QStringLiteral("%1x%2@%3,%4").arg(g.width()).arg(g.height()).arg(g.x()).arg(g.y());
     };
-    QString videoVisible = QStringLiteral("null");
-    QString videoNative = QStringLiteral("-");
-    QString zUnder = QStringLiteral("-");
-#if defined(Q_OS_WIN)
-    if (m_video) {
-        HWND vh = reinterpret_cast<HWND>(m_video->winId());
-        videoVisible = IsWindowVisible(vh) ? QStringLiteral("1") : QStringLiteral("0");
-        RECT rc{};
-        GetWindowRect(vh, &rc);
-        videoNative = QStringLiteral("%1x%2@%3,%4")
-                          .arg(rc.right - rc.left).arg(rc.bottom - rc.top)
-                          .arg(rc.left).arg(rc.top);
-        if (m_overlay) {
-            HWND oh = reinterpret_cast<HWND>(m_overlay->winId());
-            zUnder = (GetWindow(vh, GW_HWNDPREV) == oh) ? QStringLiteral("1") : QStringLiteral("0");
-        }
-    }
-#endif
-    Log::info(QStringLiteral("窗口状态[%1]：覆盖窗 vis=%2 geometry=%3 visibility=%4 | 视频窗 vis=%5 原生=%6 紧贴窗下=%7 | "
-                            "m_minimized=%8 内缩(右=%9) | chromeVisible=%10 chromeReveal=%11")
+    // 单窗模型：没有第二个窗口的可见性与层序可对账，日志只留覆盖窗与内缩。
+    Log::info(QStringLiteral("窗口状态[%1]：覆盖窗 vis=%2 geometry=%3 visibility=%4 | "
+                            "m_minimized=%5 内缩(右=%6) | chromeVisible=%7 chromeReveal=%8")
                   .arg(tag)
                   .arg(m_overlay && m_overlay->isVisible() ? 1 : 0)
                   .arg(rectOf(m_overlay))
                   .arg(m_overlay ? int(m_overlay->visibility()) : -1)
-                  .arg(videoVisible)
-                  .arg(videoNative)
-                  .arg(zUnder)
                   .arg(m_minimized ? 1 : 0)
                   .arg(insetRight())
                   .arg(m_uiState && m_uiState->chromeVisible() ? 1 : 0)
@@ -1346,36 +1387,21 @@ ApplyResult WindowController::applyGeometry(const QRect &rect)
     QElapsedTimer timer;
     timer.start();
 #ifdef Q_OS_WIN
-    // 直接用 SetWindowPos 连续调整两窗，避免 QQuickView::setGeometry 的同步重排拉大两窗几何差；
-    // 同时把视频窗放到覆盖窗下方，保证 UI 始终在视频画面之上。
-    // 注意：SetWindowPos 收的是**物理像素**，而 Qt 的 QRect 是**逻辑像素**；
-    // 4K@200% 下若直接传逻辑值，窗口只有一半大小，QML 会按完整布局渲染并被裁掉
-    // （实测表现就是「UI 显示不全 + 进度条/按钮被截断」）。
-    HWND videoHwnd = m_video ? reinterpret_cast<HWND>(m_video->winId()) : nullptr;
+    // 单窗模型（T-74）：只有一个顶层窗口，几何落一次就够。
+    // SetWindowPos 收的是**物理像素**，而 Qt 的 QRect 是**逻辑像素**；4K@200% 下若直接
+    // 传逻辑值，窗口只有一半大小，QML 会按完整布局渲染并被裁掉。
     HWND overlayHwnd = m_overlay ? reinterpret_cast<HWND>(m_overlay->winId()) : nullptr;
     const qreal dpr = m_overlay ? m_overlay->devicePixelRatio() : 1.0;
-    // 视频区可以按布局要求内缩（B 的 344px 检查器）：覆盖窗仍是整窗，视频窗只占主区。
-    const QRect videoRect(rect.x() + qRound(insetLeft()), rect.y() + qRound(insetTop()),
-                          qMax(0, rect.width() - qRound(insetLeft()) - qRound(insetRight())),
-                          qMax(0, rect.height() - qRound(insetTop()) - qRound(insetBottom())));
     const QRect native(qRound(rect.x() * dpr), qRound(rect.y() * dpr),
                        qRound(rect.width() * dpr), qRound(rect.height() * dpr));
-    const QRect videoNative(qRound(videoRect.x() * dpr), qRound(videoRect.y() * dpr),
-                            qRound(videoRect.width() * dpr), qRound(videoRect.height() * dpr));
-    if (videoHwnd) {
-        SetWindowPos(videoHwnd, overlayHwnd, videoNative.x(), videoNative.y(),
-                     videoNative.width(), videoNative.height(), SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-    }
     if (overlayHwnd) {
         SetWindowPos(overlayHwnd, nullptr, native.x(), native.y(), native.width(),
                      native.height(), SWP_NOZORDER | SWP_NOACTIVATE);
     }
-    if (videoHwnd && overlayHwnd)
-        result.overlayAbove = GetWindow(videoHwnd, GW_HWNDPREV) == overlayHwnd;
+    // 「界面在画面之上」现在是布局事实（画面铺在最底层），不再是需要对账的层序。
+    result.overlayAbove = true;
     applyWindowRegion();
 #else
-    if (m_video)
-        m_video->setGeometry(rect);
     if (m_overlay)
         m_overlay->setGeometry(rect);
 #endif
@@ -1390,25 +1416,19 @@ ApplyResult WindowController::applyGeometry(const QRect &rect)
         GetWindowRect(reinterpret_cast<HWND>(handle), &rc);
         return QRect(QPoint(rc.left, rc.top), QSize(rc.right - rc.left, rc.bottom - rc.top));
     };
-    if (videoHwnd && overlayHwnd) {
-        const QRect v = nativeRect(reinterpret_cast<qintptr>(videoHwnd));
+    // 单窗模型：对账对象从「两窗之间」换成「窗口实际落点 vs 请求落点」，
+    // 这样 syncMicros/dx/dy 这组读数仍然有效（偏差应为 0）。
+    if (overlayHwnd) {
         const QRect o = nativeRect(reinterpret_cast<qintptr>(overlayHwnd));
-        result.dx = qAbs(v.x() - o.x());
-        result.dy = qAbs(v.y() - o.y());
-        result.dw = qAbs(v.width() - o.width());
-        result.dh = qAbs(v.height() - o.height());
+        const QRect want(qRound(rect.x() * dpr), qRound(rect.y() * dpr),
+                         qRound(rect.width() * dpr), qRound(rect.height() * dpr));
+        result.dx = qAbs(o.x() - want.x());
+        result.dy = qAbs(o.y() - want.y());
+        result.dw = qAbs(o.width() - want.width());
+        result.dh = qAbs(o.height() - want.height());
     }
 #endif
-#ifndef Q_OS_WIN
-    if (m_video && m_overlay) {
-        const QRect v = m_video->geometry();
-        const QRect o = m_overlay->geometry();
-        result.dx = qAbs(v.x() - o.x());
-        result.dy = qAbs(v.y() - o.y());
-        result.dw = qAbs(v.width() - o.width());
-        result.dh = qAbs(v.height() - o.height());
-    }
-#endif
+
     return result;
 }
 
@@ -1522,7 +1542,7 @@ void WindowController::quitApplication()
 
 void WindowController::moveBy(double dx, double dy)
 {
-    if (!m_overlay || !m_video || m_fullscreen)
+    if (!m_overlay || m_fullscreen)
         return;
     const QRect o = m_overlay->geometry();
     applyGeometry(QRect(o.topLeft() + QPoint(qRound(dx), qRound(dy)), o.size()));
@@ -1593,59 +1613,15 @@ void WindowController::toggleAlwaysOnTop()
 
 void WindowController::syncVideoToOverlay()
 {
-    if (m_syncing || !m_overlay || !m_video || m_minimized || m_inSizeMove)
+    if (m_syncing || !m_overlay || m_minimized || m_inSizeMove)
         return;
     m_syncing = true;
-#if defined(Q_OS_WIN)
-    // 用户拖拽时 Qt 缓存的 geometry 可能还没刷新，直接读原生矩形最稳，
-    // 否则 SetWindowPos 会把窗口“吸回”旧位置（实机表现就是拖不动）。
-    HWND videoHwnd = reinterpret_cast<HWND>(m_video->winId());
-    HWND overlayHwnd = reinterpret_cast<HWND>(m_overlay->winId());
-    if (videoHwnd && overlayHwnd) {
-        RECT rc{};
-        GetWindowRect(overlayHwnd, &rc);
-        const qreal dpr = m_overlay->devicePixelRatio();
-        const int left = qRound(insetLeft() * dpr);
-        const int top = qRound(insetTop() * dpr);
-        const int right = qRound(insetRight() * dpr);
-        const int bottom = qRound(insetBottom() * dpr);
-        const int w = qMax(0, (rc.right - rc.left) - left - right);
-        const int h = qMax(0, (rc.bottom - rc.top) - top - bottom);
-        SetWindowPos(videoHwnd, overlayHwnd, rc.left + left, rc.top + top, w, h,
-                     SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-        applyWindowRegion();
-    }
-#else
-    applyGeometry(m_overlay->geometry());
-#endif
+    // 单窗之后没有第二个窗口要搬：这条路径只剩「窗口形状跟着几何走」这一件事。
+    // 名字保留是为了让调用点（激活/恢复/几何变化）不必同时改，等 T-75 收口。
+    applyWindowRegion();
     m_syncing = false;
 }
 
-void WindowController::syncVideoToNativeRect(int x, int y, int width, int height)
-{
-#if defined(Q_OS_WIN)
-    if (!m_overlay || !m_video || m_minimized)
-        return;
-    HWND vh = reinterpret_cast<HWND>(m_video->winId());
-    if (!vh)
-        return;
-    // 这里的入参是**物理像素**（WM_WINDOWPOSCHANGING 的坐标口径），内缩是逻辑像素，
-    // 必须按覆盖窗的 DPR 换算后再减，否则 200% 下画面会被压掉一半。
-    const qreal dpr = m_overlay->devicePixelRatio();
-    const int left = qRound(insetLeft() * dpr);
-    const int top = qRound(insetTop() * dpr);
-    const int right = qRound(insetRight() * dpr);
-    const int bottom = qRound(insetBottom() * dpr);
-    const int w = qMax(0, width - left - right);
-    const int h = qMax(0, height - top - bottom);
-    // 视频窗在最小化/隐藏期间保持隐藏：这里只搬位置，不擅自 show，
-    // 否则「关闭到托盘」的窗口会被视频窗反过来叫醒（一块黑矩形留在桌面上）。
-    if (!IsWindowVisible(vh))
-        return;
-    SetWindowPos(vh, nullptr, x + left, y + top, w, h,
-                 SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-#endif
-}
 
 void WindowController::applyMinimizedState(bool minimized)
 {
@@ -1653,18 +1629,10 @@ void WindowController::applyMinimizedState(bool minimized)
         return;
     m_minimized = minimized;
     if (minimized) {
-        // 视频窗是独立顶层窗口：只最小化覆盖窗会把它留在桌面上，
-        // 「最小化后桌面上还剩一块画面」就是这么来的。
-        if (m_video && m_video->isVisible())
-            m_video->hide();
-        Log::info(QStringLiteral("窗口已最小化/隐藏：视频窗同步收起"));
+        Log::info(QStringLiteral("窗口已最小化/隐藏"));
         return;
     }
-    if (m_video && !m_video->isVisible())
-        m_video->show();
-    // 4.3.3 之前这里什么都没有：恢复只会让覆盖窗回来，视频窗仍停在被 hide() 的状态，
-    // m_minimized 也一直为真，于是 syncVideoToOverlay()/enforceLayering() 从此全部早退，
-    // 界面表现为「只剩播放器那一半，另一列与控制条再也画不出来」。
+    // 恢复：形状补一次、重绘补一次。单窗之后没有第二个窗口要叫醒。
     syncVideoToOverlay();
     enforceLayering();
     if (m_overlay)
@@ -1672,7 +1640,7 @@ void WindowController::applyMinimizedState(bool minimized)
     if (m_player && m_player->paused() && !m_player->filePath().isEmpty())
         m_player->refreshFrame();
     emit restoredFromMinimize();
-    Log::info(QStringLiteral("窗口已从最小化恢复：视频窗重新显示并与覆盖窗对齐"));
+    Log::info(QStringLiteral("窗口已从最小化恢复"));
 }
 
 #if defined(Q_OS_WIN)
@@ -1684,21 +1652,10 @@ LRESULT CALLBACK WindowController::overlayNativeProc(HWND hwnd, UINT msg, WPARAM
     if (!self)
         return DefSubclassProc(hwnd, msg, wParam, lParam);
     switch (msg) {
-    case WM_WINDOWPOSCHANGING: {
-        // 位移/缩放循环里，系统每走一步都会先发这条消息。视频窗必须**在这一条消息里**
-        // 就搬到新位置：等 Qt 的 xChanged/yChanged 再搬，实测一次 24 步拖拽里
-        // 覆盖窗已经走完 144px、视频窗还停在起点（拖窗跟手探针的读数），
-        // 合成到屏幕上就是「UI 走了、画面没走」的撕裂，以及透明区漏出后面的窗口。
-        auto *pos = reinterpret_cast<WINDOWPOS *>(lParam);
-        if (pos && !(pos->flags & SWP_NOMOVE)) {
-            RECT rc{};
-            GetWindowRect(hwnd, &rc);
-            const int w = (pos->flags & SWP_NOSIZE) ? (rc.right - rc.left) : pos->cx;
-            const int h = (pos->flags & SWP_NOSIZE) ? (rc.bottom - rc.top) : pos->cy;
-            self->syncVideoToNativeRect(pos->x, pos->y, w, h);
-        }
+    case WM_WINDOWPOSCHANGING:
+        // 单窗模型下这里无事可做：画面与界面在同一个窗口里，系统搬一次就全搬了。
+        // （旧模型要在这条消息里手工再搬一次第二个窗口，晚一拍就是撕裂的根。）
         break;
-    }
     case WM_ENTERSIZEMOVE:
         self->m_inSizeMove = true;
         // 进入循环先钉一次层序：拖拽期间其它窗口可能被插到两窗之间。
@@ -1728,28 +1685,10 @@ LRESULT CALLBACK WindowController::overlayNativeProc(HWND hwnd, UINT msg, WPARAM
 
 void WindowController::enforceLayering()
 {
-#if defined(Q_OS_WIN)
-    if (!m_overlay || !m_video || m_minimized)
-        return;
-    if (!m_overlay->isVisible() || m_overlay->visibility() == QWindow::Minimized)
-        return;
-    HWND videoHwnd = reinterpret_cast<HWND>(m_video->winId());
-    HWND overlayHwnd = reinterpret_cast<HWND>(m_overlay->winId());
-    if (!videoHwnd || !overlayHwnd)
-        return;
-    // GW_HWNDPREV 就是 z 序里的上一层：等于覆盖窗说明视频窗仍紧贴其下方。
-    if (GetWindow(videoHwnd, GW_HWNDPREV) == overlayHwnd)
-        return;
-    SetWindowPos(videoHwnd, overlayHwnd, 0, 0, 0, 0,
-                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-    // 重新插入 z 序会重建合成层：暂停态 mpv 不产新帧，必须重新提交当前帧，
-    // 否则视频窗恢复为「未呈现」而透明区域继续漏出下层内容。
-    if (m_player && m_player->paused() && !m_player->filePath().isEmpty())
-        m_player->refreshFrame();
-    if (m_overlay)
+    // 单窗模型下没有第二层要维持：「界面对画面在上」是布局事实，不是层序。
+    // 保留空实现是因为激活/恢复/置顶等路径还在调它，等 T-75 收口这些调用点后删除。
+    if (m_player && m_overlay && m_player->paused() && !m_player->filePath().isEmpty())
         m_overlay->requestRepaint();
-    Log::info(QStringLiteral("双窗分层已修正：视频窗重新插入覆盖窗正下方"));
-#endif
 }
 
 void WindowController::setVideoInsets(double left, double top, double right, double bottom)
@@ -1821,8 +1760,6 @@ void WindowController::setWindowSize(int width, int height)
     // Qt Quick 会把窗口最大尺寸钉在屏幕尺寸上：无头机（屏幕 640x480）里抓 1440x900
     // 只会得到 660x500，宽屏档位永远拍不到。抓图既然显式指定了尺寸，就先把上限放宽。
     m_overlay->setMaximumSize(QSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX));
-    if (m_video)
-        m_video->setMaximumSize(QSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX));
 #if defined(Q_OS_WIN)
     // 光放宽 Qt 的 maximumSize 不够：Windows 那一层还有 WM_GETMINMAXINFO（见 ShotMinMaxFilter）。
     if (qEnvironmentVariableIsSet("PALUNE_SHOT_UNCLAMP")) {
@@ -1832,8 +1769,6 @@ void WindowController::setWindowSize(int width, int height)
             QCoreApplication::instance()->installNativeEventFilter(shotMinMax);
         }
         shotMinMax->handles.insert(reinterpret_cast<quintptr>(m_overlay->winId()));
-        if (m_video)
-            shotMinMax->handles.insert(reinterpret_cast<quintptr>(m_video->winId()));
     }
 #endif
     const QRect current = m_overlay->geometry();
@@ -1864,11 +1799,11 @@ void WindowController::applyWindowRegion()
     // DWM 只能四角同值、做不到「左圆右直」，所以让位态整窗交给 Region。
     const qreal dpr = m_overlay ? m_overlay->devicePixelRatio() : 1.0;
     const int logical = (m_fullscreen || m_maximized) ? 0 : m_cornerRadius;
-    const bool videoSquareRight = m_insetRight > 0.5;
+    // 单窗之后「左圆右直」说的是**这一个窗口**：让位态下画面与面板是同一条连续表面，
+    // 右两角必须直角，否则交界处各露一个亮缺口（旧模型是分别给两个窗设形状）。
+    const bool squareRight = m_insetRight > 0.5;
     if (m_overlay)
-        applySurfaceShape(m_overlay->winId(), dpr, SurfaceShape{logical, false});
-    if (m_video)
-        applySurfaceShape(m_video->winId(), dpr, SurfaceShape{logical, videoSquareRight});
+        applySurfaceShape(m_overlay->winId(), dpr, SurfaceShape{logical, squareRight});
 #else
     Q_UNUSED(m_cornerRadius)
 #endif
@@ -3289,32 +3224,9 @@ void WindowController::action(const QString &name, const QVariant &value)
         // 屏幕上就是「播放器那一半挪了、画面那一半没挪」的撕裂与缺口。
         // 这里量的是「位移返回瞬间两窗的最大错位」，与合成器无关，可以稳定复现。
 #if defined(Q_OS_WIN)
-        if (m_overlay && m_video) {
-            HWND oh = reinterpret_cast<HWND>(m_overlay->winId());
-            HWND vh = reinterpret_cast<HWND>(m_video->winId());
-            const int steps = value.isValid() ? value.toInt() : 24;
-            const int dx = 6;
-            int worst = 0;
-            int worstAt = -1;
-            for (int i = 0; i < steps; ++i) {
-                RECT rc{};
-                GetWindowRect(oh, &rc);
-                SetWindowPos(oh, nullptr, rc.left + dx, rc.top, 0, 0,
-                             SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-                RECT ov{};
-                RECT vv{};
-                GetWindowRect(oh, &ov);
-                GetWindowRect(vh, &vv);
-                const int expectLeft = ov.left + qRound(insetLeft() * m_overlay->devicePixelRatio());
-                const int dev = qAbs(vv.left - expectLeft);
-                if (dev > worst) {
-                    worst = dev;
-                    worstAt = i;
-                }
-            }
-            Log::info(QStringLiteral("拖窗跟手：%1 步（每步 %2px）最大错位 %3px（第 %4 步）")
-                          .arg(steps).arg(dx).arg(worst).arg(worstAt));
-        }
+        // 单窗模型：没有第二个窗口可以比对错位，「画面跟不跟手」这条读数在新模型里
+        // 恒为 0（同一个窗口）。真拖拽的验收改由 tools/qa/measure_window_sync.ps1 取证。
+        Log::info(QStringLiteral("拖窗跟手：单窗模型，无第二窗可比对（读数恒为 0）"));
 #endif
     } else if (name == QLatin1String("toggleAlwaysOnTop")) {
         toggleAlwaysOnTop();
@@ -3571,7 +3483,7 @@ void WindowController::applyMiniSnap()
 
 void WindowController::toggleMiniMode()
 {
-    if (!m_overlay || !m_video)
+    if (!m_overlay)
         return;
 
     if (!m_miniMode) {
@@ -3833,7 +3745,8 @@ qintptr WindowController::overlayHandle() const
 
 qintptr WindowController::videoHandle() const
 {
-    return m_video ? m_video->winId() : 0;
+    // 单窗之后没有独立视频窗：拿 0 的调用方必须走「单窗」分支，不能假装有个句柄。
+    return 0;
 }
 
 } // namespace palune

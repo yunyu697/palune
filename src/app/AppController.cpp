@@ -1124,17 +1124,7 @@ void AppController::startNormal()
                                                               qintptr(ow->winId()),
                                                               ow->devicePixelRatio());
                     }
-                    if (VideoWindow *vw = m_windows->videoWindow()) {
-                        lines << QStringLiteral("视频窗几何 %1,%2 %3x%4  可见=%5")
-                                     .arg(vw->geometry().x())
-                                     .arg(vw->geometry().y())
-                                     .arg(vw->geometry().width())
-                                     .arg(vw->geometry().height())
-                                     .arg(vw->isVisible() ? QStringLiteral("是") : QStringLiteral("否"));
-                        lines << palune::describeSurfaceShape(QStringLiteral("  video"),
-                                                              qintptr(vw->winId()),
-                                                              vw->devicePixelRatio());
-                    }
+                    // 单窗模型（T-74）：画面在覆盖窗的场景图里，没有独立的视频窗可报。
                     if (SettingsWindow *sw = m_windows->settingsWindow(); sw && sw->isVisible()) {
                         lines << palune::describeSurfaceShape(QStringLiteral("  settings"),
                                                               qintptr(sw->winId()),
@@ -2698,11 +2688,7 @@ void AppController::runPqProbe()
             sample.insert(QStringLiteral("overlayPhysicalW"), qRound(ov->width() * dpr));
             sample.insert(QStringLiteral("overlayPhysicalH"), qRound(ov->height() * dpr));
         }
-        if (m_windows && m_windows->videoWindow()) {
-            const VideoWindow *vw = m_windows->videoWindow();
-            sample.insert(QStringLiteral("videoWinW"), vw->width());
-            sample.insert(QStringLiteral("videoWinH"), vw->height());
-        }
+
         samples->append(sample);
 
         if (samples->size() < seconds)

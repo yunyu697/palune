@@ -11,7 +11,7 @@
 class QTimer;
 
 #include "window/OverlayWindow.h"
-#include "window/VideoWindow.h"
+
 #include "ui/PlayQueue.h"
 #include "subtitle/SubtitleFinder.h"
 #include "subtitle/SubtitleMemory.h"
@@ -22,6 +22,7 @@ class QTimer;
 namespace palune {
 
 class MpvClient;
+class MpvRenderItem;
 class AbClipExporter;
 class UpdateService;
 class Settings;
@@ -122,7 +123,7 @@ public:
     bool start(int width, int height);
     bool ready() const { return m_ready; }
 
-    VideoWindow *videoWindow() const { return m_video; }
+
     OverlayWindow *overlay() const { return m_overlay; }
 
     // 舞台底色：无画面时跟界面明暗，有画面时黑场。切外观、开关文件都要重算。
@@ -464,8 +465,10 @@ private:
     // 直播断流重连：进过直播态才重连，最多两次，换源即清零。
     bool m_liveSource = false;
     int m_liveRetryAttempts = 0;
-    VideoWindow *m_video = nullptr;
+
     OverlayWindow *m_overlay = nullptr;
+    // 单窗渲染管线的视频渲染项（挂在 QML 的 videoHost 宿主上，所有权交给场景图）。
+    MpvRenderItem *m_renderItem = nullptr;
     SettingsWindow *m_settingsWindow = nullptr;
     bool m_ready = false;
     // 首帧只打点一次（frameSwapped 每帧都会来）。
@@ -534,7 +537,7 @@ private:
     // 原生子类是否已挂上（同一窗口只挂一次，取消时用同一个 id）。
     bool m_overlaySubclassed = false;
     // 把覆盖窗的原生矩形（物理像素）直接推给视频窗：位移期间唯一的口径。
-    void syncVideoToNativeRect(int x, int y, int width, int height);
+
     // 最小化/恢复的唯一状态入口：两窗可见性、几何、层序、补帧都在这里收口。
     void applyMinimizedState(bool minimized);
 #if defined(Q_OS_WIN)

@@ -121,8 +121,11 @@ QJsonObject hitTest(qintptr overlayHandle, qintptr videoHandle, const QRect &rec
     QJsonArray points;
     HWND overlay = reinterpret_cast<HWND>(overlayHandle);
     HWND video = reinterpret_cast<HWND>(videoHandle);
-    const bool adjacent = video && GetWindow(video, GW_HWNDPREV) == overlay;
-    result.insert(QStringLiteral("overlayImmediatelyAboveVideo"), adjacent);
+    // 单窗模型（T-74）：没有独立视频窗，video 恒为 0。旧判据「覆盖窗紧贴视频窗上方」
+    // 在这一模型下没有对象可判，改成「整窗采样必须全部命中覆盖窗」。
+    const bool singleWindow = (video == nullptr);
+    result.insert(QStringLiteral("singleWindow"), singleWindow);
+    result.insert(QStringLiteral("overlayImmediatelyAboveVideo"), singleWindow);
     const int yBottom = rect.y() + rect.height() - 46;
     const int yTop = rect.y() + 28;
     for (int i = 0; i < 12; ++i) {
@@ -149,11 +152,10 @@ QJsonObject hitTest(qintptr overlayHandle, qintptr videoHandle, const QRect &rec
     result.insert(QStringLiteral("points"), total);
     result.insert(QStringLiteral("hits"), hits);
     result.insert(QStringLiteral("hitsVideoSurface"), hitsVideo);
-    // 覆盖窗逐像素透明，透明区域的 WindowFromPoint 会落到下层视频窗属预期；
-    // 判定以两窗 Z 序相邻（覆盖窗紧贴视频窗上方）为准。
-    result.insert(QStringLiteral("verdict"), adjacent ? QStringLiteral("PASS") : QStringLiteral("FAIL"));
+    // 单窗模型：窗口只有一个表面，任何采样点落到别的窗口都说明窗口模型退化了。
+    result.insert(QStringLiteral("verdict"), hits == total ? QStringLiteral("PASS") : QStringLiteral("FAIL"));
     result.insert(QStringLiteral("note"),
-                  QStringLiteral("透明区域点击穿透到视频窗属设计预期，命中判定以 Z 序相邻为主"));
+                  QStringLiteral("单窗模型（T-74）：界面与画面同一个窗口，采样点必须全部命中覆盖窗"));
     result.insert(QStringLiteral("samples"), points);
     return result;
 }
@@ -341,6 +343,7 @@ QJsonObject SelfTest::run(WindowController *windows, MpvClient *player, const QS
         bool settingsApp = false;
         bool settingsOwnerless = false;
         QJsonArray windowsJson;
+        // 单窗模型：videoHandle() 恒为 0，下面用它判「进程里还有没有视频窗」。
         const HWND videoHwnd = reinterpret_cast<HWND>(windows->videoHandle());
         const HWND overlayHwnd = reinterpret_cast<HWND>(windows->overlayHandle());
         for (const WindowInfo &info : list) {
@@ -352,8 +355,9 @@ QJsonObject SelfTest::run(WindowController *windows, MpvClient *player, const QS
             w.insert(QStringLiteral("appWindow"), info.appWindow);
             w.insert(QStringLiteral("ownerless"), info.ownerless);
             windowsJson.append(w);
-            if (info.handle == videoHwnd)
-                videoTool = info.toolWindow;
+            // 期望 videoHwnd == 0（没有独立视频窗）；一旦冒出标题带 Video Surface 的窗口就是退化。
+            if (info.title.contains(QStringLiteral("Video Surface")))
+                videoTool = true;
             if (info.handle == overlayHwnd)
                 overlayApp = info.appWindow && !info.toolWindow;
             if (settingsHwnd && info.handle == settingsHwnd) {
@@ -366,14 +370,14 @@ QJsonObject SelfTest::run(WindowController *windows, MpvClient *player, const QS
         }
         altTab.insert(QStringLiteral("windows"), windowsJson);
         altTab.insert(QStringLiteral("appWindowCount"), appWindows);
-        altTab.insert(QStringLiteral("videoIsToolWindow"), videoTool);
+        altTab.insert(QStringLiteral("strayVideoWindow"), videoTool);
         altTab.insert(QStringLiteral("overlayIsAppWindow"), overlayApp);
         altTab.insert(QStringLiteral("settingsSeen"), settingsSeen);
         altTab.insert(QStringLiteral("settingsIsAppWindow"), settingsApp);
         altTab.insert(QStringLiteral("settingsOwnerless"), settingsOwnerless);
-        // 主窗 + 设置窗 = 2；视频窗仍是 TOOLWINDOW，不进这两个列表。
+        // 单窗模型：主窗 + 设置窗 = 2；进程里不该再出现独立的视频窗。
         const bool ok = settingsSeen && settingsApp && settingsOwnerless
-                        && appWindows == 2 && videoTool && overlayApp;
+                        && appWindows == 2 && !videoTool && overlayApp;
         altTab.insert(QStringLiteral("verdict"), ok ? QStringLiteral("PASS") : QStringLiteral("FAIL"));
         windows->closeSettingsWindow();
         waitMs(150);

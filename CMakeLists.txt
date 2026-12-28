@@ -24,7 +24,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Quick QuickControls2 Network Test
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Quick QuickControls2 Network OpenGL Test
     OPTIONAL_COMPONENTS DBus)
 qt_standard_project_setup()
 
@@ -171,7 +171,7 @@ target_include_directories(palune_core PUBLIC
 # 生成物必须先于编译存在（include 的是构建目录里的文件，不是源文件）。
 add_dependencies(palune_core palune_generated)
 target_link_libraries(palune_core PUBLIC
-    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::Network
+    Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::Network Qt6::OpenGL
 )
 target_compile_definitions(palune_core PUBLIC
     PALUNE_VERSION="${PALUNE_VERSION}"
@@ -261,6 +261,8 @@ qt_add_executable(Palune
     src/app/ShotContexts.h
     src/window/VideoWindow.cpp
     src/window/VideoWindow.h
+    src/window/MpvRenderItem.cpp
+    src/window/MpvRenderItem.h
     src/window/OverlayWindow.cpp
     src/window/OverlayWindow.h
     src/window/PipSnap.h

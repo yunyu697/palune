@@ -8,6 +8,7 @@
 #include "diag/CrashBreadcrumb.h"
 #include "diag/Log.h"
 #include "settings/Settings.h"
+#include "window/MpvRenderItem.h"
 
 #include <QApplication>
 #include <QCoreApplication>
@@ -18,8 +19,11 @@
 #include <QIcon>
 #include <QLibraryInfo>
 #include <QLocale>
+#include <QQuickWindow>
+#include <QSGRendererInterface>
 #include <QTranslator>
 #include <QUrlQuery>
+#include <QtQml>
 
 #include <clocale>
 
@@ -257,6 +261,11 @@ void startupMessageHandler(QtMsgType type, const QMessageLogContext &, const QSt
 
 int main(int argc, char *argv[])
 {
+    // T-74 单窗渲染管线：视频画面由 mpv 的 OpenGL 渲染上下文画进场景图里的 FBO，
+    // 所以渲染后端必须固定成 OpenGL。默认的 D3D11 后端下 QQuickFramebufferObject
+    // 拿不到可用的 GL 上下文，mpv 的 OPENGL 渲染 API 也就无处落脚。
+    // 这一行必须在任何 QQuickWindow 之前跑（QML 里的视频项依赖它）。
+    QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
     StartupClock::mark();
     if (hasArg(argc, argv, "--version")) {
         const QString version = QStringLiteral(PALUNE_VERSION);
@@ -264,6 +273,7 @@ int main(int argc, char *argv[])
         return 0;
     }
 
+    qmlRegisterType<palune::MpvRenderItem>("Palune.Native", 1, 0, "MpvRenderItem");
     qputenv("QT_QUICK_CONTROLS_STYLE", "basic");
     QApplication::setHighDpiScaleFactorRoundingPolicy(
         Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);

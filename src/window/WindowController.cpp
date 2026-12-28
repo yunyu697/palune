@@ -1793,17 +1793,18 @@ void WindowController::applyWindowRegion()
     // 机制（DWM 圆角还是原生 Region、要不要先关 DWM、Region 怎么拼）由
     // surface::applySurfaceShape 决定。改窗角只改 SurfaceShape.h。
     //
-    // 视频窗在让位态（右侧栏展开）必须右两角直角：画面与队列列是同一条连续表面，
-    // 交界处只要留圆角，桌面就从那个角里透出来——实测就是接缝上下各一个亮缺口
-    // （4.3.5 用户批注图里红箭头所指的两处）。
-    // DWM 只能四角同值、做不到「左圆右直」，所以让位态整窗交给 Region。
+    // 4.9.0（T-75）：让位态不再把右两角压成直角。
+    // 那条「左圆右直」是两窗模型留下的补丁：视频窗是独立的第二个窗口，让位时它右侧
+    // 与队列列拼在一起，只要视频窗右角是圆的，桌面就从那个角里透出来（4.3.5 批注图两处亮缺口）。
+    // 现在画面与面板是**同一个窗口**的同一帧，右缘就是窗口边缘，圆角由 DWM 统一画，
+    // 不存在"从两个窗口的缝里透出桌面"这回事；继续压直角只会让开面板时窗口右侧变方
+    // （4.9.0-beta1 实测反馈）。
     const qreal dpr = m_overlay ? m_overlay->devicePixelRatio() : 1.0;
     const int logical = (m_fullscreen || m_maximized) ? 0 : m_cornerRadius;
-    // 单窗之后「左圆右直」说的是**这一个窗口**：让位态下画面与面板是同一条连续表面，
-    // 右两角必须直角，否则交界处各露一个亮缺口（旧模型是分别给两个窗设形状）。
-    const bool squareRight = m_insetRight > 0.5;
+
     if (m_overlay)
-        applySurfaceShape(m_overlay->winId(), dpr, SurfaceShape{logical, squareRight});
+        // 单窗模型：四角恒同值，圆角全交给 DWM（T-75 去掉了「左圆右直」）。
+    applySurfaceShape(m_overlay->winId(), dpr, SurfaceShape{logical});
 #else
     Q_UNUSED(m_cornerRadius)
 #endif

@@ -18,82 +18,46 @@ namespace palune {
 // 就是"四角内侧一圈白边"。而"哪个窗口该用哪套、半径取几"如果各窗口自己判断，
 // 开合侧栏、切皮肤、换 DPI 时就必然漂移：窗角跳一下、一边圆一边直、换个窗口又冒白边。
 //
-// 收敛后调用方只说"我要什么形状"，机制怎么选、要不要先关 DWM、Region 怎么拼，
+// 收敛后调用方只说"我要什么形状"，机制怎么选、要不要先关 DWM、残留 Region 怎么清，
 // 全部只在这里决定。**改窗角只改这一个文件，所有窗口一起变。**
+//
+// 4.9.0（T-75）起只剩两种形状：**圆角（DWM 画）** 与 **直角（DWM 关掉圆角）**。
+// 曾经的第三种「左圆右直」是用 SetWindowRgn 拼 Region 实现的，它唯一的用途是两窗模型下
+// 让视频窗右两角变方、不从接缝里透出桌面。单窗之后画面与面板在同一帧里，右缘就是窗口边缘，
+// 这个拼法不再有任何用途；留着它反而会在开面板时把窗口右侧压成直角（4.9.0-beta1 实测）。
 //
 // 门禁：全仓除本文件外，不得出现 CreateRoundRectRgn / SetWindowRgn / CombineRgn
 // （tools/ci/check_catalog.py 的 C7）。
 
 struct SurfaceShape {
-    // 逻辑像素。四角同值时才可能交给 DWM——DWM 只接受"圆/不圆"的偏好档，
-    // 不支持逐角半径，做不到「左圆右直」。
+    // 逻辑像素；0 = 四角直角（最大化/全屏）。四角恒同值——DWM 只接受"圆/不圆"，
+    // 逐角半径做不到，也不需要再做了。
     int cornerLogical = 0;
-    // 右两角压成直角：画面与队列列是同一条连续表面，交界处留圆角，桌面就从那个角里透出来。
-    bool squareRight = false;
 };
 
 // 把声明落到窗口上。返回 true 表示 DWM 接管了形状（Region 已清空）。
 inline bool applySurfaceShape(qintptr handle, qreal dpr, const SurfaceShape &shape)
 {
+    Q_UNUSED(dpr)
 #if defined(Q_OS_WIN)
     HWND hwnd = reinterpret_cast<HWND>(handle);
     if (!hwnd)
         return false;
-
-    // 情形一：四角同值且非零 —— 交给 DWM。它抗锯齿、随系统缩放，是唯一"好看"的路径。
-    if (!shape.squareRight && shape.cornerLogical > 0
-        && applySystemChrome(handle, shape.cornerLogical)) {
-        SetWindowRgn(hwnd, nullptr, TRUE); // 清掉可能残留的 Region，两套掩码不许同在
-        return true;
-    }
-
-    // 走到这里只有三种情况：要「左圆右直」、圆角为 0（最大化/全屏）、系统没有 DWM 圆角。
-    // 三者都要整窗交给 Region，所以先把 DWM 的圆角关掉。
-    // 先用圆角档探一次「DWM 到底管不管形状」——让位态的左角半径要跟它同值。
-    const bool dwmCapable =
-        applySystemChrome(handle, shape.cornerLogical > 0 ? shape.cornerLogical : 1);
-    if (dwmCapable)
-        applySystemChrome(handle, 0);
-
-    RECT rc{};
-    GetWindowRect(hwnd, &rc);
-    const int w = rc.right - rc.left;
-    const int h = rc.bottom - rc.top;
-    if (w <= 0 || h <= 0)
-        return false;
-
-    // 左两角必须和 DWM 平时画的那个圆角一样大，否则开合侧栏时窗角会跳一下；
-    // DWM 不可用（Win10）时才退回主题令牌。
-    const int leftLogical = dwmCapable ? kDwmCornerLogical : shape.cornerLogical;
-    const int corner = qBound(0, qRound(leftLogical * dpr), qMin(w, h) / 2);
-
-    HRGN region = CreateRoundRectRgn(0, 0, w + 1, h + 1, corner * 2, corner * 2);
-    if (!region)
-        return false;
-    if (shape.squareRight && corner > 0) {
-        // 右半幅整块并进来：右两角的圆弧被矩形盖住，只剩左两角是圆的。
-        HRGN rightHalf = CreateRectRgn(w - corner, 0, w + 1, h + 1);
-        if (rightHalf) {
-            CombineRgn(region, region, rightHalf, RGN_OR);
-            DeleteObject(rightHalf);
-        }
-    }
-    if (SetWindowRgn(hwnd, region, TRUE) == 0) {
-        DeleteObject(region);
-        return false;
-    }
-    return false;
+    // 先清掉可能残留的 Region：DWM 与 Region 两套掩码同时生效时四角会留 1px 透明缝。
+    SetWindowRgn(hwnd, nullptr, TRUE);
+    // 圆角非零 → DWM 画圆角（抗锯齿、随系统缩放）；为 0（最大化/全屏）→ 只要关掉圆角，
+    // 不装 Region 本身就是矩形，不需要再拼一个整窗矩形盖上去。
+    return shape.cornerLogical > 0 && applySystemChrome(handle, shape.cornerLogical);
 #else
     Q_UNUSED(handle)
-    Q_UNUSED(dpr)
     Q_UNUSED(shape)
     return false;
 #endif
 }
 
 // 读回窗口的真实形状。**为什么需要读回**：形状有两套落点（DWM 画、Region 画），
-// 而"右侧栏展开时画面右两角有没有变成直角"这件事，肉眼只能靠用户截图里那两道
-// 桌面透底的亮缺口发现——整屏截图在 DWM 开启的 Windows 上抓不到别的窗口
+// 而"开合右侧栏之后窗口四角还是不是圆的"这件事，肉眼只能靠用户截图发现——
+// 整屏截图在 DWM 开启的 Windows 上抓不到别的窗口
 // （QScreen::grabWindow(0) 只回桌面背景层），所以接缝类的缺陷一直没有机侧证据。
 // Region 是形状本身的真身，直接读它比看图更硬：不依赖屏幕分辨率、不依赖合成通道。
 //

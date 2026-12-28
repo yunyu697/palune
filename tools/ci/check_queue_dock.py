@@ -144,17 +144,23 @@ def main() -> int:
         failures.append("Q7 A 的顶栏与控制条没有共用 barRightReserve：两侧缝不一致")
     wc = read(ROOT / "src" / "window" / "WindowController.cpp")
     shape = read(ROOT / "src" / "window" / "SurfaceShape.h")
-    # 4.4.0（T-39）：形状实现收敛进 SurfaceShape.h，判据跟着分两处看——
-    # 「谁要右直角」在 WindowController 的声明里，「左圆右直怎么拼」在 SurfaceShape 里。
-    # 只判一处会让"机制被搬走"变成假绿。
-    if "videoSquareRight" not in wc or "applySurfaceShape" not in wc:
-        failures.append("Q7 视频窗没把让位态声明成右直角交给 SurfaceShape：接缝处的圆角还会透出桌面")
-    if "CombineRgn" not in shape or "squareRight" not in shape:
-        failures.append("Q7 SurfaceShape 没做「左圆右直」拼法：接缝处的圆角还会透出桌面")
-    if not re.search(r"applySystemChrome\(handle,\s*0\)", shape):
-        failures.append("Q7 SurfaceShape 上 Region 前没先切成不圆角：两套掩码叠在四角留透明缝")
-    if "kDwmCornerLogical" not in shape:
-        failures.append("Q7 SurfaceShape 的左角半径没对齐 DWM 的固定 8：开合侧栏时窗角会跳")
+    # 4.9.0（T-75）：单窗之后「左圆右直」整体退场，判据反过来——窗角只有一种形状口径：
+    # 圆角交给 DWM、Region 不再参与（除非将来又出现双表面）。
+    # 为什么必须留这条闸：这条正是"开右面板时窗口右侧被压成直角"的复发点，
+    # 只删代码不加闸，下次谁再想"接缝别透底"就会把它加回来。
+    if "applySurfaceShape" not in wc:
+        failures.append("Q7 主窗没把形状交给 SurfaceShape：窗角口径又散回各个窗口")
+    if re.search(r"squareRight|videoSquareRight", wc):
+        failures.append("Q7 WindowController 又出现了 squareRight：开右面板时窗口右侧会变直角（T-75 已废）")
+    if not re.search(r"SurfaceShape\{\s*logical\s*\}", wc):
+        failures.append("Q7 主窗的形状声明不是「四角同值」：窗角会一边圆一边直")
+    # 只看**调用**不看注释：头文件里要写明"禁止这些符号"，按裸字符串判会把注释判红。
+    if re.search(r"CombineRgn\s*\(|CreateRoundRectRgn\s*\(", shape):
+        failures.append("Q7 SurfaceShape 又把「左圆右直」的 Region 拼法加回来了：两套掩码同样会留缝")
+    if not re.search(r"SetWindowRgn\(hwnd,\s*nullptr,\s*TRUE\)", shape):
+        failures.append("Q7 SurfaceShape 上 DWM 前没先清残留 Region：四角会留 1px 透明缝")
+    if not re.search(r"applySystemChrome\(handle,\s*shape\.cornerLogical\)", shape):
+        failures.append("Q7 SurfaceShape 没把圆角交给 DWM：抗锯齿与 DPI 跟随都会丢")
 
     if failures:
         print(f"播放队列形态判据未通过 {len(failures)} 条：")

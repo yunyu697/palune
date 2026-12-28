@@ -1105,8 +1105,9 @@ void AppController::startNormal()
             // 所以「画面与右侧栏的交界处有没有桌面透底」这类贴窗缘缺陷，整屏截图永远拍不到。
             // Region 是形状本身的真身，直接读它不依赖屏幕分辨率、不依赖合成通道。
             //
-            // 判读口径：让位态下视频窗右边两角必须是 0（直角），左边两角是系统圆角 8；
-            // 主窗（overlay）四角同为系统圆角。任一角不对，接缝就会透底。
+            // 判读口径（T-75 起）：主窗（overlay）四角恒同值——正常态是系统圆角，
+            // 最大化/全屏是直角；**让位态（右面板展开）也必须是圆角**，出现 Region
+            // 或 TR/BR 为 0 就说明「左圆右直」又回来了。
             const QString rgnDump = qEnvironmentVariable("PALUNE_SHOT_RGN");
             if (!rgnDump.isEmpty())
                 QTimer::singleShot(delay + 400, this, [this, rgnDump]() {

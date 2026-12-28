@@ -339,8 +339,7 @@ void SettingsWindow::applyNativeRegion()
     // 决定（四角同值交给 DWM、否则整窗交给 Region）。改窗角只改 SurfaceShape.h。
     // 系统那圈 1px 边线在里面一律关掉（DWMWA_COLOR_NONE）：它比面板色亮一档，
     // 就是用户报的「设置窗圆角白边」。轮廓只由圆角负责。
-    applySurfaceShape(winId(), devicePixelRatio(),
-                      SurfaceShape{radiusForTheme(theme), false});
+    applySurfaceShape(winId(), devicePixelRatio(), SurfaceShape{radiusForTheme(theme)});
 #endif
 }
 

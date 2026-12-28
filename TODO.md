@@ -1,6 +1,6 @@
 # Palune 待办（唯一清单）
 
-**待办 74 · 进行中 1 · 待验收 1 · 已完成 62 · 挂账 7 · 待开工 3**
+**待办 76 · 进行中 3 · 待验收 1 · 已完成 62 · 挂账 7 · 待开工 2**
 
 主线（2026-12-26 四次校准）：产品目标是「原生感标杆的上手体验 + 高控制粒度播放器的可控性 + 媒体库连接，整体体验超过两者」，**不是**复刻 mpv 配置生态。执行顺序改为**先有全局设计，再谈功能**：
 
@@ -85,7 +85,9 @@
 | T-72 | **B8** 4.8.1 发版与交付：commit `21a4d5f` → tag `4.8.1` → CI 三条工作流（CI / Release / macOS 补发）全绿 → Release 17 资产（win exe、msi、AppImage、deb、rpm、dmg 全在；`latest.json` 已签名 keyId `palune-test`，notes 取 4.8.1 发布说明首段中英） | 下载资产与 `SHA256SUMS` 逐字节一致 | 已完成：win exe 66,021,152 B sha `dcecc22d…6553`，与 `SHA256SUMS` 一致；本地打包链产物 59,242,319 B（同 DP-32 运行时集合差异）；5 张证据图 GET 200 / 字节一致 / `image/png`；台账 DT-2647（负载致假红，先拿旧版产物对照）、DT-2648（QML 跨父项取属性）、DT-2649（`PALUNE_SHOT_GEOM` 是 dump 路径不是尺寸） |
 | T-73 | **B9 判据先行**：拖窗撕裂与右侧面板透底在本机没有一条能见红的判据——`T-06 拖窗撕裂` 记的「24 步×6px → 0px」是**程序化 SetWindowPos 循环**，同步是即时的，测不出真拖拽现场；面板透底则从来没有像素判据，只有「把让位带铺不透明底」这条补丁 | 台架 `tools\qa\measure_window_sync.ps1` 一条命令出读数，且对 4.8.1 见红：拖拽/搬窗期间「视频窗相对覆盖窗」偏移 ≥2px 记红；面板矩形出现桌面色（alpha 或底色判据）记红 | 进行中：台架已成，`-Drive external` 在 4.8.1 上见红（`max_dev_px 8`、`dx_range_px 16`、97/11881 采样 ≥2px，但每段仅 ~1ms = 亚帧级）；**真鼠标拖拽与屏上逐帧像素取证被会话锁屏挡住**（foreground = `Windows 默认锁屏界面`，`SetForegroundWindow` 失败），待解锁后补跑 |
 | T-74 | **B9** 单窗渲染管线：画面从「第二个顶层原生窗」改成画进同一窗口的场景图（`mpv_render_context` → `QQuickFramebufferObject`），从结构上消灭两窗合成差 | 播放中进程只有 1 个顶层窗（无 `Palune Video Surface`）；播放/暂停/seek/音轨/字幕/截图/A-B 循环全回归绿；T-73 判据转绿；HDR 直通单列挂账不在本批 | 代码已落地、门禁绿（构建绿、`ctest` 29/29、`check_qml`/`check_docs`/`check_chrome_hover` 绿）；单窗成立（进程内 1 个顶层窗、无 Video Surface），画面由 `mpv_render_context` 画进场景图（`MpvRenderItem` 由 C++ 挂到 `videoHost` 宿主，QML 不出现外部类型）；取证帧 `D:\palune-qa\t74\probe-20261228-190405.png`（640x360，画面与控制条同帧）。**代价：WGL 下 d3d11va 建不出设备，本机（AMD RX580）回落软解**；设置里的「自动/硬解」在渲染管线下已映射为 `auto-safe`（NVIDIA 走 cuda 仍硬解），720p 软解实测约 4.3%（6 核归一，锁屏下只算解码+单帧渲染）。待补：真鼠标拖拽与屏上逐帧取证（锁屏未解）、4K HEVC 软解读数 |
-| T-75 | **B9** 窗口模型收口：`applyWindowRegion` 的 Region 分支、`syncVideoToOverlay` / `syncVideoToNativeRect` / `WM_MOVING`、`dockBand` 遮洞全部退场；圆角改 `DWMWA_WINDOW_CORNER_PREFERENCE` | 仓内 `CreateRoundRectRgn`/`SetWindowRgn` 归零（`SurfaceShape` 只剩 DWM 分支）；让位改纯 QML 布局且面板矩形零桌面像素；三平台 CI 绿 + 出包取证 | 待开工（依赖 T-74 落地） |
+| T-75 | **B9** 窗口模型收口：`applyWindowRegion` 的 Region 分支、`syncVideoToOverlay` / `syncVideoToNativeRect` / `WM_MOVING`、`dockBand` 遮洞全部退场；圆角改 `DWMWA_WINDOW_CORNER_PREFERENCE` | 仓内 `CreateRoundRectRgn`/`SetWindowRgn` 归零（`SurfaceShape` 只剩 DWM 分支）；让位改纯 QML 布局且面板矩形零桌面像素；三平台 CI 绿 + 出包取证 | 进行中：**第一部分（窗角）已完成**（2026-12-28）——`SurfaceShape` 删掉 `squareRight` 与 `CreateRoundRectRgn`/`CombineRgn` 拼法，`applySurfaceShape` 只剩「圆角交给 DWM / 直角只关 DWM」，全仓 Region 构造归零；`check_queue_dock.py` Q7 判据反向重写（再出现 `squareRight` 即判红）。机侧读回：让位态（`--ui-panel queue`）`overlay 1280x720 形状=DWM(四角弧) 期望半径=8`，无 Region |
+| T-76 | 4.9.0-beta1 实测缺陷：A 皮肤右侧「播放队列」面板描边不完整 | 面板外缘四边（含贴窗缘的右/上/下）与卡面描边口径一致，三皮肤逐一核，不允许只在左缝看得见线 | 待开工 |
+| T-77 | 4.9.0-beta1 实测缺陷（历史欠账）：切到 C 皮肤时设置窗变小、内容被遮挡 | 三皮肤下设置窗几何一致（同一 `settingsDesignWidth` 基数），切皮肤不改变窗口尺寸；机侧取 `--ui-panel settings --ui-theme C` 截图与几何读数 | 待开工 |
 
 
 | T-27 | **B3** 拖入语义可配：默认立即播放、`Shift` 追加队列；列表文件（m3u/m3u8）按列表展开 | 三皮肤实机：拖 1 个文件立即播；`Shift` 拖 3 个只入队不打断当前；拖 m3u8 展开 N 项 | 已完成（4.6.1 已发布）：偏好 `playback.dropAction`（`play`/`append`，坏值归 `play`）+ Shift 取反由纯函数 `dropAppendOnly` 定档；`readPlaylist` 展开 m3u/m3u8（跳 `#` 行、相对路径按列表目录解析、`file://` 转本地、网络地址原样留），空列表退回原文件交 mpv 报错；设置页播放页新增「拖入文件时」两档；单测 3 例（展开 / 空列表回退 / 四组合定档），红验证把 `shiftHeld ? !append : append` 改成双向 `append` → `red_exit=1`，还原 `green_exit=0`；i18n 1083 条 / 124135 B；三皮肤证据 `t27\{a,b,c}-1600-dropaction.png`（页尾落点 `settings-scroll-end` 才拍得到该行） |

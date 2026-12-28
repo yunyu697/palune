@@ -295,14 +295,20 @@ Item {
         return list
     }
 
-    // 两档都是「通高的列」：卡片 = 四周留 spaceM 的浮起卡片（圆角 + 描边），
-    // 通高列 = 贴死窗缘（直角 + 左缘一条分隔线）。让位口径两档相同，差的只是材料。
+    // 两档都是「通高的列」，差的只是材料：卡片 = 四周留 spaceM 的浮起卡片，
+    // 通高列 = 贴死窗缘。**外框口径两档一致**（1px 环，颜色 borderStrong，与控制条同源），
+    // 右两角恒为「窗口圆角 − 内缩」（贴窗缘时内缩 0，正好等于窗口圆角）。
     //
-    // 4.3.5：卡片的**左缘两角改直角**——画面与队列列是同一条连续表面，交界处不能再有
-    // 圆角。以前卡片四角都圆，左缘那两段弧正好落在视频画面上，深色桌面下接缝上下各被
-    // 抠掉一个亮缺口（用户批注图的红箭头所指；缺口是窗口外的桌面，不是卡片漏色）。
-    // Rectangle 只有单一 radius，做不到「左直右圆」，所以拆成「容器 + 卡面」：
-    // 卡面向左多画一个 radius，由容器方框把左半段的圆弧裁掉，只剩右两角是圆的。
+    // 4.3.5：左缘两角必须是直角——画面与队列列是同一条连续表面，交界处不能再有圆角
+    // （圆弧落在视频画面上，深色桌面下接缝上下各被抠掉一个亮缺口）。
+    // Rectangle 只有单一 radius，做不到「左直右圆」，所以拆成「容器 + 外框 + 内面」：
+    // 外框向左多画一个 radius，由容器把左半段圆弧裁掉，只剩右两角是圆的。
+    //
+    // T-78：改成「外框色矩形 + 内面矩形」的嵌套画法，而不是给卡面加 border。
+    // 为什么：border 只画在卡面自己的矩形上，卡面左移一个 radius 被裁之后左缘那 1px 一起没了，
+    // 于是 beta1 我补了一条独立左线（T-76）——结果是四条边颜色/宽度的来源不统一，
+    // 用户一眼看出「右侧面板的描边和控制条不一样」。嵌套法只有一条口径：
+    // 外层那圈 1px 就是描边，左缘被裁剩的那一列 1px 也来自同一层，四边天然同色同宽。
     Item {
         id: dock
         objectName: "queueDock"
@@ -311,42 +317,41 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: queuePanel.cardMode ? tokens.spaceM : 0
         y: queuePanel.cardMode ? tokens.spaceM : 0
-        // 只有卡片档需要裁（左弧越出容器）。通高列不裁，省一层离屏。
-        clip: queuePanel.cardMode
+        // 两档都要裁：左缘那半个圆弧必须被容器切掉，否则接缝上会露弧。
+        clip: true
 
+        // 外框层：整块填 borderStrong，内面盖在它上面留出 1px，露出来的那圈就是描边。
         Rectangle {
-            id: dockFace
-            // 左缘：把圆角矩形整体左移一个 radius，多出来的那段弧在容器外，被裁掉。
-            x: queuePanel.cardMode ? -radius : 0
-            width: dock.width + (queuePanel.cardMode ? radius : 0)
+            id: dockRing
+            objectName: "queueDockRing"
+            // 左缘：整体左移一个 radius，多出来的那段弧落在容器外被裁掉。
+            x: -radius
+            width: dock.width + radius
             height: dock.height
-            // 4.3.1：卡片四周的缝是 spaceM，圆角取「窗口圆角 − 缝」，与主窗口同心；
-            // 写 radiusL 时卡片比窗口更圆，卡片角与窗角之间那点缝忽宽忽窄。
-            radius: queuePanel.cardMode ? tokens.concentric(win.windowRadius, tokens.spaceM) : 0
+            // 同心圆角：窗口圆角 − 与窗缘的间隙。卡片档间隙是 spaceM，通高列是 0。
+            radius: tokens.concentric(win.windowRadius, queuePanel.cardMode ? tokens.spaceM : 0)
+            color: tokens.borderStrong
+        }
+
+        // 内面：**相对容器**四边各让出 stroke，而不是相对外框。
+        // 为什么：外框整体左移了 radius，若内面跟着外框算坐标，内面会盖住被裁剩的那一列，
+        // 左缘的 1px 就又没了（T-76 当初补独立竖线正是这个原因）。按容器算，左缘那列就
+        // 稳稳是外框色，四边同源。
+        Rectangle {
+            objectName: "queueDockFace"
+            x: tokens.stroke
+            y: tokens.stroke
+            width: dock.width - tokens.stroke * 2
+            height: dock.height - tokens.stroke * 2
+            // 内圆角跟着外框减 stroke，1px 环才等宽（含右上/右下两段弧）。
+            radius: Math.max(0, dockRing.radius - tokens.stroke)
             // 必须不透明：layerCard 带 95% 透明度，视频亮部会从下面透上来，
             // 实机表现为条目文字后面有影子、长列表整体发花。队列走 layerPopover（不透明）。
             color: tokens.layerPopover
-            // 贴窗沿的列画外框会多出一条贴边的线，只在左缘留一条分隔。
-            border.width: queuePanel.cardMode ? tokens.stroke : 0
-            border.color: tokens.borderStrong
-            // 左缘那段描边也一起被容器裁掉，避免在接缝上多画一条竖线。
         }
 
         // 卡片自身吃掉点击：不吃的话单击会落到下层视频层，变成"点队列却暂停了播放"。
         MouseArea { anchors.fill: parent }
-
-        // 左缘那条线（T-76）：**两档都画**，不再只给通高列。
-        //
-        // 为什么必须有：卡片档把卡面向左移一个 radius 再由容器裁掉左半弧（4.3.5 的直角补丁），
-        // 连同左缘那 1px 描边一起被裁掉——上/右/下三条边有线、左边没有，
-        // 深色画面旁边就是一条纯白直边，读起来是「描边缺了一条」（4.9.0-beta1 用户实测 A 皮肤）。
-        // 圆角越大裁得越多，所以 A 最明显、B/C 只剩半条线。
-        // 现在改成结构上的闭合：卡面自己那圈描边管上/右/下，这条管左，四条边同色同宽。
-        Rectangle {
-            width: tokens.stroke
-            height: parent.height
-            color: tokens.borderStrong
-        }
 
         ColumnLayout {
             anchors.fill: parent

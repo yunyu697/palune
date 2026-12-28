@@ -80,11 +80,22 @@ def main() -> int:
     for pattern, why in (
         (r"anchors\.rightMargin:\s*queuePanel\.cardMode\s*\?\s*tokens\.spaceM\s*:\s*0",
          "卡片没有右侧 spaceM 外边距"),
-        # 4.3.1 起卡片圆角必须走同心算式（贴窗缘的面不许写死 radiusL），通高列仍是直角
-        (r"radius:\s*queuePanel\.cardMode\s*\?\s*tokens\.concentric\(win\.windowRadius,\s*tokens\.spaceM\)\s*:\s*0",
-         "卡片圆角没有走 tokens.concentric / 通高列不是直角"),
-        (r"border\.width:\s*queuePanel\.cardMode\s*\?\s*tokens\.stroke\s*:\s*0",
-         "描边没有按材料分叉（卡片有、通高列无）"),
+        # T-78：两档同一个外框口径——右两角恒为「窗口圆角 − 内缩」。
+        # 通高列内缩 0，于是半径正好等于窗口圆角：贴窗缘的面板自己就得把窗角画圆，
+        # 不能像以前那样写 0（写 0 = 面板方角压在窗角上，用户看到的就是"窗口右两角变直角"）。
+        (r"radius:\s*tokens\.concentric\(win\.windowRadius,\s*"
+         r"queuePanel\.cardMode\s*\?\s*tokens\.spaceM\s*:\s*0\)",
+         "外框圆角没有走同心算式（通高列必须是「窗口圆角−0」，不能是直角）"),
+        # 描边只允许一种来源：外层填 borderStrong + 内面内缩 stroke。
+        # 旧写法是给卡面挂 border、左缘再补一条独立 1px 线（T-76），四条边来源不一致，
+        # 用户实测「右侧面板的描边和控制条不一样」。
+        (r"id:\s*dockRing[\s\S]{0,400}?color:\s*tokens\.borderStrong",
+         "外框层不是 borderStrong：描边跟控制条不是同一个色源"),
+        (r"objectName:\s*\"queueDockFace\"[\s\S]{0,400}?"
+         r"width:\s*dock\.width\s*-\s*tokens\.stroke\s*\*\s*2",
+         "内面没有按容器宽度内缩 stroke：露出来的环宽度不等于 tokens.stroke"),
+        (r"radius:\s*Math\.max\(0,\s*dockRing\.radius\s*-\s*tokens\.stroke\)",
+         "内面圆角没有跟着外层减 stroke：两个弧不同心，角上会粗细不匀"),
     ):
         if not re.search(pattern, queue):
             failures.append(f"Q3 {why}")
@@ -122,20 +133,18 @@ def main() -> int:
         failures.append('Q6 Preferences.cpp 不认 auto：档位只能在两档间来回')
 
     # Q7 接缝连续（4.3.5）：画面与队列列是一条连续表面，交界处不许留圆角。
-    # 两道账要一起对：卡片自己左两角必须是直角，视频窗让位态右两角必须是直角；
-    # 只改一边仍会在接缝上下各露出一个桌面缺口（缺口是窗口外的桌面，不是面板漏色）。
-    if not re.search(r"clip:\s*queuePanel\.cardMode", queue):
-        failures.append("Q7 卡片没按 cardMode 裁切：左两角的圆弧裁不掉")
-    if not re.search(r"x:\s*queuePanel\.cardMode\s*\?\s*-radius\s*:\s*0", queue):
-        failures.append("Q7 卡面没有左移一个 radius：左两角仍是圆的")
-    if not re.search(r"width:\s*dock\.width\s*\+\s*\(queuePanel\.cardMode\s*\?\s*radius\s*:\s*0\)",
-                     queue):
-        failures.append("Q7 卡面没有补回左移的宽度：卡片左缘会短一个 radius")
-    # T-76：左缘那条线必须两档都画。被 cardMode 门控 = 卡片档描边缺一条边（A 皮肤上最明显）。
-    if re.search(r"visible:\s*!queuePanel\.cardMode", queue):
-        failures.append("Q7 左缘描边又被 cardMode 门控了：卡片档会只剩上/右/下三条边")
+    # T-78 起两档都裁（通高列也有右两角弧，左缘那半段弧同样要裁掉）。
+    if not re.search(r"clip:\s*true", queue):
+        failures.append("Q7 队列列没裁切：左两角的圆弧裁不掉，接缝上会露弧")
+    if not re.search(r"x:\s*-radius", queue):
+        failures.append("Q7 外框没有左移一个 radius：左两角仍是圆的")
+    if not re.search(r"width:\s*dock\.width\s*\+\s*radius", queue):
+        failures.append("Q7 外框没有补回左移的宽度：面板左缘会短一个 radius")
+    # 独立左线退场：四边必须来自外框那一层，不许再单挂一条 1px 竖线补边。
+    if re.search(r"width:\s*tokens\.stroke\r?\n\s*height:\s*parent\.height", queue):
+        failures.append("Q7 又出现了独立左缘竖线：四边描边来源不统一（T-78 已改为外框环形）")
     if "tokens.borderStrong" not in queue:
-        failures.append("Q7 左缘描边没跟卡面同色（borderStrong）：四边深浅不一")
+        failures.append("Q7 描边没跟控制条同色（borderStrong）：四边深浅不一")
     layout_a = read(ROOT / "qml" / "layouts" / "LayoutA" / "LayoutA.qml")
     metrics = read(ROOT / "qml" / "components" / "LayoutMetrics.js")
     # 4.4.0：算式搬进 LayoutMetrics.js，判据跟着搬——右缝仍然是「让位带宽 + spaceM」，
@@ -147,25 +156,28 @@ def main() -> int:
         failures.append("Q7 A 的 chrome 右缝没有走 LayoutMetrics：又会在布局里各算一份")
     if layout_a.count("rightMargin: layoutA.barRightReserve") < 2:
         failures.append("Q7 A 的顶栏与控制条没有共用 barRightReserve：两侧缝不一致")
+    # 4.9.0-beta2（T-78）：窗角改成**自己切**（Region），不再把形状托付给 DWM。
     wc = read(ROOT / "src" / "window" / "WindowController.cpp")
     shape = read(ROOT / "src" / "window" / "SurfaceShape.h")
-    # 4.9.0（T-75）：单窗之后「左圆右直」整体退场，判据反过来——窗角只有一种形状口径：
-    # 圆角交给 DWM、Region 不再参与（除非将来又出现双表面）。
-    # 为什么必须留这条闸：这条正是"开右面板时窗口右侧被压成直角"的复发点，
-    # 只删代码不加闸，下次谁再想"接缝别透底"就会把它加回来。
+    # 为什么必须留这条闸：DWM 在 WS_POPUP 无边框窗上会「接受设置但不画弧」，
+    # 属性读回是 ROUND、屏幕上是直角——上一版就是这样把「已修」报出去的。
+    # 判据只认「Region 真的装上了」，不认「DWM 说它愿意圆」。
     if "applySurfaceShape" not in wc:
         failures.append("Q7 主窗没把形状交给 SurfaceShape：窗角口径又散回各个窗口")
     if re.search(r"squareRight|videoSquareRight", wc):
         failures.append("Q7 WindowController 又出现了 squareRight：开右面板时窗口右侧会变直角（T-75 已废）")
     if not re.search(r"SurfaceShape\{\s*logical\s*\}", wc):
         failures.append("Q7 主窗的形状声明不是「四角同值」：窗角会一边圆一边直")
-    # 只看**调用**不看注释：头文件里要写明"禁止这些符号"，按裸字符串判会把注释判红。
-    if re.search(r"CombineRgn\s*\(|CreateRoundRectRgn\s*\(", shape):
-        failures.append("Q7 SurfaceShape 又把「左圆右直」的 Region 拼法加回来了：两套掩码同样会留缝")
-    if not re.search(r"SetWindowRgn\(hwnd,\s*nullptr,\s*TRUE\)", shape):
-        failures.append("Q7 SurfaceShape 上 DWM 前没先清残留 Region：四角会留 1px 透明缝")
-    if not re.search(r"applySystemChrome\(handle,\s*shape\.cornerLogical\)", shape):
-        failures.append("Q7 SurfaceShape 没把圆角交给 DWM：抗锯齿与 DPI 跟随都会丢")
+    if re.search(r"CombineRgn\s*\(", shape):
+        failures.append("Q7 SurfaceShape 又出现了 CombineRgn 拼法：两套掩码会留 1px 缝")
+    if not re.search(r"CreateRoundRectRgn\s*\(", shape):
+        failures.append("Q7 SurfaceShape 没自己装 Region：DWM 在无边框窗上不画弧，窗角会静默变直角")
+    if not re.search(r"SetWindowRgn\(hwnd,\s*rgn,\s*TRUE\)", shape):
+        failures.append("Q7 SurfaceShape 装了 Region 却没转移所有权（或没真正装上）：形状落不下去")
+    if not re.search(r"applySystemChrome\(handle,\s*0\)", shape):
+        failures.append("Q7 SurfaceShape 没先关 DWM 圆角：Region 与 DWM 同时生效会在角内侧留 1px 透明缝")
+    if re.search(r"applySystemChrome\(handle,\s*shape\.cornerLogical\)", shape):
+        failures.append("Q7 SurfaceShape 又把圆角交回 DWM 了：那是「读回会说圆、屏上是直角」的老路")
 
     if failures:
         print(f"播放队列形态判据未通过 {len(failures)} 条：")

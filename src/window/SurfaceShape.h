@@ -21,10 +21,14 @@ namespace palune {
 // 收敛后调用方只说"我要什么形状"，机制怎么选、要不要先关 DWM、残留 Region 怎么清，
 // 全部只在这里决定。**改窗角只改这一个文件，所有窗口一起变。**
 //
-// 4.9.0（T-75）起只剩两种形状：**圆角（DWM 画）** 与 **直角（DWM 关掉圆角）**。
-// 曾经的第三种「左圆右直」是用 SetWindowRgn 拼 Region 实现的，它唯一的用途是两窗模型下
-// 让视频窗右两角变方、不从接缝里透出桌面。单窗之后画面与面板在同一帧里，右缘就是窗口边缘，
-// 这个拼法不再有任何用途；留着它反而会在开面板时把窗口右侧压成直角（4.9.0-beta1 实测）。
+// 4.9.0（T-75）删掉了「左圆右直」的拼法：它是两窗模型下让视频窗右两角变方的补丁，
+// 单窗之后画面与面板在同一帧里，右缘就是窗口边缘，不需要再压直角（压了就是 beta1 的方形右角）。
+//
+// 4.9.0-beta2（T-78）起形状只剩两种取值，但**机制统一成 Region**：
+//   圆角（cornerLogical > 0）→ 自己用 CreateRoundRectRgn 切，并关掉 DWM 圆角；
+//   直角（= 0，最大化/全屏）→ 清 Region + 关 DWM 圆角。
+// 曾经把圆角完全交给 DWM，遇到「WS_POPUP 无边框窗口上 DWM 接受设置但不画弧」就静默失败，
+// 读回还说圆——读回不再能自证，判据就成了摆设。
 //
 // 门禁：全仓除本文件外，不得出现 CreateRoundRectRgn / SetWindowRgn / CombineRgn
 // （tools/ci/check_catalog.py 的 C7）。
@@ -35,21 +39,53 @@ struct SurfaceShape {
     int cornerLogical = 0;
 };
 
-// 把声明落到窗口上。返回 true 表示 DWM 接管了形状（Region 已清空）。
+// 把声明落到窗口上。返回 true 表示这次真的把四角切成了圆弧。
+//
+// 4.9.0-beta2 教训（T-78）：**不要相信「DwmSetWindowAttribute 成功 = 窗口真的有圆角」**。
+// 无边框窗口是 WS_POPUP，DWM 的 DWMWCP_ROUND 在 WS_POPUP 上会"接受设置但不画弧"：
+// 属性读回是 2（ROUND），窗口渲染出来仍四角见方。Beta1/Beta2 的取证就是栽在这里——
+// 读回写的是「形状=DWM(四角弧)」，用户屏幕上却是直角，判据全绿而缺陷还在。
+//
+// 现在改成**自己切**：不装 Region 就没人能替我们保证形状。Region 是二值掩码，
+// 没有抗锯齿，8 逻辑像素半径（200% 下 16 物理像素）会看到一两级硬台阶；
+// 这是拿"一定圆"换"一定平滑"的取舍——抗锯齿圆角要回到 DWM 就得让窗口带 WS_THICKFRAME，
+// 那是窗口样式手术（会动拖动/缩放/贴靠），单列挂账（TODO 里的 T-79），不塞进这一批。
 inline bool applySurfaceShape(qintptr handle, qreal dpr, const SurfaceShape &shape)
 {
-    Q_UNUSED(dpr)
 #if defined(Q_OS_WIN)
     HWND hwnd = reinterpret_cast<HWND>(handle);
     if (!hwnd)
         return false;
-    // 先清掉可能残留的 Region：DWM 与 Region 两套掩码同时生效时四角会留 1px 透明缝。
+    const qreal d = dpr > 0.0 ? dpr : 1.0;
+    // Region 收物理像素：逻辑 8 在 200% 下是 16，跟 DWM 一样随 DPI 缩放。
+    const int radiusPx = qRound(shape.cornerLogical * d);
+    if (shape.cornerLogical > 0 && radiusPx > 0) {
+        // 先关 DWM 圆角再装 Region：两套掩码同时生效时半径不一致，角内侧会留 1px 透明缝
+        // （深色窗口在浅色桌面上就是"四角内侧一圈白边"）。
+        applySystemChrome(handle, 0);
+        RECT rc{};
+        if (!GetWindowRect(hwnd, &rc))
+            return false;
+        const int w = rc.right - rc.left;
+        const int h = rc.bottom - rc.top;
+        if (w <= 0 || h <= 0)
+            return false;
+        // CreateRoundRectRgn 的椭圆宽高是直径：给 2r 才得到半径 r。
+        // 右/下边界要 +1：Region 是半开区间，否则最右一列像素会被切掉。
+        HRGN rgn = CreateRoundRectRgn(0, 0, w + 1, h + 1, radiusPx * 2, radiusPx * 2);
+        if (!rgn)
+            return false;
+        // SetWindowRgn 转移所有权：装上去之后不要再 DeleteObject。
+        SetWindowRgn(hwnd, rgn, TRUE);
+        return true;
+    }
+    // 最大化/全屏：清 Region + 关 DWM 圆角，窗口就是矩形。
     SetWindowRgn(hwnd, nullptr, TRUE);
-    // 圆角非零 → DWM 画圆角（抗锯齿、随系统缩放）；为 0（最大化/全屏）→ 只要关掉圆角，
-    // 不装 Region 本身就是矩形，不需要再拼一个整窗矩形盖上去。
-    return shape.cornerLogical > 0 && applySystemChrome(handle, shape.cornerLogical);
+    applySystemChrome(handle, 0);
+    return false;
 #else
     Q_UNUSED(handle)
+    Q_UNUSED(dpr)
     Q_UNUSED(shape)
     return false;
 #endif
@@ -166,8 +202,10 @@ inline QString describeSurfaceShape(const QString &name, qintptr handle, qreal d
                              .arg(s.height)
                              .arg(qRound(s.width / d))
                              .arg(qRound(s.height / d));
+    // 没有 Region = 这一轮明确要矩形（最大化/全屏）。旧版这里写「形状=DWM(四角弧)」，
+    // 而 DWM 在 WS_POPUP 上可能根本没画——那句读回是假的，T-78 起只报看到的事实。
     if (!s.hasRegion)
-        return head + QStringLiteral("形状=DWM(四角弧)  期望半径=%1 逻辑").arg(kDwmCornerLogical);
+        return head + QStringLiteral("形状=矩形(无 Region；圆角时不该出现这行)") + dwmCornerNote(handle);
     return head
         + QStringLiteral("形状=Region  TL=%1 TR=%2 BL=%3 BR=%4（逻辑；0=直角）%5")
               .arg(lx(s.insetTL), lx(s.insetTR), lx(s.insetBL), lx(s.insetBR), dwmCornerNote(handle));

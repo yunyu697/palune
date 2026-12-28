@@ -335,12 +335,17 @@ Item {
         // 卡片自身吃掉点击：不吃的话单击会落到下层视频层，变成"点队列却暂停了播放"。
         MouseArea { anchors.fill: parent }
 
+        // 左缘那条线（T-76）：**两档都画**，不再只给通高列。
+        //
+        // 为什么必须有：卡片档把卡面向左移一个 radius 再由容器裁掉左半弧（4.3.5 的直角补丁），
+        // 连同左缘那 1px 描边一起被裁掉——上/右/下三条边有线、左边没有，
+        // 深色画面旁边就是一条纯白直边，读起来是「描边缺了一条」（4.9.0-beta1 用户实测 A 皮肤）。
+        // 圆角越大裁得越多，所以 A 最明显、B/C 只剩半条线。
+        // 现在改成结构上的闭合：卡面自己那圈描边管上/右/下，这条管左，四条边同色同宽。
         Rectangle {
-            // 通高列与画面之间的分隔线：面板没有描边时靠它把两层分开。
-            visible: !queuePanel.cardMode
             width: tokens.stroke
             height: parent.height
-            color: tokens.border
+            color: tokens.borderStrong
         }
 
         ColumnLayout {

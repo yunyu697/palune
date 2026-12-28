@@ -131,6 +131,11 @@ def main() -> int:
     if not re.search(r"width:\s*dock\.width\s*\+\s*\(queuePanel\.cardMode\s*\?\s*radius\s*:\s*0\)",
                      queue):
         failures.append("Q7 卡面没有补回左移的宽度：卡片左缘会短一个 radius")
+    # T-76：左缘那条线必须两档都画。被 cardMode 门控 = 卡片档描边缺一条边（A 皮肤上最明显）。
+    if re.search(r"visible:\s*!queuePanel\.cardMode", queue):
+        failures.append("Q7 左缘描边又被 cardMode 门控了：卡片档会只剩上/右/下三条边")
+    if "tokens.borderStrong" not in queue:
+        failures.append("Q7 左缘描边没跟卡面同色（borderStrong）：四边深浅不一")
     layout_a = read(ROOT / "qml" / "layouts" / "LayoutA" / "LayoutA.qml")
     metrics = read(ROOT / "qml" / "components" / "LayoutMetrics.js")
     # 4.4.0：算式搬进 LayoutMetrics.js，判据跟着搬——右缝仍然是「让位带宽 + spaceM」，

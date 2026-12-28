@@ -42,10 +42,9 @@ Rectangle {
         enabled: tokens.motionScale > 0
         NumberAnimation { duration: tokens.motionDur1; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
     }
-    border.width: activeFocus ? tokens.strokeFocus : tokens.stroke
-    border.color: activeFocus ? tokens.accent
-                              : (danger && enabled ? tokens.danger
-                                 : (highlighted && enabled ? tokens.chipActiveBorder : tokens.border))
+    border.width: tokens.stroke
+    border.color: danger && enabled ? tokens.danger
+                                    : (highlighted && enabled ? tokens.chipActiveBorder : tokens.border)
     Behavior on border.color {
         enabled: tokens.motionScale > 0
         ColorAnimation { duration: tokens.motionDur2; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
@@ -53,6 +52,13 @@ Rectangle {
     activeFocusOnTab: restorable && enabled
 
     Tokens { id: tokens }
+
+    // 键盘焦点环（4.9.0 T-80）：原来这圈是 `border.width` 上的 activeFocus 分支，
+    // 鼠标点一下就常驻 2px 强调边；改成独立叠层，只在键盘走到时淡入。
+    FocusRing {
+        id: focusRing
+        ringRadius: Math.round(btn.height / 2)
+    }
 
     Text {
         id: labelText

@@ -42,6 +42,17 @@ Row {
         height: row.size
         radius: width / 2
         color: minHover.containsMouse ? row.plateHoverColor : row.plateColor
+        // 悬停/按下与 IconButton 同口径（4.9.0 T-80）：以前这三个键是「瞬时换底色、
+        // 按下毫无反馈」，在控制条同一行里和图标按钮手感不一致，是「粗糙」的另一半来源。
+        scale: minHover.pressed ? 0.985 : 1.0
+        Behavior on scale {
+            enabled: tokens.motionScale > 0
+            NumberAnimation { duration: tokens.motionDur1; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
+        }
+        Behavior on color {
+            enabled: tokens.motionScale > 0
+            ColorAnimation { duration: tokens.motionDur2; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
+        }
         border.width: tokens.stroke
         border.color: row.plateBorderColor
         Rectangle {
@@ -65,6 +76,15 @@ Row {
         height: row.size
         radius: width / 2
         color: maxHover.containsMouse ? row.plateHoverColor : row.plateColor
+        scale: maxHover.pressed ? 0.985 : 1.0
+        Behavior on scale {
+            enabled: tokens.motionScale > 0
+            NumberAnimation { duration: tokens.motionDur1; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
+        }
+        Behavior on color {
+            enabled: tokens.motionScale > 0
+            ColorAnimation { duration: tokens.motionDur2; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
+        }
         border.width: tokens.stroke
         border.color: row.plateBorderColor
         Item {
@@ -118,6 +138,15 @@ Row {
         height: row.size
         radius: width / 2
         color: closeHover.containsMouse ? row.closeHoverPlate : row.plateColor
+        scale: closeHover.pressed ? 0.985 : 1.0
+        Behavior on scale {
+            enabled: tokens.motionScale > 0
+            NumberAnimation { duration: tokens.motionDur1; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
+        }
+        Behavior on color {
+            enabled: tokens.motionScale > 0
+            ColorAnimation { duration: tokens.motionDur2; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
+        }
         border.width: tokens.stroke
         border.color: closeHover.containsMouse ? row.closeHoverPlate : row.plateBorderColor
         Item {

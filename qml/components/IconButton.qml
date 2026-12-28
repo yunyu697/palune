@@ -56,15 +56,21 @@ Item {
         radius: width / 2
         color: btn.active
                ? tokens.accentSoft
-               : (hoverArea.containsMouse ? tokens.stateHover : "transparent")
+               : (hoverArea.containsMouse || focusRing.shown ? tokens.stateHover : "transparent")
         // 悬停/点亮的底色走 dur-2：120ms 是"跟上手"与"看得出过渡"的分界，
         // 再慢就会读成按钮反应迟钝。透明 ↔ 有色的插值是 rgba 逐通道，不会闪黑。
         Behavior on color {
             enabled: tokens.motionScale > 0
             ColorAnimation { duration: tokens.motionDur2; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
         }
-        border.width: btn.activeFocus ? tokens.strokeFocus : 0
-        border.color: tokens.accent
+    }
+
+    // 键盘焦点环（4.9.0 T-80）：独立一层、只在键盘操作时出现。
+    // 以前这圈是 plate 自己的 border，鼠标点一下（onClicked 里 forceActiveFocus）
+    // 就永久留下一个 2px 强调色圆环——「按键高亮做得很粗糙」的直接来源。
+    FocusRing {
+        id: focusRing
+        ringRadius: Math.round(width / 2)
     }
 
     // 图标源是统一的 #e8eaee 单色 SVG（resources/icons）。着色交给 TintedIcon：

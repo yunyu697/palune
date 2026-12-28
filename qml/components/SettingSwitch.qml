@@ -18,9 +18,15 @@ Item {
         anchors.fill: parent
         radius: height / 2
         color: toggle.checked ? tokens.switchOnTrack : tokens.switchOffTrack
-        border.width: toggle.activeFocus ? tokens.strokeFocus : tokens.stroke
-        border.color: toggle.activeFocus ? tokens.accent
-                                         : (toggle.checked ? tokens.switchOnTrack : tokens.border)
+        // 键盘焦点不再改轨道自身的描边（T-80）：轨道的线只表达开/关，
+        // 焦点交给 FocusRing 叠层，避免「开关的线忽粗忽细」。
+        border.width: tokens.stroke
+        border.color: toggle.checked ? tokens.switchOnTrack : tokens.border
+
+        FocusRing {
+            target: toggle
+            ringRadius: Math.round(height / 2)
+        }
 
         Rectangle {
             id: knob

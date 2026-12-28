@@ -888,6 +888,14 @@ void AppController::startNormal()
                     // uiState.chromeReveal。原来这里只等 60ms，抓到的是进度刚起步的半透明帧：
                     // 2026-12-26 实拍 6 个场景 4 张整图只剩一条「已从 xx 继续」的 toast，
                     // 标题条与控制条全透明，这种图当证据等于没证据。所以先淡出、再强制、再等进度满。
+                    // 焦点环取证（4.9.0 T-80）：锁屏会话里没有真键盘事件，环永远不亮。
+                    // PALUNE_SHOT_FOCUS=<actionId> 直接从写入端点亮（armed=true）再按 ID 取焦点，
+                    // 拍到的就是「键盘走到这个键」的那一帧；不带它则保持指针态（无环）。
+                    if (m_windows->uiState() && qEnvironmentVariableIsSet("PALUNE_SHOT_FOCUS")) {
+                        m_windows->uiState()->setFocusRingArmed(true);
+                        m_windows->focusAction(qEnvironmentVariable("PALUNE_SHOT_FOCUS"));
+                        QCoreApplication::processEvents(QEventLoop::AllEvents, 120);
+                    }
                     if (m_windows->uiState() && forceChrome) {
                         m_windows->uiState()->setChromeVisible(true);
                         QElapsedTimer revealSettle;

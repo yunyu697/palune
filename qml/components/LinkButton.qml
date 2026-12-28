@@ -22,9 +22,15 @@ Rectangle {
     radius: tokens.radiusS
     color: hovered && enabled ? tokens.stateRest : "transparent"
     opacity: enabled ? 1.0 : 0.55
-    border.width: activeFocus ? tokens.strokeFocus : 0
+    border.width: 0
     border.color: tokens.accent
     activeFocusOnTab: restorable && enabled
+
+    // 键盘焦点环（4.9.0 T-80）：同 FocusRing.qml 口径，方角随控件 radiusS。
+    FocusRing {
+        id: focusRing
+        ringRadius: tokens.radiusS
+    }
 
     Tokens { id: tokens }
 

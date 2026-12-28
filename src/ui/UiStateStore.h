@@ -28,6 +28,13 @@ class UiStateStore : public QObject
     // 而 chromeBarHovered 定义在 Main.qml 的根 Item 上，写 Window 等于写了一个不存在的属性，
     // 静默丢弃，判定始终为 false，「鼠标停在控制条上照旧闪」。放到 uiState 才跨布局可达。
     Q_PROPERTY(bool barHovered READ barHovered WRITE setBarHovered NOTIFY barHoveredChanged)
+    // 「焦点环该不该画」= 最近一次输入是不是键盘（4.9.0 T-80）。
+    // 之前每个按钮都拿 activeFocus 当高亮条件，而 MouseArea 的 onClicked 里又 forceActiveFocus()，
+    // 于是鼠标点过的键会永久挂一个 2px 强调色环——用户读作「按键高亮做得很粗糙」。
+    // 这里只记输入来源，环画不画由组件读它决定；写入方是 WindowController / SettingsWindow
+    // 的事件过滤器（指针按下 → false，按键 → true），QML 只读不写。
+    // 截图/走查钩子 PALUNE_SHOT_FOCUS 也从写入端点亮它，否则锁屏会话里按键事件进不来。
+    Q_PROPERTY(bool focusRingArmed READ focusRingArmed WRITE setFocusRingArmed NOTIFY focusRingArmedChanged)
     // 当前打开的面板名（library / settings / queue，空串 = 无）。
     // 布局靠它区分「媒体库侧栏需要让位」和「整窗设置/队列不需要让位」。
     Q_PROPERTY(QString overlayName READ overlayName WRITE setOverlayName NOTIFY overlayNameChanged)
@@ -54,6 +61,8 @@ public:
     void setOverlayOpen(bool open);
     bool barHovered() const { return m_barHovered; }
     void setBarHovered(bool hovered);
+    bool focusRingArmed() const { return m_focusRingArmed; }
+    void setFocusRingArmed(bool armed);
     QString overlayName() const { return m_overlayName; }
     void setOverlayName(const QString &name);
 
@@ -70,6 +79,7 @@ signals:
     void overlayOpenChanged();
     void overlayNameChanged();
     void barHoveredChanged();
+    void focusRingArmedChanged();
 
 private:
     Settings *m_settings = nullptr;
@@ -82,6 +92,9 @@ private:
     bool m_overlayOpen = false;
     QString m_overlayName;
     bool m_barHovered = false;
+    // 默认 false：启动后到第一次按键之前没有焦点环（指针党的常态），
+    // 老用户从「点完还挂个蓝圈」里出来的第一眼就是干净的。
+    bool m_focusRingArmed = false;
 };
 
 } // namespace palune

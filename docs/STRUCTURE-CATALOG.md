@@ -97,7 +97,7 @@
 3. 逐个核对 §2 的复用点清单（这是"改一次修全部"的实际动作）。
 4. 跑 `check_catalog.py` + 像素断言（T-40），三皮肤 × 两明暗 × 三档宽取证。
 5. 目录里的复用点数、变体数随实现更新。
-## 7. 组件清单（28 项，引用数为实测，2026-12-26）
+## 7. 组件清单（29 项，引用数为实测，2026-12-28）
 
 规则：**新增组件必须在本表登记**，否则 `check_catalog.py` 的 C5 判红。引用数为 0 的组件要么删掉，要么写明"为哪条任务预留"。
 
@@ -106,6 +106,7 @@
 | 组件文件 | 用途 | 引用数 | 处置 |
 | --- | --- | --- | --- |
 | `IconButton.qml` | 图标按钮（三皮肤统一命中区与状态） | 60 | 保留，全站唯一按钮形态 |
+| `FocusRing.qml` | 键盘焦点环叠层（全站唯一焦点高亮口径） | 5 | 保留，4.9.0（T-80）新增；出现条件 = `activeFocus && uiState.focusRingArmed` 
 | `PillButton.qml` | 胶囊按钮（文字/图标混排） | 105 | 保留 |
 | `LinkButton.qml` | 文字链式操作 | 2 | 保留，入口类文案用 |
 | `WindowButtons.qml` | 窗控三键 | 4 | 保留；几何待搬进 shell |
@@ -156,6 +157,7 @@
 | `qml/components/Dock.js` | L1 | 队列形态判定 + 让位宽 | 无 | 🧩 单源（形态判定） |
 | `qml/components/DynamicsPreview.qml` | L1 | 动态处理前后对比 | 无 | ✅ |
 | `qml/components/EmptyState.qml` | L1 | 空态卡片 | 无 | ✅ |
+| `qml/components/FocusRing.qml` | L1 | 键盘焦点环叠层 | 无 | ✅ 
 | `qml/components/IconButton.qml` | L1 | 图标按钮 | 无 | ✅ |
 | `qml/components/LayoutMetrics.js` | L1 | 壳层几何唯一算处 | 无 | 🧩 单源（§4） |
 | `qml/components/LinkButton.qml` | L1 | 文字链式入口 | 无 | ✅ |

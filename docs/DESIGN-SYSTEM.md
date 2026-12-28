@@ -240,6 +240,12 @@ Item { anchors.margins: tokens.space3XL }
 | 选中 | `accentSoft` / `accentFaint` | `#33e7b27c` / `#22e7b27c` | 页签底 | 页签底 | 页签底 |
 | 焦点 | `strokeFocus` + `accent` | 2px | 键盘 Tab | 键盘 Tab | 键盘 Tab |
 
+**焦点环的实现口径（4.9.0 / T-80）**：上表「只在键盘 Tab 时出现」以前只是愿望——五个控件各自拿 `activeFocus` 改自己的 `border.width`，而点击处理器里又 `forceActiveFocus()`，于是鼠标点过的键永久挂一个 2px 强调环，并且和控件自己的 1px 描边抢同一条边。现在统一走 `qml/components/FocusRing.qml`：
+
+- 出现条件 = `activeFocus && uiState.focusRingArmed`；`focusRingArmed` 由窗口事件过滤器写（指针按下 → false，按键 → true），主窗与设置窗各一处，QML 只读；
+- 环是独立一层、`Behavior on opacity` 淡入（`motionDur2`），不参与布局、不改控件描边；
+- 五类可聚焦控件（IconButton / PillButton / LinkButton / SettingSelect / SettingSwitch）必须挂它，`tools/ci/check_focus_ring.py` 的 F1～F5 守着，少一处即红。
+
 ### 7.1 浮在画面上的控件底板（`floatPlate*`）
 
 `state*` 这一组是「深色底 + 浅色高光」，画面一旦变白（文档、PPT、高调素材）白高光就等于消失。直接压在视频画面上的控件（窗控三键等）改用深色底板：

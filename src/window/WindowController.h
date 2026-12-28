@@ -198,6 +198,9 @@ public:
     // QML 不填默认参数，按参数个数区分两个重载。
     Q_INVOKABLE void action(const QString &name);
     Q_INVOKABLE void action(const QString &name, const QVariant &value);
+    // 取证/自动化入口（4.9.0 T-80）：按动作 ID 确定性取焦点，并让焦点环按「键盘态」画出来。
+    // PALUNE_SHOT_FOCUS 走这条——锁屏会话里没有真键盘事件，只能从写入端造这一帧。
+    void focusAction(const QString &actionId);
     // 面板首次打开的耗时（点击 → Loader.onLoaded），由 QML 回写；供 --panel-timing 取证。
     Q_INVOKABLE void panelOpenMeasured(const QString &panel, int elapsedMs);
     QVariantMap panelOpenTimings() const { return m_panelOpenMs; }
@@ -387,6 +390,7 @@ private:
     bool m_revealReported = false;
     // 布局重建后按 UiStateStore 记录的动作 ID 恢复焦点（跨主题等价控件）。
     void restoreFocus();
+
     void updateTitle();
     // 用户拖拽/缩放原生窗口后，把视频窗同步到覆盖窗几何。
     void syncVideoToOverlay();

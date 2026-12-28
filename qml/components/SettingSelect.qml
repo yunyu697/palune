@@ -43,11 +43,19 @@ Item {
     Tokens { id: tokens }
 
     Rectangle {
+        id: selectPlate
         anchors.fill: parent
         radius: tokens.radiusS
         color: hoverArea.containsMouse && select.enabled ? tokens.stateHover : tokens.stateRest
-        border.width: select.activeFocus || popup.visible ? tokens.strokeFocus : tokens.stroke
-        border.color: select.activeFocus || popup.visible ? tokens.accent : tokens.border
+        // 打开态仍是 2px 强调（那是「这次点开了」的状态，不是焦点），
+        // 键盘焦点改由 FocusRing 叠层画（4.9.0 T-80）。
+        border.width: popup.visible ? tokens.strokeFocus : tokens.stroke
+        border.color: popup.visible ? tokens.accent : tokens.border
+
+        FocusRing {
+            target: select
+            ringRadius: tokens.radiusS
+        }
     }
 
     Text {

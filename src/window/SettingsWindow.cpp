@@ -12,12 +12,15 @@
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QScreen>
+#include <QKeyEvent>
+#include <QMouseEvent>
 #include <QShowEvent>
 
 #include "mpv/MpvClient.h"
 #include "settings/Preferences.h"
 #include "theme/ThemeRegistry.h"
 #include "ui/CompactController.h"
+#include "ui/UiStateStore.h"
 #include "update/UpdateService.h"
 #include "window/WindowController.h"
 
@@ -97,6 +100,9 @@ SettingsWindow::SettingsWindow(WindowController *controller,
     ctx->setContextProperty(QStringLiteral("player"), player);
     ctx->setContextProperty(QStringLiteral("updater"), updater);
     ctx->setContextProperty(QStringLiteral("compactMode"), compact);
+    // 焦点环口径（4.9.0 T-80）：设置窗的控件要读同一个 input-modality 字段。
+    ctx->setContextProperty(QStringLiteral("uiState"),
+                            controller ? controller->uiState() : nullptr);
     ctx->setContextProperty(QStringLiteral("settingsWindow"), this);
     // 走查：PALUNE_SHOT_OPEN_SELECT=<键> 让对应的 SettingSelect 自动展开，拍「下拉清单展开」态。
     ctx->setContextProperty(QStringLiteral("settingsShotOpenSelect"),
@@ -312,6 +318,22 @@ bool SettingsWindow::activateSetting(const QString &key)
                                    Q_ARG(QVariant, key)))
         return false;
     return ok.toBool();
+}
+
+// 设置窗自己的输入来源口径（4.9.0 T-80）：主窗的 eventFilter 收不到这个顶层窗的事件，
+// 所以两处各写一次、共用同一个 UiStateStore 字段，QML 侧只有一套读法。
+void SettingsWindow::keyPressEvent(QKeyEvent *event)
+{
+    if (UiStateStore *ui = m_controller ? m_controller->uiState() : nullptr)
+        ui->setFocusRingArmed(true);
+    QQuickView::keyPressEvent(event);
+}
+
+void SettingsWindow::mousePressEvent(QMouseEvent *event)
+{
+    if (UiStateStore *ui = m_controller ? m_controller->uiState() : nullptr)
+        ui->setFocusRingArmed(false);
+    QQuickView::mousePressEvent(event);
 }
 
 void SettingsWindow::showEvent(QShowEvent *event)

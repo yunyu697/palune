@@ -548,6 +548,15 @@ bool WindowController::eventFilter(QObject *watched, QEvent *event)
     default:
         break;
     }
+    // 焦点环的输入来源（4.9.0 T-80）：指针按下就撤环，按键才允许画。
+    // 只在这一个入口写，而不是每个 MouseArea 里各写一次——漏一处就有一枚键一直亮着，
+    // 而那正是「点过的按钮永久挂一个 2px 强调环」的成因。
+    if (m_uiState) {
+        if (event->type() == QEvent::MouseButtonPress)
+            m_uiState->setFocusRingArmed(false);
+        else if (event->type() == QEvent::KeyPress)
+            m_uiState->setFocusRingArmed(true);
+    }
     if (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress) {
         // 主窗口 Ctrl+V 直接「粘贴路径就播」：从资源管理器复制文件/文件夹后不用先点「打开」。
         // 前提是焦点不在任何文本输入上——否则会把用户正在输入框里粘的字吃掉。
@@ -1112,6 +1121,14 @@ bool WindowController::loadQml()
     // 布局不在这里同步构建：延后到窗口可见后的下一轮事件循环（见 start()），
     // 让「窗口出现」不被布局实例化耗时拖住；主题切换仍走 LayoutHost::rebuild。
     return true;
+}
+
+void WindowController::focusAction(const QString &actionId)
+{
+    if (!m_uiState || actionId.isEmpty())
+        return;
+    m_uiState->setFocusActionId(actionId);
+    restoreFocus();
 }
 
 void WindowController::restoreFocus()

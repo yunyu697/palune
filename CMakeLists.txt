@@ -314,6 +314,7 @@ qt_add_resources(Palune "app_resources"
         qml/components/MetaFilterMenu.qml
         qml/components/EmptyState.qml
         qml/components/WindowButtons.qml
+        qml/components/FocusRing.qml
         qml/components/AdjustOsd.qml
         qml/components/SettingRow.qml
     qml/components/SettingGroupHead.qml

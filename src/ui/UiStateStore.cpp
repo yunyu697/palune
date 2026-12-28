@@ -84,6 +84,15 @@ void UiStateStore::setBarHovered(bool hovered)
     emit barHoveredChanged();
 }
 
+// 「最近一次输入是键盘才开始画焦点环」（4.9.0 T-80）。写入端只有窗口事件过滤器，
+// 放这里是为了 QML 组件不必各自养一份输入来源状态——那是 7 份会各自漂的实现。
+void UiStateStore::setFocusRingArmed(bool armed)
+{
+    if (m_focusRingArmed == armed)
+        return;
+    m_focusRingArmed = armed;
+    emit focusRingArmedChanged();
+}
 int UiStateStore::panelWidth(const QString &themeId) const
 {
     const int width = m_panelWidths.value(themeId).toInt();

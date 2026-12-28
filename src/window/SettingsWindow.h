@@ -62,6 +62,10 @@ public:
 
 protected:
     void showEvent(QShowEvent *event) override;
+    // 焦点环输入来源（4.9.0 T-80）：设置窗是独立顶层窗，主窗的事件过滤器收不到它的输入，
+    // 所以这里补同一口径；否则设置页的控件在键盘操作下永远不亮环。
+    void keyPressEvent(QKeyEvent *event) override;
+    void mousePressEvent(QMouseEvent *event) override;
 
 private:
     void applyNativeRegion();

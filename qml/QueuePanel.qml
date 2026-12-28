@@ -295,9 +295,14 @@ Item {
         return list
     }
 
-    // 两档都是「通高的列」，差的只是材料：卡片 = 四周留 spaceM 的浮起卡片，
-    // 通高列 = 贴死窗缘。**外框口径两档一致**（1px 环，颜色 borderStrong，与控制条同源），
-    // 右两角恒为「窗口圆角 − 内缩」（贴窗缘时内缩 0，正好等于窗口圆角）。
+    // 两档都是「通高的列」，差的只是材料：卡片 = 四周留一条缝的浮起卡片，
+    // 通高列 = 贴死窗缘。**外框口径两档一致**（1px 环，颜色 borderStrong，与控制条同源）。
+    //
+    // T-79：卡片档的「缝」与「圆角」是一对，不能各自取值——同心要求
+    //     卡片圆角 = 窗口圆角 − 缝
+    // 以前缝取 spaceM(8)，A 皮肤（窗口圆角 12）只剩 4px 弧：屏上读作直角，
+    // 用户实测「描边的圆角呢？」。现在卡片档的缝取 spaceXS(4)，圆角随之成为
+    // A=8 / B=4 / C=14，圆心仍然重合（间隙处处等于 4）。通高列内缩 0，圆角即窗口圆角。
     //
     // 4.3.5：左缘两角必须是直角——画面与队列列是同一条连续表面，交界处不能再有圆角
     // （圆弧落在视频画面上，深色桌面下接缝上下各被抠掉一个亮缺口）。
@@ -315,8 +320,8 @@ Item {
         width: queuePanel.columnWidth
         height: queuePanel.usableHeight
         anchors.right: parent.right
-        anchors.rightMargin: queuePanel.cardMode ? tokens.spaceM : 0
-        y: queuePanel.cardMode ? tokens.spaceM : 0
+        anchors.rightMargin: queuePanel.cardMode ? tokens.spaceXS : 0
+        y: queuePanel.cardMode ? tokens.spaceXS : 0
         // 两档都要裁：左缘那半个圆弧必须被容器切掉，否则接缝上会露弧。
         clip: true
 
@@ -328,8 +333,9 @@ Item {
             x: -radius
             width: dock.width + radius
             height: dock.height
-            // 同心圆角：窗口圆角 − 与窗缘的间隙。卡片档间隙是 spaceM，通高列是 0。
-            radius: tokens.concentric(win.windowRadius, queuePanel.cardMode ? tokens.spaceM : 0)
+            // 同心圆角：窗口圆角 − 与窗缘的间隙。卡片档间隙是 spaceXS，通高列是 0。
+            // 缝与半径必须同一个来源：改缝不改半径，角上就会出现「弧对不上、被窗角切掉一块」。
+            radius: tokens.concentric(win.windowRadius, queuePanel.cardMode ? tokens.spaceXS : 0)
             color: tokens.borderStrong
         }
 

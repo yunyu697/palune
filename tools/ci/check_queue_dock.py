@@ -8,7 +8,8 @@
 本批口径：**两档都让位**，档位只决定材料。
 Q1 形态判定只有一处（Dock.queueMode / squeezePanel），且两档都返回队列列；
 Q2 队列宽度只用 Dock.columnWidth（不许再自己夹窗口比，三处数字必须同源）；
-Q3 卡片 = 四周 spaceM + radiusL；通高列 = 0 边距 + 直角（材料分叉只允许在这一处）；
+Q3 卡片 = 四周 spaceXS + 同心圆角（窗口圆角 − 缝）；通高列 = 0 边距 + 窗口圆角（材料分叉只允许在这一处）；
+Q3b 卡片缝与卡片圆角、Dock.chromeReserve 必须同一个 token（T-79：缝与半径是一对）；
 Q4 让位带必须有底色：Main 里 dockInsetRight 驱动 setVideoInsets，且 dockBand 铺 stage 色；
 Q5 来源可辨（T-28 起队列自由）：来源条 + 摘标记出口必须都在，且不得再用 locked 门控
    隐藏增删排序；
@@ -78,18 +79,20 @@ def main() -> int:
     if "queuePanel.cardMode" not in queue:
         failures.append("Q3 QueuePanel 缺 cardMode：卡片与通高列的材料分不出来")
     for pattern, why in (
-        (r"anchors\.rightMargin:\s*queuePanel\.cardMode\s*\?\s*tokens\.spaceM\s*:\s*0",
-         "卡片没有右侧 spaceM 外边距"),
+        (r"anchors\.rightMargin:\s*queuePanel\.cardMode\s*\?\s*tokens\.spaceXS\s*:\s*0",
+         "卡片没有右侧 spaceXS 外边距（T-79：缝收到 spaceXS，圆角才够圆）"),
         # T-78：两档同一个外框口径——右两角恒为「窗口圆角 − 内缩」。
         # 通高列内缩 0，于是半径正好等于窗口圆角：贴窗缘的面板自己就得把窗角画圆，
         # 不能像以前那样写 0（写 0 = 面板方角压在窗角上，用户看到的就是"窗口右两角变直角"）。
+        # T-79：卡片档内缩 spaceXS（原来 spaceM）——同心要求 圆角 = 窗口圆角 − 缝，
+        # A 皮肤缝 8 时只剩 4px 弧，屏上读作直角（用户实测「描边的圆角呢？」）。
         (r"radius:\s*tokens\.concentric\(win\.windowRadius,\s*"
-         r"queuePanel\.cardMode\s*\?\s*tokens\.spaceM\s*:\s*0\)",
-         "外框圆角没有走同心算式（通高列必须是「窗口圆角−0」，不能是直角）"),
+         r"queuePanel\.cardMode\s*\?\s*tokens\.spaceXS\s*:\s*0\)",
+         "外框圆角没有走同心算式（通高列必须是「窗口圆角−0」，卡片档缝必须是 spaceXS）"),
         # 描边只允许一种来源：外层填 borderStrong + 内面内缩 stroke。
         # 旧写法是给卡面挂 border、左缘再补一条独立 1px 线（T-76），四条边来源不一致，
         # 用户实测「右侧面板的描边和控制条不一样」。
-        (r"id:\s*dockRing[\s\S]{0,400}?color:\s*tokens\.borderStrong",
+        (r"id:\s*dockRing[\s\S]{0,700}?color:\s*tokens\.borderStrong",
          "外框层不是 borderStrong：描边跟控制条不是同一个色源"),
         (r"objectName:\s*\"queueDockFace\"[\s\S]{0,400}?"
          r"width:\s*dock\.width\s*-\s*tokens\.stroke\s*\*\s*2",
@@ -99,6 +102,24 @@ def main() -> int:
     ):
         if not re.search(pattern, queue):
             failures.append(f"Q3 {why}")
+
+    # Q3b 缝与圆角必须同一个 token（T-79）：同心关系是 圆角 = 窗口圆角 − 缝，
+    # 两处各自取值就会「角上弧对不上、被窗角切掉一块」，而屏幕上看只像"没画圆角"。
+    # 这条闸把「记得一起改」变成「改一处另一处就红」。
+    seam = re.search(r"anchors\.rightMargin:\s*queuePanel\.cardMode\s*\?\s*tokens\.(\w+)\s*:\s*0",
+                     queue)
+    ring = re.search(r"radius:\s*tokens\.concentric\(win\.windowRadius,\s*"
+                     r"queuePanel\.cardMode\s*\?\s*tokens\.(\w+)\s*:\s*0\)", queue)
+    yield_gap = re.search(r'return col \+ \(String\(mode\) === "squeeze" \? 0 : tokens\.(\w+)\)',
+                          dock)
+    if seam and ring and seam.group(1) != ring.group(1):
+        failures.append(
+            f"Q3b 卡片缝（{seam.group(1)}）与卡片圆角用的缝（{ring.group(1)}）不一致："
+            "圆角必须 = 窗口圆角 − 同一个缝")
+    if seam and yield_gap and seam.group(1) != yield_gap.group(1):
+        failures.append(
+            f"Q3b Dock.chromeReserve 的卡片缝（{yield_gap.group(1)}）与 QueuePanel 的"
+            f"（{seam.group(1)}）不一致：画面右缘会与面板左缘错开，接缝上重新出现竖槽")
 
     # Q4 让位带不透明底
     if "dockInsetRight" not in main:

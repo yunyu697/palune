@@ -44,8 +44,11 @@ function panelColumn(tokens, overlayName, winWidth, compact) {
 //   - 卡片档（A）缝落在画面里，深色下读成「窗口右缘被切掉一角」（用户批注：凹口）；
 //   - 挤压档（B）缝落在列左边，浅色顶栏贴着一列黑。
 // 两档的正确值本来就不同，因为面板落点不同：
-//   - float 卡片：卡片距窗缘 spaceM → 面板左缘 = width − col − spaceM；
+//   - float 卡片：卡片距窗缘 spaceXS → 面板左缘 = width − col − spaceXS；
 //   - squeeze 通高列：列贴窗缘 → 面板左缘 = width − col。
+// T-79：卡片档的缝从 spaceM 收到 spaceXS，与 QueuePanel 的卡片圆角同源
+// （圆角 = 窗口圆角 − 缝；缝 8 时 A 只剩 4px 弧，屏上是直角）。这里必须同步，
+// 否则画面右缘与面板左缘又错开 4px，接缝上会重新出现一条竖槽。
 // 所以这里按档位算，算出来的数就等于 `Main.dockInsetRight`（画面右内缩）：
 // 画面右缘 = 面板左缘，两者无缝相接，接缝才是一条连续表面。
 // 4.3.5：**画面/卡片之间无缝**这条不变，但 chrome 自己要再退一道 spaceM
@@ -57,7 +60,7 @@ function chromeReserve(tokens, winWidth, compact, overlayName, mode) {
         return 0
     // 三个布局传进来的 mode 都已经是解析过的 float/squeeze；没解析过的按卡片档算
     // （auto 的出厂解析在 A 皮肤上就是卡片）。
-    return col + (String(mode) === "squeeze" ? 0 : tokens.spaceM)
+    return col + (String(mode) === "squeeze" ? 0 : tokens.spaceXS)
 }
 
 // 队列打开即成一列（两档都让位）。保留这个函数名：三个布局与 Main 都在问它。

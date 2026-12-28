@@ -193,7 +193,11 @@ Rectangle {
                         TintedIcon {
                             anchors.centerIn: parent
                             size: row.primary ? tokens.iconL : tokens.iconM
-                            visible: !coverImageReady
+                            // 必须带上父项的 id：coverImageReady 声明在封面容器（cover）上，
+                            // QML 不会沿着父项自动解析属性名，裸写就是每次实例化抛
+                            // ReferenceError: coverImageReady is not defined —— 绑定失败后
+                            // visible 保持默认 true，有封面时占位图标会盖在封面之上。
+                            visible: !cover.coverImageReady
                             color: tokens.textMuted
                             iconOpacity: 0.55
                             source: row.record.type === "audio"

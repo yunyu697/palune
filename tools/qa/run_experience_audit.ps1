@@ -312,11 +312,11 @@ $scenarios = @(
     # chrome 组成不同（A 有顶栏 + 两行控制条，B 带技术信息条，C 是单行抽屉式），
     # 「隐藏时整层一起走」在三套壳层里是三次不同的实现，规则一致不等于视觉一致。
     @{ Id = 'T1-控制条-钉住热区'; Chain = 'T 控制条显隐'; Title = '播放中把鼠标钉在控制条热区：控制条与时间码始终在，不排期隐藏'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'T2-控制条-静置隐藏'; Chain = 'T 控制条显隐'; Title = '播放中鼠标不在热区：静置 2.5s 后控制条自己消失，整窗无控件（对照 T1）'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 ; KnownGap = 'overlay-empty' }
+    @{ Id = 'T2-控制条-静置隐藏'; Chain = 'T 控制条显隐'; Title = '播放中鼠标不在热区：静置 2.5s 后控制条自己消失，整窗无控件（对照 T1）'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_DELAY = '10000'; PALUNE_SHOT_PIN = 'pointer-away'; PALUNE_SHOT_ALLOW_BLANK = '1' }; Mode = 'qml'; Wait = 0 ; ExpectChromeHidden = $true }
     @{ Id = 'T3-控制条B-钉住热区'; Chain = 'T 控制条显隐'; Title = '主题 B：钉住热区时控制条、技术信息条与顶栏都在'; Theme = 'B'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'T4-控制条B-静置隐藏'; Chain = 'T 控制条显隐'; Title = '主题 B：静置后技术信息条与两层控制条一起消失（A 主题外最容易漏掉的一处）'; Theme = 'B'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 ; KnownGap = 'overlay-empty' }
+    @{ Id = 'T4-控制条B-静置隐藏'; Chain = 'T 控制条显隐'; Title = '主题 B：静置后技术信息条与两层控制条一起消失（A 主题外最容易漏掉的一处）'; Theme = 'B'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_DELAY = '10000'; PALUNE_SHOT_PIN = 'pointer-away'; PALUNE_SHOT_ALLOW_BLANK = '1' }; Mode = 'qml'; Wait = 0 ; ExpectChromeHidden = $true }
     @{ Id = 'T5-控制条C-钉住热区'; Chain = 'T 控制条显隐'; Title = '主题 C：钉住热区时抽屉式控制条与顶栏都在'; Theme = 'C'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'T6-控制条C-静置隐藏'; Chain = 'T 控制条显隐'; Title = '主题 C：静置后整层消失，画面区不留抽屉底板'; Theme = 'C'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 ; KnownGap = 'overlay-empty' }
+    @{ Id = 'T6-控制条C-静置隐藏'; Chain = 'T 控制条显隐'; Title = '主题 C：静置后整层消失，画面区不留抽屉底板'; Theme = 'C'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_DELAY = '10000'; PALUNE_SHOT_PIN = 'pointer-away'; PALUNE_SHOT_ALLOW_BLANK = '1' }; Mode = 'qml'; Wait = 0 ; ExpectChromeHidden = $true }
     # Y 链：明暗两套配色（1.7 起）。深色是既有基线，浅色是新增的第二套 Palette。
     # 判据是「同一场景、两套配色各一张」：单拍浅色无法证明「深色没被改坏」，
     # 而「浅色只是把令牌换成深值」这种看起来像通过的错误，只有两张并排才看得出来。
@@ -554,8 +554,10 @@ foreach ($theme in @('A', 'B', 'C')) {
     if (-not ($pair | Where-Object { $_.Env.PALUNE_SHOT_PIN -match 'chrome-hover' })) {
         throw ("主题 {0} 缺少「钉住控制条热区」场景：悬停不隐藏这一半没有覆盖。" -f $theme)
     }
-    if (-not ($pair | Where-Object { -not $_.Env.PALUNE_SHOT_PIN })) {
-        throw ("主题 {0} 缺少「不钉」的对照场景：没有它，钉住那张永远无法说明规则真的跑过。" -f $theme)
+    # 对照的一半不能钉 chrome-hover；4.8.1 起它可以钉 pointer-away（把「指针在不在窗内」钉成不在），
+    # 否则本机窗口铺满屏幕、真实指针必然在热区里，静置隐藏永远拍不到。
+    if (-not ($pair | Where-Object { $_.Env.PALUNE_SHOT_PIN -notmatch 'chrome-hover' })) {
+        throw ("主题 {0} 缺少「不钉 chrome-hover」的对照场景：没有它，钉住那张永远无法说明规则真的跑过。" -f $theme)
     }
 }
 if (-not ($chromeAuto | Where-Object { [int]$_.Env.PALUNE_SHOT_DELAY -ge 2500 })) {
@@ -907,10 +909,31 @@ foreach ($s in $scenarios) {
 
     $bytes = if ($captured -and (Test-Path -LiteralPath $png)) { (Get-Item -LiteralPath $png).Length } else { 0 }
     if ($bytes -le 0) { $captured = $false }
-    # 已知缺口（KnownGap）：静置隐藏场景的覆盖层本来就该是全透明的，应用内抓图器的
-    # 防假图守卫会以 exit 3 拒绝保存一张空图（AppController 里「遮罩窗口没有渲染出任何内容」）。
-    # 那是产品侧的正确行为，不是缺陷；这类场景单独记一档，既不冒充 OK，也不把整轮走查判红。
-    # 判据仍然收口在它该收口的地方：钉住那张必须有控件亮像素（见下方 T 链判定）。
+    # 隐藏态场景（T2/T4/T6，4.8.1）：控制条隐藏后遮罩层本来就什么都不画，图里「没有控件」
+    # 与「渲染坏了」长得一模一样，看图判等于没判。所以这类场景的判据改成读图旁边的
+    # .state.json（应用侧每张图都会写一份 chromeVisible/chromeReveal 读数）：
+    # 必须是 chromeVisible=false 且 chromeReveal≈0；图只作旁证，并在结果里标 blankOverlay。
+    $shotState = $null
+    $stateFile = "$png.state.json"
+    if (Test-Path -LiteralPath $stateFile) {
+        try { $shotState = Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json } catch { $shotState = $null }
+    }
+    $expectHidden = [bool]$s.ExpectChromeHidden
+    if ($expectHidden) {
+        if (-not $shotState) {
+            Add-Red $s.Id '静置隐藏态没有状态读数（缺 .state.json）：图是空的，没有读数就无法判断是隐藏生效还是渲染坏了'
+        } else {
+            $cv = [bool]$shotState.chromeVisible
+            $cr = [double]$shotState.chromeReveal
+            if ($cv -or $cr -gt 0.01) {
+                Add-Red $s.Id ("静置隐藏未生效：chromeVisible={0} chromeReveal={1}（应为 false / 0）" -f $cv, $cr)
+            }
+        }
+    }
+    # 已知缺口（KnownGap）机制保留，但 4.8.1 起 T2/T4/T6 不再用它：
+    # 隐藏态改成「PALUNE_SHOT_PIN=pointer-away 钉住输入 + PALUNE_SHOT_ALLOW_BLANK 显式许可 + 读 .state.json」，
+    # 图是空的但读数能判，就不该再以「拒存」当借口跳过判据。
+    # 那是产品侧的正确行为，不是缺陷；真遇到时这条机制能让整轮不因为一张本该空的图判红。
     $knownGap = if ($s.KnownGap -and -not $captured -and $exitCode -eq 3) { [string]$s.KnownGap } else { '' }
     # exit 3 = 应用自己判「遮罩窗口没有渲染出任何内容」并拒存（AppController 里那道防假图守卫）。
     # 没声明 KnownGap 时这也算失败，但原因不是「进程提前退出」而是「抓到的是一张空覆盖层」——
@@ -930,7 +953,10 @@ foreach ($s in $scenarios) {
         status = $status; elapsedMs = [int]$sw.ElapsedMilliseconds
         png = if ($captured) { Split-Path $png -Leaf } else { '' }
         pngBytes = $bytes; exitCode = $exitCode; stderr = $errText; knownGap = $knownGap
-        declaredGap = [bool]$s.KnownGap
+        declaredGap = [bool]$s.KnownGap; expectChromeHidden = $expectHidden
+        blankOverlay = [bool]($shotState -and $shotState.blankOverlay)
+        chromeVisible = if ($shotState) { [bool]$shotState.chromeVisible } else { $null }
+        chromeReveal = if ($shotState) { [double]$shotState.chromeReveal } else { $null }
     }
     Write-Host ("[{0}] {1} {2}ms {3} {4}B" -f $s.Id, $status, [int]$sw.ElapsedMilliseconds, $s.Mode, $bytes)
 }
@@ -1107,7 +1133,7 @@ foreach ($g in $chromeThemes) {
         if ($idleBright -le 0.0002) {
             Write-Host ("控制条显隐：主题 {0} 静置态本次可用（亮像素 {1:P3}，与钉住差异 {2:P2}）" -f $theme, $idleBright, $ratio)
         } else {
-            Write-Host ("控制条显隐：主题 {0} 静置态本次未取证（亮像素 {1:P3}，与钉住差异 {2:P2}）：真实指针落在热区内，控制条不隐藏——这条判据在出现 pointer-away 钩子前不能当回归信号，只能当参考" -f $theme, $idleBright, $ratio)
+            Write-Host ("控制条显隐：主题 {0} 静置态本次未取证（亮像素 {1:P3}，与钉住差异 {2:P2}）：指针没被钉住时控制条不会隐藏——4.8.1 起静置场景应带 PALUNE_SHOT_PIN=pointer-away，这个分支只留给声明了 KnownGap 的旧场景" -f $theme, $idleBright, $ratio)
         }
         continue
     }

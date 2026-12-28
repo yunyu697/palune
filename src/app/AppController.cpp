@@ -842,10 +842,30 @@ void AppController::startNormal()
                 });
                 delay += 1400;
             }
+            // 抓图通道的收尾计数器（T-68）：退出定时器不能再按「延迟 + 固定毫秒」独立起算。
+            // 抓图自己有一套更长的等待（启动底色淡出 ≤6s、等 exposed ≤5s、空帧重抓三次），
+            // 机器慢的时候「固定时刻退出」先到、窗口开始收，抓图这时才 grabWindow，
+            // 拿到整张全透明帧被防假图守卫拒存，场景以 exit 3 收场——看起来像崩溃，
+            // 其实是两个时钟各算各的（4.8.0 走查 D24/I3 连错两轮就是这么来的）。
+            // 现在每个抓图任务落盘后自减，全部完成才起 700ms 退出；PALUNE_SHOT_KEEP=1 保持常驻。
+            auto shotsLeft = QSharedPointer<int>::create((m_options.uiCapture.isEmpty() ? 0 : 1)
+                                                         + (m_options.uiScreenCapture.isEmpty() ? 0 : 1));
+            auto noteShotDone = [this, shotsLeft]() {
+                if (--(*shotsLeft) > 0)
+                    return;
+                if (qEnvironmentVariableIsSet("PALUNE_SHOT_KEEP"))
+                    return;
+                QTimer::singleShot(700, this, [this]() {
+                    Log::info(QStringLiteral("抓图完成，退出进程（PALUNE_SHOT_KEEP=1 可保持常驻）"));
+                    finishWithCode(0);
+                });
+            };
             if (!m_options.uiCapture.isEmpty())
-                QTimer::singleShot(delay, this, [this]() {
-                    if (!m_windows)
+                QTimer::singleShot(delay, this, [this, noteShotDone]() {
+                    if (!m_windows) {
+                        noteShotDone();
                         return;
+                    }
                     // 取证时强制显示控件：播放中控制条 2.5s 自动隐藏，否则抓到的图里
                     // 三主题都没有控制条，根本比不了动作项（第一版证据就是这样被"拍空"的）。
                     // 代价是这条强制会盖掉「显隐规则本身」——不设 PALUNE_SHOT_CHROME=auto 时，
@@ -854,6 +874,9 @@ void AppController::startNormal()
                     const bool forceChrome = qEnvironmentVariable("PALUNE_SHOT_CHROME")
                                                  .compare(QLatin1String("auto"), Qt::CaseInsensitive) != 0;
                     QImage image;
+                    // 这一帧是不是「本来就没有内容」（控制条隐藏后的空覆盖层）。
+                    // 图本身不能当证据，所以连同状态读数一起落盘，见下面的 .state.json。
+                    bool shotBlank = false;
                     // 等启动底色淡出完成再抓：冷启动时首屏要多花几百毫秒，靠固定延迟
                     // 必然有一次拍到半透明黑幕（同一屏第一张灰、后面几张正常，最容易被当成配色问题）。
                     QElapsedTimer fadeWait;
@@ -959,20 +982,50 @@ void AppController::startNormal()
                             }
                             return view->grabWindow();
                         };
+                        // 2026-12-28（4.8.1 T-68 续）：原来是「重抓 3 次」，每次约 0.54s，
+                        // 总预算只有 2.6s。GUI 线程被 mpv 核心锁拖住时（日志里 1805ms 的
+                        // 「mpv 轮询阻塞」）三次重抓会全部落在同一个卡顿里，抓到的还是空帧
+                        // ——实测同一台机器上 D24 连跑两次就有一次存不出图。改成按墙上时钟
+                        // 给预算：拿到非空帧立刻停，最长 12s，每次重抓前先让事件跑 400ms，
+                        // 让被 mpv 卡住的那一轮先走完。
+                        constexpr qint64 kBlankBudgetMs = 12000;
+                        const auto pumpEvents = [](int ms) {
+                            QElapsedTimer pump;
+                            pump.start();
+                            while (pump.elapsed() < ms)
+                                QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+                        };
                         image = grabOverlay();
-                        for (int attempt = 0; attempt < 3 && fullyTransparent(image); ++attempt) {
-                            QCoreApplication::processEvents(QEventLoop::AllEvents, 300);
+                        QElapsedTimer blankWait;
+                        blankWait.start();
+                        int attempt = 0;
+                        while (fullyTransparent(image) && blankWait.elapsed() < kBlankBudgetMs) {
+                            pumpEvents(400);
                             image = grabOverlay();
+                            ++attempt;
                         }
                         if (fullyTransparent(image)) {
-                            Log::error(QStringLiteral("截图失败：遮罩窗口没有渲染出任何内容"
-                                                      "（exposed=%1，等待 %2ms），不保存 %3")
-                                           .arg(view->isExposed() ? QStringLiteral("true")
-                                                                  : QStringLiteral("false"))
-                                           .arg(exposeWait.elapsed())
-                                           .arg(m_options.uiCapture));
-                            QCoreApplication::exit(3);
-                            return;
+                            // T-65：确实存在「这一帧就是空的」的取证需求（要证明没有覆盖层），
+                            // 但默认不允许——一张空图最容易被捕成「界面坏了」或反过来当
+                            // 「界面正常」的证据。要存必须显式许可，并在日志里留下这条警告。
+                            if (qEnvironmentVariableIsSet("PALUNE_SHOT_ALLOW_BLANK")) {
+                                shotBlank = true;
+                                Log::warn(QStringLiteral("遮罩窗口抓到的是空覆盖层，但已显式许可"
+                                                         "（PALUNE_SHOT_ALLOW_BLANK=1），照存 %1")
+                                              .arg(m_options.uiCapture));
+                            } else {
+                                Log::error(QStringLiteral("截图失败：遮罩窗口没有渲染出任何内容"
+                                                          "（exposed=%1，等 exposed %2ms，重抓 %3 次/"
+                                                          "预算 %4ms），不保存 %5")
+                                               .arg(view->isExposed() ? QStringLiteral("true")
+                                                                      : QStringLiteral("false"))
+                                               .arg(exposeWait.elapsed())
+                                               .arg(attempt)
+                                               .arg(kBlankBudgetMs)
+                                               .arg(m_options.uiCapture));
+                                QCoreApplication::exit(3);
+                                return;
+                            }
                         }
                     }
                     // 主窗口是透明的（画面由 VideoHost 后面的原生窗口画），grabWindow 拿到的
@@ -995,6 +1048,26 @@ void AppController::startNormal()
                     if (!image.isNull() && image.save(m_options.uiCapture))
                         Log::info(QStringLiteral("真实窗口截图：%1 %2x%3")
                                       .arg(m_options.uiCapture).arg(image.width()).arg(image.height()));
+                    // 状态旁证（T-65，4.8.1）：控制条隐藏后遮罩层本来就是全透明的——图里
+                    // 「什么都没有」这一事实既能证明「没有控件」，也能被当成「渲染坏了」。
+                    // 所以每张图旁边都落一份读数，隐藏态场景按读数判，不拿空图当证据。
+                    QJsonObject shotState;
+                    shotState.insert(QStringLiteral("capture"), m_options.uiCapture);
+                    shotState.insert(QStringLiteral("width"), image.width());
+                    shotState.insert(QStringLiteral("height"), image.height());
+                    shotState.insert(QStringLiteral("blankOverlay"), shotBlank);
+                    if (auto *ui = m_windows->uiState()) {
+                        shotState.insert(QStringLiteral("chromeVisible"), ui->chromeVisible());
+                        shotState.insert(QStringLiteral("chromeReveal"), ui->chromeReveal());
+                    }
+                    shotState.insert(QStringLiteral("generatedAt"),
+                                     QDateTime::currentDateTime().toString(Qt::ISODate));
+                    QFile stateFile(m_options.uiCapture + QStringLiteral(".state.json"));
+                    if (stateFile.open(QIODevice::WriteOnly | QIODevice::Text)) {
+                        stateFile.write(QJsonDocument(shotState).toJson(QJsonDocument::Indented));
+                        stateFile.close();
+                    }
+                    noteShotDone();
                 });
             // 合成层取证：grabWindow() 走 FBO 离屏渲染，看到的是「QML 自己画了什么」，
             // 看不到 DWM 的圆角/边框/阴影叠加。窗口四角有没有白边、两个窗口谁在上面，
@@ -1002,22 +1075,27 @@ void AppController::startNormal()
             const int screenDelay = qEnvironmentVariableIntValue("PALUNE_SHOT_SCREEN_DELAY");
             if (!m_options.uiScreenCapture.isEmpty())
                 QTimer::singleShot(delay + screenDelay,
-                                   this, [this]() {
-                    if (!m_windows)
+                                   this, [this, noteShotDone]() {
+                    if (!m_windows) {
+                        noteShotDone();
                         return;
+                    }
                     QScreen *scr = m_windows->settingsWindow()
                                        && m_windows->settingsWindow()->isVisible()
                                        ? m_windows->settingsWindow()->screen()
                                        : (m_windows->overlay() ? m_windows->overlay()->screen()
                                                                : QGuiApplication::primaryScreen());
-                    if (!scr)
+                    if (!scr) {
+                        noteShotDone();
                         return;
+                    }
                     const QImage shot = scr->grabWindow(0).toImage();
                     if (!shot.isNull() && shot.save(m_options.uiScreenCapture))
                         Log::info(QStringLiteral("整屏截图：%1 %2x%3")
                                       .arg(m_options.uiScreenCapture).arg(shot.width()).arg(shot.height()));
                     else
                         Log::warn(QStringLiteral("整屏截图失败：%1").arg(m_options.uiScreenCapture));
+                    noteShotDone();
                 });
 
             // 形状取证：把每个窗口的 Region 四角读回来落盘。
@@ -1157,16 +1235,8 @@ void AppController::startNormal()
                     }
                 });
 
-            // 抓图通道自己收尾：以前拍完不退出，只能由外部脚本按进程名杀。残留进程
-            // 占着单实例锁、配置目录和窗口，下一轮抓图拍到的是旧进程的窗，还得先手工清
-            // 进程才能继续（2026-12-19 实机踩到）。需要拍完继续看窗口时设 PALUNE_SHOT_KEEP=1。
-            if ((!m_options.uiCapture.isEmpty() || !m_options.uiScreenCapture.isEmpty())
-                && !qEnvironmentVariableIsSet("PALUNE_SHOT_KEEP")) {
-                QTimer::singleShot(delay + qMax(0, screenDelay) + 700, this, [this]() {
-                    Log::info(QStringLiteral("抓图完成，退出进程（PALUNE_SHOT_KEEP=1 可保持常驻）"));
-                    finishWithCode(0);
-                });
-            }
+            // 退出收尾已经并入上面的 noteShotDone（T-68）：不再在这里按固定时刻另起一个
+            // 定时器——它与抓图等待是两套时钟，机器慢时先收窗口、再抓图，只会拍到空帧。
         });
     }
 

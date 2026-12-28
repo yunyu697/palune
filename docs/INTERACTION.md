@@ -197,7 +197,7 @@
 
 1. **单击不再切换控件显示**。alpha9 及以前：`Main.qml` 全窗 `MouseArea` 的 `onClicked` 是 `uiState.chromeVisible = !uiState.chromeVisible`，导致"点一下视频控件消失、布局 B 右栏跟着消失"。现改为 `win.action("playPause")`。
 2. **控制条热区用 `HoverHandler`**，不用 `MouseArea`：`HoverHandler` 只接收悬停、不消费点击，因此控制条隐藏时该区域不会拦住视频区的单击/双击。
-2b. **顶部也要有一条热区（2.10.0 补）**：标题条与三键只看 `uiState.chromeVisible`，而此前只有底部热区会点亮它——鼠标直奔右上角关窗时三键根本不出现。`Main.qml` 新增 `topZone`（高度按主题取 `chromeTopZoneHeight`，压在拖拽条与布局之上、`blocking: false`），与底部共用同一个 `chromeVisible` 与同一个隐藏计时器；`chromeHideTimer` 的 `running` 同时排除两个热区。自检 `--m0-selftest` 的 `chromeZone` 段逐个主题量「三键整块落在热区里」，几何对不上直接红。
+2b. **顶部也要有一条热区（2.10.0 补）**：标题条与三键只看 `uiState.chromeVisible`，而此前只有底部热区点亮它——直奔右上角关窗时三键不出现。`Main.qml` 新增 `topZone`（高度取 `chromeTopZoneHeight`，压在拖拽条与布局之上、`blocking: false`），与底部共用同一个 `chromeVisible` 与同一个隐藏计时器，`chromeHideTimer.running` 同时排除两个热区。`--m0-selftest` 的 `chromeZone` 段逐主题量「三键整块落在热区里」，几何对不上直接红。
 3. **控制栏显示/隐藏只有一个入口**：`uiState.chromeVisible`。手动切换仍可通过 `toggleChrome` 动作（快捷键），但鼠标单击不再触发。
 4. **自动隐藏计时器**：`Main.qml` `chromeHideTimer`，`interval` 读 `tokens.chromeHideDelay`（标准档 2500ms，档位 5s / 10s / `0` = 常显）；触发条件为"有文件 + 未暂停 + 鼠标不在热区 + 没有打开面板"，且 `chromeHideDelay > 0` 才 `running`。
 5. **右键菜单**：`Main.qml` `Menu`，动作全走 `win.action(...)`，与快捷键同一分发。顺序按日频排（4.5.0）：前六项 = 播放/暂停 → 从头 → 全屏 → 音轨 → 字幕 → 打开文件；窗口置顶与迷你降到第二组，媒体库与队列同组。
@@ -246,7 +246,7 @@
 `Ctrl+K` 唤出 `qml/CommandPalette.qml`：全窗压暗 + 靠上卡片，三皮肤同形（与媒体库同一口径：不为皮肤牺牲可达面积）。
 
 - **一处声明**：面板向 `actions.actions()` 取表，自身不写任何动作 id（`tools/ci/check_capability_source.py` 的 C10-5 判红）。
-- **两类结果、两个来源都现取**：动作取 `actions.actions()`；设置项取设置页现算的索引（`win.settingEntries()`，源头是各页 `SettingRow`），**不把设置行抄进声明表**——那是第二份清单，C10-5 同一条判据也守它。行内不标分组：动作右列是键位（等宽），设置项右列是所在页名（正文）。
+- **两类结果、两个来源都现取**：动作取 `actions.actions()`；设置项取设置页现算的索引（`win.settingEntries()`，源头是各页 `SettingRow`），**不把设置行抄进声明表**——第二份清单，C10-5 也在守。行内不标分组：动作右列是键位（等宽），设置项右列是页名。
 - **排序**：空查询只列动作高频（设置没有「常用」可排，混进来只会挤走动作）；有查询时动作在前（`rank>0` 优先、按 rank 升序），设置项在后且最多 8 条。
 - **执行**：设置项走 `win.openSettingAt(key)`——开设置窗、切页、滚到该行、高亮 1.6s，出口仍是原控件，不改任何值。
 - **空查询列高频 15 条**：哪些算高频写在 `specs/capabilities.tsv` 的 `rank` 列，面板只按 rank 升序摆，不自带排序偏好。
@@ -260,7 +260,7 @@
 
 ## C. 上手基线（6 项任务，4.4.0 首版，4.6.0 复测）
 
-口径只数**入口**与**最少操作数**，不测秒数（受机器、片源与缓存影响，跨批不可比）；两者都能在代码里复算，复测才对得上。数据来源两处：`src/ui/ActionRegistry.cpp` 的 `actionTable()`（**74 条动作**，其中 65 条带默认键位、7 条没有）与三套布局的控制条按钮（`IconButton` 计数 A 13 / B 15 / C 13，另加「⋯」溢出菜单与倍速菜单各一；按动作去重后三皮肤同为 **11 条** `actionId`，另有 4 条低频项走溢出菜单）。
+口径只数**入口**与**最少操作数**，不测秒数（跨批不可比）；两者都能在代码里复算。数据来源两处：`src/ui/ActionRegistry.cpp` 的 `actionTable()`（**74 条动作**，65 条带默认键位、7 条没有）与三套布局的控制条按钮（`IconButton` A 13 / B 15 / C 13，另加「⋯」溢出与倍速菜单各一；按动作去重后三皮肤同为 **11 条** `actionId`，另 4 条走溢出菜单）。
 
 | # | 任务 | 界面入口 | 最少操作 | 要离开画面吗 | 判定 |
 |---|---|---|---|---|---|
@@ -277,7 +277,7 @@
 - 追剧最常用的两条——**跳片头、下一集**——4.6.0 已进按钮组（之前只有 `I` / `N` 键）；任务栏缩略图三键在 T-35（B3b）。
 - 4.6.0 起修法从「补入口」转到「补控制粒度」：入口齐了，缺的是连拍/片段导出/画面调整/速度步进这类把播放器当工具用的能力（T-34，B3b）。
 
-**复测口径（4.4.x 每批）**：同 6 项、同三列，只许变好不许变差；任何一格从「可用」退成「深」或「没有入口」即算回归，必须先红后修。数字来源可当场复算：`python tools/ci/check_action_count.py --print` 打动作数与键位预设数，`check_action_count.py` 另会拦住文档里写错的动作数。
+**复测口径（4.4.x）**：同 6 项、同三列，只许变好不许变差；一格从「可用」退成「深」或「没有入口」即回归，先红后修。复算：`python tools/ci/check_action_count.py --print` 打动作数与键位预设数，门禁另拦文档里写错的数。
 
 ## D. 面板与入口的交互定则（4.6.1 → 4.8.0）
 
@@ -286,3 +286,4 @@
 3. **被抽屉盖住的地方不留窗控**：抽屉打开时收起窗口三键（A `!librarySheetOpen` / B `!libraryCover` / C `drawerCovering`），关闭键同时撤掉三键预留的右侧让位。
 4. **入口顺序不随全屏变**：媒体库→队列→设置→全屏在窗口态与全屏态同序，只有全屏图标换内外箭头；全屏下入口仍可见（`showPanels`）。
 5. **设置窗宽度不是硬上限**：可拉到设计宽 ×1.25（A 1280 / B 1350 / C 700），内容块保持设计宽居中——拉宽只增留白。
+6. **「没有控件」只读状态（4.8.1）**：隐藏态遮罩不画东西，空图两可——判 `.state.json` 的 `chromeVisible=false` / `chromeReveal≈0`；存空图要 `PALUNE_SHOT_ALLOW_BLANK=1`，指针用 `PALUNE_SHOT_PIN=pointer-away` 钉。

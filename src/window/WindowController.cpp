@@ -1774,6 +1774,11 @@ bool WindowController::cursorInChromeBand(int topBand, int bottomBand) const
 {
     if (!m_overlay)
         return false;
+    // 走查钩子（T-65，4.8.1）：PALUNE_SHOT_PIN=pointer-away 表示「指针不在窗内」。
+    // 这一项输入必须和 QML 侧两条热区用同一个 token，否则会出现「热区说不在、
+    // 几何复核说在」的裂缝——那正是 4.1.2 那轮控制条闪烁的成因形状。
+    if (shotPin(QStringLiteral("pointer-away")))
+        return false;
     const QRect wr = m_overlay->geometry();
     if (wr.isEmpty())
         return false;

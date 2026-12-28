@@ -452,7 +452,15 @@ Item {
     // 4.1.2 曾把这个值写到 `Window.window` 上：那是 QQuickView 窗口对象，而本属性定义在
     // 根 Item 上，赋值被静默丢弃，判定恒为 false，闪烁照旧。4.1.3 改走 uiState（C++ 单例，
     // 三套布局都可达），并在门禁里禁止再出现「往 Window 写状态」的写法。
-    readonly property bool chromeBarHovered: typeof uiState !== "undefined" && uiState.barHovered
+    // 4.8.1 的 pointer-away 走查钩子只加一个前置条件，仍然读 uiState.barHovered（不自己养 bool）。
+    readonly property bool chromeBarHovered: !root.shotPointerAway && typeof uiState !== "undefined" && uiState.barHovered
+
+    // 走查钩子（T-65，4.8.1）：PALUNE_SHOT_PIN=pointer-away 把「指针在不在窗内」这一个输入
+    // 整体钉成「不在」。为什么必须钉输入而不是直接写 chromeVisible=false：要拍的正是
+    // 「静置到点后控制条自己隐藏」这条规则，动作与计时器都得真跑，只是那台机器的真实指针
+    // 必然落在窗内（无头机窗口铺满屏幕），不钉这一项就永远进不了隐藏态。
+    // 它只影响「指针位置」这一项输入，不代替任何点击/按键动作。
+    readonly property bool shotPointerAway: typeof win !== "undefined" && win.shotPin("pointer-away")
 
     function requestChromeReveal() {
         if (uiState.chromeVisible)
@@ -493,7 +501,8 @@ Item {
         // 另一处照旧」的裂缝，而裂缝在截图上表现为"规则时灵时不灵"。
         readonly property bool hoverLocked: typeof win !== "undefined" && win.shotPin("chrome-hover")
         property bool hoveredRaw: false
-        readonly property bool hovered: hoverLocked || hoveredRaw
+        // pointer-away（T-65）在这里也生效：热区判的就是「指针在不在」，输入被钉成不在就没有热区。
+        readonly property bool hovered: !root.shotPointerAway && (hoverLocked || hoveredRaw)
         HoverHandler {
             // 不消费 hover：这条热区在整个底部，压在控制条下面。4.1.2 起就算它漏了
             // 控制条本体也会经 uiState.barHovered 报上来，这里再 blocking 只会
@@ -534,7 +543,7 @@ Item {
         // 与 controlZone 同形：截图时由 PALUNE_SHOT_PIN=chrome-hover 钉住。
         readonly property bool hoverLocked: typeof win !== "undefined" && win.shotPin("chrome-hover")
         property bool hoveredRaw: false
-        readonly property bool hovered: hoverLocked || hoveredRaw
+        readonly property bool hovered: !root.shotPointerAway && (hoverLocked || hoveredRaw)
         HoverHandler {
             // 不消费点击：这一条压在画面顶部，单击/双击仍要落到视频层。
             blocking: false

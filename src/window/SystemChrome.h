@@ -20,10 +20,11 @@ namespace palune {
 constexpr int kDwmCornerLogical = 8;       // DWMWCP_ROUND
 constexpr int kDwmCornerSmallLogical = 4;  // DWMWCP_ROUNDSMALL
 
-// DWMWA_WINDOW_CORNER_PREFERENCE 的取值。
-constexpr DWORD kDwmCornerDoNotRound = 1;
-constexpr DWORD kDwmCornerRound = 2;
-constexpr DWORD kDwmCornerRoundSmall = 3;
+// DWMWA_WINDOW_CORNER_PREFERENCE 的取值（DWM 收的是 UINT；这里用 quint32 而不是 DWORD，
+// 因为这两个常量与 DwmCornerPolicy 也要在 Linux 的覆盖率任务里编得过——DWORD 只在 windows.h 里有）。
+constexpr quint32 kDwmCornerDoNotRound = 1;
+constexpr quint32 kDwmCornerRound = 2;
+constexpr quint32 kDwmCornerRoundSmall = 3;
 
 // Win11（内部版本 22000）才有 DWMWA_WINDOW_CORNER_PREFERENCE 的实际效果。
 inline bool dwmRoundedCornersAvailable()
@@ -50,7 +51,7 @@ inline bool dwmRoundableStyle(qintptr styleBits)
 // 窗口该拿到的圆角档位：给定想要的逻辑半径与"这个窗能不能被 DWM 画"，返回
 // ①要下发给 DWM 的偏好、②DWM 实际会画的逻辑半径。radius<=0 或画不了 → 直角。
 struct DwmCornerPolicy {
-    DWORD preference = 1;   // 1=DONOTROUND
+    quint32 preference = 1; // 1=DONOTROUND
     int logical = 0;        // DWM 实画半径（逻辑像素）
 };
 
@@ -85,7 +86,7 @@ inline bool applySystemChrome(qintptr handle, int radius)
         dwmRoundedCornersAvailable()
         && dwmRoundableStyle(qintptr(GetWindowLongPtrW(hwnd, GWL_STYLE)));
     const DwmCornerPolicy policy = dwmCornerPolicy(radius, roundable);
-    DWORD corner = policy.preference;
+    DWORD corner = static_cast<DWORD>(policy.preference);
     const HRESULT cornerHr =
         DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corner, sizeof(corner));
     const BOOL dark = TRUE;

@@ -78,5 +78,8 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestSurface)
+// 纯逻辑用例，不需要 GUI：用 GUILESS 起 QCoreApplication。
+// 用 QTEST_MAIN 会要一个 QGuiApplication，而 CI 的无头任务里没有平台插件，
+// 报的是「no Qt platform plugin could be initialized」，与这些判据无关却整条红。
+QTEST_GUILESS_MAIN(TestSurface)
 #include "tst_surface.moc"

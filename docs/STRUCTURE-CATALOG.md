@@ -73,7 +73,7 @@
 | `spaceXS/S/M/L/XL/3XL`、`radius*`、`topBarHeight`、`transportHeight`、`compactBarH`、`bpShort` | `qml/tokens`（`Theme.qml` / `Tokens.qml`） | 只读引用 |
 | `dockColumnWidth`、`dockReserve`、`dockInsetRight`、`barWidth`、`barRightReserve`、`concentric()` | **`qml/components/LayoutMetrics.js`**（4.4.0 已建） | 布局与 `WindowController` 只读派生值，禁止就地重算 |
 | 每条边的直角/半径 | **`SurfaceShape` 声明（待建，T-39）** | QML `radius` 与 Win32 `SetWindowRgn` 各自消费同一份声明 |
-| 窗口圆角档位 | `SystemChrome.h`（`kDwmCornerLogical`） | DWM 只有档位没有半径，常量只留一处 |
+| 窗口圆角档位 | `SystemChrome.h`（`kDwmCornerLogical`=8 / `kDwmCornerSmallLogical`=4） | DWM 只有两档、没有自定半径；主题只能在这两档里选，常量只留一处 |
 
 ## 5. 门禁（守一致性，不只守像素）
 

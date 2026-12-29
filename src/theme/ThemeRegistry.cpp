@@ -54,13 +54,16 @@ int ThemeRegistry::windowRadius(const QString &themeId)
     // 以前这里写 8/18/12 再靠注释标「// radiusS」对齐：D8 能判「值在阶梯内」，
     // 判不出「用的是哪一档」——把 A 从 radiusM 换成 radiusS，D8 依然绿，
     // 而外框圆角与内部卡片就不同心了。写具名常量后，改阶梯值自动跟随。
-    // tools/ci/check_design_tokens.py D8 校验：返回值只允许是 RadiusTokens::*、
-    // 每档必须存在于阶梯、三套主题不得共用同一档。
+    //
+    // 4.9.0-beta8（T-84）：外框弧改由 DWM 画（Region 是二值掩码，必带锯齿），
+    // 而 DWM 只有两档——ROUND 逻辑 8、ROUNDSMALL 逻辑 4，传 12/18 也是画 8。
+    // 所以这里只能回这两档：A/C 取 ROUND(8)，B 取 ROUNDSMALL(4)；
+    // 皮肤区分交给内层圆角与其它令牌，不再靠外框弧大小撑（旧值 A12/B8/C18 是"写了也不算数"）。
+    // tools/ci/check_design_tokens.py D8 校验：返回值只允许是 RadiusTokens::s / RadiusTokens::xs，
+    // 且三套不得全部相同。
     if (themeId == QLatin1String("B"))
-        return RadiusTokens::s;
-    if (themeId == QLatin1String("C"))
-        return RadiusTokens::l;
-    return RadiusTokens::m;
+        return RadiusTokens::xs;
+    return RadiusTokens::s;
 }
 
 bool ThemeRegistry::resourceExists(const QString &themeId) const

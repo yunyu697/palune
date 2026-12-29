@@ -960,10 +960,36 @@ def main() -> int:
                         f"src/theme/ThemeRegistry.cpp D8 RadiusTokens::{name} 在 Tokens.qml "
                         f"里找不到对应档位 {qml_name} 的数字值"
                     )
-            # D8b 三套主题不得共用同一档，否则两套皮肤外框圆角一样、区分度丢失。
-            if len(named) >= 2 and len(set(named)) != len(named):
+            # D8b 外框弧只能取 **DWM 真在画的两档**（T-84）。DWM 只有 ROUND 逻辑 8、
+            # ROUNDSMALL 逻辑 4，传 12/18 也是画 8；旧判据「值在阶梯内即可」等于允许写
+            # 不生效的值（A 写 12、B 写 8、C 写 18，屏幕上 A/C 和 B 一样是 8）。
+            # 现在把令牌与 SystemChrome.h 的常量绑在一起判，写错档直接红。
+            sc = ROOT / "src/window/SystemChrome.h"
+            tier_names = {"kDwmCornerLogical": "radiusS", "kDwmCornerSmallLogical": "radiusXS"}
+            if sc.is_file():
+                sc_txt = sc.read_text(encoding="utf-8")
+                for key, qml_name in tier_names.items():
+                    mnum = re.search(key + r"\s*=\s*(\d+)", sc_txt)
+                    if not mnum:
+                        failures.append(f"src/window/SystemChrome.h D8 缺 {key} 常量")
+                    elif tokens.get(qml_name, "").strip() != mnum.group(1):
+                        failures.append(
+                            f"D8 {key}={mnum.group(1)} 与 Tokens.qml {qml_name}="
+                            f"{tokens.get(qml_name, '')} 不一致：外框弧口径必须同源"
+                        )
+            else:
+                failures.append("D8 找不到 src/window/SystemChrome.h：外框档位常量只有一个来源")
+            dwm_tiers = {"xs", "s"}  # 与上面两张表一一对应
+            for name in named:
+                if name not in dwm_tiers:
+                    failures.append(
+                        f"src/theme/ThemeRegistry.cpp D8 外框圆角用了 RadiusTokens::{name}，"
+                        f"DWM 只画 8（radiusS）/4（radiusXS）两档，写别的档在 Win11 上不生效"
+                    )
+            # D8c 两档不许全占同一档：外框是两值系统，至少要让三套皮肤里有一套走 ROUNDSMALL。
+            if len(named) >= 2 and len(set(named)) < 2:
                 failures.append(
-                    "src/theme/ThemeRegistry.cpp D8 三套主题共用了同一圆角档位：%s" % named
+                    "src/theme/ThemeRegistry.cpp D8 三套主题共用同一外框档位：%s" % named
                 )
             if not named and not numeric:
                 failures.append(

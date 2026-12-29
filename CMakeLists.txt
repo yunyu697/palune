@@ -728,6 +728,13 @@ add_executable(tst_theme tests/unit/tst_theme.cpp)
 target_link_libraries(tst_theme PRIVATE palune_core Qt6::Test)
 add_test(NAME theme COMMAND tst_theme)
 
+# 窗口外框机制（4.9.0-beta8 / T-84）：外框弧交给 DWM 画，代价是只能取系统两档
+# （ROUND 8 / ROUNDSMALL 4），且只有带 WS_THICKFRAME/WS_CAPTION 的窗口才画得出来。
+# 这条判据钉住「想要 12 也只会画 8」与「无框样式必须回退」，改坏就是窗角直接见方。
+add_executable(tst_surface tests/unit/tst_surface.cpp)
+target_link_libraries(tst_surface PRIVATE palune_core Qt6::Test)
+add_test(NAME surface COMMAND tst_surface)
+
 add_executable(tst_media tests/unit/tst_media.cpp)
 target_link_libraries(tst_media PRIVATE palune_core Qt6::Test)
 add_test(NAME media COMMAND tst_media)
@@ -850,7 +857,7 @@ foreach(_tst_target tst_version tst_manifest tst_settings tst_theme tst_media ts
                      tst_actions tst_playqueue tst_speedstep tst_abexport tst_pipsnap tst_adapter_live tst_preferences tst_media_server
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
                      tst_droppaths tst_subtitlesearch tst_subtitlememory tst_seriesresume tst_watchhistory
-                     tst_live_detection tst_playback_polish tst_docklayout)
+                     tst_live_detection tst_playback_polish tst_docklayout tst_surface)
     palune_deploy_dependencies(${_tst_target})
 endforeach()
 
@@ -868,7 +875,7 @@ if(WIN32 AND Python3_Interpreter_FOUND)
                      tst_actions tst_playqueue tst_speedstep tst_abexport tst_pipsnap tst_adapter_live tst_preferences tst_media_server
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
                      tst_droppaths tst_subtitlesearch tst_subtitlememory tst_seriesresume tst_watchhistory
-                     tst_live_detection tst_playback_polish tst_docklayout)
+                     tst_live_detection tst_playback_polish tst_docklayout tst_surface)
 endif()
 
 # QML 启动自检：逐个加载 qrc 里的 QML，任何“属性名写错/类型缺失”都会让

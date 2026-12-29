@@ -758,6 +758,10 @@ bool WindowController::start(int width, int height)
         }
     }
 #endif
+    // 形状（4.9.0-beta8 / T-84）：必须等 OverlayWindow::showEvent 把 WS_THICKFRAME 补上之后再下发。
+    // DWM 只替带系统框样式的窗口画圆角，在此之前下发只会落进 Region 兜底——
+    // 而 Region 一旦装上就没人再撤，屏幕上就是"beta8 装了却还是硬边"。
+    applyWindowRegion();
     Log::debug(QStringLiteral("启动计时：覆盖窗口显示 %1ms").arg(step.elapsed()));
     StartupClock::checkpoint(QStringLiteral("windowsShown"));
     // 首帧真正呈现（GPU 交换完成）时打点，用来区分「窗口创建」与「画面可见」。

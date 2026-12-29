@@ -66,6 +66,10 @@ protected:
     // 所以这里补同一口径；否则设置页的控件在键盘操作下永远不亮环。
     void keyPressEvent(QKeyEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
+    // 4.9.0-beta8（T-84）：为了拿到 DWM 带抗锯齿的圆角，设置窗也要补 WS_THICKFRAME
+    //（DWM 不替裸 WS_POPUP 画弧）。补了就得接管非客户区，否则会多出系统那圈 1px 边框：
+    // 客户区=整窗、非客户区不画、边缘不给缩放命中（设置窗是定尺寸窗）。
+    bool nativeEvent(const QByteArray &eventType, void *message, qintptr *result) override;
 
 private:
     void applyNativeRegion();

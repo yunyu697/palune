@@ -1,0 +1,76 @@
+#include <QtTest>
+
+#include "theme/ThemeRegistry.h"
+#include "window/SurfaceShape.h"
+#include "window/SystemChrome.h"
+
+using namespace palune;
+
+// 窗口外框的机制判据（4.9.0-beta8 / T-84）。
+// 这里只测**可判的纯函数**：DWM 能不能画弧、要下发哪个偏好、实际会画的逻辑半径。
+// 真圆没圆只能看像素——机侧探针 tools/qa/capture_window_corner.ps1 负责那一段，
+// 单测不假装能替代它（T-78 的教训：读回成功不等于画了弧）。
+class TestSurface : public QObject
+{
+    Q_OBJECT
+
+private slots:
+    // DWM 只替带系统框样式的窗口画圆角：裸 WS_POPUP 上它"接受设置但不画弧"。
+    void roundableStyleRequiresFrameBits()
+    {
+        QVERIFY(!dwmRoundableStyle(0));
+        QVERIFY(dwmRoundableStyle(qintptr(WS_THICKFRAME)));
+        QVERIFY(dwmRoundableStyle(qintptr(WS_CAPTION)));
+        QVERIFY(!dwmRoundableStyle(qintptr(WS_POPUP)));
+    }
+
+    // 想要的逻辑半径 → DWM 偏好 + 实际会画的半径。只有 8 / 4 两档，
+    // 写 12/18 一律落回 8（这就是旧版 A=12、C=18 在屏幕上看不出区别的原因）。
+    void policyClampsToDwmTiers()
+    {
+        const DwmCornerPolicy big = dwmCornerPolicy(12, true);
+        QVERIFY(big.preference == kDwmCornerRound);
+        QCOMPARE(big.logical, kDwmCornerLogical);
+
+        const DwmCornerPolicy huge = dwmCornerPolicy(18, true);
+        QCOMPARE(huge.logical, kDwmCornerLogical);
+
+        const DwmCornerPolicy exact = dwmCornerPolicy(kDwmCornerLogical, true);
+        QVERIFY(exact.preference == kDwmCornerRound);
+        QCOMPARE(exact.logical, kDwmCornerLogical);
+
+        // 变量别叫 small：windows.h（rpcndr.h）把 small 定义成 char 宏，会在这里炸出莫名其妙的语法错。
+        const DwmCornerPolicy smallTier = dwmCornerPolicy(4, true);
+        QVERIFY(smallTier.preference == kDwmCornerRoundSmall);
+        QCOMPARE(smallTier.logical, kDwmCornerSmallLogical);
+    }
+
+    // 画不了（Win10 / 无框样式）与"要直角"都必须落到 DONOTROUND，
+    // 否则 applySurfaceShape 会误以为 DWM 接管了形状，Region 也不装、四角直接见方。
+    void policyFallsBackToSquare()
+    {
+        for (int wanted : {0, -1}) {
+            const DwmCornerPolicy p = dwmCornerPolicy(wanted, true);
+            QVERIFY(p.preference == kDwmCornerDoNotRound);
+            QCOMPARE(p.logical, 0);
+        }
+        for (int wanted : {4, 8, 12}) {
+            const DwmCornerPolicy p = dwmCornerPolicy(wanted, false);
+            QVERIFY(p.preference == kDwmCornerDoNotRound);
+            QCOMPARE(p.logical, 0);
+        }
+    }
+
+    // 三套皮肤只能在外框两档里选，且至少有一套走小档（否则 B 与 A/C 无差别）。
+    void windowRadiusUsesBothDwmTiers()
+    {
+        QCOMPARE(ThemeRegistry::windowRadius(QStringLiteral("A")), kDwmCornerLogical);
+        QCOMPARE(ThemeRegistry::windowRadius(QStringLiteral("B")), kDwmCornerSmallLogical);
+        QCOMPARE(ThemeRegistry::windowRadius(QStringLiteral("C")), kDwmCornerLogical);
+        // 未知主题按 A 处理，不能退成 0（退成 0 就是直角窗）。
+        QCOMPARE(ThemeRegistry::windowRadius(QStringLiteral("Z")), kDwmCornerLogical);
+    }
+};
+
+QTEST_MAIN(TestSurface)
+#include "tst_surface.moc"

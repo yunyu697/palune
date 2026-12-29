@@ -132,21 +132,27 @@ Item { anchors.margins: tokens.space3XL }
   下会让字后面透出影子/叠字，2026-12-19 宽屏取证里 E3、D1 两次复现。
 - 遮罩：模态/抽屉背后用 `tokens.scrim`（60% 黑），不用裸写 `#99000000`。
 - 圆形元素：用 `radius: height / 2` / `radius: width / 2`，不写死 11/4.5 这类半高值。
-- 窗口圆角只有一个来源：`ThemeRegistry::windowRadius`，取值必须落在上面的阶梯内
-  （A 12=radiusM / B 8=radiusS / C 18=radiusL）。设置窗不再维护第二张表。
-  QML 不读这个值去自绘窗口外框，只用于需要与原生裁切对齐的面。
+- 窗口圆角只有一个来源：`ThemeRegistry::windowRadius`，取值只能是**系统真在画的两档**
+  （A 8=`radiusS` / B 4=`radiusXS` / C 8=`radiusS`）。理由见 §5.1：外框弧要抗锯齿就只能让 DWM 画，
+  而 DWM 只有 `ROUND`（逻辑 8）与 `ROUNDSMALL`（逻辑 4）两档，写 12/18 屏幕上照样是 8——
+  4.9.0 之前的 A12/B8/C18 是"写了不算数"的档位。皮肤的区分落在内层圆角与其它令牌上，
+  不靠外框弧大小撑；两档也不许三套全占同一档（B 走小档）。
+  设置窗不再维护第二张表。QML 不读这个值去自绘窗口外框，只用于需要与原生裁切对齐的面。
 - 窗口形状的**唯一落笔点**是 `src/window/SurfaceShape.h`：调用方只声明「四角半径 + 是否右直角」，
   用 DWM 还是原生 Region、要不要先关 DWM、Region 怎么拼，全部只在那一个文件里决定。
   各窗口文件里**不允许**出现 `CreateRoundRectRgn` / `SetWindowRgn` / `CombineRgn`
   （`tools/ci/check_catalog.py` 的 C7 判红）。
   为什么收敛：这两个机制是两套半径不同的掩码，交给各窗口自己判断，开合侧栏 / 切皮肤 / 换 DPI
   时就必然漂移——窗角跳一下、一边圆一边直、换个窗口又冒白边。收敛后改窗角只改一处，所有窗口一起变。
-- **形状怎么自证**：`PALUNE_SHOT_RGN=<路径>` 会把每个窗口的四角半径读回来落成一行文本
-  （`SurfaceShape.h` 的 `sampleSurfaceShape`；0 = 直角，>0 = 该角半径，逻辑像素）。
-  判据：让位态视频窗必须是 `TR=0 BR=0`（右两角直角），且 `TL`/`BL` 与常态的
-  DWM 圆角同值（`kDwmCornerLogical=8`）——左角若退成主题令牌（12/8/18），开合侧栏时窗角会跳。
-  读数用**沿顶边/底边水平**扫出第一个命中点，不能用对角线：对角进入深度只有半径的 0.293 倍，
-  8px 圆角会读成 2~3，看上去像"圆角丢了"。
+- **形状怎么自证**：`PALUNE_SHOT_RGN=<路径>` 会把每个窗口的机制与四角半径读回来落成一行文本
+  （`SurfaceShape.h` 的 `sampleSurfaceShape`）。4.9.0-beta8 起圆角常态没有 Region——
+  行里写「形状=DWM(无 Region，弧由合成器画) DWM偏好=ROUND 8」；Win10 兜底时写
+  「形状=Region 兜底 TL/TR/BL/BR=…」。**这条只报机制，报不了"弧滑不滑"**：
+  两种机制都不改 QML 场景，`--ui-capture` 也拍不到窗角，所以抗锯齿与否另由
+  `tools/qa/capture_window_corner.ps1` 抓桌面像素判（44×44 角部颜色数：抗锯齿 ≥120，二值硬边 ≤80），
+  两条一起看才算取证。
+  为什么要读回：形状有两个来源，肉眼只能靠用户截图发现，而整屏截图在 DWM 开启的 Windows 上
+  抓不到别的窗口（`QScreen::grabWindow(0)` 只回桌面背景层）。读 Region 与 DWM 偏好不依赖合成通道。
 - **接缝怎么自证**：`PALUNE_SHOT_GEOM=<路径>` 沿**可视子树**列出每个带 `objectName` 的表面的
   `x / 右缝 / 宽 / 高 / y / 是否可见`（逻辑像素，右缝 = 窗宽 − x − 宽）。判据按条的**类型**分三型：
   浮起条左右缝同值；通栏条左端贴窗缘、右端贴面板左缘；居中条中心 = 画面区中心。
@@ -166,22 +172,31 @@ Item { anchors.margins: tokens.space3XL }
 
 | 平台 | 圆角 | 边框 | 说明 |
 | --- | --- | --- | --- |
-| Windows 11 | `DWMWA_WINDOW_CORNER_PREFERENCE = DWMWCP_ROUND` | `DWMWA_BORDER_COLOR` = 主题 `layerSolid` | 三个 DWM 属性必须一起下发：圆角偏好 + `DWMWA_USE_IMMERSIVE_DARK_MODE` + 边框色。**DWM 调用成功后必须清掉 Region**，形状只能有一套掩码；两套半径不同的圆角会在四角内侧留下 1px 透明缝（浅色桌面上就是白边） |
-| Windows 10 | 无系统圆角 | 无 | 回退：`CreateRoundRectRgn` 原生裁切（硬边、无抗锯齿），半径取 `windowRadius`，此时不要再设 DWM 圆角/边框 |
+| Windows 11 | `DWMWA_WINDOW_CORNER_PREFERENCE`：`ROUND`（8）或 `ROUNDSMALL`（4） | `DWMWA_BORDER_COLOR = DWMWA_COLOR_NONE` | 三个 DWM 属性必须一起下发：圆角偏好 + `DWMWA_USE_IMMERSIVE_DARK_MODE` + 边框色（一律关掉）。**DWM 接管时必须清掉 Region**，形状只能有一套掩码；两套半径不同的圆角会在四角内侧留下 1px 透明缝（浅色桌面上就是白边）。DWM 画弧带抗锯齿，这是唯一一条能拿到平滑窗角的路径 |
+| Windows 10 | 无系统圆角 | 无 | 回退：`CreateRoundRectRgn` + `SetWindowRgn` 裁切（**二值掩码、硬边、无抗锯齿**），半径取 `windowRadius`；此时不要再设 DWM 圆角 |
 | macOS | 跟随系统窗口圆角 | 系统 | 不做 Region 裁切；无边框窗口没有系统圆角时保持直角，这是平台限制，不自绘补 |
 | Linux | 无系统圆角 | 无 | 回退同上：不做自绘圆角描边，窗口直角 |
 
 约束：
 
+- **DWM 只替带系统框样式的窗口画弧**：裸 `WS_POPUP` 上 `DwmSetWindowAttribute` 会
+  "接受设置但不画弧"（读回 2=ROUND，屏幕四角见方，4.9.0-beta2 就栽在这里）。
+  所以两个顶层窗都要补 `WS_THICKFRAME` 并接管 `WM_NCCALCSIZE`/`WM_NCPAINT`/`WM_NCACTIVATE`：
+  主窗在 `OverlayWindow`（还要 `WM_NCHITTEST` 保留贴边缩放），设置窗在 `SettingsWindow::nativeEvent`
+  （定尺寸窗，`WM_NCHITTEST` 一律回 `HTCLIENT`，边缘不给缩放命中）。
+  样式不在就老实回 Region 兜底——`SystemChrome.h` 的 `dwmRoundableStyle` 判这一条。
+- **外框弧的取值受系统约束**：`ROUND`=8、`ROUNDSMALL`=4，没有第三种带抗锯齿的半径
+  （逐像素 alpha 的分层窗要和 GPU 视频直出打架，已判死）。想要更大更小的弧只能牺牲平滑度，
+  已定：平滑优先，皮肤区分不放在外框。
 - QML 里**不允许**出现窗口级 `border` / `radius: win.windowRadius ± n`。窗口外框只有系统一层，
   应用内面板、按钮、输入框保留自己的圆角。
-- 透明覆盖窗与视频窗的分工：视频窗负责画面，覆盖窗负责内容；两窗的形状由同一个声明入口
-  （`surface::applySurfaceShape`）下发给系统，覆盖窗不另画窗口底、不画窗口描边。
-  两边都画就会出现「两圈边」；两套掩码叠加就会出现四角白边。
-  右侧栏（播放队列）展开时，视频窗声明「右两角直角」——画面与队列列是同一条连续表面，
-  交界处留圆角，桌面就从那个角里透出来（4.3.5 用户批注图上那两处亮缺口）。
-- 静态检查 D8–D13（`tools/ci/check_design_tokens.py`）拦住：窗口圆角越档、设置窗另起一张表、
+- 透明覆盖窗与视频面的分工（4.9.0 单窗化）：画面与面板在同一个窗口的同一帧里，
+  形状只有一套。历史包袱已清：4.3.5 的「视频窗右两角直角」是两窗模型下防桌面透底的补丁，
+  单窗之后继续压直角只会让开面板时窗口右侧变方（beta1 实测反馈）。
+- 静态检查 D8–D13（`tools/ci/check_design_tokens.py`）拦住：窗口圆角越档（只许 8/4，
+  且令牌值必须与 `SystemChrome.h` 的常量同源）、设置窗另起一张表、
   同一组件并存两档圆角、窗口圆角做偏移、动效时长与曲线裸写、字体族裸写。
+  机制侧另由单测 `tst_surface` 钉住「想要 12 也只画 8」「无框样式必须回退」。
 
 ---
 
@@ -347,7 +362,7 @@ Item { anchors.margins: tokens.space3XL }
 | D5 | 用到的 `tokens.X` 必须在 `Tokens.qml` 中声明（防拼错导致运行期静默失效） |
 | D6 | 断点不得裸写 |
 | D7 | 组件高度令牌值 ≥ `minHit`，否则必须用 `hitPad` 扩命中区 |
-| D8 | 窗口圆角只有一个来源：`ThemeRegistry::windowRadius` 的返回值必须在圆角阶梯内；`SettingsWindow` 不得另起一张表 |
+| D8 | 窗口圆角只有一个来源：`ThemeRegistry::windowRadius` 的返回值只能是系统真画的两档（`RadiusTokens::s`=8 / `RadiusTokens::xs`=4），且必须与 `SystemChrome.h` 的 `kDwmCornerLogical`/`kDwmCornerSmallLogical` 同值，三套不得全占同一档；`SettingsWindow` 不得另起一张表 |
 | D9 | 同一组件文件内不得并存两档以上圆角（同一控件在不同状态跳档） |
 | D10 | 窗口圆角不得做偏移（`win.windowRadius ± n`），窗口外框不自绘 |
 | D11 | 动效时长不得裸写：`duration: 150` 判红，只能取 `duration*` 令牌（`duration: player.duration`、`property real duration: 0` 属于媒体时长/数据字段，不判） |

@@ -348,10 +348,52 @@ void SettingsWindow::showEvent(QShowEvent *event)
     exStyle |= kAppWindowExStyle;
     SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exStyle);
     LONG_PTR style = GetWindowLongPtrW(hwnd, GWL_STYLE);
-    style &= ~WS_THICKFRAME; // 设置窗固定尺寸，不保留系统缩放边框。
+    // 4.9.0-beta8（T-84）：以前这里摘掉 WS_THICKFRAME（设置窗定尺寸，不要系统缩放边框）。
+    // 但 DWM 只在**带系统框样式**的窗口上画圆角，摘掉之后设置窗只能回 Region 硬边，
+    // 和主窗并排就是"一个平滑一个锯齿"。现在保留 WS_THICKFRAME，
+    // 由 nativeEvent 接管 WM_NCCALCSIZE（客户区=整窗）与 WM_NCHITTEST（边缘不给缩放命中），
+    // 视觉上仍然没有系统边框，但拿得到 DWM 的弧。
+    style |= WS_THICKFRAME;
     SetWindowLongPtrW(hwnd, GWL_STYLE, style);
+    SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 #endif
     applyNativeRegion();
+}
+
+bool SettingsWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr *result)
+{
+#ifdef Q_OS_WIN
+    if (eventType == "windows_generic_MSG" && message) {
+        MSG *msg = static_cast<MSG *>(message);
+        switch (msg->message) {
+        case WM_NCCALCSIZE:
+            if (msg->wParam == TRUE) {
+                *result = 0; // 客户区 = 整窗，不留系统非客户区
+                return true;
+            }
+            break;
+        case WM_NCPAINT:
+            *result = 0; // 非客户区不画（WS_THICKFRAME 的那圈浅灰边框）
+            return true;
+        case WM_NCACTIVATE:
+            // 不交给 DefWindowProc：失焦时它会按 WS_THICKFRAME 重画一圈边框。
+            *result = TRUE;
+            return true;
+        case WM_NCHITTEST:
+            // 定尺寸窗：边缘不能给出缩放命中，否则光标变成缩放箭头、拖了又拖不动。
+            *result = HTCLIENT;
+            return true;
+        default:
+            break;
+        }
+    }
+#else
+    Q_UNUSED(eventType)
+    Q_UNUSED(message)
+    Q_UNUSED(result)
+#endif
+    return QQuickView::nativeEvent(eventType, message, result);
 }
 
 void SettingsWindow::applyNativeRegion()

@@ -1,6 +1,6 @@
 # Palune 待办（唯一清单）
 
-**待办 85 · 进行中 2 · 待验收 4 · 已完成 70 · 挂账 8 · 待开工 1**
+**待办 85 · 进行中 1 · 待验收 4 · 已完成 71 · 挂账 8 · 待开工 1**
 
 主线（2026-12-26 四次校准）：产品目标是「原生感标杆的上手体验 + 高控制粒度播放器的可控性 + 媒体库连接，整体体验超过两者」，**不是**复刻 mpv 配置生态。执行顺序改为**先有全局设计，再谈功能**：
 
@@ -95,7 +95,7 @@
 | T-81 | 4.9.0-beta4 实测：播放列表显示逻辑需要优化 | 行信息层级（序号/名称/时长/状态）与分组口径重定，中省略改尾省略并去扩展名，当前项与自动滚动可核；三皮肤机侧取证 | 已完成（4.9.0-beta6）：单目录不切段（`const grouped = order.length > 1`，组头 30px 不再白吃）、组头/行名/最近打开一律 ElideRight（中省略把「Incr...overing」的集号挖掉）、`ToolTip` 只在 `truncated` 时出全名、`followCurrent()` 经 `rowIndexOfQueue()` 换算行号后 `positionViewAtIndex(Contain)` 跟随当前项；新门禁 `check_queue_rows.py` G1～G5，注入 5/5 判红后逐字节复绿；提交 `e8aec1e`、安装包 59,246,620 B（zip 58,811,369 B） |
 | T-82 | 4.9.0-beta4 实测：右键菜单完全没做 | Menu 与 Controls Basic 默认切断（highlight/contentItem/内距/勾选位全部自绘），菜单项走同一套令牌；队列行与媒体库行补行级右键 | 已完成（4.9.0-beta7）：自绘 `ContextMenu.qml` + Controls `Menu` 退场；队列行右键四动作（首末行置灰）；高度 = 窗口预算 ∩ 16 行且裁到整行。门禁 G1～G4 与 6/6 会红自证；机侧三帧 1600×900；包 59,251,871 B / zip 58,816,566 B（含 qmllint 门禁修复 `d92a48a`）；提交 `47e81f2`。媒体库行级右键拆到 T-83 |
 | T-83 | 媒体库行级右键（拆自 T-82） | `LibraryPanel.qml` 四套 delegate 各给一份右键（播放 / 加入队列 / 资源管理器打开 / 从库移除），共用一个入口、复用已有媒体库 API | 挂账（四套 delegate 坐标与选中态换算成本高于队列单列表，等 T-82 实测反馈再定） |
-| T-84 | 4.9.0-beta7 实测：窗口圆角有明显锯齿 | 外框弧改由 DWM 合成画（Win11 只有这条路带抗锯齿），Region 只留作 Win10 兜底；面板/卡片同心链与三皮肤圆角令牌随机制一起重算，不靠补描边遮 | 进行中（已取证：同窗口 Region 角部 44×44 只有 46 色、边界 0→9 硬跳；清 Region + DWMWCP_ROUND 后同区域 227 色、边界 1/3/4/6/8 渐层，两帧原图已存 `D:\palune-qa\t84\`） |
+| T-84 | 4.9.0-beta7 实测：窗口圆角有明显锯齿 | 外框弧改由 DWM 合成画（Win11 只有这条路带抗锯齿），Region 只留作 Win10 兜底；面板/卡片同心链与三皮肤圆角令牌随机制一起重算，不靠补描边遮 | 已完成（beta8）：`applySurfaceShape` 改 DWM 优先 + 前置条件可判（Win11 + `WS_THICKFRAME`/`WS_CAPTION`），设置窗保留 `WS_THICKFRAME` 并接管 `WM_NCCALCSIZE`/`WM_NCPAINT`/`WM_NCACTIVATE`/`WM_NCHITTEST`；外框档 A8/B4/C8（DWM 只有 ROUND 8 / ROUNDSMALL 4），同心链随之 A/C 卡片 8→4、B→直角；门禁：单测 `tst_surface` 4 条（想要 12 也只画 8 / 无框必须回退 / 三皮肤各取档）、D8 改「外框档须与 `SystemChrome.h` 常量同值」、机侧判据 `tools/qa/capture_window_corner.ps1`（角部颜色数 ≥120 抗锯齿 / ≤80 硬边，本机标定 227 vs 46，脚本先自证非黑帧防假红）；读数：安装版与构建产物同 sha `1082A83A09AE`，A=`ROUND 8`、B=`ROUNDSMALL 4`、两侧均「无 Region，弧由合成器画」；`ctest` 30/30 绿（`subtitle_autoselect` 首轮并发偶发红、单跑与复跑均过）；角部像素复测待会话解锁后补跑 |
 | T-85 | 4.9.0-beta1～beta7 七版没有更新日志（release-notes 只到 4.8.1） | `docs/release-notes/` 每版一份，第一人称写判断与代价，不写悬项 | 已完成：补 `4.9.0-beta1.md`～`4.9.0-beta7.md` 七份，`check_docs` OK |
 
 | T-27 | **B3** 拖入语义可配：默认立即播放、`Shift` 追加队列；列表文件（m3u/m3u8）按列表展开 | 三皮肤实机：拖 1 个文件立即播；`Shift` 拖 3 个只入队不打断当前；拖 m3u8 展开 N 项 | 已完成（4.6.1 已发布）：偏好 `playback.dropAction`（`play`/`append`，坏值归 `play`）+ Shift 取反由纯函数 `dropAppendOnly` 定档；`readPlaylist` 展开 m3u/m3u8（跳 `#` 行、相对路径按列表目录解析、`file://` 转本地、网络地址原样留），空列表退回原文件交 mpv 报错；设置页播放页新增「拖入文件时」两档；单测 3 例（展开 / 空列表回退 / 四组合定档），红验证把 `shiftHeld ? !append : append` 改成双向 `append` → `red_exit=1`，还原 `green_exit=0`；i18n 1083 条 / 124135 B；三皮肤证据 `t27\{a,b,c}-1600-dropaction.png`（页尾落点 `settings-scroll-end` 才拍得到该行） |

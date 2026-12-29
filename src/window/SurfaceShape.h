@@ -24,11 +24,19 @@ namespace palune {
 // 4.9.0（T-75）删掉了「左圆右直」的拼法：它是两窗模型下让视频窗右两角变方的补丁，
 // 单窗之后画面与面板在同一帧里，右缘就是窗口边缘，不需要再压直角（压了就是 beta1 的方形右角）。
 //
-// 4.9.0-beta2（T-78）起形状只剩两种取值，但**机制统一成 Region**：
-//   圆角（cornerLogical > 0）→ 自己用 CreateRoundRectRgn 切，并关掉 DWM 圆角；
+// 4.9.0-beta2（T-78）把形状统一成 Region（圆角自己切、直角清 Region），
+// 代价写在当时的注释里：Region 是二值掩码、**没有抗锯齿**，12 逻辑半径在 200% 缩放下
+// 就是一两级硬台阶。beta7 之后用户直接指着窗角说"很明显的锯齿"。
+//
+// 4.9.0-beta8（T-84）换成 **DWM 优先、Region 兜底**：
+//   圆角（cornerLogical > 0）→ 先清残留 Region，再让 DWM 画（带抗锯齿）；
+//     DWM 画不了（Win10 / 窗口没有系统框样式）才回 CreateRoundRectRgn；
 //   直角（= 0，最大化/全屏）→ 清 Region + 关 DWM 圆角。
-// 曾经把圆角完全交给 DWM，遇到「WS_POPUP 无边框窗口上 DWM 接受设置但不画弧」就静默失败，
-// 读回还说圆——读回不再能自证，判据就成了摆设。
+// 为什么这次敢交回 DWM：T-78 失败的前提是 WS_POPUP 裸窗——DWM 在无框样式上
+// 接受设置但不画弧。现在主窗与设置窗都补了 WS_THICKFRAME 并接管 WM_NCCALCSIZE，
+// 前提变了：2000×1400 的实窗同一角部，Region 态 46 色 / 边界 0→9 硬跳，
+// DWM 态 227 色 / 边界 1→3→4→6→8 渐层（t84 探针，两帧原图留档）。
+// 代价是半径只能取系统两档（8 / 4），见 SystemChrome.h 的 kDwmCornerLogical。
 //
 // 门禁：全仓除本文件外，不得出现 CreateRoundRectRgn / SetWindowRgn / CombineRgn
 // （tools/ci/check_catalog.py 的 C7）。
@@ -39,17 +47,15 @@ struct SurfaceShape {
     int cornerLogical = 0;
 };
 
-// 把声明落到窗口上。返回 true 表示这次真的把四角切成了圆弧。
+// 把声明落到窗口上。返回 true 表示窗口四角确实是弧（DWM 画的或 Region 切的都算）。
 //
-// 4.9.0-beta2 教训（T-78）：**不要相信「DwmSetWindowAttribute 成功 = 窗口真的有圆角」**。
-// 无边框窗口是 WS_POPUP，DWM 的 DWMWCP_ROUND 在 WS_POPUP 上会"接受设置但不画弧"：
-// 属性读回是 2（ROUND），窗口渲染出来仍四角见方。Beta1/Beta2 的取证就是栽在这里——
-// 读回写的是「形状=DWM(四角弧)」，用户屏幕上却是直角，判据全绿而缺陷还在。
+// 4.9.0-beta8（T-84）起 **DWM 优先**：它画的弧带抗锯齿，Region 是二值掩码、一定有台阶。
+// DWM 能不能画由 SystemChrome.h 判（Win11 + 窗口带 WS_THICKFRAME/WS_CAPTION），
+// 判不了才回 Region —— Win10 上的兜底，半径仍取声明值。
 //
-// 现在改成**自己切**：不装 Region 就没人能替我们保证形状。Region 是二值掩码，
-// 没有抗锯齿，8 逻辑像素半径（200% 下 16 物理像素）会看到一两级硬台阶；
-// 这是拿"一定圆"换"一定平滑"的取舍——抗锯齿圆角要回到 DWM 就得让窗口带 WS_THICKFRAME，
-// 那是窗口样式手术（会动拖动/缩放/贴靠），单列挂账（TODO 里的 T-79），不塞进这一批。
+// 但"接受设置 ≠ 画了弧"这条 T-78 教训要保住：所以 DWM 分支先把残留 Region 清掉
+// （形状只能有一套掩码），并在取证文件里把机制与 DWM 偏好一起写出来，
+// 不靠"Set 成功了"自证。真圆没圆，读 `PALUNE_SHOT_RGN` 与角部像素两条一起看。
 inline bool applySurfaceShape(qintptr handle, qreal dpr, const SurfaceShape &shape)
 {
 #if defined(Q_OS_WIN)
@@ -57,12 +63,18 @@ inline bool applySurfaceShape(qintptr handle, qreal dpr, const SurfaceShape &sha
     if (!hwnd)
         return false;
     const qreal d = dpr > 0.0 ? dpr : 1.0;
-    // Region 收物理像素：逻辑 8 在 200% 下是 16，跟 DWM 一样随 DPI 缩放。
-    const int radiusPx = qRound(shape.cornerLogical * d);
-    if (shape.cornerLogical > 0 && radiusPx > 0) {
-        // 先关 DWM 圆角再装 Region：两套掩码同时生效时半径不一致，角内侧会留 1px 透明缝
-        // （深色窗口在浅色桌面上就是"四角内侧一圈白边"）。
+    if (shape.cornerLogical > 0) {
+        // 先尝试 DWM：它带的抗锯齿是 Region 永远拿不到的那部分。
+        if (applySystemChrome(handle, shape.cornerLogical)) {
+            // DWM 接管了形状，Region 必须清空：两套掩码半径不同会留 1px 透明缝。
+            SetWindowRgn(hwnd, nullptr, TRUE);
+            return true;
+        }
+        // 兜底：Win10 或窗口没有系统框样式，DWM 不会画弧，只能自己切。
         applySystemChrome(handle, 0);
+        const int radiusPx = qRound(shape.cornerLogical * d);
+        if (radiusPx <= 0)
+            return false;
         RECT rc{};
         if (!GetWindowRect(hwnd, &rc))
             return false;
@@ -105,7 +117,7 @@ inline bool applySurfaceShape(qintptr handle, qreal dpr, const SurfaceShape &sha
 // 沿边量到的第一命中点就是圆弧与边的切点，数值直接等于半径。
 struct SurfaceShapeSample {
     bool valid = false;
-    bool hasRegion = false; // false = 形状由 DWM 接管，此时 Region 为空，四角半径按系统档
+    bool hasRegion = false; // false = 形状由 DWM 接管（beta8 起的常态），此时 Region 为空
     int width = 0;          // 物理像素
     int height = 0;
     int insetTL = -1;
@@ -160,27 +172,28 @@ inline SurfaceShapeSample sampleSurfaceShape(qintptr handle)
     return s;
 }
 
-// DWM 圆角能力与当前偏好：**只读**（Get 不改形状），给取证文件附一句环境事实。
+// DWM 圆角当前偏好：**只读**（Get 不改形状），给取证文件附一句环境事实。
 //
-// 为什么要单独探：applySystemChrome 的返回值把两件事压成了一个 bool——
-// 「DwmSetWindowAttribute 成功」与「radius > 0」。拿它当"这台机器支不支持 DWM 圆角"
-// 用，只要传进去的半径是 0，它必然回 false。让位态正是拿主题令牌做这个探测，
-// 令牌一旦取到小值（A 皮肤 3），leftLogical 就悄悄退成 3 而不是系统 8，
-// 表现为「开合右侧栏时窗口左角跳一下」，而且四个判据脚本全绿——没有一条会看窗角。
+// 为什么要单独探：applySystemChrome 的返回值只说明"这次下发成没成"，
+// 而形状真实来源有两个（DWM 画、Region 切），取证文件必须写清这一轮到底走的是哪条。
+// 偏好值 2=ROUND（逻辑 8）、3=ROUNDSMALL（逻辑 4）、1=DONOTROUND。
 inline QString dwmCornerNote(qintptr handle)
 {
 #if defined(Q_OS_WIN)
     HWND hwnd = reinterpret_cast<HWND>(handle);
     if (!hwnd)
-        return QStringLiteral("  DWM=未知");
+        return QStringLiteral("  DWM偏好=未知");
     DWORD cur = 0;
     DWORD got = sizeof(cur);
     const HRESULT hr = DwmGetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */,
                                              &cur, got);
     if (FAILED(hr))
         return QStringLiteral("  DWM偏好=读不到");
-    // 1 = DONOTROUND, 2 = ROUND, 3 = ROUNDSMALL
-    return QStringLiteral("  DWM偏好=%1").arg(int(cur));
+    const QString name = cur == kDwmCornerRound      ? QStringLiteral("ROUND 8")
+                       : cur == kDwmCornerRoundSmall ? QStringLiteral("ROUNDSMALL 4")
+                       : cur == kDwmCornerDoNotRound ? QStringLiteral("DONOTROUND")
+                                                     : QStringLiteral("其他(%1)").arg(int(cur));
+    return QStringLiteral("  DWM偏好=%1").arg(name);
 #else
     Q_UNUSED(handle)
     return QString();
@@ -202,12 +215,13 @@ inline QString describeSurfaceShape(const QString &name, qintptr handle, qreal d
                              .arg(s.height)
                              .arg(qRound(s.width / d))
                              .arg(qRound(s.height / d));
-    // 没有 Region = 这一轮明确要矩形（最大化/全屏）。旧版这里写「形状=DWM(四角弧)」，
-    // 而 DWM 在 WS_POPUP 上可能根本没画——那句读回是假的，T-78 起只报看到的事实。
+    // 没有 Region 已经不是"这一轮要矩形"的意思了（beta8 起圆角常态走 DWM）：
+    // 无 Region + 偏好 2/3 = DWM 画的弧；无 Region + 偏好 1 = 直角。两件事分开报，
+    // 不写「形状=DWM(四角弧)」那种不读像素就自证的结论（T-78 的坑）。
     if (!s.hasRegion)
-        return head + QStringLiteral("形状=矩形(无 Region；圆角时不该出现这行)") + dwmCornerNote(handle);
+        return head + QStringLiteral("形状=DWM(无 Region，弧由合成器画)") + dwmCornerNote(handle);
     return head
-        + QStringLiteral("形状=Region  TL=%1 TR=%2 BL=%3 BR=%4（逻辑；0=直角）%5")
+        + QStringLiteral("形状=Region 兜底  TL=%1 TR=%2 BL=%3 BR=%4（逻辑；0=直角）%5")
               .arg(lx(s.insetTL), lx(s.insetTR), lx(s.insetBL), lx(s.insetBR), dwmCornerNote(handle));
 }
 

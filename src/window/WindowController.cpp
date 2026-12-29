@@ -3247,7 +3247,7 @@ void WindowController::action(const QString &name, const QVariant &value)
         // 这里量的是「位移返回瞬间两窗的最大错位」，与合成器无关，可以稳定复现。
 #if defined(Q_OS_WIN)
         // 单窗模型：没有第二个窗口可以比对错位，「画面跟不跟手」这条读数在新模型里
-        // 恒为 0（同一个窗口）。真拖拽的验收改由 tools/qa/measure_window_sync.ps1 取证。
+        // 恒为 0（同一个窗口）。真拖拽的验收改由 tools/qa/measure_drag_single_window.ps1 取证。
         Log::info(QStringLiteral("拖窗跟手：单窗模型，无第二窗可比对（读数恒为 0）"));
 #endif
     } else if (name == QLatin1String("toggleAlwaysOnTop")) {

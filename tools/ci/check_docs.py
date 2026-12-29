@@ -11,6 +11,7 @@
   D2 名单    只允许存在的长期文档；其余必须移出仓库（历史索引进 docs/HISTORY.md）
   D3 引用    禁止跨文档章节号引用（`HANDOFF §3.4x` 这类），历史 release-notes 豁免
   D4 证据    docs/evidence/ 只留当前批：目录数 ≤ 2、总体积 ≤ 40 MB
+  D5 双语    3.8.0 起每份发版说明中英各一份（英文只从 <版本>.en.md 取，缺了就静默降级）
 
 D3 的理由：章节号是"位置"，不是"事实"。一旦别的文档按位置引用，被引用的
 文档就删不掉了——这是 HANDOFF 长成 321 KB 的结构性原因。
@@ -74,6 +75,9 @@ CROSS_REF_EXEMPT_PREFIX = ("docs/release-notes/", "CHANGELOG.md", "docs/HISTORY.
 # D4
 EVIDENCE_MAX_DIRS = 2
 EVIDENCE_MAX_MB = 40.0
+
+# D5：英文发版说明从 3.8.0 起是更新提示的取数来源，之后每版都要有
+EN_NOTES_SINCE = (3, 8, 0)
 
 
 def kb(path: Path) -> float:
@@ -165,13 +169,42 @@ def check_evidence() -> list[str]:
     return bad
 
 
+def check_bilingual() -> list[str]:
+    """D5：3.8.0 起每份发版说明要有中英各一份。
+
+    3.8.0 把英文更新提示接到 `docs/release-notes/<版本>.en.md`，但没有任何
+    判据要求这份文件存在——取不到就静默退回"只显示版本号"，中文界面完全
+    正常，只有英文界面看得出来。4.9.0-beta1～beta9 九版就这样空转了一个系列。
+    """
+    bad: list[str] = []
+    d = ROOT / "docs" / "release-notes"
+    if not d.is_dir():
+        return bad
+    for p in sorted(d.glob("*.md")):
+        if p.name.endswith(".en.md"):
+            zh = p.with_name(p.name[: -len(".en.md")] + ".md")
+            if not zh.exists():
+                bad.append(f"D5 {p.name} 没有对应的中文说明（英文版跟着中文版写，不许单独立）")
+            continue
+        m = re.match(r"^(\d+)\.(\d+)\.(\d+)", p.name)
+        if not m or tuple(int(x) for x in m.groups()) < EN_NOTES_SINCE:
+            continue
+        en = p.with_name(p.name[:-3] + ".en.md")
+        if not en.exists():
+            bad.append(
+                f"D5 {p.name} 缺英文版 {en.name}"
+                f"（3.8.0 起每份发版说明中英各一份；更新提示的英文说明只从 <版本>.en.md 取）"
+            )
+    return bad
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--report", action="store_true", help="只列清单，不判红")
     args = ap.parse_args()
 
     bad: list[str] = []
-    for fn in (check_budget, check_allowlist, check_cross_ref, check_evidence):
+    for fn in (check_budget, check_allowlist, check_cross_ref, check_evidence, check_bilingual):
         bad.extend(fn())
 
     if not bad:

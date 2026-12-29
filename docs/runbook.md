@@ -280,7 +280,7 @@ taskkill /F /IM Palune.exe 2>$null
 - **新增 QML / JS 文件必须先登记进 `CMakeLists.txt`**，再 configure；漏登记会在运行时 import 失败，而不是编译失败。
 - 全量门禁：`Get-ChildItem tools\ci\check_*.py` 逐个 `python`（`check_exe_deps.py` 需构建产物、`check_pixels.py` 需 exe 与片源，这两个出包前单独跑）；外加 `python tools\version\check_version.py`、`pwsh -NoProfile -File .\tools\release\check_qml.ps1`。
 - 单测：`build-693\Release\tst_*.exe`（当前 25 个），`-o "<path>,txt"` 落结果。
-- 文档门禁：`python tools\ci\check_docs.py`（预算 / 名单 / 跨文档章节号引用 / 证据体积）。
+- 文档门禁：`python tools\ci\check_docs.py`（预算 / 名单 / 跨文档章节号引用 / 证据体积 / 发版说明中英配对）。
 
 ## 10. 机侧取证（CLI）
 

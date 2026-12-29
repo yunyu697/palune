@@ -16,12 +16,18 @@ class TestSurface : public QObject
 
 private slots:
     // DWM 只替带系统框样式的窗口画圆角：裸 WS_POPUP 上它"接受设置但不画弧"。
+    // WS_* 只在 windows.h 里有，非 Windows 上这条没有可测对象（dwmRoundableStyle 恒 false），
+    // 直接跳过——CI 的覆盖率任务在 Linux 上也会编这个文件，不能让它因为缺符号变红。
     void roundableStyleRequiresFrameBits()
     {
+#if defined(Q_OS_WIN)
         QVERIFY(!dwmRoundableStyle(0));
         QVERIFY(dwmRoundableStyle(qintptr(WS_THICKFRAME)));
         QVERIFY(dwmRoundableStyle(qintptr(WS_CAPTION)));
         QVERIFY(!dwmRoundableStyle(qintptr(WS_POPUP)));
+#else
+        QSKIP("WS_* 只在 Windows 上存在，无框样式判据在本平台没有可测对象");
+#endif
     }
 
     // 想要的逻辑半径 → DWM 偏好 + 实际会画的半径。只有 8 / 4 两档，

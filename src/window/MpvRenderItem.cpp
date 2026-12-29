@@ -6,6 +6,8 @@
 #include <QOpenGLContext>
 #include <QOpenGLFramebufferObject>
 
+#include <cstring>
+
 namespace palune {
 
 namespace {
@@ -17,7 +19,13 @@ void *paluneGlProcAddress(void *, const char *name)
     QOpenGLContext *current = QOpenGLContext::currentContext();
     if (!current)
         return nullptr;
-    return reinterpret_cast<void *>(current->getProcAddress(name));
+    // 函数指针不能直接 reinterpret_cast 成 void*：MSVC 放过，GCC 报 invalid conversion。
+    // mpv 的 ABI 要的是 void*，所以按位搬过去；尺寸不等时编译期就红，不留静默截断。
+    const QFunctionPointer fn = current->getProcAddress(name);
+    void *address = nullptr;
+    static_assert(sizeof(address) == sizeof(fn), "GL 过程地址与 void* 尺寸不一致，不能按位搬");
+    std::memcpy(&address, &fn, sizeof(address));
+    return address;
 }
 
 } // namespace

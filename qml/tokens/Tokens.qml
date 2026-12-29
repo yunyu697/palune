@@ -484,6 +484,14 @@ QtObject {
     readonly property int speedMenuW: 160
     // 画面比例弹层：最大的档位名是「自动（跟随片源）」，比倍速菜单宽一档。
     readonly property int aspectMenuW: 196
+    // 应用内右键菜单（4.9.0 / T-82）：菜单项最长的是「打开路径或地址…」与
+    // 「打开截图目录」，加上勾选位（14）与子菜单箭头（10）后 264 才不挤；
+    // 它同时是主窗菜单与队列行菜单的唯一宽度，三皮肤不再各写一份。
+    readonly property int menuW: 264
+    // 右键菜单最多显示多少行（4.9.0 / T-82）：主菜单 35 项，全展开在 900 高的窗里
+    // 会顶满整窗，菜单从「贴着光标弹出」变成「挡住半个画面的一块板」。16 行 =
+    // 30×16 = 480，光标在中部时菜单仍落在光标处，超出部分滚动看。
+    readonly property int menuMaxRows: 16
     // 选中态小圆点（弹层里表示「当前这一档」），尺寸与圆角成对给。
     readonly property int dotS: 6
     readonly property int dotRadius: 3

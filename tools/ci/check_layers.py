@@ -34,6 +34,55 @@ CINCLUDE_RE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', re.MULTILINE)
 failures: list[str] = []
 
 
+def strip_qml_comments(text: str) -> str:
+    """剥掉 QML 注释再判（与 check_context_menu 同口径）。
+
+    注释里出现「MpvClient::setStageBackground」这类后端 API 名字是合法写法——
+    那是在解释契约，不是在调用。门禁要判的是代码，不能把注释当违规；
+    反过来也不能整行跳过，代码行尾的 `// 说明` 仍要保留前面的代码参与匹配。
+    """
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    in_str = False
+    in_block = False
+    while i < n:
+        ch = text[i]
+        nxt = text[i + 1] if i + 1 < n else ""
+        if in_block:
+            if ch == "*" and nxt == "/":
+                in_block = False
+                i += 2
+            else:
+                if ch == "\n":
+                    out.append(ch)
+                i += 1
+            continue
+        if in_str:
+            out.append(ch)
+            if ch == "\\" and nxt:
+                out.append(nxt)
+                i += 2
+                continue
+            if ch == '"' or ch == "'":
+                in_str = False
+            i += 1
+            continue
+        if ch == "/" and nxt == "/":
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+        if ch == "/" and nxt == "*":
+            in_block = True
+            i += 2
+            continue
+        if ch == '"' or ch == "'":
+            in_str = True
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
 def qml_files(folder: Path) -> list[Path]:
     return sorted(folder.rglob("*.qml")) if folder.is_dir() else []
 
@@ -44,19 +93,19 @@ def main() -> int:
     layouts = qml_files(QML / "layouts")
 
     for path in components:
-        text = path.read_text(encoding="utf-8")
+        text = strip_qml_comments(path.read_text(encoding="utf-8"))
         for imp in IMPORT_RE.findall(text):
             if "layouts" in imp:
                 failures.append(f"{path.relative_to(ROOT)}：L1 组件不得 import 布局（{imp.strip()}）")
 
     for path in tokens:
-        text = path.read_text(encoding="utf-8")
+        text = strip_qml_comments(path.read_text(encoding="utf-8"))
         for imp in IMPORT_RE.findall(text):
             if "components" in imp or "layouts" in imp:
                 failures.append(f"{path.relative_to(ROOT)}：L0 令牌不得 import 组件/布局（{imp.strip()}）")
 
     for path in layouts:
-        text = path.read_text(encoding="utf-8")
+        text = strip_qml_comments(path.read_text(encoding="utf-8"))
         if PLAYER_CALL_RE.search(text):
             failures.append(f"{path.relative_to(ROOT)}：布局中出现播放器方法调用")
         if MPV_RE.search(text):
@@ -70,7 +119,7 @@ def main() -> int:
     for path in all_qml:
         if path.is_relative_to(QML / "layouts"):
             continue
-        text = path.read_text(encoding="utf-8")
+        text = strip_qml_comments(path.read_text(encoding="utf-8"))
         if PLAYER_CALL_RE.search(text):
             failures.append(
                 f"{path.relative_to(ROOT)}：QML 直接调用播放器后端方法（改走 win.action）"

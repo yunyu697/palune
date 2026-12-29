@@ -86,7 +86,10 @@ bool MpvClient::ensureRenderContext(void *(*getProcAddress)(void *, const char *
         const char *names[] = {"mpv_render_context_create", "mpv_render_context_free",
                                "mpv_render_context_render", "mpv_render_context_set_update_callback",
                                "mpv_render_context_set_parameter"};
-        void *fns[5] = {nullptr, nullptr, nullptr, nullptr, nullptr};
+        // QLibrary::resolve 返回的是 QFunctionPointer（函数指针），不能落到 void* 里：
+        // MSVC 允许这条隐式转换，GCC 直接报 invalid conversion（CI 的 Linux 覆盖率构建就死在这）。
+        // 中间统一用 QFunctionPointer 收，再 reinterpret_cast 到各自函数指针类型，两端通吃。
+        QFunctionPointer fns[5] = {nullptr, nullptr, nullptr, nullptr, nullptr};
         for (int i = 0; i < 5; ++i) {
             fns[i] = m_library->resolve(names[i]);
             if (!fns[i]) {

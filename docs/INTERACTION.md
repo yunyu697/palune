@@ -294,3 +294,14 @@
 2. **一律右省略**：队列行名、组头目录名、「最近打开」都用 `ElideRight`。剧集文件靠尾部区分（`S01E07` / `第 7 集`），`ElideMiddle` 挖掉的正是区分点；真被截断时悬停 600ms 出全名，没截不弹。
 3. **当前项自动跟随**：`queue.currentIndex` 变即滚动到该行（`positionViewAtIndex(Contain)`，行已可见时不抖）。定位必须走 `rowIndexOfQueue()` 换算——组头也占行，直接拿队列 index 会定位错行。
 4. 以上三条由 `tools/ci/check_queue_rows.py` G1～G5 守，注入见 `verify_queue_rows_red.py`。
+
+## F. 右键菜单的交互定则（4.9.0 T-82）
+
+1. **只有一份菜单实现**：`qml/components/ContextMenu.qml` 自绘行高 / 内距 / 悬停 / 勾选位 / 分隔线 / 子菜单箭头；`qml/**` 里不再出现 Controls 的 `Menu`/`MenuItem`/`MenuSeparator`。只补 palette 与 background 不算「做了菜单」——那是把系统默认底色换掉，行本身没变。
+2. **内容与外观分开**：`entries` 只描述「有哪些行、点了做什么」（`label` / `run` 闭包 / `kind` / `checkable`+`checked` / `danger` / `enabled` / `visible`），画法只有一份。`run` 是调用方给的闭包，组件不认识 `win.action`，不会出现「组件里一份动作名、调用方另有一份」。
+3. **勾选位常驻对齐**：整张表有 `checkable` 行时，所有行（含普通行）都留出 14px 勾选位；没有勾选行（「打开最近」）整栏不留空沟。勾号两条 2px 圆头斜杠自绘，不引图标也不依赖字体里的 `✓`。
+4. **必须能滚、必须贴边、不许顶满整窗**：菜单内容用 `Flickable` 封顶，上限取「窗口剩余高度」与「`menuMaxRows`×`rowH`=480」两者较小值（35 项全展开约 1100px，要能滚到最后一项「退出」）。只夹窗口高度时，主菜单会被拉到 `y=spaceXS`、高等于整窗，光标在哪看不出关系——那已不是菜单而是一块板。高度预算还要裁到整行边界，最后一行被切一半会被读成裁切 bug；打开位置按 `x`/`y` 各自钳制进窗口，不做翻转——翻转会让「点在哪里」与「菜单从哪里长出来」脱钩。
+5. **危险项红字、悬停才红底**：「退出」「从队列移除」平时只是 `tokens.danger` 字色，指到才上 `dangerHover` 底；常驻红底会被读成「这一项已经出错了」。
+6. **二级只有一层**：点带 `›` 的行时先关本层再开子层（否则要关两次）；子层由调用方另开一个 `ContextMenu` 实例，组件不实例化自己。
+7. **行级入口落在被点的那一行**：队列行右键给「播放此项 / 上移 / 下移 / 从队列移除」，四个动作全部复用已有队列 API（`setCurrentIndex`/`moveUp`/`moveDown`/`removeAt`），首行上移与末行下移置灰。媒体库行级右键另立挂账（四套 delegate，成本另算）。
+8. 以上由 `tools/ci/check_context_menu.py` G1～G3 守（唯一实现 / 结构完整 / 动作已登记），注入见 `verify_context_menu_red.py`。

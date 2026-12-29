@@ -1,12 +1,12 @@
 {
   "note": "由 tools/i18n/build_qm.py 生成；不要手改，改了就重跑脚本",
   "ts": "i18n/palune_en_US.ts",
-  "ts_sha256": "16c15d906072ab7b09e7123dd9c20a9227063a9cd286f88a7884492a1006bb7b",
+  "ts_sha256": "489e2a43819ea64cf937a0068c6c2c38d9163d50d8cc64c575d69fc4a257f411",
   "ts_sha256_note": "行尾归一成 LF 后取哈希，跨平台可复现",
-  "ts_messages": 1107,
+  "ts_messages": 1108,
   "qm": "i18n/palune_en_US.qm",
-  "qm_sha256": "fd995a22549b3305e837ba4d0721f861a3a5125743621fba9b87aa198a4c2126",
-  "qm_bytes": 126947,
-  "lrelease": "C:\\Qt\\6.8.3\\msvc2022_64\\bin\\lrelease.EXE",
+  "qm_sha256": "179ff2dda49b85cdb92729c9dc21401157406486746882894270ecdc48bb736d",
+  "qm_bytes": 127026,
+  "lrelease": "C:\\Qt\\6.8.3\\msvc2022_64\\bin\\lrelease.exe",
   "lrelease_version": "lrelease version 6.8.3"
 }

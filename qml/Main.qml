@@ -266,7 +266,7 @@ Item {
             if (mouse.button === Qt.RightButton) {
                 const wantsMenu = typeof prefs === "undefined" || prefs.contextMenuOnRightClick
                 if (wantsMenu && root.hasFile)
-                    contextMenu.popup()
+                    root.openContextMenu(mouse.x, mouse.y)
             } else if (mouse.button === Qt.LeftButton) {
                 const clickAction = typeof prefs !== "undefined" ? prefs.clickAction : "playPause"
                 if (clickAction === "none" || !root.hasFile)
@@ -294,154 +294,160 @@ Item {
         }
     }
 
-    Menu {
+    // 右键菜单（T-82）：一张自绘表，内容在每次打开时按当前状态现算。
+    //
+    // 旧实现是 Controls 的 Menu：三皮肤下只有底板颜色跟着 palette 变，行高、内距、
+    // 悬停、勾选位、分隔线、子菜单箭头全是 Basic 默认——所以用户的判断是「完全没做」。
+    // 另有第二个问题：35 项全展开约 1100px，900 高的窗口里下半截（截图 / 设置 / 退出）
+    // 落在窗外，而 Menu 自己不滚动。
+    // 现在内容与外观分开：entries 只描述「有哪些行、点了做什么」，画法在
+    // qml/components/ContextMenu.qml 里只有一份。
+    readonly property string iconBase: "qrc:/resources/icons/"
+
+    ContextMenu {
         id: contextMenu
-        palette.text: tokens.text
-        palette.windowText: tokens.text
-        palette.window: tokens.bg
-        background: Rectangle {
-            color: tokens.layerCard
-            radius: tokens.radiusM
-            border.width: tokens.stroke
-            border.color: tokens.borderStrong
+        tokens: tokens
+        iconBase: root.iconBase
+        onActivated: function (entry) {
+            if (entry && entry.run)
+                entry.run()
         }
-        MenuItem { text: qsTr("播放 / 暂停"); onTriggered: win.action("playPause") }
+        onSubRequested: function (entry, at) {
+            subMenu.entries = entry && entry.entries ? entry.entries : []
+            subMenu.openAt(at.x, at.y)
+        }
+    }
+
+    // 二级菜单单独一个实例：组件不实例化自己，嵌套只有一层且由调用方负责。
+    ContextMenu {
+        id: subMenu
+        tokens: tokens
+        iconBase: root.iconBase
+        onActivated: function (entry) {
+            if (entry && entry.run)
+                entry.run()
+        }
+    }
+
+    // 「打开最近」的二级内容：最近记录是数据，条目数随历史变，不能写死在表里。
+    function recentEntries() {
+        const list = []
+        const files = win.recentFiles
+        if (files.length === 0)
+            list.push({ label: qsTr("（暂无最近记录）"), enabled: false })
+        for (let i = 0; i < files.length; ++i) {
+            const file = files[i]
+            list.push({
+                label: file.name,
+                run: function () { win.openRecentFile(file.path) }
+            })
+        }
+        return list
+    }
+
+    // 循环档位：三档直接列出来，比「点一下切一档」更快认出当前在哪档。
+    function loopEntries() {
+        const mode = typeof prefs !== "undefined" ? prefs.loopMode : "off"
+        return [
+            { label: qsTr("关"), checkable: true, checked: mode === "off",
+              run: function () { win.action("toggleLoop", "off") } },
+            { label: qsTr("单个文件"), checkable: true, checked: mode === "one",
+              run: function () { win.action("toggleLoop", "one") } },
+            { label: qsTr("整个队列"), checkable: true, checked: mode === "all",
+              run: function () { win.action("toggleLoop", "all") } }
+        ]
+    }
+
+    function contextEntries() {
+        const list = []
+        list.push({ label: qsTr("播放 / 暂停"), run: function () { win.action("playPause") } })
         // 续播之后的「反悔」出口：从上次位置接着放时，用户第一个想找的就是「从头开始」。
-        MenuItem {
-            text: qsTr("从头播放")
-            visible: root.hasFile
-            onTriggered: win.action("seekToStart")
-        }
-        MenuItem { text: qsTr("全屏 / 还原"); onTriggered: win.action("toggleFullscreen") }
+        list.push({ label: qsTr("从头播放"), visible: root.hasFile,
+                    run: function () { win.action("seekToStart") } })
+        list.push({ label: qsTr("全屏 / 还原"), run: function () { win.action("toggleFullscreen") } })
         // 4.5.0（T-33）：前六项按频次重排，要覆盖日常动线——播放/从头/全屏之后
         // 紧接着就是「换音轨、开关字幕、换片」。原来这两项排在第八位之后，
         // 「窗口置顶」「迷你模式」这种一天点一次的反而占了前六。
-        MenuItem { text: qsTr("音轨…"); onTriggered: win.action("showAudioMenu") }
-        MenuItem { text: qsTr("字幕…"); onTriggered: win.action("showSubtitleMenu") }
-        MenuItem { text: qsTr("打开文件…"); onTriggered: win.action("openFile") }
-        MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
-        MenuItem {
-            text: qsTr("窗口置顶")
-            checkable: true
-            checked: win.alwaysOnTop
-            onTriggered: win.action("toggleAlwaysOnTop")
-        }
-        MenuItem {
-            text: qsTr("迷你模式")
-            checkable: true
-            checked: win.miniMode
-            onTriggered: win.action("toggleMiniMode")
-        }
-        MenuItem { text: qsTr("打开文件夹…"); onTriggered: win.action("openFolder") }
-        MenuItem { text: qsTr("打开路径或地址…"); onTriggered: win.action("openUrl") }
-        MenuItem {
-            text: qsTr("粘贴路径并打开")
-            onTriggered: win.action("pastePath")
-        }
+        list.push({ label: qsTr("音轨…"), run: function () { win.action("showAudioMenu") } })
+        list.push({ label: qsTr("字幕…"), run: function () { win.action("showSubtitleMenu") } })
+        list.push({ label: qsTr("打开文件…"), run: function () { win.action("openFile") } })
+        list.push({ kind: "sep" })
+        list.push({ label: qsTr("窗口置顶"), checkable: true, checked: win.alwaysOnTop,
+                    run: function () { win.action("toggleAlwaysOnTop") } })
+        list.push({ label: qsTr("迷你模式"), checkable: true, checked: win.miniMode,
+                    run: function () { win.action("toggleMiniMode") } })
+        list.push({ label: qsTr("打开文件夹…"), run: function () { win.action("openFolder") } })
+        list.push({ label: qsTr("打开路径或地址…"), run: function () { win.action("openUrl") } })
+        list.push({ label: qsTr("粘贴路径并打开"), run: function () { win.action("pastePath") } })
         // 「打开最近」留在播放器这一层：它曾经只挂在媒体库的页签里，
         // 关掉媒体库后本地用户就失去了唯一的「上次看到哪儿」。
-        Menu {
-            id: recentMenu
-            title: qsTr("打开最近")
-            enabled: win.recentFiles.length > 0
-            palette.text: tokens.text
-            palette.windowText: tokens.text
-            palette.window: tokens.bg
-            background: Rectangle {
-                color: tokens.layerCard
-                radius: tokens.radiusM
-                border.width: tokens.stroke
-                border.color: tokens.borderStrong
-            }
-            MenuItem {
-                text: qsTr("（暂无最近记录）")
-                visible: win.recentFiles.length === 0
-                enabled: false
-            }
-            Repeater {
-                model: win.recentFiles
-                delegate: MenuItem {
-                    required property var modelData
-                    text: modelData.name
-                    onTriggered: win.openRecentFile(modelData.path)
-                }
-            }
-        }
-        MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
-        // 第二组：「换个片源」与窗口形态。窗口置顶/迷你模式一天点一次，从原前六降到这里。
-        // 音色、章节、书签同属内容层（低频），跟在后面。
-        MenuItem { text: qsTr("音色…"); onTriggered: win.action("showToneMenu") }
-        MenuItem { text: qsTr("章节…"); onTriggered: win.action("showChapterMenu") }
+        list.push({ kind: "sub", label: qsTr("打开最近"),
+                    enabled: win.recentFiles.length > 0, entries: root.recentEntries() })
+        list.push({ kind: "sep" })
+        // 第二组：「换个片源」与内容层（低频）。窗口置顶 / 迷你模式一天点一次，已降到上一组。
+        list.push({ label: qsTr("音色…"), run: function () { win.action("showToneMenu") } })
+        list.push({ label: qsTr("章节…"), run: function () { win.action("showChapterMenu") } })
         // 书签紧跟在章节之后：都属于「按时间点定位」，放在一起比藏进设置页好找。
-        MenuItem { text: qsTr("加书签"); onTriggered: win.action("addBookmark") }
-        MenuItem { text: qsTr("书签…"); onTriggered: win.action("showBookmarks") }
-        MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
-        MenuItem { text: qsTr("添加到队列…"); onTriggered: win.action("addToQueue") }
-        MenuItem { text: qsTr("播放队列…"); onTriggered: win.action("openQueue") }
-        // 4.5.0（T-33）：媒体库与播放队列都是「右侧面板入口」，放在一起；
-        // 原来媒体库被扔在底部杂项组（截图/设置之间），跟队列隔了三个分隔线。
-        MenuItem { text: qsTr("媒体库…"); visible: win.libraryEnabled; onTriggered: win.action("openLibrary") }
-        MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
+        list.push({ label: qsTr("加书签"), run: function () { win.action("addBookmark") } })
+        list.push({ label: qsTr("书签…"), run: function () { win.action("showBookmarks") } })
+        list.push({ kind: "sep" })
+        list.push({ label: qsTr("添加到队列…"), run: function () { win.action("addToQueue") } })
+        list.push({ label: qsTr("播放队列…"), run: function () { win.action("openQueue") } })
+        // 4.5.0（T-33）：媒体库与播放队列都是「右侧面板入口」，放在一起。
+        list.push({ label: qsTr("媒体库…"), visible: win.libraryEnabled,
+                    run: function () { win.action("openLibrary") } })
+        list.push({ kind: "sep" })
         // 专业播放器的两个高频动作：逐帧与 A-B 循环。快捷键之外必须能从菜单点到，
         // 否则用户只会「怀疑这播放器没有逐帧」。
-        MenuItem { text: qsTr("上一帧"); onTriggered: win.action("frameStepBack") }
-        MenuItem { text: qsTr("下一帧"); onTriggered: win.action("frameStepForward") }
-        MenuItem {
-            text: player.abLoopB >= 0 ? qsTr("取消 A-B 循环") : qsTr("A-B 循环")
-            onTriggered: player.abLoopB >= 0 ? win.action("abLoopClear") : win.action("abLoopCycle")
-        }
-        // 循环档位：三档直接列出来，比「点一下切一档」更快认出当前在哪档。
-        Menu {
-            id: loopMenu
-            title: qsTr("循环播放")
-            palette.text: tokens.text
-            palette.windowText: tokens.text
-            palette.window: tokens.bg
-            background: Rectangle {
-                color: tokens.layerCard
-                radius: tokens.radiusM
-                border.width: tokens.stroke
-                border.color: tokens.borderStrong
-            }
-            MenuItem {
-                text: qsTr("关")
-                checkable: true
-                checked: prefs.loopMode === "off"
-                onTriggered: win.action("toggleLoop", "off")
-            }
-            MenuItem {
-                text: qsTr("单个文件")
-                checkable: true
-                checked: prefs.loopMode === "one"
-                onTriggered: win.action("toggleLoop", "one")
-            }
-            MenuItem {
-                text: qsTr("整个队列")
-                checkable: true
-                checked: prefs.loopMode === "all"
-                onTriggered: win.action("toggleLoop", "all")
-            }
-        }
+        list.push({ label: qsTr("上一帧"), run: function () { win.action("frameStepBack") } })
+        list.push({ label: qsTr("下一帧"), run: function () { win.action("frameStepForward") } })
+        const looping = player.abLoopB >= 0
+        list.push({ label: looping ? qsTr("取消 A-B 循环") : qsTr("A-B 循环"),
+                    run: function () { win.action(looping ? "abLoopClear" : "abLoopCycle") } })
+        list.push({ kind: "sub", label: qsTr("循环播放"), entries: root.loopEntries() })
         // 跳片头/片尾：只在设了秒数时才有意义，但菜单项常驻（隐藏入口比多点一下更糟），
         // 没设秒数时动作会给出「去设置里填」的提示。
-        MenuItem {
-            text: qsTr("跳过片头")
-            visible: root.hasFile && !player.live
-            onTriggered: win.action("skipIntro")
+        list.push({ label: qsTr("跳过片头"), visible: root.hasFile && !player.live,
+                    run: function () { win.action("skipIntro") } })
+        list.push({ label: qsTr("跳到片尾"), visible: root.hasFile && !player.live,
+                    run: function () { win.action("skipOutro") } })
+        list.push({ kind: "sep" })
+        list.push({ label: qsTr("截图"), run: function () { win.action("screenshot") } })
+        list.push({ label: qsTr("打开截图目录"),
+                    run: function () { win.action("openScreenshotFolder") } })
+        list.push({ label: qsTr("设置"), run: function () { win.action("openSettings") } })
+        // 三主题共用一个「切换布局」入口：不在控制条上随主题增减，
+        // 避免同一动作在某些主题里找不到。
+        list.push({ label: qsTr("切换布局"), run: function () { win.action("cycleTheme") } })
+        list.push({ kind: "sep" })
+        // 退出是唯一致命项：红字 + 悬停红底，与队列「从队列移除」同一套危险口径。
+        list.push({ label: qsTr("退出"), danger: true, run: function () { win.action("exit") } })
+        return list
+    }
+
+    // 打开右键菜单（画面坐标 → 窗口坐标）：菜单挂在 Overlay 上，x/y 必须自己算，
+    // 否则默认落在窗口左上角——用户右键点了右下角，菜单从左上角弹出来。
+    function openContextMenu(mx, my) {
+        const at = root.mapToItem(null, mx, my)
+        contextMenu.entries = root.contextEntries()
+        contextMenu.openAt(at.x, at.y)
+    }
+
+    // 走查钩子（T-82）：PALUNE_SHOT_PIN=context-menu / context-sub。
+    // 弹出层不点开就拍不到，而菜单本体正是这一轮要检的对象。
+    Timer {
+        interval: 1500
+        running: typeof win !== "undefined" && win.shotPin("context-menu")
+        onTriggered: root.openContextMenu(root.width * 0.34, root.height * 0.28)
+    }
+
+    Timer {
+        interval: 1500
+        running: typeof win !== "undefined" && win.shotPin("context-sub")
+        onTriggered: {
+            subMenu.entries = root.loopEntries()
+            subMenu.openAt(root.width * 0.46, root.height * 0.34)
         }
-        MenuItem {
-            text: qsTr("跳到片尾")
-            visible: root.hasFile && !player.live
-            onTriggered: win.action("skipOutro")
-        }
-        MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
-        MenuItem { text: qsTr("截图"); onTriggered: win.action("screenshot") }
-        MenuItem { text: qsTr("打开截图目录"); onTriggered: win.action("openScreenshotFolder") }
-        MenuItem { text: qsTr("设置"); onTriggered: win.action("openSettings") }
-        // 三主题共用一个「切换布局」入口：不在控制条上随主题增减，避免同一动作在某些主题里找不到。
-        MenuItem { text: qsTr("切换布局"); onTriggered: win.action("cycleTheme") }
-        MenuSeparator { contentItem: Rectangle { implicitHeight: 1; color: tokens.stateHover } }
-        MenuItem { text: qsTr("退出"); onTriggered: win.action("exit") }
     }
 
     // 控制条唤出延迟（3.1）：鼠标进热区就立刻点亮，会让「只是路过底边」也闪一下控制条。

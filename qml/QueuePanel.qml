@@ -744,9 +744,13 @@ Item {
                             id: queueHover
                             anchors.fill: parent
                             hoverEnabled: true
+                            // T-82：右键也要进来（行级菜单），默认只收左键会把右键整块吞掉。
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
                             cursorShape: Qt.PointingHandCursor
                             property real pressY: 0
                             property bool dragging: false
+                            // 只有左键能起拖：右键按下后手抖两像素不该换序。
+                            property int pressedButton: Qt.NoButton
 
                             function listYOf(mouseY) {
                                 // queueRow 在 contentItem 里，mapFromItem 得到的是视口坐标；
@@ -758,9 +762,12 @@ Item {
                             onPressed: (mouse) => {
                                 pressY = mouse.y
                                 dragging = false
+                                pressedButton = mouse.button
                             }
                             onPositionChanged: (mouse) => {
-                                if (!pressed || rowItem.modelData.kind !== "item")
+                                if (!pressed || pressedButton !== Qt.LeftButton)
+                                    return
+                                if (rowItem.modelData.kind !== "item")
                                     return
                                 if (!dragging && Math.abs(mouse.y - pressY) > 8) {
                                     dragging = true
@@ -785,6 +792,12 @@ Item {
                                 const index = rowItem.modelData.index
                                 if (rowItem.modelData.kind !== "item")
                                     return
+                                if (mouse.button === Qt.RightButton) {
+                                    // T-82：行级菜单落在被点的那一行上（不是面板默认位置）。
+                                    const at = queueHover.mapToItem(null, mouse.x, mouse.y)
+                                    queuePanel.openRowMenu(index, at.x, at.y)
+                                    return
+                                }
                                 if (mouse.modifiers & Qt.ControlModifier) {
                                     queuePanel.toggleSelect(index)
                                 } else if (mouse.modifiers & Qt.ShiftModifier) {
@@ -977,6 +990,51 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    // 行级右键菜单（T-82）：队列行是「这一条片子」的操作面，右键就落在这一行上。
+    // 四个动作全部复用已有队列 API（setCurrentIndex / moveUp / moveDown / removeAt），
+    // 不新增 C++ 能力，也不会出现「菜单里有、别处没有」的第二份实现。
+    ContextMenu {
+        id: rowMenu
+        tokens: tokens
+        iconBase: queuePanel.iconBase
+        onActivated: function (entry) {
+            if (entry && entry.run)
+                entry.run()
+        }
+    }
+
+    function openRowMenu(index, sceneX, sceneY) {
+        const total = queue.count
+        rowMenu.entries = [
+            { label: qsTr("播放此项"), run: function () { queue.setCurrentIndex(index) } },
+            // 首行不能上移、末行不能下移：置灰比点了没反应更容易看懂。
+            { label: qsTr("上移"), enabled: index > 0,
+              run: function () { queue.moveUp(index) } },
+            { label: qsTr("下移"), enabled: index < total - 1,
+              run: function () { queue.moveDown(index) } },
+            { kind: "sep" },
+            // 移除是不可撤销的破坏性动作：红字 + 悬停红底，与主菜单「退出」同一口径。
+            { label: qsTr("从队列移除"), danger: true,
+              run: function () { queue.removeAt(index) } }
+        ]
+        rowMenu.openAt(sceneX, sceneY)
+    }
+
+    // 走查钩子（T-82）：PALUNE_SHOT_PIN=queue-row-menu 时在第一行钉一张行级菜单。
+    Timer {
+        interval: 1500
+        running: typeof win !== "undefined" && win.shotPin("queue-row-menu")
+        onTriggered: {
+            // 钉在第一行右端：行级菜单必须从被右击的那一行旁边长出来，
+            // 否则取证帧看不出它挂在谁身上（第一版钉在面板 35% 处，看着像浮在画面上）。
+            const row = queueList.itemAtIndex(0)
+            if (!row)
+                return
+            const at = row.mapToItem(null, row.width * 0.62, row.height * 0.5)
+            queuePanel.openRowMenu(0, at.x, at.y)
         }
     }
 }

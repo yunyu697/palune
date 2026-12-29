@@ -1868,6 +1868,11 @@
         <translation>Remove from queue</translation>
     </message>
     <message>
+        <location filename="../qml/QueuePanel.qml" line="1004"/>
+        <source>播放此项</source>
+        <translation>Play this item</translation>
+    </message>
+    <message>
         <location filename="../qml/QueuePanel.qml" line="390"/>
         <source>监控中：%1 个文件夹，新文件自动入队、失效文件自动移除</source>
         <translation>Watching %1 folder(s): new files join the queue, missing files leave it</translation>

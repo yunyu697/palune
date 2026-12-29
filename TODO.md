@@ -1,6 +1,6 @@
 # Palune 待办（唯一清单）
 
-**待办 82 · 进行中 1 · 待验收 4 · 已完成 68 · 挂账 7 · 待开工 2**
+**待办 83 · 进行中 1 · 待验收 4 · 已完成 69 · 挂账 8 · 待开工 1**
 
 主线（2026-12-26 四次校准）：产品目标是「原生感标杆的上手体验 + 高控制粒度播放器的可控性 + 媒体库连接，整体体验超过两者」，**不是**复刻 mpv 配置生态。执行顺序改为**先有全局设计，再谈功能**：
 
@@ -20,7 +20,7 @@
 
 ## 剩余工作全景（2026-12-27）
 
-还剩 **7 条挂账**，待开工 0。B5（4.8.0）把 T-11～T-15、T-20 六条审美决策一次收完；账外项（T-48/T-49/T-50/T-52）与 T-39、T-47 遗留已在 B1 清账。
+还剩 **8 条挂账**，待开工 1。B5（4.8.0）把 T-11～T-15、T-20 六条审美决策一次收完；账外项（T-48/T-49/T-50/T-52）与 T-39、T-47 遗留已在 B1 清账。
 
 ## 批次路线（4 批；每批一个版本，一批只出一次包）
 
@@ -93,7 +93,8 @@
 | T-79 | 4.9.0-beta3 实测（A 皮肤默认浮起卡片）：面板四角读作直角 | 卡片圆角必须看得见，且与窗缘弧严格同心；缝与圆角同出一个 token | 已完成：缝 spaceM→spaceXS、圆角=同心(窗圆角,4)=A8/B4/C14；机侧 1600×900 A 右缘 x=1595（距窗缘 4）、上缘 y=4、右上弧跨 8px；加门禁 Q3b（缝/圆角/chromeReserve 同 token），旧值见红 3 条 |
 | T-80 | 4.9.0-beta4 实测：按键高亮做得很粗糙 | 焦点环只在键盘输入后出现（指针按下即解除），不再给鼠标点过的键常挂 2px 强调环；窗控三键补悬停过渡与按下态；门禁 F1～F5 守口径 | 已完成（4.9.0-beta5）：根因是五处控件各拿 `activeFocus` 改自己的 `border.width` + `onClicked` 里 `forceActiveFocus()` → 点过常亮，且与控件 1px 描边抢同边。改法 `qml/components/FocusRing.qml` 叠层 + `uiState.focusRingArmed`（主窗/设置窗事件过滤器写：指针 false、按键 true，QML 只读）；窗控三键补 dur-2 悬停色过渡 + 0.985 按下缩；新门禁 `check_focus_ring.py` F1～F5，`verify_focus_ring_red.py` 5/5 注入判红后逐字节复绿。机侧 1600×900 三皮肤环均只在 `toggleFullscreen` 上出现（A 环直径 32、B/C 同），指针态同帧无环 |
 | T-81 | 4.9.0-beta4 实测：播放列表显示逻辑需要优化 | 行信息层级（序号/名称/时长/状态）与分组口径重定，中省略改尾省略并去扩展名，当前项与自动滚动可核；三皮肤机侧取证 | 已完成（4.9.0-beta6）：单目录不切段（`const grouped = order.length > 1`，组头 30px 不再白吃）、组头/行名/最近打开一律 ElideRight（中省略把「Incr...overing」的集号挖掉）、`ToolTip` 只在 `truncated` 时出全名、`followCurrent()` 经 `rowIndexOfQueue()` 换算行号后 `positionViewAtIndex(Contain)` 跟随当前项；新门禁 `check_queue_rows.py` G1～G5，注入 5/5 判红后逐字节复绿；提交 `e8aec1e`、安装包 59,246,620 B（zip 58,811,369 B） |
-| T-82 | 4.9.0-beta4 实测：右键菜单完全没做 | Menu 与 Controls Basic 默认切断（highlight/contentItem/内距/勾选位全部自绘），菜单项走同一套令牌；队列行与媒体库行补行级右键 | 待开工 |
+| T-82 | 4.9.0-beta4 实测：右键菜单完全没做 | Menu 与 Controls Basic 默认切断（highlight/contentItem/内距/勾选位全部自绘），菜单项走同一套令牌；队列行与媒体库行补行级右键 | 已完成（4.9.0-beta7）：自绘 `ContextMenu.qml` + Controls `Menu` 退场；队列行右键四动作（首末行置灰）；高度 = 窗口预算 ∩ 16 行且裁到整行。门禁 G1～G4 与 6/6 会红自证；机侧三帧 1600×900；包 59,252,156 B / zip 58,816,859 B。媒体库行级右键拆到 T-83 |
+| T-83 | 媒体库行级右键（拆自 T-82） | `LibraryPanel.qml` 四套 delegate 各给一份右键（播放 / 加入队列 / 资源管理器打开 / 从库移除），共用一个入口、复用已有媒体库 API | 挂账（四套 delegate 坐标与选中态换算成本高于队列单列表，等 T-82 实测反馈再定） |
 
 | T-27 | **B3** 拖入语义可配：默认立即播放、`Shift` 追加队列；列表文件（m3u/m3u8）按列表展开 | 三皮肤实机：拖 1 个文件立即播；`Shift` 拖 3 个只入队不打断当前；拖 m3u8 展开 N 项 | 已完成（4.6.1 已发布）：偏好 `playback.dropAction`（`play`/`append`，坏值归 `play`）+ Shift 取反由纯函数 `dropAppendOnly` 定档；`readPlaylist` 展开 m3u/m3u8（跳 `#` 行、相对路径按列表目录解析、`file://` 转本地、网络地址原样留），空列表退回原文件交 mpv 报错；设置页播放页新增「拖入文件时」两档；单测 3 例（展开 / 空列表回退 / 四组合定档），红验证把 `shiftHeld ? !append : append` 改成双向 `append` → `red_exit=1`，还原 `green_exit=0`；i18n 1083 条 / 124135 B；三皮肤证据 `t27\{a,b,c}-1600-dropaction.png`（页尾落点 `settings-scroll-end` 才拍得到该行） |
 | T-28 | **B3** 队列自由：拖拽排序、多选删除、保存/载入 m3u8；只读来源降级为「来源标记」不再锁编辑 | 实机：拖拽换序后实际播放顺序随动；存 m3u8 再载入项序一致；只读镜像项仍标来源但可排序 | 已完成（4.6.1 已发布）：`source` 降级为来源标记——`append`/`removeAt`/`moveUp`/`moveDown`/`sortByName`/`clear` 全部去掉 `readOnly()` 早退，`readOnly()` 只供界面显示「来自媒体库」；新增 `moveTo(from,to)`（`to` 夹到 `[0,count-1]`，当前项按 path 重定位）、`removeMany`（去重 + 只留合法下标 + 降序一次删，一次 changed 一次写盘，当前项 `qBound` 与 `removeAt` 同落点）、`saveM3u`/`loadM3u`（`#EXTM3U` + `#EXTINF:-1,`，本地写绝对路径，载入按列表目录解相对路径）、`saveAny`/`loadAny`（先看 64 字节头是否 `#EXTM3U` 再退扩展名，存载对话框同序 `*.m3u8 *.m3u` → `*.json`）；`WindowController::openSeries` 让「同剧再挑一集」只 `setCurrentIndex` 不重建队列（否则刚拖好的顺序一选集就回到剧集序）；面板加多选（Ctrl 切换 / Shift 范围 / 普通点击清选）与拖拽插入线，删除选中独立成「已选 N 项 · 删除 · 取消选择」一条，避免与「清空队列」两个同款垃圾桶并排误点；单测 18 例（新增 `moveToKeepsCurrentAndOrder`/`removeManyIsAtomic`/`m3u8RoundTrip`/`m3uResolvesRelativePaths`，`sourceLocksEditingUntilAdopted` 反向改写为 `sourceStaysEditableUntilMarkCleared`），红验证把降序 `std::sort` 改升序 → `red_exit=-1073741819`（0xC0000005 越界崩溃被抓住），还原 `green_exit=0`；i18n 1094 条 / 126084 B；证据 `t28\{a,b,c}-1600-queue-select.png`（e01/e03 描边 + 多选条）与 `t28\{a,b,c}-1600-queue-drag.png`（e04 淡到 0.45 的拖动源 + 插入线落在 e02 上缘，像素核验 accent `207,160,106` 各有 2 行）。插入线两次拍不到后改向：从「ListView 外层浮层 + 内容坐标 − contentY 算 y」搬进 delegate 自身，只由 `dropTo` 决定顶/底，不再有任何一层 clip 或布局能接管它的坐标 |

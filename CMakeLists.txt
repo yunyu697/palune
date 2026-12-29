@@ -315,6 +315,7 @@ qt_add_resources(Palune "app_resources"
         qml/components/EmptyState.qml
         qml/components/WindowButtons.qml
         qml/components/FocusRing.qml
+        qml/components/ContextMenu.qml
         qml/components/AdjustOsd.qml
         qml/components/SettingRow.qml
     qml/components/SettingGroupHead.qml
@@ -385,6 +386,21 @@ qt_add_resources(Palune "app_resources"
         resources/brand/png/tray-template-18.png
         resources/brand/png/tray-template-36.png
 )
+
+# QML/资源内容变更必须重跑 rcc（4.9.0 T-82 实测踩坑）。
+# VS 生成器不把单个 .qml 的内容变更当成 rcc 的依赖：改完菜单只 --build 会报
+# 「已是最新」，exe 里仍是上一版界面（旧界面差点被打进安装包）。
+# 这里在每次构建前比一次时间戳：源头比产物新就删掉过期的 qrc_app_resources.cpp，
+# 产物缺失 → rcc 必然重跑。绝不能反过来 touch 产物，那等于把旧内容标成最新。
+add_custom_target(app_resources_fresh
+    COMMAND ${CMAKE_COMMAND}
+        -DAPP_RES_OUT=${CMAKE_CURRENT_BINARY_DIR}/.qt/rcc/qrc_app_resources.cpp
+        -DAPP_RES_QML_DIR=${CMAKE_CURRENT_SOURCE_DIR}/qml
+        -DAPP_RES_ASSET_DIR=${CMAKE_CURRENT_SOURCE_DIR}/resources
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/fresh_app_resources.cmake
+    COMMENT "检查 QML/资源是否需要重跑 rcc"
+    VERBATIM)
+add_dependencies(Palune app_resources_fresh)
 
 if(WIN32)
     set_target_properties(Palune PROPERTIES WIN32_EXECUTABLE TRUE)

@@ -84,6 +84,8 @@ Item { anchors.margins: tokens.space3XL }
 | `seekLabelW` / `volumeW` | 52 / 120 | 时间码与音量条宽度 | — |
 | `transportVolumeW` | 110 | 控制条内音量条宽度（三皮肤共用） | 容量账本按同一个值算，否则同窗切皮肤按钮会进出 |
 | `seekTrackMin` | 120 | 进度条轨道最小可读长度 | 单行控制条里低于它就别再挤按钮，收按钮而不是压进度条 |
+| `menuW` | 264 | 应用内右键菜单宽度（主窗与队列行共用，4.9.0 T-82） | 行高 `rowH`；勾选位 `iconM`+`spaceS`，子菜单箭头 `iconS`；最长项「打开路径或地址…」在 264 下不挤 |
+| `menuMaxRows` | 16 | 右键菜单最多显示行数，超出滚动（4.9.0 T-82） | 乘 `rowH` 得 480；只夹窗口高度时 35 项主菜单会顶满整窗、与光标脱钩，16 行让菜单仍落在光标处 |
 
 判定标准（CI 的 D7）：`qml/components` 内控件的 `implicitHeight` 必须是令牌；令牌值 < `minHit` 时，
 文件里必须出现 `anchors.margins: -tokens.hitPad` 作为命中区补偿，否则判红。

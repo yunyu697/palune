@@ -287,3 +287,10 @@
 4. **入口顺序不随全屏变**：媒体库→队列→设置→全屏在窗口态与全屏态同序，只有全屏图标换内外箭头；全屏下入口仍可见（`showPanels`）。
 5. **设置窗宽度不是硬上限**：可拉到设计宽 ×1.25（A 1280 / B 1350 / C 700），内容块保持设计宽居中——拉宽只增留白。
 6. **「没有控件」只读状态（4.8.1）**：隐藏态遮罩不画东西，空图两可——判 `.state.json` 的 `chromeVisible=false` / `chromeReveal≈0`；存空图要 `PALUNE_SHOT_ALLOW_BLANK=1`，指针用 `PALUNE_SHOT_PIN=pointer-away` 钉。
+
+## E. 队列行的显示定则（4.9.0 T-81）
+
+1. **单目录不切段**：组头只在来源目录 > 1 时出现。单目录（打开一个目录、点「+」加片后的常态）不切段——组头是 30px 一整行，只为说「都在同一个目录」，白吃一行还把第一集挤出顶端。
+2. **一律右省略**：队列行名、组头目录名、「最近打开」都用 `ElideRight`。剧集文件靠尾部区分（`S01E07` / `第 7 集`），`ElideMiddle` 挖掉的正是区分点；真被截断时悬停 600ms 出全名，没截不弹。
+3. **当前项自动跟随**：`queue.currentIndex` 变即滚动到该行（`positionViewAtIndex(Contain)`，行已可见时不抖）。定位必须走 `rowIndexOfQueue()` 换算——组头也占行，直接拿队列 index 会定位错行。
+4. 以上三条由 `tools/ci/check_queue_rows.py` G1～G5 守，注入见 `verify_queue_rows_red.py`。

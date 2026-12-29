@@ -51,6 +51,7 @@
 #include <QMenu>
 #include <QQmlContext>
 #include <QScreen>
+#include <QPointer>
 #include <QSystemTrayIcon>
 #include <QVector>
 #include <QQmlComponent>
@@ -785,6 +786,22 @@ void AppController::startNormal()
                     seedUrls << seedPath;
                 if (!seedUrls.isEmpty())
                     m_windows->playQueue()->setUrls(seedUrls, 0);
+            }
+            // 截图造数：PALUNE_SHOT_QUEUE_CURRENT=<index> 在窗口起来之后把当前项挪过去。
+            // 「当前项跟随滚动」只可能靠状态变化拍到：静态截一张首行永远在列表顶端，
+            // followCurrent() 有没有接上都长一个样（T-81 的 G3 就没有证据）。
+            // 定 2500ms 是因为 QML 侧要在列表建好之后才有 rowIndexOfQueue 可走。
+            if (qEnvironmentVariableIsSet("PALUNE_SHOT_QUEUE_CURRENT") && m_windows
+                && m_windows->playQueue()) {
+                bool ok = false;
+                const int shotIndex = qEnvironmentVariable("PALUNE_SHOT_QUEUE_CURRENT").toInt(&ok);
+                if (ok && shotIndex >= 0) {
+                    QPointer<PlayQueue> shotQueue = m_windows->playQueue();
+                    QTimer::singleShot(2500, this, [shotQueue, shotIndex]() {
+                        if (shotQueue && shotIndex < shotQueue->count())
+                            shotQueue->setCurrentIndex(shotIndex);
+                    });
+                }
             }
             // 截图造数：PALUNE_SHOT_SEED_LIBRARY=<目录> 时把该目录加进媒体库（内部会起扫描）。
             // 抽屉/侧栏「列表末尾被底部胶囊压住」只有在库里有足够条目、列表真的铺到底时才拍得到；

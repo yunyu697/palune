@@ -38,7 +38,7 @@ BUDGET = {
     "docs/STRUCTURE-CATALOG.md": (480, 40),
     "docs/ARCHITECTURE.md": (700, 80),
     "docs/DESIGN-SYSTEM.md": (820, 80),
-    "docs/INTERACTION.md": (300, 24),
+    "docs/INTERACTION.md": (300, 26),      # 4.9.0 T-81：队列行口径（单目录不切段 / 右省略 / 当前项跟随）要连判据入口一起写，24 KB 时文件已在 24.5 KB 贴着上限
     "docs/runbook.md": (500, 46),
     "docs/RELEASES.md": (240, 24),
     "docs/HISTORY.md": (120, 12),

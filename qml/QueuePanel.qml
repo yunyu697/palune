@@ -279,20 +279,56 @@ Item {
             }
             buckets[key].push(i)
         }
+        // T-81：只有一个来源目录时不切段。
+        // 组头是 30px 的一整行，只为说一句「这些文件都在同一个目录」——单目录队列
+        // （最常见的形态：打开一个目录、点「+」加几个片）等于白吃一行，还让第一集
+        // 不在列表顶端。多目录才值得分段，那时它才是导航而不是噪声。
+        const grouped = order.length > 1
         const list = []
         for (let g = 0; g < order.length; ++g) {
             const key = order[g]
-            list.push({ kind: "header", folder: key,
-                        label: folderLabel(key), count: buckets[key].length })
+            if (grouped)
+                list.push({ kind: "header", folder: key, label: folderLabel(key),
+                            count: buckets[key].length, index: -1, name: "", path: "",
+                            display: "", current: false })
             for (let k = 0; k < buckets[key].length; ++k) {
                 const index = buckets[key][k]
-                list.push({ kind: "item", index: index,
+                // 两种行都带齐全部字段：缺字段会让 Text 拿到 undefined，
+                // qmllint 不报、运行时表现为空字符串或 "undefined" 上屏（老账）。
+                list.push({ kind: "item", folder: key, label: "", count: 0, index: index,
                             name: items[index].name, path: items[index].path,
                             display: queuePanel.displayName(items[index].name),
                             current: queue.currentIndex === index })
             }
         }
         return list
+    }
+
+    // 当前项在展示列表里的行号（组头占行，不能直接用队列 index 去定位）。
+    function rowIndexOfQueue(index) {
+        const list = queuePanel.rows
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i].kind === "item" && list[i].index === index)
+                return i
+        }
+        return -1
+    }
+
+    // T-81：当前项换人就把列表跟过去。
+    // 之前只有人手滚动才有机会看到当前行：自动下一集、点「下一集」、从媒体库开片之后，
+    // 高亮行不在视口里，用户的第一反应是「没切过去」。positionViewAtIndex(Contain)
+    // 只在行完全出界时才滚，行已可见时不抖动。
+    function followCurrent() {
+        if (typeof queue === "undefined" || typeof queueList === "undefined" || !queueList)
+            return
+        const row = rowIndexOfQueue(queue.currentIndex)
+        if (row >= 0)
+            queueList.positionViewAtIndex(row, ListView.Contain)
+    }
+
+    Connections {
+        target: typeof queue !== "undefined" ? queue : null
+        function onChanged() { queuePanel.followCurrent() }
     }
 
     // 两档都是「通高的列」，差的只是材料：卡片 = 四周留一条缝的浮起卡片，
@@ -609,7 +645,9 @@ Item {
                             color: tokens.textMuted
                             font.pixelSize: tokens.fontCaption
                             font.letterSpacing: tokens.trackingS
-                            elide: Text.ElideMiddle
+                            // T-81：组头是目录名，尾巴才是区分点（同一部剧的
+                            // 「Season 1 / Season 2」），省略中段等于默认它们同名。
+                            elide: Text.ElideRight
                         }
                         Text {
                             text: rowItem.modelData.kind === "header" ? rowItem.modelData.count : ""
@@ -672,7 +710,15 @@ Item {
                             text: rowItem.modelData.kind === "item" ? rowItem.modelData.display : ""
                             color: rowItem.modelData.current ? tokens.accent : tokens.text
                             font.pixelSize: tokens.fontS
-                            elide: Text.ElideMiddle
+                            // T-81：文件名右省略。之前用 ElideMiddle，长名变成
+                            // 「Incr...overing Hidden Gems」——被吞掉的正好是中间的集号与关键词，
+                            // 而剧集文件恰恰靠尾部（S01E07 / 第 7 集）区分。右边省略保住开头，
+                            // 尾号另有悬停提示兜底。
+                            elide: Text.ElideRight
+                            // 真的被截了才出提示：没截还弹一遍全文是噪声。
+                            ToolTip.visible: queueHover.containsMouse && rowTitle.truncated
+                            ToolTip.delay: 600
+                            ToolTip.text: rowTitle.text
                         }
 
                         // 时长列：定宽右对齐，行首行尾因此齐成一条线。
@@ -916,7 +962,8 @@ Item {
                         text: queuePanel.displayName(recentRow.modelData.name)
                         color: tokens.text
                         font.pixelSize: tokens.fontS
-                        elide: Text.ElideMiddle
+                        // T-81：与队列行同口径（右省略）。
+                        elide: Text.ElideRight
                     }
                     MouseArea {
                         id: recentHover

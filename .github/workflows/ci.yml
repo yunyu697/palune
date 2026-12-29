@@ -58,6 +58,8 @@ jobs:
         run: python tools/ci/check_queue_dock.py
       - name: 焦点环口径（只在键盘输入时画，五类控件同源）
         run: python tools/ci/check_focus_ring.py
+      - name: 队列行口径（单目录不切段 / 右省略 / 当前项跟随 / 截断才提示）
+        run: python tools/ci/check_queue_rows.py
 
       - name: 同心圆角（贴窗缘 chrome 与主窗口同心）
         run: python tools/ci/check_concentric.py

@@ -16,6 +16,7 @@ pwsh tools/release/fetch_win_runtime.ps1 -VerifyOnly
 |---|---|---|---|---|---|---|---|---|---|---|
 | libmpv-2.dll | `shinchiro/mpv-winbuild-cmake` | `20261106` | `mpv-dev-x86_64-20261106-git-9028187538.7z` | `b5a3cc91b5dabf88ad5bb21d000834da4fd0bbda30f4584d39c082127bd62414` | 31,801,743 B | 递归取归档中唯一的 `libmpv-2.dll` | `third_party/libmpv/libmpv-2.dll` | 121,944,064 B | `ccfb18e0b96a58cd36aed0be74284f29d37532ee5a4403a97c0700084239bb97` | `v0.42.0-3-g902818753` |
 | libsodium.dll | `jedisct1/libsodium` | `1.0.22-RELEASE` | `libsodium-1.0.22-msvc.zip` | `3e03a726fac4bc09cb61d8f29d658ef7a5eca0811de59082130414f7ca2e4279` | 17,690,194 B | 归档内含 Win32/ARM64/x64、Debug/Release、v142/v143 多份；**只取路径同时匹配 `\x64\` + `\Release\` + `\dynamic\` 的**，多版本时按完整路径降序取第一条（即 v143），绝不按遍历顺序取第一份 | `third_party/libsodium/libsodium.dll` | 462,848 B | `f656aeb789bfc3a2ac587fae1d7cfe278bbe8ce73f28da73b4d08282ea8f9fe3` | `1.0.22.0` |
+| opengl32sw.dll | Qt 官方二进制包（Qt 在线安装器 `6.8.3/msvc2022_64/bin`） | `6.8.3` | 无独立归档，直接从已装 Qt 取 | — | — | `C:\Qt\6.8.3\msvc2022_64\bin\opengl32sw.dll` | `third_party/opengl-sw/opengl32sw.dll` | 20,639,888 B | `b04de4541863bc7d8879040a78889c4849c1b1da2784c4630f734c146c2998ce` | 无版本资源 |
 
 `third_party/libmpv/include/` 下的头文件来自同一个 mpv-dev 归档（`include/mpv/`），
 随仓入库以便 CI 直接编译；升级 libmpv 时头文件需与 DLL 同批更新。
@@ -23,6 +24,13 @@ pwsh tools/release/fetch_win_runtime.ps1 -VerifyOnly
 历史说明：2026-11-08 之前本地包里的 `libsodium.dll` 是 1.0.20（349,184 B，
 sha256 `f1b56eb5…`），来源未固定、且不在 1.0.22 上游归档中。已按上表刷新为
 1.0.22，与 CI 取到同一个文件。
+
+`opengl32sw.dll` 取自 Qt 6.8.3 安装包，而当前构建与出包都用 6.9.3——这两个版本
+本机没有 6.9.3 的同名文件可选。它不是 Qt 的 C++ 库，而是导出 OpenGL 入口的
+软件光栅器（Mesa llvmpipe），由 Qt 的平台插件在初始化时按需加载，不参与 Qt
+的 ABI；2026-12-29 在 Qt 6.9.3 构建上用 `tools/qa/probe_software_gl.ps1` 实测
+两种启动方式（强制 `QT_OPENGL=software` 与不设变量自动兜底）都能正常出画面。
+本机将来装上带该文件的 6.9.3 包时，安装阶段会优先取 Qt `bin` 里的那一份。
 
 ## 未入库、随构建环境提供的依赖
 
@@ -35,10 +43,19 @@ sha256 `f1b56eb5…`），来源未固定、且不在 1.0.22 上游归档中。�
 | MSVC 运行库（vcruntime140 / msvcp140 等） | 构建机 VC Redist 目录（`VCINSTALLDIR/Redist/MSVC/*/x64/Microsoft.VC*.CRT`） | 14.51.36247.0（VS 18 Community）；`vcruntime140.dll` sha256 `d1f4225d…` | runner 自带 VS 的 Redist，版本随镜像滚动 | **不保证一致**，也不钉版本；ABI 兼容，属于“机器相关”输入 |
 | NSIS / CPack | CMake 自带 CPack + 本机 NSIS | 只影响安装器封装字节，不影响运行文件 | runner 自带 | 不比较 |
 
-`windeployqt` 还会从 Qt 安装目录额外带入 `D3Dcompiler_47.dll`（4,173,928 B）与
-`opengl32sw.dll`（20,639,888 B），用于 ANGLE / 软件 OpenGL 回退；二者同属上表
-Qt 行，随 Qt 版本与安装器变化，不在逐字节可复现范围。安装树其余 DLL 均已归入
-表中某一行（本项目不额外分发 ffmpeg 等二进制）。
+`windeployqt` 只会从 Qt 安装目录额外带入 `D3Dcompiler_47.dll`（4,669,440 B，本机
+Qt 6.9.3 部署读数），同属上表 Qt 行。
+
+**`opengl32sw.dll`（20,639,888 B，Mesa llvmpipe 软件 OpenGL 兜底）不走 windeployqt**：
+windeployqt 只在这个 exe 直接导入 `opengl32.dll` 时才部署它，Palune 走 Qt 自己的 GL
+入口，于是被漏掉；本机 Qt 6.9.3 的 `bin` 里也没有这个文件。缺它的包装到没有硬件
+OpenGL 的机器（远程桌面、虚拟显示适配器、太老的显卡）上只会弹
+「Failed to initialize graphics backend for OpenGL」然后退出——4.9.0-beta8 及更早
+的本机包就是这样。现在由 `CMakeLists.txt` 的安装阶段显式落位到 `bin`，来源列在
+运行时依赖表里，`package_windows.ps1` 的白名单与 `tools/qa/probe_software_gl.ps1`
+两道闸都盯着它。
+
+安装树其余 DLL 均已归入表中某一行（本项目不额外分发 ffmpeg 等二进制）。
 
 ### Qt 版本分叉：已验证 / 未验证范围
 

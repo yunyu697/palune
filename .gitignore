@@ -61,3 +61,6 @@ build-log-*.txt
 # 仓库只留当前批，且只留说明文件；判据见 tools/ci/check_docs.py D4
 docs/evidence/*
 !docs/evidence/README.md
+
+# 软件 OpenGL 兜底（Qt 的 opengl32sw.dll，20 MB，不入库，来源见 third_party/MANIFEST.md）
+third_party/opengl-sw/*.dll

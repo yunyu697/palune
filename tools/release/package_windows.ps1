@@ -59,7 +59,10 @@ $binDir = Join-Path $stage "bin"
 $requiredRuntime = @(
     "Palune.exe", "Qt6Core.dll", "Qt6Gui.dll", "platforms\qwindows.dll", "qt.conf",
     "libmpv-2.dll", "libsodium.dll", "vcruntime140.dll", "msvcp140.dll",
-    "qml\QtQuick\qmldir"
+    "qml\QtQuick\qmldir",
+    # 软件 OpenGL 兜底：没有硬件 OpenGL 的机器（远程桌面/虚拟显示/老显卡）少了它
+    # 只会弹 Qt 的英文错误框然后退出，所以它和 Qt 运行时同等级，缺了不许出包。
+    "opengl32sw.dll"
 )
 $missing = @()
 foreach ($rel in $requiredRuntime) {
@@ -120,7 +123,7 @@ foreach ($name in $crtNames) {
 $qtCore = Join-Path $binDir "Qt6Core.dll"
 $qtVersion = if (Test-Path $qtCore) { (Get-Item $qtCore).VersionInfo.FileVersion } else { "" }
 $deps = @()
-foreach ($dep in @("libmpv-2.dll", "libsodium.dll")) {
+foreach ($dep in @("libmpv-2.dll", "libsodium.dll", "opengl32sw.dll")) {
     $path = Join-Path $binDir $dep
     if (Test-Path $path) {
         $deps += [ordered]@{ name = $dep; bytes = (Get-Item $path).Length

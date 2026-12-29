@@ -569,9 +569,15 @@ if(WIN32)
         execute_process(
             COMMAND \"${WINDEPLOYQT_EXECUTABLE}\" --qmldir \"${CMAKE_CURRENT_SOURCE_DIR}/qml\"
                     --no-compiler-runtime --dir \"\${_palune_bin}\" \"\${_palune_bin}/Palune.exe\"
-            RESULT_VARIABLE _palune_wdq_result)
+            RESULT_VARIABLE _palune_wdq_result
+            OUTPUT_VARIABLE _palune_wdq_out
+            ERROR_VARIABLE _palune_wdq_err)
         if(NOT _palune_wdq_result EQUAL 0)
-            message(FATAL_ERROR \"windeployqt 部署 QML 模块失败：\${_palune_wdq_result}\")
+            # windeployqt 偶发返回 1 却只打一条 translations 警告（重跑就好），
+            # 所以把它的输出带进报错，否则只能看到一个光秃秃的退出码。
+            message(FATAL_ERROR \"windeployqt 部署 QML 模块失败：\${_palune_wdq_result}
+\${_palune_wdq_out}
+\${_palune_wdq_err}\")
         endif()
         # 安装树自检：缺了这些文件就打不出可启动的包，必须在这里失败而不是交给用户。
         foreach(_req
@@ -585,6 +591,39 @@ if(WIN32)
                 message(FATAL_ERROR \"安装树缺少必要文件：\${_req}\")
             endif()
         endforeach()
+    ")
+
+    # Qt 的软件 OpenGL 兜底 opengl32sw.dll（Mesa llvmpipe）。没有硬件 OpenGL 的机器
+    # （远程桌面、虚拟显示适配器、太老的显卡）少了它只能弹
+    # 「Failed to initialize graphics backend for OpenGL」然后退出。
+    # windeployqt 只在这个 exe 直接导入 opengl32.dll 时才部署它，Palune 走 Qt 自己的
+    # GL 入口，于是它被漏掉；本机 Qt 6.9.3 的安装包里也没有这个文件。
+    # 取文件顺序：所用 Qt 的 bin → third_party/opengl-sw（来源与校验值见
+    # third_party/MANIFEST.md），两处都没有就直接失败，不打出无硬件 GL 就开不了的包。
+    get_filename_component(PALUNE_WDEPLOYQT_BIN "${WINDEPLOYQT_EXECUTABLE}" DIRECTORY)
+    install(CODE "
+        set(_palune_swgl \"\")
+        foreach(_cand
+                \"${PALUNE_WDEPLOYQT_BIN}/opengl32sw.dll\"
+                \"${CMAKE_CURRENT_SOURCE_DIR}/third_party/opengl-sw/opengl32sw.dll\")
+            if(NOT _palune_swgl AND EXISTS \"\${_cand}\")
+                set(_palune_swgl \"\${_cand}\")
+            endif()
+        endforeach()
+        if(NOT _palune_swgl)
+            message(FATAL_ERROR
+                \"找不到 opengl32sw.dll（软件 OpenGL 兜底）：所用 Qt 的 bin 与 third_party/opengl-sw 都没有。\"
+                \"缺这个文件的包装到没有硬件 OpenGL 的机器上会直接打不开。\")
+        endif()
+        set(_palune_swgl_bin \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}\")
+        execute_process(
+            COMMAND \"${CMAKE_COMMAND}\" -E copy_if_different
+                    \"\${_palune_swgl}\" \"\${_palune_swgl_bin}/opengl32sw.dll\"
+            RESULT_VARIABLE _palune_swgl_result)
+        if(NOT _palune_swgl_result EQUAL 0)
+            message(FATAL_ERROR \"拷贝 opengl32sw.dll 失败：\${_palune_swgl_result}\")
+        endif()
+        message(STATUS \"软件 OpenGL 兜底 -> \${_palune_swgl_bin}/opengl32sw.dll（来源 \${_palune_swgl}）\")
     ")
 endif()
 

@@ -143,7 +143,9 @@ gh api repos/yunyu697/palune/releases/latest | ConvertFrom-Json | % { $_.tag_nam
 
 ### 6.1 发布产物对账（必做）
 
-CI 出的包和本机打包链出的包**不是同一个集合**：本机 `windeployqt` 用 `C:\Qt\6.9.3`（没有 `translations\*.qm`、没有 `opengl32sw.dll`），CI 用 aqt 拉的同版本 Qt（两样都带）。4.8.0 实测 CI 66,018,859 B / 本机 59,238,886 B，差 33 个文件、26.55 MB，全部是 Qt 自带语言包与软件 OpenGL 兜底——代码相同，部署集合不同。
+CI 出的包和本机打包链出的包**不是同一个集合**：本机 `windeployqt` 用 `C:\Qt\6.9.3`（没有 `translations\*.qm`），CI 用 aqt 拉的同版本 Qt（带整套语言包）。4.8.0 实测 CI 66,018,859 B / 本机 59,238,886 B，差 33 个文件、26.55 MB，差的全是 Qt 自带语言包与压缩参数。
+
+4.9.0-beta8 及更早，本机安装树里**没有** `opengl32sw.dll`（Qt 的软件 OpenGL 兜底），CI 的 aqt Qt 带，于是本机包在没有硬件 GL 的机器上打不开（T-86）。现在由 CMake 安装阶段显式补进 `bin`，来源见 `third_party/MANIFEST.md`，闸口是打包白名单与 `tools/qa/probe_software_gl.ps1`。
 
 ```powershell
 pwsh -File tools\release\verify_release_artifact.ps1 -LocalStageDir build-693\stage-record `

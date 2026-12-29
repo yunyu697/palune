@@ -149,7 +149,11 @@ Item { anchors.margins: tokens.space3XL }
   行里写「形状=DWM(无 Region，弧由合成器画) DWM偏好=ROUND 8」；Win10 兜底时写
   「形状=Region 兜底 TL/TR/BL/BR=…」。**这条只报机制，报不了"弧滑不滑"**：
   两种机制都不改 QML 场景，`--ui-capture` 也拍不到窗角，所以抗锯齿与否另由
-  `tools/qa/capture_window_corner.ps1` 抓桌面像素判（44×44 角部颜色数：抗锯齿 ≥120，二值硬边 ≤80），
+  `tools/qa/capture_window_corner.ps1` 抓桌面像素判，判据落在因果上：装了 Region 判硬边
+  （二值掩码必有台阶）、没装 Region 且 DWM 偏好是 ROUND/ROUNDSMALL 判抗锯齿（弧由合成器画）；
+  角部像素读数（44×44 里多少行边缘出现中间色）只作旁证打出来，不当判据——
+  它随窗面内容与背后桌面一起变（同一台机实测颜色数 25～227、中间色行占比 53%～90%），
+  拿它卡阈值会误判。角部原图同时落盘，要人眼确认就看那张。
   两条一起看才算取证。
   为什么要读回：形状有两个来源，肉眼只能靠用户截图发现，而整屏截图在 DWM 开启的 Windows 上
   抓不到别的窗口（`QScreen::grabWindow(0)` 只回桌面背景层）。读 Region 与 DWM 偏好不依赖合成通道。

@@ -121,8 +121,8 @@ bool validateVersionRule(const Version &v, QString *error)
     if (v.patch > 10)
         return fail(QStringLiteral("PATCH 段不得超过 10：%1").arg(v.patch));
     if (v.stage == VersionStage::Alpha || v.stage == VersionStage::Beta) {
-        if (v.stageNumber < 1 || v.stageNumber > 10)
-            return fail(QStringLiteral("%1 编号必须在 1..10：%2")
+        if (v.stageNumber < 1 || v.stageNumber > 99)
+            return fail(QStringLiteral("%1 编号必须在 1..99：%2")
                             .arg(stageTag(v.stage))
                             .arg(v.stageNumber));
     }

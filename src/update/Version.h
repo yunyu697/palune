@@ -13,7 +13,7 @@ enum class VersionStage {
 };
 
 // 版本号：MAJOR.MINOR.PATCH[-alphaN|-betaN|-RCn]
-// 硬约束：MINOR / PATCH <= 10；alpha / beta 编号 <= 10，RC 编号不设上限。
+// 硬约束：MINOR / PATCH <= 10；alpha / beta 编号 <= 99，RC 编号不设上限。
 // 正式版不再限定于 1.0.0，任何 MAJOR.MINOR.PATCH 都是合法正式版（1.0.1、1.1.0……）。
 struct Version {
     int major = 0;

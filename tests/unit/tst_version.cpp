@@ -27,10 +27,25 @@ private slots:
         QVERIFY2(validateVersionRule(v, &error), qPrintable(error));
     }
 
-    void rejectsAlpha11()
+    // beta 编号是迭代计数而不是质量承诺：4.9.0 到 beta11 时上限 10 把发版链卡死过一次，
+    // 上限抬到 99 之后 alpha11 / beta11 必须能解析、能过规则校验。
+    void acceptsAlphaAndBetaBeyondTen()
+    {
+        for (const char *text : {"1.0.0-alpha11", "4.9.0-beta11", "1.0.0-beta99"}) {
+            QString error;
+            const Version v = Version::parse(QString::fromLatin1(text), &error);
+            QVERIFY2(v.valid, qPrintable(QStringLiteral("%1 解析失败：%2")
+                                             .arg(QString::fromLatin1(text), error)));
+            QVERIFY2(validateVersionRule(v, &error),
+                     qPrintable(QStringLiteral("%1 规则校验失败：%2")
+                                    .arg(QString::fromLatin1(text), error)));
+        }
+    }
+
+    void rejectsBeta100()
     {
         QString error;
-        Version::parse(QStringLiteral("1.0.0-alpha11"), &error);
+        Version::parse(QStringLiteral("1.0.0-beta100"), &error);
         QVERIFY(!error.isEmpty());
     }
 

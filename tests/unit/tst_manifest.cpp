@@ -157,11 +157,12 @@ private slots:
         QVERIFY(error.contains(QStringLiteral("signature")));
     }
 
+    // 规则违例仍要被清单拒绝：alpha/beta 上限 99（alpha11 已合法，改用 beta100）。
     void rejectsVersionRuleViolation()
     {
         QString error;
         const UpdateManifest m = UpdateManifest::parse(
-            "{\"version\":\"1.0.0-alpha11\",\"url\":\"a.exe\",\"size\":1,\"signature\":\"AA==\","
+            "{\"version\":\"1.0.0-beta100\",\"url\":\"a.exe\",\"size\":1,\"signature\":\"AA==\","
             "\"sha256\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}",
             QUrl(), &error);
         QVERIFY(!m.valid);

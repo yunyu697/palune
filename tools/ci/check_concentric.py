@@ -21,7 +21,9 @@ R2 A 的顶栏 / 控制条圆角必须是 win.windowRadius，且不得再调 con
 R3 A 的这三处与窗缘的缝必须是同一个值（一个缝），缝不参与弧的大小；
 R4 B 的控制条圆角也是 win.windowRadius，不再走减法；
 R5 ChromeSheen 的 cornerRadius 必须跟父级 radius，不许自己写令牌；
-R6 Main 的拖放提示框是浮在画面上的卡片（缝 spaceS），继续走 concentric。
+R6 Main 的拖放提示框是浮在画面上的卡片（缝 spaceS），继续走 concentric；
+R8 媒体库覆盖面板贴窗的三边（上/右/下），只给右上、右下两个角取 win.windowRadius，
+   左缘是压在画面上的直缝，两个左角必须是直角（不许整块写 radius: 令牌）。
 """
 
 from __future__ import annotations
@@ -36,6 +38,7 @@ LAYOUT_A = ROOT / "qml" / "layouts" / "LayoutA" / "LayoutA.qml"
 LAYOUT_B = ROOT / "qml" / "layouts" / "LayoutB" / "LayoutB.qml"
 QUEUE = ROOT / "qml" / "QueuePanel.qml"
 MAIN = ROOT / "qml" / "Main.qml"
+LIBRARY = ROOT / "qml" / "LibraryPanel.qml"
 
 failures: list[str] = []
 
@@ -97,6 +100,21 @@ def main() -> int:
             value = m.group(1)
             if value not in ("parent.radius", "bottomBar.radius", "cornerRadius"):
                 failures.append(f"R5 {name} 的 ChromeSheen 写了令牌 {value}，应跟父级 radius")
+
+    # R8 媒体库覆盖面板：只给贴窗的两个右角取窗口圆角，左缘保持直角
+    lib = read(LIBRARY)
+    card = re.search(r"id:\s*card\b[\s\S]{0,1200}?bottomRightRadius:[^\n]*", lib)
+    if not card:
+        failures.append("R8 LibraryPanel 找不到媒体库面板卡（id: card）的圆角段")
+    else:
+        block = card.group(0)
+        for side in ("topRightRadius", "bottomRightRadius"):
+            if not re.search(rf"{side}:\s*win\.windowRadius", block):
+                failures.append(f"R8 媒体库面板的 {side} 必须是 win.windowRadius（贴窗角取窗口圆角本身）")
+        if re.search(r"^\s*radius:\s*(?!0\s*$)\S", block, re.M):
+            failures.append("R8 媒体库面板不许整块写 radius：左缘是压在画面上的直缝，两个左角必须保持直角")
+        if re.search(rf"(topLeftRadius|bottomLeftRadius):\s*(?!0\s*$)", block, re.M):
+            failures.append("R8 媒体库面板的左角必须是直角（左缘与画面之间是直缝，没有窗缘可对）")
 
     if failures:
         for f in failures:

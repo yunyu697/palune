@@ -52,18 +52,18 @@ Item {
     //
     // 「覆盖式」是形态，皮肤身份只体现在材料与边缘上（4.3.0 口径：身份按材料与让位
     // 关系定，不按几何位置定——A 的身份是「浮」，但浮不等于必须居中卡片）：
-    //   A（浮）  ：直角、通高、四边贴窗、左缘一条竖线，chrome 全隐，右侧滑出；
-    //   B（分栏）：圆角、四边各留一道窗缘、描边，压在压暗层上，chrome 全隐；
-    //   C（岛）  ：直角、通高、四边贴窗，浮岛常驻、内容按胶囊带收底。
+    //   A（浮）  ：通高、上/右/下贴窗、左缘一条竖线，chrome 全隐，右侧滑出；
+    //   B（分栏）：压暗层上铺 9/10，几何与 A 相同（浮起身份未实现，见 TODO T-96 挂账）；
+    //   C（岛）  ：通高、上/右/下贴窗，浮岛常驻、内容按胶囊带收底。
     readonly property bool sheetMode: libraryPanel.mode === "A"
     readonly property bool drawerMode: libraryPanel.mode === "C"
-    // 浮起式（B）：面板不是贴死窗缘，而是浮在压暗的画面上——所以留窗缘、切圆角、带描边。
+    // 浮起式（B）：压暗层之上铺 9/10。几何与 A 同为贴窗（无窗缘缝、无描边），
+    // 这里只决定压暗与竖线——「留一道窗缘 + 描边」的原设尚未落地，4.9.0-beta11 挂 T-96。
     readonly property bool bMode: libraryPanel.mode === "B"
     // railMode 只剩「挤压列」一种含义；媒体库不成列，恒为 false。
     readonly property bool railMode: false
     // 覆盖式面板宽度：9/10 窗宽（留 1/10 露主界面，点它就收起）。
     readonly property int coverWidth: Math.round(parent.width * 0.9)
-    // 浮起式四边各留一道窗缘；另外两种贴死窗缘（0）。
         // 来源页签：全部 / 本地 / 服务器 / 最近。前三组由 C++ 分好，最近来自 win.recentFiles。
     property string sourceFilter: "all"
     readonly property bool hasServer: typeof library !== "undefined"
@@ -800,7 +800,13 @@ Item {
         x: libraryPanel.sheetMode ? parent.width - width * Math.max(0, Math.min(1, libraryPanel.sheetProgress))
                                   : parent.width - width
         y: 0
+        // 贴窗缘的两个角（右上、右下）取窗口圆角本身，与顶栏/控制条/队列面板同一口径
+        // （4.9.0-beta11，T-96）：面板上/右/下三边贴死窗缘，这两个角就是窗口的那两个角；
+        // 半径等于窗口圆角时内层弧与窗口弧重合，不会鼓出窗角，也不再依赖 DWM 裁角
+        // （最大化或清掉 Region 时不裁）。左缘是压在画面上的直缝，两个左角必须是直角。
         radius: 0
+        topRightRadius: win.windowRadius
+        bottomRightRadius: win.windowRadius
         // 与队列浮窗同一口径：面板底必须不透明。layerCard 带 95% 透明度，
         // 亮画面（以及启动遮罩的「正在打开视频…」）会从面板下面透上来，字叠字。
         color: tokens.layerSolid

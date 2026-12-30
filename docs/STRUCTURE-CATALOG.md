@@ -183,6 +183,7 @@
 | `qml/components/StackBar.qml` | L1 | 占用堆叠条 | 无 | ✅ 1（`SettingsPanel.qml` 存储页；2026-12-26 纠正此前「0 引用」误记） |
 | `qml/components/StatusChips.qml` | L1 | 非默认状态提示带 | 无 | ✅ 3（A/B/C 控制条各一） |
 | `src/player/PlayerState.*` | L0 | 播放状态唯一出口（chipKeys 判据单点） | 无 | ✅ 主窗 `playerState` |
+| `qml/components/SeekScrub.js` | L1 | 进度条「松手之后显示哪里」的唯一判据（落点保持 / 落定 / 超时兜底） | 无 | 🧩 单源（`tst_seekscrub`） |
 | `qml/components/TimeText.js` | L1 | 秒 → 时长文本 | 无 | 🧩 单源 |
 | `qml/components/TintedIcon.qml` | L1 | 单色图标（描边着色） | 无 | ✅ |
 | `qml/components/TransportCapacity.qml` | L1 | 传输区容量账本（含常驻成本 `permanentCost` 单点） | 无 | ✅ |

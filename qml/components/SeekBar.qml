@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../tokens"
+import "SeekScrub.js" as SeekScrub
 
 // L1：进度条。位置与时长只读，拖动结束后发 seekRequested。
 // 设计稿 8.2：轨道 2px、滑块 9px；时间标签左右对齐，整行固定 24px，
@@ -18,6 +19,14 @@ Item {
     property real abB: -1
     // <0 表示当前不在拖动；>=0 时显示拖动中的预览位置。
     property real dragRatio: -1
+    // 松手之后的落点（0..1，<0 表示没有）。拖动只改预览、松手才发 seek，播放器的
+    // `position` 要等解码到位才变；这段时间滑块必须停在落点，否则会先弹回旧位置
+    // 再跳到新位置——那一下就是用户说的「拖完卡一下」。判据在 SeekScrub.js。
+    property real pendingRatio: -1
+    // 落点设定的时刻（Date.now()）。与 pendingRatio 一起交给 SeekScrub 判超时。
+    property real pendingAt: 0
+    // 落点期间的时钟：绑定不会因为「时间流逝」自己重算，靠它推动超时判定。
+    property double nowMs: 0
     // <0 表示鼠标不在轨道上；>=0 时显示悬停预览（设置里可关）。
     property real hoverRatio: -1
     // 悬停预览总开关（[ui] seekPreview）：关掉后只有拖动才出气泡。
@@ -37,11 +46,16 @@ Item {
 
     readonly property real ratio: seek.duration > 0
         ? Math.min(1, Math.max(0, seek.position / seek.duration)) : 0
-    readonly property real shownRatio: seek.dragRatio >= 0 ? seek.dragRatio : seek.ratio
-    // 预览位置：拖动优先，其次悬停；两者都没有时退回当前播放位置（forcePreview 用）。
+    // 这一帧该画的比例与该显示的时间：拖动 > 待落定 > 实时位置，三档只在这里判一次。
+    readonly property var displayFrame: SeekScrub.frame(seek.dragRatio, seek.pendingRatio,
+                                                       seek.pendingAt, seek.nowMs,
+                                                       seek.position, seek.duration)
+    readonly property real shownRatio: seek.displayFrame.ratio
+    // 预览位置：拖动优先，其次悬停；两者都没有时退回「这一帧该显示的位置」
+    // （它已经含了松手后的落点，鼠标一离开轨道气泡不会跳回旧时间）。
     readonly property real previewRatio: seek.dragRatio >= 0
         ? seek.dragRatio
-        : (seek.hoverRatio >= 0 ? seek.hoverRatio : seek.ratio)
+        : (seek.hoverRatio >= 0 ? seek.hoverRatio : seek.displayFrame.ratio)
     readonly property bool previewVisible: !seek.live && seek.duration > 0
         && (seek.dragRatio >= 0
             || (seek.previewEnabled && seek.hoverRatio >= 0)
@@ -52,12 +66,28 @@ Item {
 
     Tokens { id: tokens }
 
+    // 落点期间每 16ms 推一次时钟：超时是「时间流逝」判出来的，属性绑定不会自己重算。
+    // 落定后立刻停表并把落点清掉，回到纯绑定状态。
+    Timer {
+        id: settleClock
+        interval: 16
+        repeat: true
+        running: seek.pendingRatio >= 0
+        onTriggered: {
+            seek.nowMs = Date.now()
+            if (SeekScrub.settled(seek.pendingRatio, seek.pendingAt, seek.nowMs,
+                                  seek.position, seek.duration))
+                seek.pendingRatio = -1
+        }
+    }
+
     Text {
         id: currentText
+        objectName: "currentText"
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
         width: tokens.seekLabelW
-        text: fmtTime(seek.dragRatio >= 0 ? seek.dragRatio * seek.duration : seek.position)
+        text: fmtTime(seek.displayFrame.time)
         color: tokens.text
         font.pixelSize: tokens.fontM
         font.family: tokens.fontMono
@@ -253,10 +283,13 @@ Item {
                 seek.dragRatio = -1
                 seek.hoverRatio = ratioAt(mouse.x)
                 if (chapter >= 0 && Math.abs(mouse.x - pressX) <= 5) {
+                    // 章节跳转同样要等播放器到位，否则滑块会先弹回旧位置。
+                    seek.setPending(Number(seek.chapters[chapter].time || 0), seek.duration)
                     if (typeof win !== "undefined")
                         win.action("setChapter", chapter)
                     return
                 }
+                seek.setPending(value, seek.duration)
                 seek.seekRequested(value)
             }
             onCanceled: {
@@ -264,6 +297,18 @@ Item {
                 seek.dragRatio = -1
             }
         }
+    }
+
+    // 记下落点：松手后到播放器到位之前，进度条显示它而不是 `position`。
+    // 参数是「目标时刻（秒）」与「总时长（秒）」，两者都有效才记。
+    function setPending(seconds, total) {
+        if (!(total > 0) || !(seconds >= 0)) {
+            seek.pendingRatio = -1
+            return
+        }
+        seek.pendingRatio = Math.max(0, Math.min(1, seconds / total))
+        seek.pendingAt = Date.now()
+        seek.nowMs = seek.pendingAt
     }
 
     function fmtTime(seconds) {

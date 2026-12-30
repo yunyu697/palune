@@ -211,6 +211,10 @@ void AppController::start()
         runPanelTiming();
         return;
     }
+    if (!m_options.seekScrubProbe.isEmpty()) {
+        runSeekScrubProbe();
+        return;
+    }
     if (!m_options.seekPreviewShot.isEmpty()) {
         runSeekPreviewShot();
         return;
@@ -2286,6 +2290,140 @@ void AppController::runSeekPreviewShot()
             finishWithCode(5);
         }
     });
+}
+
+void AppController::runSeekScrubProbe()
+{
+    // T-103 的机侧读数：松手之后进度条到底画哪里。
+    // 走查截图抓的是稳定态，而这个缺陷只活几十毫秒——滑块先弹回旧位置、等 seek
+    // 完成再跳到新位置。所以这里不截图，改成按时间轴读它真正画出去的两个量：
+    // `shownRatio`（填充与滑块的位置）与时间标签的原文。
+    // 顺序写死成直线并用 processEvents 推进：嵌套 singleShot 一旦出问题只留下
+    // 一句「开始采样」，定位不到是哪一步。
+    auto *view = new QQuickView;
+    view->setColor(QColor(QStringLiteral("#0d0e11")));
+    view->setResizeMode(QQuickView::SizeRootObjectToView);
+    view->resize(480, 96);
+    view->setSource(QUrl(QStringLiteral("qrc:/qml/components/SeekBar.qml")));
+    if (view->status() != QQuickView::Ready) {
+        Log::error(QStringLiteral("SeekBar 加载失败：%1")
+                       .arg(view->errors().value(0).toString()));
+        finishWithCode(3);
+        return;
+    }
+    QQuickItem *bar = view->rootObject();
+    bar->setProperty("duration", 1200.0);
+    bar->setProperty("position", 300.0);
+    bar->setProperty("dragRatio", -1.0);
+    view->show();
+    auto *label = bar->findChild<QObject *>(QStringLiteral("currentText"));
+
+    // 等 ms 毫秒，期间照常跑事件循环（QML 的绑定与落定时钟都靠它推进）。
+    auto spin = [](int ms) {
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < ms) {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+            QThread::msleep(1);
+        }
+    };
+
+    const double startSec = 300.0;   // 播放器当前（旧）位置
+    const double targetSec = 840.0;  // 这一拖的落点
+    const double target = targetSec / 1200.0;
+
+    QJsonArray steps;
+    auto sample = [&](const QString &name, const QString &note) {
+        QJsonObject row;
+        row.insert(QStringLiteral("step"), name);
+        row.insert(QStringLiteral("note"), note);
+        row.insert(QStringLiteral("position"),
+                   bar->property("position").toDouble());
+        row.insert(QStringLiteral("shownRatio"),
+                   bar->property("shownRatio").toDouble());
+        row.insert(QStringLiteral("pendingRatio"),
+                   bar->property("pendingRatio").toDouble());
+        row.insert(QStringLiteral("label"),
+                   label ? label->property("text").toString() : QString());
+        steps.append(row);
+        Log::info(QStringLiteral("探针采样 %1：position=%2 shown=%3 pending=%4 label=%5")
+                      .arg(name)
+                      .arg(row.value(QStringLiteral("position")).toDouble(), 0, 'f', 2)
+                      .arg(row.value(QStringLiteral("shownRatio")).toDouble(), 0, 'f', 3)
+                      .arg(row.value(QStringLiteral("pendingRatio")).toDouble(), 0, 'f', 3)
+                      .arg(row.value(QStringLiteral("label")).toString()));
+    };
+    auto shownOf = [&steps](const QString &step) {
+        for (const QJsonValue &v : steps) {
+            const QJsonObject row = v.toObject();
+            if (row.value(QStringLiteral("step")).toString() == step)
+                return row.value(QStringLiteral("shownRatio")).toDouble();
+        }
+        return -1.0;
+    };
+    auto labelOf = [&steps](const QString &step) {
+        for (const QJsonValue &v : steps) {
+            const QJsonObject row = v.toObject();
+            if (row.value(QStringLiteral("step")).toString() == step)
+                return row.value(QStringLiteral("label")).toString();
+        }
+        return QString();
+    };
+    // 名字不能叫 near/far：Windows SDK 里它们是空宏，会把这行改写成 `auto = ...`。
+    auto almostSame = [](double a, double b) { return qAbs(a - b) <= 0.005; };
+
+    spin(120);                                          // 等首帧渲染
+    sample(QStringLiteral("idle"), QStringLiteral("没动它"));
+    bar->setProperty("dragRatio", target);              // 1 · 拖动中：指针在 0.70
+    spin(60);
+    sample(QStringLiteral("dragging"), QStringLiteral("拖动中"));
+    bar->setProperty("dragRatio", -1.0);                // 2 · 松手
+    const bool invoked = QMetaObject::invokeMethod(
+        bar, "setPending", Q_ARG(QVariant, targetSec), Q_ARG(QVariant, 1200.0));
+    if (!invoked)
+        Log::error(QStringLiteral("SeekBar.setPending 调用失败，探针读数不可信"));
+    spin(20);
+    sample(QStringLiteral("released"), QStringLiteral("松手瞬间"));
+    spin(160);                                          // 3 · 播放器仍停在旧位置
+    sample(QStringLiteral("released_flat"), QStringLiteral("松手 180ms，播放器还没动"));
+    bar->setProperty("position", targetSec + 0.2);      // 4 · 播放器到位
+    spin(120);
+    sample(QStringLiteral("arrived"), QStringLiteral("播放器到位"));
+    bar->setProperty("position", 900.0);                // 5 · 落定后继续播
+    spin(80);
+    sample(QStringLiteral("settled"), QStringLiteral("落定后继续播"));
+
+    const bool dragOk = almostSame(shownOf(QStringLiteral("dragging")), target);
+    const bool releaseOk = almostSame(shownOf(QStringLiteral("released")), target);
+    const bool flatOk = almostSame(shownOf(QStringLiteral("released_flat")), target);
+    const bool arrivedOk = almostSame(shownOf(QStringLiteral("arrived")), target);
+    const bool settledOk = almostSame(shownOf(QStringLiteral("settled")), 0.75);
+    // 标签同步：落点 840s → 「14:00」，旧位置 300s → 「05:00」。弹回旧位置时标签也会跟着错。
+    const bool labelOk = labelOf(QStringLiteral("released")) == QStringLiteral("14:00");
+
+    QJsonObject report;
+    report.insert(QStringLiteral("probe"), QStringLiteral("seek-scrub"));
+    report.insert(QStringLiteral("durationSec"), 1200.0);
+    report.insert(QStringLiteral("startSec"), startSec);
+    report.insert(QStringLiteral("targetSec"), targetSec);
+    report.insert(QStringLiteral("labelFound"), label != nullptr);
+    report.insert(QStringLiteral("setPendingInvoked"), invoked);
+    report.insert(QStringLiteral("steps"), steps);
+    report.insert(QStringLiteral("dragOk"), dragOk);
+    report.insert(QStringLiteral("releaseOk"), releaseOk);
+    report.insert(QStringLiteral("flatOk"), flatOk);
+    report.insert(QStringLiteral("arrivedOk"), arrivedOk);
+    report.insert(QStringLiteral("settledOk"), settledOk);
+    report.insert(QStringLiteral("labelOk"), labelOk);
+    const bool pass = dragOk && releaseOk && flatOk && arrivedOk && settledOk && labelOk;
+    report.insert(QStringLiteral("verdict"),
+                  pass ? QStringLiteral("PASS") : QStringLiteral("FAIL"));
+    writeJsonReport(report, m_options.seekScrubProbe);
+    Log::info(QStringLiteral("进度条松手探针：%1（落点 %2 秒，报告 %3）")
+                  .arg(pass ? QStringLiteral("PASS") : QStringLiteral("FAIL"))
+                  .arg(targetSec, 0, 'f', 1)
+                  .arg(m_options.seekScrubProbe));
+    finishWithCode(pass ? 0 : 3);
 }
 
 void AppController::runM1Perf()

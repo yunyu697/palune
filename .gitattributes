@@ -7,3 +7,5 @@
 *.qml text eol=lf
 *.ps1 text eol=crlf
 *.png binary
+# CHANGELOG 历史上是 CRLF 存储，每次改一行都会变成全文 diff；与 docs 下其它 md 统一成 LF
+CHANGELOG.md text eol=lf

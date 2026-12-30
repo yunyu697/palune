@@ -300,6 +300,7 @@ qt_add_resources(Palune "app_resources"
     qml/components/TimeText.js
         qml/components/ChannelLayouts.js
         qml/components/WheelAction.js
+        qml/components/SeekScrub.js
         qml/components/IconButton.qml
             qml/components/TintedIcon.qml
         qml/components/SpeedMenu.qml
@@ -890,13 +891,19 @@ add_test(NAME docklayout COMMAND tst_docklayout)
 set_tests_properties(subtitle_autoselect PROPERTIES ENVIRONMENT
     "QT_QPA_PLATFORM=offscreen;PALUNE_CONFIG_DIR=${CMAKE_BINARY_DIR}/qa/cfg-subauto")
 
+# 进度条「松手之后该显示哪里」（SeekScrub.js）。这个缺陷截图拍不到：弹回旧位置与
+# 跳到新位置只隔几十毫秒，走查只抓稳定态，ctest 此前一条都报不出来。
+add_executable(tst_seekscrub tests/unit/tst_seekscrub.cpp)
+target_link_libraries(tst_seekscrub PRIVATE palune_core Qt6::Test Qt6::Qml)
+add_test(NAME seekscrub COMMAND tst_seekscrub)
+
 # 所有测试程序一律获得与 Palune 同等的部署：Qt DLL、platforms 插件、Qt6Test.dll、
 # CRT、qt.conf、运行时库。它们和 Palune.exe 同目录，同样会被直接双击。
 foreach(_tst_target tst_version tst_manifest tst_settings tst_theme tst_media tst_core
                      tst_actions tst_playqueue tst_speedstep tst_abexport tst_pipsnap tst_adapter_live tst_preferences tst_media_server
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
                      tst_droppaths tst_subtitlesearch tst_subtitlememory tst_seriesresume tst_watchhistory
-                     tst_live_detection tst_playback_polish tst_docklayout tst_surface)
+                     tst_live_detection tst_playback_polish tst_docklayout tst_surface tst_seekscrub)
     palune_deploy_dependencies(${_tst_target})
 endforeach()
 
@@ -914,7 +921,7 @@ if(WIN32 AND Python3_Interpreter_FOUND)
                      tst_actions tst_playqueue tst_speedstep tst_abexport tst_pipsnap tst_adapter_live tst_preferences tst_media_server
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
                      tst_droppaths tst_subtitlesearch tst_subtitlememory tst_seriesresume tst_watchhistory
-                     tst_live_detection tst_playback_polish tst_docklayout tst_surface)
+                     tst_live_detection tst_playback_polish tst_docklayout tst_surface tst_seekscrub)
 endif()
 
 # QML 启动自检：逐个加载 qrc 里的 QML，任何“属性名写错/类型缺失”都会让

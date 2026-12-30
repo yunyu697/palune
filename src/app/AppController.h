@@ -69,6 +69,9 @@ public:
         bool panelTiming = false;    // --panel-timing：测设置/媒体库/队列首次打开耗时
         bool libraryGateProbe = false; // --library-gate-probe：面板开着时关库 → 面板收起、焦点回窗（MAINPATH §2.5 第 4 条）
         QString seekPreviewShot;     // --seek-preview-shot：离屏渲染进度条拖动气泡并落盘
+        // --seek-scrub-probe：离屏跑一遍「拖动→松手→播放器到位」，逐帧记下进度条
+        // 显示的比例与时间，验证松手不弹回旧位置（T-103）。
+        QString seekScrubProbe;
         bool qmlCheck = false;       // --qml-check：加载 qrc 里全部 QML，有编译错误即失败
         bool p0Probe = false;        // --p0-probe：用真实 libmpv 验证章节/比例/字幕样式/截图
         // --media-controls-probe（旧名 --smtc-probe 仍可用）：验证系统媒体控制整条链。
@@ -111,6 +114,8 @@ private:
     void runLibraryGateProbe();
     // --seek-preview-shot：离屏渲染 SeekBar 的拖动预览气泡，验证位置与清晰度。
     void runSeekPreviewShot();
+    // --seek-scrub-probe：离屏驱动 SeekBar 走一遍松手→到位，逐帧落 JSON 读数。
+    void runSeekScrubProbe();
     void runM1ThemeSwitch();
     void runM1Soak();
     void runM2StateSwitch();

@@ -314,6 +314,13 @@ pwsh -File tools\qa\run_experience_audit.ps1 -Exe <Palune.exe> -OutDir D:\palune
 - **冷启动只判 A1**，按本机基线（`tools\qa\baselines\startup.json`，键为「机器名|抓图尺寸」）：interactive ≤ 基线×(1+40%)+200ms，另有 4000ms 天花板；本机同构建抖动 2092–2847ms，容差留窄就是每轮抽签。换机器首跑只判天花板并提示采样：`-Only "A1-" -UpdateStartupBaseline`。其余场景只把时间轴记进 `startup` 字段，不判时长。
 - **退出码 3 有两个来由**：①`KnownGap` —— 静置隐藏画面本就全透明、抓图器拒存，只判对照那张（钉住热区）要有控件亮像素；②自退竞态 —— 应用按「抓图延迟+700ms」自退，抓图却先等淡出（≤6s）与 exposed（≤5s），机器慢时自退先到、窗口已收 → 全透明被拒存；脚本一律 `PALUNE_SHOT_KEEP=1` 自己收进程，应用侧待修。
 
+### 10.2 GUI 阻塞台架
+
+`pwsh -File tools\qa\measure_gui_block.ps1 -Exe <Palune.exe> -Media qa\runtime\samples\01-h264-1080p-aac.mp4 -OutDir <目录> -Rounds 3 -PlaySeconds 30`
+
+- 量 `MpvClient::poll()` 看门狗（`>120ms` 才 warn）出几次、多少毫秒、相对启动第几秒，并收下 `启动时间轴`；产物 `baseline.json`。
+- **`-PlaySeconds` 别给 15**：软件光栅器下 `interactive` 要 4～7.6s，15s 会有一半轮次没加载完就掐掉。判定：每轮 `>200ms` 事件为 0；静机闸（CPU 5 拍均值 ≤35%、无编译进程）不过别下结论。**替不了走查**——D24 / I3 抓图链路的阻塞这里看不见。
+
 ## 11. 交接物怎么生成（2026-12-26 定论）
 
 不再有"每版追加一节"的交接文件。需要交接时现场生成三样，**不落长期文档**：

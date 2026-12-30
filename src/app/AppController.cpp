@@ -215,6 +215,10 @@ void AppController::start()
         runSeekScrubProbe();
         return;
     }
+    if (!m_options.queueDockProbe.isEmpty()) {
+        runQueueDockProbe();
+        return;
+    }
     if (!m_options.seekPreviewShot.isEmpty()) {
         runSeekPreviewShot();
         return;
@@ -833,9 +837,11 @@ void AppController::startNormal()
             if (m_windows && !m_options.uiTheme.isEmpty())
                 m_windows->action(QStringLiteral("setTheme"), m_options.uiTheme);
             if (!m_options.uiPanel.isEmpty()) {
+                // 队列改「开关式」（4.9.0 T-105）之后不能再走 openQueue：那是切换，
+                // 拍到的形态取决于上一位用户留下的开关状态（实测连拍两张一张有面板一张没有）。
                 const QString panelAction = m_options.uiPanel == QLatin1String("library")
                     ? QStringLiteral("openLibrary")
-                    : (m_options.uiPanel == QLatin1String("queue") ? QStringLiteral("openQueue")
+                    : (m_options.uiPanel == QLatin1String("queue") ? QStringLiteral("showQueue")
                                                                    : QStringLiteral("openSettings"));
                 m_windows->action(panelAction);
             }
@@ -2424,6 +2430,153 @@ void AppController::runSeekScrubProbe()
                   .arg(targetSec, 0, 'f', 1)
                   .arg(m_options.seekScrubProbe));
     finishWithCode(pass ? 0 : 3);
+}
+
+// T-105 的机侧读数：播放列表「什么时候该在屏幕上」。
+// 这套行为全部由「指针在哪 + 过了多久」驱动，离屏台架既没有壳层也没有计时器，
+// 所以这里起真实主窗口，只钉住指针输入（QML 的 setQueuePointerPinned），
+// 决策、700ms 计时器、面板收放动画都照常真跑——探针钉的是输入，不是结果。
+void AppController::runQueueDockProbe()
+{
+    m_player = new MpvClient(this);
+    if (!m_player->initialize()) {
+        Log::error(QStringLiteral("libmpv 初始化失败：%1").arg(m_player->loadError()));
+        finishWithCode(2);
+        return;
+    }
+    m_updater = new UpdateService(QUrl(m_options.updateUrl), m_options.downloadDir, this);
+    m_windows = new WindowController(m_player, m_updater, m_settings, m_library, this);
+    if (!m_windows->start(1180, 700)) {
+        finishWithCode(4);
+        return;
+    }
+
+    QTimer::singleShot(1200, this, [this]() {
+        QQuickItem *root = m_windows->overlay() ? m_windows->overlay()->rootObject() : nullptr;
+        if (!root) {
+            Log::error(QStringLiteral("队列探针：拿不到壳层根对象"));
+            finishWithCode(3);
+            return;
+        }
+
+        // 线性推进 + 每步一条日志（同 seek 探针的教训）：嵌套 singleShot 一旦中途失败，
+        // 只留下第一句「开始」，定位不到是哪一步。
+        auto pump = [](int ms) {
+            QElapsedTimer clock;
+            clock.start();
+            while (clock.elapsed() < ms) {
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+                QThread::msleep(1);
+            }
+        };
+
+        QJsonArray steps;
+        auto sample = [root](const QString &name, bool expectOpen) {
+            const bool open = root->property("queueDockOpen").toBool();
+            const bool pinned = root->property("queuePinned").toBool();
+            QJsonObject row;
+            row.insert(QStringLiteral("step"), name);
+            row.insert(QStringLiteral("pinned"), pinned);
+            row.insert(QStringLiteral("open"), open);
+            row.insert(QStringLiteral("expectOpen"), expectOpen);
+            row.insert(QStringLiteral("ok"), open == expectOpen);
+            Log::info(QStringLiteral("队列探针采样 %1：pinned=%2 open=%3 expectOpen=%4")
+                          .arg(name)
+                          .arg(pinned ? 1 : 0)
+                          .arg(open ? 1 : 0)
+                          .arg(expectOpen ? 1 : 0));
+            return row;
+        };
+
+        const bool pinnedBefore = root->property("queuePinned").toBool();
+        // 量几何：右缘热区让开了上下的 chrome 带，这两个读数就是「排除」的证据。
+        int edgeTop = -1;
+        int edgeHeight = -1;
+        if (QQuickItem *zone = root->findChild<QQuickItem *>(QStringLiteral("queueEdgeZone"))) {
+            edgeTop = qRound(zone->y());
+            edgeHeight = qRound(zone->height());
+        }
+
+        QMetaObject::invokeMethod(root, "setQueuePointerPinned", Q_ARG(QVariant, true));
+        QMetaObject::invokeMethod(root, "setQueuePinned", Q_ARG(QVariant, false));
+        QMetaObject::invokeMethod(root, "dismissQueuePanel");
+        pump(300);
+        steps.append(sample(QStringLiteral("hidden/closed"), false));
+
+        // 开关关着，指针贴到右缘也不该弹出来。
+        root->setProperty("queueEdgeHoverPin", true);
+        pump(400);
+        steps.append(sample(QStringLiteral("hidden/edge-hover"), false));
+
+        // 用户点按钮：开关翻到「显示」，面板立刻在。
+        QMetaObject::invokeMethod(root, "toggleQueuePanel");
+        pump(400);
+        steps.append(sample(QStringLiteral("shown/open-by-button"), true));
+
+        // 指针离开面板与右缘：先撞上「显式打开的停留窗」（queueOpenStickyMs = 2500）。
+        // 这一步必须是 true——点按钮那一刻指针在底部按钮上，不在面板也不在右缘，
+        // 没有这个窗的话面板会在 700ms 后被自己的规则收掉，用户看到「点了按钮闪一下就没了」。
+        root->setProperty("queueEdgeHoverPin", false);
+        root->setProperty("queuePanelHoverPin", false);
+        pump(900);
+        steps.append(sample(QStringLiteral("shown/pointer-away-in-sticky"), true));
+
+        // 停留窗过期后回到「跟指针走」：这才收。
+        pump(2000);
+        steps.append(sample(QStringLiteral("shown/pointer-away-after-sticky"), false));
+
+        // 指针回到右缘：自己弹回来。
+        root->setProperty("queueEdgeHoverPin", true);
+        pump(400);
+        steps.append(sample(QStringLiteral("shown/edge-hover"), true));
+
+        root->setProperty("queueEdgeHoverPin", false);
+        pump(1200);
+        steps.append(sample(QStringLiteral("shown/pointer-away-again"), false));
+
+        // Esc / 面板关闭键：连开关一起关掉，之后指针蹭右缘不会再弹。
+        QMetaObject::invokeMethod(root, "dismissQueuePanel");
+        pump(200);
+        const QJsonObject dismissed = sample(QStringLiteral("dismissed"), false);
+        steps.append(dismissed);
+        const bool dismissedPinOff = !dismissed.value(QStringLiteral("pinned")).toBool();
+        root->setProperty("queueEdgeHoverPin", true);
+        pump(400);
+        steps.append(sample(QStringLiteral("dismissed/edge-hover"), false));
+
+        // 把用户原来的开关位放回去，并交还指针输入。
+        QMetaObject::invokeMethod(root, "setQueuePinned", Q_ARG(QVariant, pinnedBefore));
+        QMetaObject::invokeMethod(root, "setQueuePointerPinned", Q_ARG(QVariant, false));
+        pump(120);
+
+        bool allOk = true;
+        for (const QJsonValue &value : steps) {
+            if (!value.toObject().value(QStringLiteral("ok")).toBool())
+                allOk = false;
+        }
+        const bool pass = allOk && dismissedPinOff;
+
+        QJsonObject edge;
+        edge.insert(QStringLiteral("top"), edgeTop);
+        edge.insert(QStringLiteral("height"), edgeHeight);
+
+        QJsonObject report;
+        report.insert(QStringLiteral("probe"), QStringLiteral("queue-dock"));
+        report.insert(QStringLiteral("window"), QJsonArray{ 1180, 700 });
+        report.insert(QStringLiteral("edgeZone"), edge);
+        report.insert(QStringLiteral("autoHideDelayMs"), 700);
+        report.insert(QStringLiteral("pinnedBeforeProbe"), pinnedBefore);
+        report.insert(QStringLiteral("steps"), steps);
+        report.insert(QStringLiteral("dismissedPinOff"), dismissedPinOff);
+        report.insert(QStringLiteral("verdict"), pass ? QStringLiteral("PASS") : QStringLiteral("FAIL"));
+        writeJsonReport(report, m_options.queueDockProbe);
+        Log::info(QStringLiteral("播放列表探针：%1（右缘热区 y=%2 高=%3，报告 %4）")
+                      .arg(pass ? QStringLiteral("PASS") : QStringLiteral("FAIL"))
+                      .arg(edgeTop)
+                      .arg(edgeHeight)
+                      .arg(m_options.queueDockProbe));
+        finishWithCode(pass ? 0 : 3);
+    });
 }
 
 void AppController::runM1Perf()

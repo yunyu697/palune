@@ -283,9 +283,13 @@ Item {
             }
             IconButton {
                 visible: layoutC.showPanelEntries
-                label: qsTr("播放队列")
+                // 4.9.0 T-105：与 A 同一个开关位（prefs.queuePinned），点亮 = 自动显示开着。
+                label: (typeof prefs !== "undefined" && prefs.queuePinned)
+                       ? qsTr("播放队列（自动显示已开，点此隐藏）")
+                       : qsTr("播放队列（点此显示）")
                 icon: layoutC.iconBase + "queue.svg"
                 actionId: "openQueue"
+                active: typeof prefs !== "undefined" && prefs.queuePinned
                 onClicked: win.action("openQueue")
             }
             IconButton {

@@ -313,6 +313,16 @@
         <source>跳过片头</source>
         <translation>Skip intro</translation>
     </message>
+    <message>
+        <location filename="../qml/layouts/LayoutA/LayoutA.qml"/>
+        <source>播放队列（自动显示已开，点此隐藏）</source>
+        <translation>Play queue (auto-show on, click to hide)</translation>
+    </message>
+    <message>
+        <location filename="../qml/layouts/LayoutA/LayoutA.qml"/>
+        <source>播放队列（点此显示）</source>
+        <translation>Play queue (click to show)</translation>
+    </message>
 </context>
 <context>
     <name>LayoutB</name>
@@ -581,6 +591,16 @@
         <source>跳过片头</source>
         <translation>Skip intro</translation>
     </message>
+    <message>
+        <location filename="../qml/layouts/LayoutB/LayoutB.qml"/>
+        <source>播放队列（自动显示已开，点此隐藏）</source>
+        <translation>Play queue (auto-show on, click to hide)</translation>
+    </message>
+    <message>
+        <location filename="../qml/layouts/LayoutB/LayoutB.qml"/>
+        <source>播放队列（点此显示）</source>
+        <translation>Play queue (click to show)</translation>
+    </message>
 </context>
 <context>
     <name>LayoutC</name>
@@ -697,6 +717,16 @@
         <location filename="../qml/layouts/LayoutC/LayoutC.qml" line="206"/>
         <source>跳过片头</source>
         <translation>Skip intro</translation>
+    </message>
+    <message>
+        <location filename="../qml/layouts/LayoutC/LayoutC.qml"/>
+        <source>播放队列（自动显示已开，点此隐藏）</source>
+        <translation>Play queue (auto-show on, click to hide)</translation>
+    </message>
+    <message>
+        <location filename="../qml/layouts/LayoutC/LayoutC.qml"/>
+        <source>播放队列（点此显示）</source>
+        <translation>Play queue (click to show)</translation>
     </message>
 </context>
 <context>
@@ -1933,6 +1963,16 @@
     <message>
         <source>取消选择</source>
         <translation>Clear selection</translation>
+    </message>
+    <message>
+        <location filename="../qml/QueuePanel.qml"/>
+        <source>自动显示已开（点此关闭）</source>
+        <translation>Auto-show is on (click to turn off)</translation>
+    </message>
+    <message>
+        <location filename="../qml/QueuePanel.qml"/>
+        <source>开启自动显示（鼠标到右缘弹出）</source>
+        <translation>Turn on auto-show (pops out when the pointer reaches the right edge)</translation>
     </message>
 </context>
 <context>

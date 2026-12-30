@@ -184,6 +184,7 @@
 | `qml/components/StatusChips.qml` | L1 | 非默认状态提示带 | 无 | ✅ 3（A/B/C 控制条各一） |
 | `src/player/PlayerState.*` | L0 | 播放状态唯一出口（chipKeys 判据单点） | 无 | ✅ 主窗 `playerState` |
 | `qml/components/SeekScrub.js` | L1 | 进度条「松手之后显示哪里」的唯一判据（落点保持 / 落定 / 超时兜底） | 无 | 🧩 单源（`tst_seekscrub`） |
+| `qml/components/QueueDock.js` | L1 | 播放列表「此刻该不该在」的唯一判据（开关位 × 面板悬停 × 右缘热区 × 焦点 × 保护窗，右缘热区几何排除上下 chrome 带） | 无 | 🧩 单源（`tst_queuedock`、`--queue-dock-probe`） |
 | `qml/components/TimeText.js` | L1 | 秒 → 时长文本 | 无 | 🧩 单源 |
 | `qml/components/TintedIcon.qml` | L1 | 单色图标（描边着色） | 无 | ✅ |
 | `qml/components/TransportCapacity.qml` | L1 | 传输区容量账本（含常驻成本 `permanentCost` 单点） | 无 | ✅ |

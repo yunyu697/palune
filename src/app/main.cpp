@@ -414,6 +414,7 @@ int main(int argc, char *argv[])
     options.libraryGateProbe = hasArg(argc, argv, "--library-gate-probe");
     options.seekPreviewShot = valueArg(argc, argv, "--seek-preview-shot");
     options.seekScrubProbe = valueArg(argc, argv, "--seek-scrub-probe");
+    options.queueDockProbe = valueArg(argc, argv, "--queue-dock-probe");
     options.qmlCheck = hasArg(argc, argv, "--qml-check");
     options.p0Probe = hasArg(argc, argv, "--p0-probe");
     // 系统媒体控制探针：--media-controls-probe 是正式名，--smtc-probe 是 1.3.0 的旧名，保留兼容。
@@ -456,6 +457,7 @@ int main(int argc, char *argv[])
                                 "--settings-query", "--settings-search-select",
                                 "--settings-preset",
                                 "--seek-preview-shot", "--seek-scrub-probe",
+                                "--queue-dock-probe",
                                 "--assoc-root", "--pq-seconds", "--pq-shot"};
     for (int i = 1; i < argc; ++i) {
         const QString arg = QString::fromLocal8Bit(argv[i]);

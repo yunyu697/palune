@@ -84,6 +84,17 @@ void UiStateStore::setBarHovered(bool hovered)
     emit barHoveredChanged();
 }
 
+// 队列面板本体的悬停（4.9.0 T-105）。写入端只有 QueuePanel 根项下的 HoverHandler，
+// 读取端是 Main.qml 的自动收起计时器——和 barHovered 一样，两处各养一份就会「一处收得掉、
+// 另一处收不掉」。
+void UiStateStore::setQueuePanelHovered(bool hovered)
+{
+    if (m_queuePanelHovered == hovered)
+        return;
+    m_queuePanelHovered = hovered;
+    emit queuePanelHoveredChanged();
+}
+
 // 「最近一次输入是键盘才开始画焦点环」（4.9.0 T-80）。写入端只有窗口事件过滤器，
 // 放这里是为了 QML 组件不必各自养一份输入来源状态——那是 7 份会各自漂的实现。
 void UiStateStore::setFocusRingArmed(bool armed)

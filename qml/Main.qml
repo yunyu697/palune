@@ -7,6 +7,7 @@ import "components"
 import "components/NameText.js" as NameText
 import "components/Dock.js" as Dock
 import "components/LayoutMetrics.js" as Metrics
+import "components/QueueDock.js" as QueueDock
 import "components/WheelAction.js" as WheelAction
 
 // shell：视频承载 + 布局槽位 + 覆盖层。
@@ -145,16 +146,65 @@ Item {
             Qt.callLater(go)
     }
 
-    function openPanel(name) {
-        // 队列侧栏：再点一次同一个入口即收起（右键菜单 / 快捷键 / 工具栏按钮同一语义）。
-        if (name === "queue") {
-            // 三个皮肤同一层：都是右侧 P1 浮窗（UI-02）。B 不再把队列塞进检查器页签。
-            if (root.queueDockOpen) {
-                root.queueDockOpen = false
-                if (uiState.overlayName === "queue")
-                    uiState.overlayName = ""
-                return
-            }
+    // ---------- 播放队列：开关 + 抽屉（4.9.0 T-105）----------
+    // 两个状态位，别混：
+    //   开关位 = prefs.queuePinned（控制栏那个队列按钮点亮的就是它，持久化）
+    //     「显示」= 面板可以自己出现：鼠标贴右缘弹出、指针离开就收
+    //     「隐藏」= 不自动显示，面板只能由按钮/菜单显式打开
+    //   显示位 = queueDockOpen（此刻在不在屏幕上；开关开着时它随指针进出收放）
+    // 判定全在 components/QueueDock.js：组合有 16 面，写 here 的 binding 里只能靠开窗口试。
+    readonly property bool queuePinned: typeof prefs !== "undefined" && prefs.queuePinned
+    // 探针输入钉住（T-105）：hover 是真实指针事件，探针伪造不了。这里钉的只是「输入」，
+    // 决策与计时器照常真跑——与 PALUNE_SHOT_PIN 同一路数，不是把结果写死。
+    // queuePointerPinned 置真后只认钉住值、完全不看真实指针：无头机上指针位置不可控，
+    // 它随时可能正压在面板或右缘上，不接管的话读数取决于「那台机器当时鼠标在哪」。
+    property bool queuePointerPinned: false
+    property bool queuePanelHoverPin: false
+    property bool queueEdgeHoverPin: false
+    readonly property bool queuePanelHovered: root.queuePointerPinned
+                                             ? root.queuePanelHoverPin
+                                             : (root.queuePanelHoverPin
+                                                || (typeof uiState !== "undefined" && uiState.queuePanelHovered))
+    readonly property bool queueEdgeHovered: root.queuePointerPinned
+                                            ? root.queueEdgeHoverPin
+                                            : (root.queueEdgeHoverPin
+                                               || (typeof queueEdgeZone !== "undefined" && queueEdgeZone.hovered))
+    // 最近一次唤出的时刻：保护窗读它（指针还在往面板里走的那几百毫秒不能收）。
+    property double queueRevealedAt: 0
+    // 显式打开后的停留窗截止时刻（ms）：见 QueueDock.shouldShow 的注释。
+    // 指针一进面板就清零——「进过再离开」立刻回到跟指针走。
+    property double queueStickyUntil: 0
+    onQueuePanelHoveredChanged: {
+        if (root.queuePanelHovered)
+            root.queueStickyUntil = 0
+    }
+    // 键盘焦点是否在面板里：正在用键盘翻条目时不该因为「指针不在」被收掉。
+    readonly property bool queueFocusIn: {
+        const w = Window.window
+        let item = w ? w.activeFocusItem : null
+        while (item) {
+            if (item === queueLoader.item)
+                return true
+            item = item.parent
+        }
+        return false
+    }
+
+    function queueScene(nowMs) {
+        return {
+            pinned: root.queuePinned,
+            panelHovered: root.queuePanelHovered,
+            edgeHovered: root.queueEdgeHovered,
+            focusInPanel: root.queueFocusIn,
+            revealedAt: root.queueRevealedAt,
+            stickyUntil: root.queueStickyUntil,
+            nowMs: nowMs
+        }
+    }
+
+    // 只把面板打开，不设停留窗——右缘唤出走这里（指针就在旁边，窗口反而多余）。
+    function openQueueDrawer() {
+        if (!root.queueDockOpen) {
             if (root.panelTimingName === "") {
                 root.panelTimingName = "queue"
                 root.panelTimingStart = Date.now()
@@ -164,6 +214,99 @@ Item {
             // 队列也算「一个面板开着」：B 的检查器靠 overlayAny 让位，
             // 这样浮窗和检查器不会叠在一起（1.0.0 之后否掉的就是叠层）。
             uiState.overlayName = "queue"
+        }
+        root.queueRevealedAt = Date.now()
+    }
+
+    // 显式打开（按钮、菜单、快捷键、截图）：面板出现并给一个停留窗。
+    // 点按钮那一刻指针在底部的按钮上，不在面板也不在右缘；没有停留窗的话面板会被
+    // 自己的收起规则在 700ms 后收掉，读起来就是「点了按钮，面板闪一下就没了」。
+    function showQueuePanel() {
+        root.openQueueDrawer()
+        root.queueStickyUntil = Date.now() + tokens.queueOpenStickyMs
+    }
+
+    function closeQueueDrawer() {
+        root.queueDockOpen = false
+        root.queueStickyUntil = 0
+        if (typeof uiState !== "undefined") {
+            if (uiState.overlayName === "queue")
+                uiState.overlayName = ""
+            // 面板不可见时 HoverHandler 收不到 hoveredChanged，这里主动清零，
+            // 否则下一次唤出会被上一轮残留的「指针在面板上」当成还在看。
+            uiState.queuePanelHovered = false
+        }
+    }
+
+    function toggleQueuePanel() {
+        const next = QueueDock.toggled(root.queuePinned)
+        if (typeof prefs !== "undefined")
+            prefs.queuePinned = next
+        if (next)
+            root.showQueuePanel()
+        else
+            root.closeQueueDrawer()
+    }
+
+    // 抓图/自动化用（T-105）：无条件打开、不看开关位，并把停留窗设得很长——
+    // 自动化里没有真实指针，面板会按「谁都不在它旁边」被收起，抓出来就是空的。
+    // 走动作入口（openPanel("queue")）也不行：那个入口现在是开关语义，点一下是切换，
+    // 拍出来的东西取决于上一位用户留下的开关状态。
+    function showQueueForShot() {
+        // 开关位也置上：图钉和三个布局的队列按钮点亮的是同一个开关位，
+        // 不置的话照片里按钮是暗的、面板却开着，看图的人会以为两者脱钩了。
+        if (typeof prefs !== "undefined")
+            prefs.queuePinned = true
+        root.openQueueDrawer()
+        root.queueStickyUntil = Date.now() + 86400000
+    }
+
+    // Esc / 面板里的关闭键：收起并把开关关掉。只收不关开关的话，「按了 Esc 面板没了，
+    // 鼠标蹭一下右缘它又出来」——用户读作「这东西关不掉」。
+    function dismissQueuePanel() {
+        if (typeof prefs !== "undefined")
+            prefs.queuePinned = false
+        root.closeQueueDrawer()
+    }
+
+    // 探针用（T-105）：只改开关位、不动面板，跑完把用户原来的开关状态放回去。
+    // 单独一个函数而不是让探针直接写 prefs：探针不该知道偏好的属性名。
+    function setQueuePinned(pinned) {
+        if (typeof prefs !== "undefined")
+            prefs.queuePinned = pinned
+    }
+
+    // 探针用（T-105）：接管三处指针输入。true = 只认钉住值（见上面 queuePointerPinned）。
+    function setQueuePointerPinned(on) {
+        root.queuePointerPinned = on
+        if (!on) {
+            root.queuePanelHoverPin = false
+            root.queueEdgeHoverPin = false
+        }
+    }
+
+    // 右缘唤出：开关开着、面板没开、指针进了右缘热区 → 弹出来。
+    // 为什么挂在这里而不是塞进 HoverHandler：HoverHandler 只负责「指针在不在」这一个事实，
+    // 唤出动作必须挂在 queueEdgeHovered 这个输入上——否则真实指针能唤出、钉住输入唤不出，
+    // 两套行为（探针与单测量的就不是界面了）。
+    onQueueEdgeHoveredChanged: {
+        if (root.queueEdgeHovered)
+            root.revealQueueFromEdge()
+    }
+
+    function revealQueueFromEdge() {
+        if (!root.queuePinned || root.queueDockOpen)
+            return
+        root.openQueueDrawer()
+    }
+
+    function openPanel(name) {
+        // 队列侧栏（4.9.0 T-105）：入口一律是「开关」——按钮/右键菜单/快捷键都翻同一个开关位，
+        // 开着就收、关着就开。以前这一段是「点一次开、点一次关」直接用 queueDockOpen 当开关，
+        // 面板被自动收起后按钮还亮着，点一下变成「再开一次」，用户读不出它在表达什么。
+        if (name === "queue") {
+            // 三个皮肤同一层：都是右侧 P1 浮窗（UI-02）。B 不再把队列塞进检查器页签。
+            root.toggleQueuePanel()
             return
         }
         if (name !== "" && root.panelTimingName === "") {
@@ -565,6 +708,58 @@ Item {
                     chromeRevealGate.stop()
                 }
             }
+        }
+    }
+
+    // 右缘唤出热区（4.9.0 T-105）：开关在「显示」时，鼠标贴到右缘就弹出播放列表。
+    // 上下两端让开标题栏与控制条两条带——那两条已经被 chrome 热区占着，右侧热区伸进去
+    // 就会「鼠标想亮控制条、结果弹出播放列表」。这条排除是 T-106 的优先级要求在这里的落地：
+    // 三条热区各管各的，靠几何互不重叠来分先后，不靠谁先抢到 hover。
+    Item {
+        id: queueEdgeZone
+        objectName: "queueEdgeZone"
+        readonly property var band: QueueDock.edgeBand(root.height, root.chromeTopZoneHeight,
+                                                       root.chromeBottomBand)
+        anchors.right: parent.right
+        // 宽度取 space3XL(24)：再窄了贴不准（无边框窗右缘还压着 8px 的缩放热区），
+        // 再宽就变成「在右半边乱晃也会弹」。
+        width: tokens.space3XL
+        y: band ? band.top : 0
+        height: band ? band.height : 0
+        // 与两条 chrome 热区同层：几何已互不重叠，同层不会互相抢。
+        z: 2
+        // 开关关着时这条热区必须彻底不存在——否则鼠标路过右缘会弹出一个用户已经关掉的面板。
+        enabled: root.queuePinned && !win.miniMode
+        visible: enabled && height > 0
+        property bool hoveredRaw: false
+        readonly property bool hovered: enabled && hoveredRaw
+        HoverHandler {
+            // 不消费 hover：面板展开后这一块被面板盖住，要让面板自己拿到悬停态。
+            blocking: false
+            // 带内移动也唤出：面板关着的时候指针可能一直贴着右缘、不再产生 hovered 变化，
+            // 只在 onHoveredChanged 上唤出，移回来就再也不触发（controlZone 踩过同一个坑）。
+            onPointChanged: {
+                if (hovered)
+                    root.revealQueueFromEdge()
+            }
+            onHoveredChanged: queueEdgeZone.hoveredRaw = hovered
+        }
+    }
+
+    // 队列自动收起（4.9.0 T-105）：开关开着、面板开着，而指针既不在面板上、也不在右缘热区、
+    // 键盘焦点也不在面板里——按队列延迟收起。本计时器只负责「到期再问一次」：
+    // 到点时仍在唤出保护窗里就再等一拍，判定本身读 QueueDock.shouldShow（与单测同一份）。
+    Timer {
+        id: queueAutoHideTimer
+        interval: tokens.queueAutoHideDelay
+        repeat: false
+        running: root.queueDockOpen && root.queuePinned
+                 && !root.queuePanelHovered && !root.queueEdgeHovered && !root.queueFocusIn
+        onTriggered: {
+            if (QueueDock.shouldShow(root.queueScene(Date.now())))
+                restart()
+            else
+                root.closeQueueDrawer()
         }
     }
 
@@ -1400,7 +1595,8 @@ Item {
     }
     Connections {
         target: queueLoader.item
-        function onCloseRequested() { root.closePanel() }
+        // 面板里的关闭键 = 用户明确不想看它了：与 Esc 同一出口。
+        function onCloseRequested() { root.dismissQueuePanel() }
     }
 
     // 进迷你时把覆盖面板收回：420×236 的小窗里，设置/媒体库面板会挤成一团，
@@ -1434,7 +1630,11 @@ Item {
                 return
             }
             // 队列侧栏不再走 overlayPanel，Esc 必须显式认它，否则会直接跳去退全屏。
-            if (root.queueDockOpen || root.overlayPanel !== "")
+            // 队列这一档连开关一起关（见 dismissQueuePanel）：只收面板的话，鼠标蹭回右缘
+            // 它又出来，用户读作「Esc 关不掉」。
+            if (root.queueDockOpen)
+                root.dismissQueuePanel()
+            else if (root.overlayPanel !== "")
                 root.closePanel()
             else if (win.fullscreen)
                 win.action("toggleFullscreen")
@@ -1474,7 +1674,11 @@ Item {
                 // 拍的是形态与文案，不是「序列识别逻辑」的证据（那部分由 tst_playqueue 与 C++ 负责）。
                 if (typeof queue !== "undefined")
                     queue.setSource("library", String(value || qsTr("示例剧集")))
-                root.openPanel("queue")
+                // 截图要的是「面板在屏幕上」这一稳定态，不能走开关（开关此刻可能是关的，
+                // 一翻就成了「关面板」）。显式打开 + 把开关摆到「显示」，与真实用法一致。
+                if (typeof prefs !== "undefined")
+                    prefs.queuePinned = true
+                root.showQueuePanel()
             } else if (name === "openSeason") {
                 // 截图用：打开季菜单，拍下拉形态。
                 const seasonPanel = libraryLoader.item as LibraryPanel
@@ -1510,6 +1714,9 @@ Item {
                 root.openSettingsAt(Number(parts[0] || 0), Number(parts[1] || 0))
             } else if (name === "openQueue") {
                 root.openPanel("queue")
+            } else if (name === "showQueue") {
+                // 抓图/自动化专用：不看开关位，打开并钉住（见 showQueueForShot 的注释）。
+                root.showQueueForShot()
             } else if (name === "importEqCurves") {
                 // 走查用：按路径导入一份曲线文件并停在音频页，取「已导入 N 条」那行提示。
                 prefs.importAudioEqCurvesFile(String(value))

@@ -28,6 +28,10 @@ class UiStateStore : public QObject
     // 而 chromeBarHovered 定义在 Main.qml 的根 Item 上，写 Window 等于写了一个不存在的属性，
     // 静默丢弃，判定始终为 false，「鼠标停在控制条上照旧闪」。放到 uiState 才跨布局可达。
     Q_PROPERTY(bool barHovered READ barHovered WRITE setBarHovered NOTIFY barHoveredChanged)
+    // 播放队列面板本体是否被悬停（4.9.0 T-105）。队列面板是壳层子项，它的悬停只有它自己
+    // 知道；而「开关开着时指针离开面板就收」这条判定在 Main.qml。放这里与 barHovered 同法。
+    Q_PROPERTY(bool queuePanelHovered READ queuePanelHovered WRITE setQueuePanelHovered
+               NOTIFY queuePanelHoveredChanged)
     // 「焦点环该不该画」= 最近一次输入是不是键盘（4.9.0 T-80）。
     // 之前每个按钮都拿 activeFocus 当高亮条件，而 MouseArea 的 onClicked 里又 forceActiveFocus()，
     // 于是鼠标点过的键会永久挂一个 2px 强调色环——用户读作「按键高亮做得很粗糙」。
@@ -61,6 +65,8 @@ public:
     void setOverlayOpen(bool open);
     bool barHovered() const { return m_barHovered; }
     void setBarHovered(bool hovered);
+    bool queuePanelHovered() const { return m_queuePanelHovered; }
+    void setQueuePanelHovered(bool hovered);
     bool focusRingArmed() const { return m_focusRingArmed; }
     void setFocusRingArmed(bool armed);
     QString overlayName() const { return m_overlayName; }
@@ -79,6 +85,7 @@ signals:
     void overlayOpenChanged();
     void overlayNameChanged();
     void barHoveredChanged();
+    void queuePanelHoveredChanged();
     void focusRingArmedChanged();
 
 private:
@@ -92,6 +99,7 @@ private:
     bool m_overlayOpen = false;
     QString m_overlayName;
     bool m_barHovered = false;
+    bool m_queuePanelHovered = false;
     // 默认 false：启动后到第一次按键之前没有焦点环（指针党的常态），
     // 老用户从「点完还挂个蓝圈」里出来的第一眼就是干净的。
     bool m_focusRingArmed = false;

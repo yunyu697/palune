@@ -403,6 +403,17 @@ Item {
         // 卡片自身吃掉点击：不吃的话单击会落到下层视频层，变成"点队列却暂停了播放"。
         MouseArea { anchors.fill: parent }
 
+        // 面板本体悬停（4.9.0 T-105）：开关开着时，指针离开这一块矩形就按队列延迟收起。
+        // 这里只上报事实，不收不收由 QueueDock.shouldShow 判——面板自己决定「我该不该关」
+        // 就会出现「面板以为该关、壳层以为该留」的两份判断。
+        HoverHandler {
+            blocking: false
+            onHoveredChanged: {
+                if (typeof uiState !== "undefined")
+                    uiState.queuePanelHovered = hovered
+            }
+        }
+
         ColumnLayout {
             anchors.fill: parent
             // 两档同一套内距（chrome 已让位，不再需要躲顶栏）。
@@ -412,7 +423,9 @@ Item {
             anchors.bottomMargin: tokens.spaceL
             spacing: tokens.spaceM
 
-            // 标题行：标题 + 固定 + 关闭。固定后点面板以外不再收起。
+            // 标题行：标题 + 自动显示开关 + 关闭（4.9.0 T-105 改了这两个按钮的语义）。
+            // 图钉现在是「自动显示」开关，与控制栏那个队列按钮是同一个开关位，两处同步；
+            // 以前它表达的是「钉住常驻」，而面板现在开着也会自己收，那个说法已经不准了。
             RowLayout {
                 Layout.fillWidth: true
                 spacing: tokens.spaceXS
@@ -427,8 +440,8 @@ Item {
                 }
                 IconButton {
                     objectName: "queuePin"
-                    label: queuePanel.pinned ? qsTr("取消固定（点面板外收起）")
-                                             : qsTr("固定（常驻，不随点击收起）")
+                    label: queuePanel.pinned ? qsTr("自动显示已开（点此关闭）")
+                                             : qsTr("开启自动显示（鼠标到右缘弹出）")
                     icon: queuePanel.iconBase + "pin.svg"
                     active: queuePanel.pinned
                     actionId: "queuePin"

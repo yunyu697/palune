@@ -384,9 +384,14 @@ Item {
                 }
                 IconButton {
                     visible: capacity.showPanels
-                    label: qsTr("播放队列")
+                    // 4.9.0 T-105：这是「显示/隐藏」开关，不是「打开面板」按钮。
+                    // 点亮 = 开关在「显示」：面板会随鼠标贴右缘自己出来、指针离开自己收。
+                    label: (typeof prefs !== "undefined" && prefs.queuePinned)
+                           ? qsTr("播放队列（自动显示已开，点此隐藏）")
+                           : qsTr("播放队列（点此显示）")
                     icon: layoutA.iconBase + "queue.svg"
                     actionId: "openQueue"
+                    active: typeof prefs !== "undefined" && prefs.queuePinned
                     onClicked: win.action("openQueue")
                 }
                 IconButton {

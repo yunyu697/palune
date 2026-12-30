@@ -128,7 +128,9 @@ Item {
         // 挤压列不算：下面 rightMargin 已经把三键让进画面里。
         overVideo: layoutC.hasFile && !layoutC.drawerCovering
         anchors { top: parent.top; right: parent.right
-                  topMargin: tokens.spaceXL
+                  // 4.9.0-beta14（T-100）：三皮肤顶部统一一条窗顶线（原先这里是 spaceXL 16，
+                  // A 34、B 2），切皮肤时三键不再上下跳。
+                  topMargin: tokens.chromeTopInset
                   rightMargin: tokens.spaceXL + (layoutC.columnOpen ? layoutC.columnReserve : 0) }
         compact: layoutC.compact
     }

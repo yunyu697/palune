@@ -143,9 +143,18 @@ Item {
         ChromeSheen { anchors.fill: parent }
 
         RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: tokens.spaceXL
-            anchors.rightMargin: tokens.spaceL
+            // 4.9.0-beta14（T-100）：内容不再在 36 高的条里居中（那是「上下各 2」，也是
+            // 用户说的「B 的间距太小」）。改由 chromeTopInset 定顶边，行高取 ctrlH，
+            // 与 A 的品牌字/三键、C 的三键同一条窗顶线。
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: parent.top
+                leftMargin: tokens.spaceXL
+                rightMargin: tokens.spaceL
+                topMargin: tokens.chromeTopInset
+            }
+            height: tokens.ctrlH
             spacing: tokens.spaceM
 
             Text {
@@ -191,8 +200,9 @@ Item {
             right: parent.right
             top: parent.top
             rightMargin: tokens.spaceL
-            // 顶栏 36 与按钮 32 的中线对齐：上 2。
-            topMargin: Math.round((layoutB.topBarHeight - height) / 2)
+            // 4.9.0-beta14（T-100）：顶栏 48 高、按钮 32，若还按「居中」算就是上下各 8——
+            // 恰好等于 chromeTopInset，但那是巧合。直接取令牌，顶栏高度以后变也不会再漂。
+            topMargin: tokens.chromeTopInset
         }
         // 顶栏与右列都是界面色的面，不是压画面，取界面色描边与字形。
         overVideo: false

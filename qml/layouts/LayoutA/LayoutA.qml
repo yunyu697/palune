@@ -92,7 +92,9 @@ Item {
         anchors {
             top: parent.top
             right: parent.right
-            topMargin: tokens.spaceXL
+            // 4.9.0-beta14（T-100）：空态这枚三键原先留 spaceXL 16，有画面时却是 34——
+            // 同一个窗口、同一块屏幕，开个片子按钮就跳 18px。现在两处都取 chromeTopInset。
+            topMargin: tokens.chromeTopInset
             // 4.4.0：让位时的右缝走 LayoutMetrics（右缝 = 左缝 = spaceM）；不让位时保持
             // 与 topMargin 对称的 spaceXL——这枚按钮在空态是单独浮的，上下都留 16。
             rightMargin: layoutA.squeezeReserve
@@ -121,7 +123,11 @@ Item {
             top: parent.top
             left: parent.left
             right: parent.right
-            topMargin: tokens.spaceM
+            // 4.9.0-beta14（T-100）：顶栏贴死窗顶（原先留 spaceM 8）。它是透明层，
+            // 贴不贴窗缘本来不改变观感，但「窗顶到内容」的距离必须与 B/C 同值，
+            // 而那条距离是从条顶算起的——条自己留着 8 的缝，加出来就是 34，正是用户
+            // 说的「A 的间距太大」。缝归零后改由 tokens.chromeTopInset 统一收紧。
+            topMargin: 0
             leftMargin: tokens.spaceM
             // 4.3.5：让位时右缝 = 左缝，不再贴在队列列上。
             rightMargin: layoutA.barRightReserve
@@ -139,7 +145,10 @@ Item {
             id: brand
             anchors.left: parent.left
             anchors.leftMargin: tokens.space3XL
-            anchors.verticalCenter: parent.verticalCenter
+            // 4.9.0-beta14（T-100）：不再在 84 高的条里居中。文字与窗控三键共用一条中心线
+            // （窗顶 + chromeTopInset + ctrlH/2），这样字号不同的两行文字也不会一高一低。
+            anchors.verticalCenter: topBar.top
+            anchors.verticalCenterOffset: tokens.chromeTopInset + Math.round(tokens.ctrlH / 2)
             text: "PALUNE"
             // 顶栏在 A 里是透明的，字直接压在画面上：这边用浮层字色，
             // 浅色主题下不会变成「深灰字压近黑画面」（2026-12-21 实测对比度掉到 1.3:1）。
@@ -151,7 +160,9 @@ Item {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            anchors.verticalCenter: parent.verticalCenter
+            // 与品牌字同一中心线（见 brand 的注释）。
+            anchors.verticalCenter: topBar.top
+            anchors.verticalCenterOffset: tokens.chromeTopInset + Math.round(tokens.ctrlH / 2)
             width: Math.min(parent.width - 320, 520)
             horizontalAlignment: Text.AlignHCenter
             text: player.title === "" ? qsTr("未打开文件") : player.title
@@ -164,7 +175,9 @@ Item {
         WindowButtons {
             anchors.right: parent.right
             anchors.rightMargin: tokens.spaceXL
-            anchors.verticalCenter: parent.verticalCenter
+            // 4.9.0-beta14（T-100）：三键顶边距窗顶 = chromeTopInset（与 B/C 同值）。
+            anchors.top: parent.top
+            anchors.topMargin: tokens.chromeTopInset
             compact: layoutA.compact
         }
     }

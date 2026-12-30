@@ -515,10 +515,18 @@ QtObject {
     readonly property int dragStripA: 94
     readonly property int transportHeight: 86
     readonly property int capsuleHeight: 62
+    // 窗顶到「chrome 顶部内容」（品牌字 / 标题 / 窗控三键）顶边的距离，三皮肤同值
+    // （4.9.0-beta14 / T-100）。此前这距离由各皮肤自己凑：A 的内容在 84 高的条里居中
+    // → 34，A 空态的独立三键 16，B 在 36 高的条里居中 → 2，C 取 spaceXL → 16。
+    // 同一个「窗口顶部」在四种情况下有四个读数，切皮肤或开关媒体库时按钮会上下跳。
+    // 窗口的顶是一条边，不是某一套皮肤的装饰，所以这里只留一个值：与 spaceM 同档。
+    readonly property int chromeTopInset: 8
     // U-01（1.2）：B 的常驻从「顶栏 52 + 控制条 82 = 134」收到「36 + 52 = 88」。
     // 顶栏只留品牌 / 面板入口 / 窗控（32 高按钮 + 上下各 2），控制条按 40 高的播放键
     // 加 6 的内距成 52，两条加起来才进得了 900 高窗口的 90 预算（余 2）。
-    readonly property int topBarB: 36
+    // 4.9.0-beta14（T-100）：36 → 48。「上下各 2」正是用户说的「B 的间距太小」——
+    // 8 的顶部内距 + 32 的按钮 + 8 的底部内距，顶栏才装得下与 A/C 同一条窗顶线。
+    readonly property int topBarB: 48
     readonly property int techBarB: 34
     readonly property int controlBarB: 52
     readonly property int controlBarBCompact: 44

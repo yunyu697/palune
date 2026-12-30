@@ -24,6 +24,9 @@ R5 ChromeSheen 的 cornerRadius 必须跟父级 radius，不许自己写令牌�
 R6 Main 的拖放提示框是浮在画面上的卡片（缝 spaceS），继续走 concentric；
 R8 媒体库覆盖面板贴窗的三边（上/右/下），只给右上、右下两个角取 win.windowRadius，
    左缘是压在画面上的直缝，两个左角必须是直角（不许整块写 radius: 令牌）。
+R9 贴窗通条（A/B 的控制条）缝归零后不许留四周描边，必须有内侧上缘 1px 分界线；
+R10 窗顶内距三皮肤同一条线：顶部 chrome 内容的顶边一律取 tokens.chromeTopInset，
+   不许再「在条高里居中」算出来（A 84 居中 = 34、B 36 居中 = 2，同一个窗顶两个读数）。
 """
 
 from __future__ import annotations
@@ -114,6 +117,22 @@ def main() -> int:
             failures.append(f"R9 {label}贴死窗缘后仍有四周描边：等于给窗口描轮廓线")
         if hair not in seg_text:
             failures.append(f"R9 {label}缺内部分界线（{hair}）：贴死后底板与画面没有分界")
+
+    # R10 窗顶内距三皮肤同一条线（4.9.0-beta14 / T-100）。
+    # 四种情况曾经有四个读数：A 有画面 34（84 高的条里居中）、A 空态 16、B 2（36 高的条里居中）、
+    # C 16。切皮肤、开关媒体库，同一枚按钮就上下跳十来个像素。窗口的顶是一条边，只有一个值。
+    tokens_qml = read(ROOT / "qml" / "tokens" / "Tokens.qml")
+    if not re.search(r"property int chromeTopInset:\s*\d+", tokens_qml):
+        failures.append("R10 Tokens 里没有 chromeTopInset：窗顶内距会退回各皮肤自己凑")
+    c_layout = read(ROOT / "qml" / "layouts" / "LayoutC" / "LayoutC.qml")
+    for label, text, need in (("A（顶栏三键 + 空态三键）", a, 2),
+                              ("B（顶栏内容 + 窗控层）", b, 2),
+                              ("C（窗控三键）", c_layout, 1)):
+        hits = len(re.findall(r"topMargin:\s*tokens\.chromeTopInset", text))
+        if hits < need:
+            failures.append(f"R10 {label}的顶边没走 chromeTopInset（命中 {hits} 处，需 ≥{need}）")
+    if re.search(r"topMargin:\s*Math\.round\(\(layoutB\.topBarHeight", b):
+        failures.append("R10 B 的三键又按「顶栏居中」算顶距：顶栏高度一变它就漂")
 
     # R7 右侧面板：贴窗缘，圆角同样取窗口圆角本身
     if re.search(r"id:\s*dockRing[\s\S]{0,900}?radius:\s*tokens\.concentric", queue):

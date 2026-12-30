@@ -172,6 +172,12 @@ public:
     // 纯几何判断：只问「光标在不在窗口的这两条带内」，与谁抢到 hover 无关。
     // 参数单位与 QML 一致（逻辑像素）；窗口外一律 false。
     Q_INVOKABLE bool cursorInChromeBand(int topBand, int bottomBand) const;
+    // T-106：热区拆成两条带以后，各自的隐藏计时器要问「光标还在不在我这一条」。
+    // 两个函数只是给上面那个几何判断喂单边参数（另一边传 0 就等于不限），
+    // 输入替换（PALUNE_SHOT_PIN=pointer-away / PALUNE_SHOT_CURSOR）仍走同一份实现，
+    // 不另抄一遍——两份输入解析就是「一处钉得住、另一处照旧」的老裂缝。
+    Q_INVOKABLE bool cursorInTopBand(int band) const { return cursorInChromeBand(band, 0); }
+    Q_INVOKABLE bool cursorInBottomBand(int band) const { return cursorInChromeBand(0, band); }
     double resumeNoticePosition() const { return m_resumeNoticePos; }
     QString resumeNoticeText() const { return m_resumeNoticeText; }
     // 设置页开关直接写这里；落盘与后台停止都在 MediaLibraryService 内部完成。

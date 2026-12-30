@@ -128,9 +128,10 @@ Item {
     Rectangle {
         id: topBar
         objectName: "chromeTopB"
-        visible: uiState.chromeReveal > 0.004 && !layoutB.libraryCover
-        opacity: uiState.chromeReveal
-        transform: Translate { y: (1 - uiState.chromeReveal) * -6 }
+        // T-106：顶带只跟 chromeTopReveal，指针进底带时顶栏不该一起淡进来。
+        visible: uiState.chromeTopReveal > 0.004 && !layoutB.libraryCover
+        opacity: uiState.chromeTopReveal
+        transform: Translate { y: (1 - uiState.chromeTopReveal) * -6 }
         height: layoutB.topBarHeight
         // 4.2.0：顶栏止于右列左缘，整窗只剩一条竖线，不再有「顶栏与右列之间的 8px 缝」。
         anchors { top: parent.top; left: parent.left; right: parent.right
@@ -211,8 +212,9 @@ Item {
         // 顶栏与右列都是界面色的面，不是压画面，取界面色描边与字形。
         overVideo: false
         compact: layoutB.compact
-        opacity: uiState.chromeReveal
-        visible: uiState.chromeReveal > 0.004 && !layoutB.libraryCover
+        // T-106：窗控三键是顶带（4.2.0 从顶栏搬出来但没离开带）。
+        opacity: uiState.chromeTopReveal
+        visible: uiState.chromeTopReveal > 0.004 && !layoutB.libraryCover
         // 压在右列（z 2）之上，列表页签与列内容不会盖住它。
         z: 6
     }
@@ -224,6 +226,8 @@ Item {
         id: dock
         objectName: "dockB"
         // 覆盖面板打开时让位：布局槽位 z 高于面板，检查器与它的不透明底会压住面板右侧。
+        // T-106：这一列通高（窗顶到窗底），不属于顶带也不属于底带，因此仍读聚合值——
+        // 两条带任一在场它就跟着在，任一收起它才收。它归谁拆带是 T-104（B 主题去留）的事。
         visible: !layoutB.overlayAny && uiState.chromeReveal > 0.004
         opacity: uiState.chromeReveal
         // 检查器是从右边收进来的那一列，所以位移走 x（+8）而不是 y。
@@ -497,9 +501,10 @@ Item {
         id: controlBar
         objectName: "chromeBottomB"
         // 媒体库覆盖面板打开时整条退出（与 A 同一口径）。
-        visible: uiState.chromeReveal > 0.004 && !layoutB.libraryCover
-        opacity: uiState.chromeReveal
-        transform: Translate { y: (1 - uiState.chromeReveal) * 6 }
+        // T-106：底带只看 chromeBottomReveal。
+        visible: uiState.chromeBottomReveal > 0.004 && !layoutB.libraryCover
+        opacity: uiState.chromeBottomReveal
+        transform: Translate { y: (1 - uiState.chromeBottomReveal) * 6 }
 
         // 技术行是否在场：纯信息条（解码/帧率/时长），矮窗或没有数据时整行不占高度。
         readonly property bool techVisible: !layoutB.denseChrome && layoutB.hasFile

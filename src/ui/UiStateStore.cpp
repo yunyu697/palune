@@ -40,22 +40,79 @@ void UiStateStore::setFocusActionId(const QString &id)
     emit focusActionIdChanged();
 }
 
+// 全部四条带的写入口（4.9.0 T-106）。语义有三层，别混：
+//   · setChromeVisible(bool)     = 两条带一起翻（快捷键 toggleChrome、全屏进出、
+//                                  最小化恢复、demo 台架都要「整窗控件一起亮/灭」）；
+//   · setChromeTopVisible / Bottom = 单带，热区各写自己那一条；
+//   · 聚合 chromeVisible / chromeReveal = 由 syncChromeAggregate 维护的派生值，不单独写。
 void UiStateStore::setChromeVisible(bool visible)
 {
-    if (m_chromeVisible == visible)
+    setChromeTopVisible(visible);
+    setChromeBottomVisible(visible);
+    // 两带本来就同值，syncChromeAggregate 已经在两次调用里跑过；这里只兜一次
+    // 「初值就是 true、两带都没变化」的场合（例如启动时为 true 再被显式置 true）。
+    syncChromeAggregate();
+}
+
+void UiStateStore::setChromeTopVisible(bool visible)
+{
+    if (m_chromeTopVisible == visible)
         return;
-    m_chromeVisible = visible;
-    emit chromeVisibleChanged();
+    m_chromeTopVisible = visible;
+    emit chromeTopVisibleChanged();
+    syncChromeAggregate();
+}
+
+void UiStateStore::setChromeBottomVisible(bool visible)
+{
+    if (m_chromeBottomVisible == visible)
+        return;
+    m_chromeBottomVisible = visible;
+    emit chromeBottomVisibleChanged();
+    syncChromeAggregate();
 }
 
 void UiStateStore::setChromeReveal(qreal progress)
 {
+    // 老入口：一次写两条带。QML 侧已改为每条带各写各的，这里留着给
+    // 「整窗一起淡」的场合（截图钩子、台架）。
+    setChromeTopReveal(progress);
+    setChromeBottomReveal(progress);
+}
+
+void UiStateStore::setChromeTopReveal(qreal progress)
+{
     // 夹到 0..1：动画末帧可能因浮点落在 1.0000001，布局里的 > 0.004 判定不该被它带偏。
     const qreal clamped = qBound(0.0, progress, 1.0);
-    if (qFuzzyCompare(m_chromeReveal + 1.0, clamped + 1.0))
+    if (qFuzzyCompare(m_chromeTopReveal + 1.0, clamped + 1.0))
         return;
-    m_chromeReveal = clamped;
-    emit chromeRevealChanged();
+    m_chromeTopReveal = clamped;
+    emit chromeTopRevealChanged();
+    syncChromeAggregate();
+}
+
+void UiStateStore::setChromeBottomReveal(qreal progress)
+{
+    const qreal clamped = qBound(0.0, progress, 1.0);
+    if (qFuzzyCompare(m_chromeBottomReveal + 1.0, clamped + 1.0))
+        return;
+    m_chromeBottomReveal = clamped;
+    emit chromeBottomRevealChanged();
+    syncChromeAggregate();
+}
+
+void UiStateStore::syncChromeAggregate()
+{
+    const bool visible = m_chromeTopVisible || m_chromeBottomVisible;
+    if (visible != m_chromeVisible) {
+        m_chromeVisible = visible;
+        emit chromeVisibleChanged();
+    }
+    const qreal reveal = qMax(m_chromeTopReveal, m_chromeBottomReveal);
+    if (!qFuzzyCompare(m_chromeReveal + 1.0, reveal + 1.0)) {
+        m_chromeReveal = reveal;
+        emit chromeRevealChanged();
+    }
 }
 
 void UiStateStore::setOverlayOpen(bool open)

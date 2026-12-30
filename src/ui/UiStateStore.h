@@ -17,11 +17,28 @@ class UiStateStore : public QObject
     Q_PROPERTY(QString selectedItemId READ selectedItemId WRITE setSelectedItemId NOTIFY selectedItemIdChanged)
     Q_PROPERTY(QString focusActionId READ focusActionId WRITE setFocusActionId NOTIFY focusActionIdChanged)
     Q_PROPERTY(QVariantMap panelWidths READ panelWidths NOTIFY panelWidthsChanged)
+    // 控件带可见位（4.9.0 T-106）：顶带 = 标题条/窗控三键，底带 = 控制栏。
+    // 拆两位的理由是用户明确要求「控制栏、标题栏、播放列表按各自的热区独立唤醒」：
+    // 指针进顶带只该亮标题栏，进底带只该亮控制栏，进右缘只该弹播放列表。
+    // 以前只有一个 chromeVisible，任何一条热区一亮就是整窗 chrome 全亮，
+    // 鼠标扫过窗顶会在窗底凭空冒出一条控制栏。
+    Q_PROPERTY(bool chromeTopVisible READ chromeTopVisible WRITE setChromeTopVisible
+               NOTIFY chromeTopVisibleChanged)
+    Q_PROPERTY(bool chromeBottomVisible READ chromeBottomVisible WRITE setChromeBottomVisible
+               NOTIFY chromeBottomVisibleChanged)
+    // 聚合位 = 两条带任一可见 / 任一进度。保留它是因为「带」这个概念之外还有一批
+    // 消费者只关心「控件在不在」：窗口日志、走查脚本读的 .state.json、快捷键 toggleChrome、
+    // 单测断言、B 主题那条通高右列。让它们读聚合值，就不必跟着拆成两路。
     Q_PROPERTY(bool chromeVisible READ chromeVisible WRITE setChromeVisible NOTIFY chromeVisibleChanged)
     // 控制条亮相进度 0..1：chromeVisible 是「该不该在」，这个是「现在到几分」。
     // 由 QML 侧的 Behavior 逐帧写进来（动画在本机跑，不在 C++ 里跑），
     // 三套布局只读它来算 opacity / 位移，避免每个布局各自养一份过渡状态。
+    // T-106 起按带各有一份（topReveal / bottomReveal），chromeReveal = 两者的 max。
     Q_PROPERTY(qreal chromeReveal READ chromeReveal WRITE setChromeReveal NOTIFY chromeRevealChanged)
+    Q_PROPERTY(qreal chromeTopReveal READ chromeTopReveal WRITE setChromeTopReveal
+               NOTIFY chromeTopRevealChanged)
+    Q_PROPERTY(qreal chromeBottomReveal READ chromeBottomReveal WRITE setChromeBottomReveal
+               NOTIFY chromeBottomRevealChanged)
     Q_PROPERTY(bool overlayOpen READ overlayOpen WRITE setOverlayOpen NOTIFY overlayOpenChanged)
     // 控制条本体是否被悬停（4.1.3）。三套布局的底条各挂一个 HoverHandler 往这里报。
     // 4.1.2 把同一个值写在 `Window.window` 上——`Window.window` 是 QQuickView 那个窗口，
@@ -59,8 +76,16 @@ public:
 
     bool chromeVisible() const { return m_chromeVisible; }
     void setChromeVisible(bool visible);
+    bool chromeTopVisible() const { return m_chromeTopVisible; }
+    void setChromeTopVisible(bool visible);
+    bool chromeBottomVisible() const { return m_chromeBottomVisible; }
+    void setChromeBottomVisible(bool visible);
     qreal chromeReveal() const { return m_chromeReveal; }
     void setChromeReveal(qreal progress);
+    qreal chromeTopReveal() const { return m_chromeTopReveal; }
+    void setChromeTopReveal(qreal progress);
+    qreal chromeBottomReveal() const { return m_chromeBottomReveal; }
+    void setChromeBottomReveal(qreal progress);
     bool overlayOpen() const { return m_overlayOpen; }
     void setOverlayOpen(bool open);
     bool barHovered() const { return m_barHovered; }
@@ -81,7 +106,11 @@ signals:
     void focusActionIdChanged();
     void panelWidthsChanged();
     void chromeVisibleChanged();
+    void chromeTopVisibleChanged();
+    void chromeBottomVisibleChanged();
     void chromeRevealChanged();
+    void chromeTopRevealChanged();
+    void chromeBottomRevealChanged();
     void overlayOpenChanged();
     void overlayNameChanged();
     void barHoveredChanged();
@@ -89,6 +118,10 @@ signals:
     void focusRingArmedChanged();
 
 private:
+    // 两带变化后重算聚合位，只在聚合值真的翻面时发信号——否则顶带每一帧动画都会
+    // 触发一遍 chromeRevealChanged，三套布局跟着重算，等于把动画帧率乘三。
+    void syncChromeAggregate();
+
     Settings *m_settings = nullptr;
     int m_scrollIndex = 0;
     QString m_selectedItemId;
@@ -96,6 +129,10 @@ private:
     QVariantMap m_panelWidths;
     bool m_chromeVisible = true;
     qreal m_chromeReveal = 1.0;
+    bool m_chromeTopVisible = true;
+    bool m_chromeBottomVisible = true;
+    qreal m_chromeTopReveal = 1.0;
+    qreal m_chromeBottomReveal = 1.0;
     bool m_overlayOpen = false;
     QString m_overlayName;
     bool m_barHovered = false;

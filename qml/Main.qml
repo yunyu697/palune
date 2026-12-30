@@ -615,26 +615,56 @@ Item {
     // 它只影响「指针位置」这一项输入，不代替任何点击/按键动作。
     readonly property bool shotPointerAway: typeof win !== "undefined" && win.shotPin("pointer-away")
 
-    function requestChromeReveal() {
-        if (uiState.chromeVisible)
+    // 控件带的点亮请求（T-106 拆带）。band 取值："top" / "bottom" / 不传 = 两条都亮。
+    // 不传的调用方都是「整窗控件一起亮」的场合（最小化恢复、全屏退出、截图钩子），
+    // 热区自己的调用方永远只报自己那一条——这就是「各自热区独立唤醒」的落点：
+    // 指针进顶带，底带那一位根本不会被写，控制栏也就不会凭空冒出来。
+    function requestChromeReveal(band) {
+        const wantTop = band === undefined || band === "top" || band === "all"
+        const wantBottom = band === undefined || band === "bottom" || band === "all"
+        const needTop = wantTop && !uiState.chromeTopVisible
+        const needBottom = wantBottom && !uiState.chromeBottomVisible
+        // 该亮的都已经亮着 → 不排队。以前这里判的是聚合 chromeVisible，
+        // 拆带后必须逐带判，否则「顶栏已亮、底条灭」时进底带会被这条早退吞掉。
+        if (!needTop && !needBottom)
             return
         if (root.chromeRevealDelayMs <= 0) {
-            uiState.chromeVisible = true
+            if (needTop)
+                uiState.chromeTopVisible = true
+            if (needBottom)
+                uiState.chromeBottomVisible = true
             return
         }
-        chromeRevealGate.restart()
+        if (needTop)
+            chromeTopRevealGate.restart()
+        if (needBottom)
+            chromeBottomRevealGate.restart()
     }
 
+    // 延迟亮相两条带各一个计时器（T-106）。共用一个的话，指针从底带扫到顶带时，
+    // 底带离开会 stop 掉整只计时器，把顶带刚排上的队一起取消——表现是「延迟档下
+    // 顶栏偶尔不出现」。各自一只就不存在互相取消。
     Timer {
-        id: chromeRevealGate
+        id: chromeTopRevealGate
         interval: root.chromeRevealDelayMs
         repeat: false
         running: false
-        // 到点时再确认一次鼠标还在热区里：延迟窗口里鼠标可能已经出去了，
+        // 到点时再确认一次指针还在顶带里：延迟窗口里可能已经出去了，
         // 那时补一次「亮」就是最难受的那种延迟闪。
         onTriggered: {
-            if (controlZone.hovered || topZone.hovered)
-                uiState.chromeVisible = true
+            if (topZone.hovered)
+                uiState.chromeTopVisible = true
+        }
+    }
+
+    Timer {
+        id: chromeBottomRevealGate
+        interval: root.chromeRevealDelayMs
+        repeat: false
+        running: false
+        onTriggered: {
+            if (controlZone.hovered)
+                uiState.chromeBottomVisible = true
         }
     }
 
@@ -643,6 +673,10 @@ Item {
     // 用 HoverHandler 而不是 MouseArea：它只收悬停，不消费点击，隐藏态不会拦住视频点击。
     Item {
         id: controlZone
+        // 探针用（T-106）：--chrome-band-probe 按这个名字去找它并钉住 hoverPin。
+        // 以前这条热区没有名字，探针只能钉全局 chrome-hover（两条带一起），
+        // 那样根本量不出「只亮底带」。
+        objectName: "chromeBottomZone"
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: root.controlZoneHeight + root.controlZoneMargin
         // 4.1.3：抬到布局槽位之上。热区是「只读悬停」的一层（下面 blocking: false，不消费点击），
@@ -653,9 +687,18 @@ Item {
         // 与 miniShell 同一形状——两处各读一次 HoverHandler.hovered，就会出现「一处钉得住、
         // 另一处照旧」的裂缝，而裂缝在截图上表现为"规则时灵时不灵"。
         readonly property bool hoverLocked: typeof win !== "undefined" && win.shotPin("chrome-hover")
+        // 走查钩子（T-106）：只钉一条带。chrome-hover 把两条一起钉住（旧口径，改前就是它），
+        // chrome-bottom-only / chrome-top-only 用来拍「只有这一条亮」的对照图——
+        // 本批要证明的正是这个组合，全钉出来的图看不出拆没拆开。
+        readonly property bool hoverBottomOnly: typeof win !== "undefined"
+                                                && win.shotPin("chrome-bottom-only")
+        // 探针钉（T-106）：--chrome-band-probe 按名字把它置真，代表「指针在底带里」。
+        // 钉的是输入而不是判定结果，自动隐藏计时器照常真跑，量出来的是真规则。
+        property bool hoverPin: false
         property bool hoveredRaw: false
         // pointer-away（T-65）在这里也生效：热区判的就是「指针在不在」，输入被钉成不在就没有热区。
-        readonly property bool hovered: !root.shotPointerAway && (hoverLocked || hoveredRaw)
+        readonly property bool hovered: !root.shotPointerAway
+                                        && (hoverLocked || hoverBottomOnly || hoverPin || hoveredRaw)
         HoverHandler {
             // 不消费 hover：这条热区在整个底部，压在控制条下面。4.1.2 起就算它漏了
             // 控制条本体也会经 uiState.barHovered 报上来，这里再 blocking 只会
@@ -665,23 +708,23 @@ Item {
             // 于是「鼠标在条上移动」唤不出控制条。带内一动就点亮，与主流播放器一致。
             onPointChanged: {
                 if (hovered)
-                    root.requestChromeReveal()
+                    root.requestChromeReveal("bottom")
             }
             onHoveredChanged: {
                 controlZone.hoveredRaw = hovered
-                if (hovered) {
-                    root.requestChromeReveal()
-                } else if (!topZone.hovered) {
-                    chromeRevealGate.stop()
-                }
+                // T-106：只报底带。以前这里报的是「整窗 chrome」，鼠标扫过窗底会把标题栏
+                // 一起点亮，用户读作「我只要控制栏，顶上那条凭什么跟着出来」。
+                if (hovered)
+                    root.requestChromeReveal("bottom")
+                else
+                    chromeBottomRevealGate.stop()
             }
         }
     }
 
-    // 顶部热区（2.10.0）：标题条与右上三键只看 chromeVisible，而 chrome 原本只由底部那条
-    // 热区点亮——鼠标直奔右上角关窗时三个键根本没出现，用户看到的是「想关窗得先绕到底部」。
-    // 这里把窗口顶部那一条也算作亮相区，与底部共用同一个 uiState.chromeVisible 与同一个
-    // 隐藏计时器，不新增第二套状态（两处各养一份就会「一处钉得住、另一处照旧」）。
+    // 顶部热区（2.10.0；T-106 起只亮顶带）：标题条与右上三键看 chromeTopVisible。
+    // 2.10.0 时它与底部共用同一个 chromeVisible——直达右上角关窗时三键会出现，
+    // 代价是鼠标一进窗顶，窗底也冒出一条控制栏。T-106 把两位拆开，各自管自己那一条。
     Item {
         id: topZone
         // 探针用（2.10.0）：--m0-selftest 的 chromeZone 段按这个名字量热区几何。
@@ -693,20 +736,28 @@ Item {
         z: 2
         // 迷你模式没有标题条与三键，这条热区在 420px 的小窗里只会误点亮相。
         enabled: !win.miniMode
-        // 与 controlZone 同形：截图时由 PALUNE_SHOT_PIN=chrome-hover 钉住。
+        // 与 controlZone 同形：截图时由 PALUNE_SHOT_PIN=chrome-hover 钉住；
+        // chrome-top-only 只钉这一条（T-106 的对照图用）。
         readonly property bool hoverLocked: typeof win !== "undefined" && win.shotPin("chrome-hover")
+        readonly property bool hoverTopOnly: typeof win !== "undefined" && win.shotPin("chrome-top-only")
+        property bool hoverPin: false
         property bool hoveredRaw: false
-        readonly property bool hovered: !root.shotPointerAway && (hoverLocked || hoveredRaw)
+        readonly property bool hovered: !root.shotPointerAway
+                                        && (hoverLocked || hoverTopOnly || hoverPin || hoveredRaw)
         HoverHandler {
             // 不消费点击：这一条压在画面顶部，单击/双击仍要落到视频层。
             blocking: false
+            // 与底带同形：光标停在顶带里不动时 hovered 不再变化，带内一动也要补亮。
+            onPointChanged: {
+                if (hovered)
+                    root.requestChromeReveal("top")
+            }
             onHoveredChanged: {
                 topZone.hoveredRaw = hovered
-                if (hovered) {
-                    root.requestChromeReveal()
-                } else if (!controlZone.hovered) {
-                    chromeRevealGate.stop()
-                }
+                if (hovered)
+                    root.requestChromeReveal("top")
+                else
+                    chromeTopRevealGate.stop()
             }
         }
     }
@@ -763,59 +814,105 @@ Item {
         }
     }
 
-    // 声明式驱动自动隐藏：只要「有文件 + 正在播放 + 控制栏可见 + 鼠标不在热区 + 无面板」
+    // 声明式驱动自动隐藏：只要「有文件 + 正在播放 + 该带可见 + 鼠标不在该带 + 无面板」
     // 条件成立就开始 2500ms 倒计时，任一条件变化自动重置。
     // 之前用 hoveredChanged 手动 restart，启动后从未进入热区时计时器根本不跑，
     // 实机表现为控制栏永不隐藏（alpha10 复验发现，差分仅 4.6%）。
     // 4.1.2：判定从「两条热区」扩到「热区 ∪ 控制条本体」。鼠标停在控制条上时，
     // 控制条是比热区更上层的 hover 目标，只让热区那一层作数就会出现
     // 「隐藏 → 光标落回热区 → 亮起 → 又被控制条抢走 hover → 再隐藏」的周期闪烁。
+    // T-106：一个计时器拆成两条带各一个。共用一个的话，「指针在顶带、底条已亮」时
+    // 到点无法只收底条——它只能整窗一起灭，这正是用户看到的「鼠标在顶上，底下那条
+    // 迟迟不走 / 一走两条一起没」。
     Timer {
-        id: chromeHideTimer
+        id: chromeHideTimerTop
         // 档位在令牌层（tokens.chromeHideDelay）：0 = 用户选了「常显」，计时器根本不跑。
         interval: tokens.chromeHideDelay
         repeat: false
-        running: tokens.chromeHideDelay > 0 && root.hasFile && !player.paused && uiState.chromeVisible
-                 && !controlZone.hovered && !topZone.hovered && !root.chromeBarHovered
-                 && root.overlayPanel === ""
-        // 4.2.0：到点先做一次几何复核，光标还在上下两条界面带里就不隐藏（重新计时）。
+        running: tokens.chromeHideDelay > 0 && root.hasFile && !player.paused && uiState.chromeTopVisible
+                 && !topZone.hovered && root.overlayPanel === ""
+        // 4.2.0：到点先做一次几何复核，光标还在顶带里就不隐藏（重新计时）。
         // 4.1.2~4.1.5 只信 hover 判定，四处 hover 逻辑互相抢独占，只要有一处在
         // 某个子控件上判成「不在」，就会 2.5s 一闪：条隐藏 → 光标落回热区 → 又亮。
         onTriggered: {
-            if (typeof win !== "undefined"
-                    && win.cursorInChromeBand(root.chromeTopZoneHeight, root.chromeBottomBand)) {
+            if (typeof win !== "undefined" && win.cursorInTopBand(root.chromeTopZoneHeight)) {
                 restart()
                 return
             }
-            uiState.chromeVisible = false
+            uiState.chromeTopVisible = false
         }
     }
 
-    // 控制条亮相进度：chromeVisible 只表达「该不该在」，这里把它变成 0..1 的连续量。
+    Timer {
+        id: chromeHideTimerBottom
+        interval: tokens.chromeHideDelay
+        repeat: false
+        running: tokens.chromeHideDelay > 0 && root.hasFile && !player.paused
+                 && uiState.chromeBottomVisible
+                 && !controlZone.hovered && !root.chromeBarHovered && root.overlayPanel === ""
+        onTriggered: {
+            if (typeof win !== "undefined" && win.cursorInBottomBand(root.chromeBottomBand)) {
+                restart()
+                return
+            }
+            uiState.chromeBottomVisible = false
+        }
+    }
+
+    // 控件带亮相进度：*Visible 只表达「该不该在」，这里把它变成 0..1 的连续量。
     // 动画跑在 QML（Behavior），C++ 只存值给三套布局读——让每套布局自己养一份过渡状态，
     // 结果就是「A 主题淡出、B 主题硬切」这种同一样东西两套手感。
+    // T-106 起一个 fader 拆两个（顶带 / 底带），各自写 uiState.chromeTopReveal /
+    // chromeBottomReveal：只留一个的话，底条亮起来会顺带把标题栏一起淡进来。
     Item {
-        id: chromeFader
+        id: chromeTopFader
         visible: false
         width: 0
         height: 0
-        property real target: uiState.chromeVisible ? 1 : 0
+        property real target: uiState.chromeTopVisible ? 1 : 0
         // 截图走查（PALUNE_SHOT_PIN=chrome-hover）把亮相量直接钉到 1，并关掉过渡。
-        // 只钉 hovered 是不够的：chromeVisible 可能是启动初值、也可能正被计时器改口，
+        // 只钉 hovered 是不够的：可见位可能是启动初值、也可能正被计时器改口，
         // 20s 后截到的是 0.6~0.9 的过渡中间帧，彩色表面按绝对色值比对必误红（同一天内
         // 同一 exe 读出色值 208/236/247 三种，就是这么来的）。
-        readonly property bool pinFull: typeof win !== "undefined" && win.shotPin("chrome-hover")
-        property real progress: pinFull ? 1 : target
+        // T-106：只钉对侧那条带（chrome-bottom-only）时，这一条要钉到 0——
+        // 否则「只有底条」的对照图里顶栏也会露出来，等于把要证明的东西抹掉。
+        readonly property bool pinFull: typeof win !== "undefined"
+                                        && (win.shotPin("chrome-hover") || win.shotPin("chrome-top-only"))
+        readonly property bool pinEmpty: typeof win !== "undefined" && win.shotPin("chrome-bottom-only")
+        property real progress: pinFull ? 1 : (pinEmpty ? 0 : target)
         Behavior on progress {
-            enabled: tokens.motionScale > 0 && !chromeFader.pinFull
+            enabled: tokens.motionScale > 0 && !chromeTopFader.pinFull && !chromeTopFader.pinEmpty
             NumberAnimation {
-                duration: chromeFader.target > 0.5 ? tokens.motionDur3 : tokens.motionDur4
-                easing.type: chromeFader.target > 0.5 ? tokens.easingEnter : tokens.easingExit
-                easing.bezierCurve: chromeFader.target > 0.5 ? tokens.easingEnterCurve : tokens.easingExitCurve
+                duration: chromeTopFader.target > 0.5 ? tokens.motionDur3 : tokens.motionDur4
+                easing.type: chromeTopFader.target > 0.5 ? tokens.easingEnter : tokens.easingExit
+                easing.bezierCurve: chromeTopFader.target > 0.5 ? tokens.easingEnterCurve : tokens.easingExitCurve
             }
         }
-        onProgressChanged: uiState.chromeReveal = progress
-        Component.onCompleted: uiState.chromeReveal = progress
+        onProgressChanged: uiState.chromeTopReveal = progress
+        Component.onCompleted: uiState.chromeTopReveal = progress
+    }
+
+    Item {
+        id: chromeBottomFader
+        visible: false
+        width: 0
+        height: 0
+        property real target: uiState.chromeBottomVisible ? 1 : 0
+        // 与顶带对称：chrome-top-only 时这一条钉 0，chrome-bottom-only 时钉 1。
+        readonly property bool pinFull: typeof win !== "undefined"
+                                        && (win.shotPin("chrome-hover") || win.shotPin("chrome-bottom-only"))
+        readonly property bool pinEmpty: typeof win !== "undefined" && win.shotPin("chrome-top-only")
+        property real progress: pinFull ? 1 : (pinEmpty ? 0 : target)
+        Behavior on progress {
+            enabled: tokens.motionScale > 0 && !chromeBottomFader.pinFull && !chromeBottomFader.pinEmpty
+            NumberAnimation {
+                duration: chromeBottomFader.target > 0.5 ? tokens.motionDur3 : tokens.motionDur4
+                easing.type: chromeBottomFader.target > 0.5 ? tokens.easingEnter : tokens.easingExit
+                easing.bezierCurve: chromeBottomFader.target > 0.5 ? tokens.easingEnterCurve : tokens.easingExitCurve
+            }
+        }
+        onProgressChanged: uiState.chromeBottomReveal = progress
+        Component.onCompleted: uiState.chromeBottomReveal = progress
     }
 
     // 无边框窗口拖拽：走系统移动循环（startSystemMove），保留 Aero Snap 与跨 DPI 行为。

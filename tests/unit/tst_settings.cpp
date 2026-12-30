@@ -203,6 +203,57 @@ private slots:
         state.setChromeVisible(false);
         QVERIFY(!state.chromeVisible());
     }
+
+    // T-106：控件带拆成顶/底两位，聚合位与聚合进度是派生值。
+    void uiStateChromeBandsAreIndependent()
+    {
+        QTemporaryDir dir;
+        Settings settings(dir.filePath(QStringLiteral("settings.toml")));
+        UiStateStore state(&settings);
+
+        // 初值：两条都亮，聚合亮、进度满。
+        QVERIFY(state.chromeTopVisible());
+        QVERIFY(state.chromeBottomVisible());
+        QVERIFY(state.chromeVisible());
+        QCOMPARE(state.chromeTopReveal(), 1.0);
+        QCOMPARE(state.chromeBottomReveal(), 1.0);
+        QCOMPARE(state.chromeReveal(), 1.0);
+
+        // 只灭顶带：聚合仍亮，但两条带的可见位分开了。
+        state.setChromeTopVisible(false);
+        QVERIFY(!state.chromeTopVisible());
+        QVERIFY(state.chromeBottomVisible());
+        QVERIFY(state.chromeVisible());
+
+        // 两条都灭 → 聚合才灭。
+        state.setChromeBottomVisible(false);
+        QVERIFY(!state.chromeVisible());
+
+        // 单带点亮不影响另一条：这是「各自热区独立唤醒」的最小判据。
+        state.setChromeBottomVisible(true);
+        QVERIFY(state.chromeBottomVisible());
+        QVERIFY(!state.chromeTopVisible());
+
+        // 进度位同样逐带：底带 0.5、顶带 0 → 聚合取 max = 0.5。
+        state.setChromeBottomReveal(0.5);
+        state.setChromeTopReveal(0.0);
+        QCOMPARE(state.chromeBottomReveal(), 0.5);
+        QCOMPARE(state.chromeTopReveal(), 0.0);
+        QCOMPARE(state.chromeReveal(), 0.5);
+
+        // 越界值夹到 0..1（动画末帧浮点会越一点）。
+        state.setChromeTopReveal(1.7);
+        QCOMPARE(state.chromeTopReveal(), 1.0);
+        QCOMPARE(state.chromeReveal(), 1.0);
+        state.setChromeTopReveal(-0.3);
+        QCOMPARE(state.chromeTopReveal(), 0.0);
+        QCOMPARE(state.chromeReveal(), 0.5);
+
+        // 整窗入口（快捷键 toggleChrome / 全屏进出 / 最小化恢复）仍写两条带。
+        state.setChromeVisible(true);
+        QVERIFY(state.chromeTopVisible());
+        QVERIFY(state.chromeBottomVisible());
+    }
 };
 
 QTEST_GUILESS_MAIN(TestSettings)

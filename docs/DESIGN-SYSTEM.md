@@ -662,28 +662,27 @@ SP7 要求「各皮肤的层归属必须一致（P0/P1/P2 判定相同）」，�
 2. **图标手绘，不读 svg。** 出包有「安装树白名单 + PE 导入表」双门禁，为了四个字形引入 imageformat 插件等于多一条运行时依赖。颜色按系统明暗主题取。
 3. **挂不上就是没有。** 系统过旧、任务栏自动隐藏、窗口还没进任务栏都只记一条 info，界面不提示、不留空壳；跳转列表（最近文件）按既定口径挂账。
 
-### 13.6 控制条常显 / 自动隐藏（`controlZone` + `chromeHideTimer`）
+### 13.6 控制条常显 / 自动隐藏（顶带 + 底带，两只计时器，4.9.0 拆带）
 
-控制条只有两种状态：常显、隐藏。谁说了算必须只有一处：
+chrome 分两条带各管一段：**顶带**（标题条 / 右上三键）、**底带**（控制条）。两条各有一个 visible 与一个 0..1 reveal，谁说了算必须只有一处（每带一处）：
 
 ```
-hidden  ← chromeHideTimer(tokens.chromeHideDelay) ← 有文件 且 正在播放 且 常显 且 鼠标不在热区 且 无面板
-shown   ← controlZone.hovered（鼠标进热区）／手动 toggleChrome／打开面板
+顶带 hidden ← chromeHideTimerTop(tokens.chromeHideDelay)    ← 有文件 且 正在播放 且 常显 且 !topZone.hovered    且 无面板
+底带 hidden ← chromeHideTimerBottom(tokens.chromeHideDelay) ← 有文件 且 正在播放 且 常显 且 !controlZone.hovered 且 !chromeBarHovered 且 无面板
+shown(顶/底) ← 对应热区 hovered ／ 手动 toggleChrome ／ 打开面板（这两条整窗入口一次写两条带）
 ```
 
-四条硬口径：
+五条硬口径：
 
-1. **「鼠标在热区」只算一次。** 热区 `Item` 自己持有 `hoveredRaw`（`HoverHandler` 写）与只读的 `hovered`，`chromeHideTimer` 与亮相逻辑都读 `controlZone.hovered`。不要在计时器条件里直接读 `HoverHandler.hovered`：钉输入钩子只替换得了 Item 上的属性，替换不了别人手里的另一个绑定，结果就是「一处钉得住、另一处照旧」。
+1. **「鼠标在热区」只算一次。** 热区 `Item` 自己持有 `hoveredRaw`（`HoverHandler` 写）与只读的 `hovered`，两只计时器与亮相逻辑都读各自那条的 `.hovered`。不要在计时器条件里直接读 `HoverHandler.hovered`：钉输入钩子只替换得了 Item 上的属性，替换不了别人手里的另一个绑定，结果就是「一处钉得住、另一处照旧」。
 2. **隐藏是计时器副作用，不是渲染开关。** 计时器是声明式 `running` 绑定，任一条件变化自动重置；不要改回 `onHoveredChanged` 里手动 `restart()`——启动后从未进入热区时计时器根本不跑，表现为「控制栏永不隐藏」。
 3. **暂停态不自动隐藏。** 条件里有 `!player.paused`：暂停时控制条是被需要的，藏掉等于把「怎么继续」藏起来。
-4. **隐藏时整层一起走。** 控制条、顶部标题条、窗口按钮同属 chrome，一起隐藏；隐藏态热区仍然在（`Item` 不随 `visible` 掉），所以鼠标扫到底部就能唤回。
+4. **两条带各走各的（4.9.0）。** 单条计时器只排除自己那条热区，到点用 `cursorInTopBand` / `cursorInBottomBand` 做几何兜底；聚合值 `chromeVisible` / `chromeReveal` 降级为派生（OR / max），由 `UiStateStore::syncChromeAggregate()` 一处写且只在真翻面时发信号——跟着每帧动画发信号会让三套布局每帧重算。整窗入口（`setChromeVisible(bool)`、`toggleChrome`、全屏、最小化恢复、抓图强制常显）语义仍是「一次写两条带」。判据：`tst_settings` 的 `uiStateChromeBandsAreIndependent` + `check_chrome_hover.py` D2（两只计时器互不引用对方热区，改回去变红）。
 
 取证（这一节的关键）：抓图流程里有一条**强制常显**——抓图前 `setChromeVisible(true)` 并等 60ms 稳定。它的理由是历史教训（播放中 2.5s 自动隐藏，第一版三主题证据全被拍空），代价是它把显隐规则本身盖掉了：不处理的话，无论鼠标在不在热区，抓出来一律是常显版，两张"对照"会一模一样。所以拍规则必须显式关掉这条强制：
 
 - `PALUNE_SHOT_CHROME=auto`：跳过强制常显，让真实计时器决定。
-- `PALUNE_SHOT_PIN=chrome-hover`：把「鼠标在热区」钉成 true（只替换输入，计时器照走）。
-
-两条合起来才拍得出对照：同一命令、同一抓图点（播放 10s 后，越过 2.5s 阈值），钉住的那张控制条在、不钉的那张整层消失。实拍见 `docs/evidence/chrome-hover-2026-12-20/`。
+- `PALUNE_SHOT_PIN=chrome-hover` / `chrome-top-only` / `chrome-bottom-only`：把「鼠标在热区」钉成 true（只替换输入，计时器照走）；后两者只钉一条带，另一条必须拍到空的。两条合起来才拍得出对照：同一命令、同一抓图点（播放 10s 后，越过 2.5s 阈值），钉住的那张在、不钉的那张消失。实拍见 `docs/evidence/chrome-hover-2026-12-20/`。
 
 **已固化进走查（T 链）。** `tools/qa/run_experience_audit.ps1` 的 `T 控制条显隐` 链覆盖**三个主题**，每个主题一对：`T1/T3/T5-…-钉住热区`（`PALUNE_SHOT_CHROME=auto` + `PALUNE_SHOT_PIN=chrome-hover`）与 `T2/T4/T6-…-静置隐藏`（只带 `auto`），抓图点由 `PALUNE_SHOT_DELAY=10000` 钉在启动后 10s。三套壳层的 chrome 组成不同（A 顶栏 + 两行控制条；B 另有右上文件信息卡与底部技术信息条，共三层；C 是文件名胶囊 + 浮起胶囊控制条），「整层一起走」是三次独立实现，只测 A 等于默认另外两个皮肤没事。四道锁，缺一不可：
 

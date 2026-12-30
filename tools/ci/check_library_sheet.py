@@ -77,8 +77,10 @@ def main() -> int:
     for name, text, flag in (("LayoutA", layout_a, "!layoutA.librarySheetOpen"),
                              ("LayoutB", layout_b, "!layoutB.libraryCover")):
         # 已经用 overlayAny 做过整体让位的行（检查器列等）不必再单独带媒体库旗标。
+        # 4.9.0 T-106：可见条件从单一 chromeReveal 拆成按带的 chromeTopReveal /
+        # chromeBottomReveal，三条都算「chrome 可见行」——只认旧名会让这条判据空转通过。
         rows = [line for line in text.splitlines()
-                if re.search(r"visible: .*uiState\.chromeReveal", line)
+                if re.search(r"visible: .*uiState\.chrome(?:Top|Bottom)?Reveal", line)
                 and "overlayAny" not in line]
         if len(rows) < 2:
             failures.append(f"D4 {name} 的 chrome 可见行没找全（应至少 2 条：顶栏与底栏）")

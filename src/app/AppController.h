@@ -75,6 +75,9 @@ public:
         // --queue-dock-probe：在真实壳层上跑一遍「开关关→钉右缘→点开→移开→钉右缘→关」，
         // 逐步记下面板在不在、开关在哪一档，验证 T-105 的显隐规则。
         QString queueDockProbe;
+        // --chrome-band-probe：逐条钉住顶带/底带热区，量「指针在哪条带只亮哪条」，
+        // 并量右缘热区是否让开了这两条带（T-106 的独立唤醒与优先级）。
+        QString chromeBandProbe;
         bool qmlCheck = false;       // --qml-check：加载 qrc 里全部 QML，有编译错误即失败
         bool p0Probe = false;        // --p0-probe：用真实 libmpv 验证章节/比例/字幕样式/截图
         // --media-controls-probe（旧名 --smtc-probe 仍可用）：验证系统媒体控制整条链。
@@ -121,6 +124,8 @@ private:
     void runSeekScrubProbe();
     // --queue-dock-probe：真实壳层上跑「开关关→钉右缘→点开→移开→钉右缘→关」，落 JSON 读数。
     void runQueueDockProbe();
+    // --chrome-band-probe：钉顶带/底带热区各一遍，断言「只亮对应对」，并量右缘热区让开的区段。
+    void runChromeBandProbe();
     void runM1ThemeSwitch();
     void runM1Soak();
     void runM2StateSwitch();

@@ -71,9 +71,10 @@ Item {
     // 全屏时才显示 2px 顶部进度条（设计稿 3.C）
     Item {
         id: topProgress
-        visible: win.fullscreen && uiState.chromeReveal > 0.004
+        // T-106：贴在窗顶，属顶带。
+        visible: win.fullscreen && uiState.chromeTopReveal > 0.004
         // 2px 细条只淡不位移：位移在这么薄的东西上会读成"抖动"而不是"进出"。
-        opacity: uiState.chromeReveal
+        opacity: uiState.chromeTopReveal
         height: 2
         anchors { top: parent.top; left: parent.left; right: parent.right }
         Rectangle {
@@ -89,9 +90,9 @@ Item {
     // 抽屉盖住画面时，画面上的信息胶囊本来也就没有价值，让位比叠着更好读。
     readonly property bool drawerCovering: typeof uiState !== "undefined" && uiState.overlayName === "library"
     Rectangle {
-        visible: layoutC.hasFile && !layoutC.drawerCovering && uiState.chromeReveal > 0.004
-        opacity: uiState.chromeReveal
-        transform: Translate { y: (1 - uiState.chromeReveal) * -6 }
+        visible: layoutC.hasFile && !layoutC.drawerCovering && uiState.chromeTopReveal > 0.004
+        opacity: uiState.chromeTopReveal
+        transform: Translate { y: (1 - uiState.chromeTopReveal) * -6 }
         anchors { top: parent.top; left: parent.left; margins: tokens.spaceXL }
         height: 36
         width: titleText.implicitWidth + 32
@@ -119,9 +120,9 @@ Item {
     // 一直浮着三个钮压在抽屉标题行上方——靠换色掩盖重叠，不是真解决。抽屉自己有「关闭」，
     // Esc 与露出的 1/10 也都能收，关窗退到「先收面板」这一步与 A/B 一致。
     WindowButtons {
-        visible: uiState.chromeReveal > 0.004 && !layoutC.drawerCovering
-        opacity: uiState.chromeReveal
-        transform: Translate { y: (1 - uiState.chromeReveal) * -6 }
+        visible: uiState.chromeTopReveal > 0.004 && !layoutC.drawerCovering
+        opacity: uiState.chromeTopReveal
+        transform: Translate { y: (1 - uiState.chromeTopReveal) * -6 }
         // 有画面才压在画面上；空态时舞台是界面底色，三个键要跟着变浅。
         // 媒体库覆盖面板宽 = 窗口 × 0.9，盖住右上角，三键此时压在面板上，
         // 必须跟抽屉一起走界面色（否则浅色下是三个深灰圆钮压在白抽屉上）。
@@ -139,9 +140,10 @@ Item {
     Rectangle {
         id: capsule
         objectName: "chromeBottomC"
-        visible: layoutC.hasFile && !layoutC.drawerCovering && uiState.chromeReveal > 0.004
-        opacity: uiState.chromeReveal
-        transform: Translate { y: (1 - uiState.chromeReveal) * 6 }
+        // T-106：底带只看 chromeBottomReveal，指针进窗顶时这枚胶囊不该跟着亮。
+        visible: layoutC.hasFile && !layoutC.drawerCovering && uiState.chromeBottomReveal > 0.004
+        opacity: uiState.chromeBottomReveal
+        transform: Translate { y: (1 - uiState.chromeBottomReveal) * 6 }
         anchors.horizontalCenter: parent.horizontalCenter
         // 挤压档：视觉中心落在画面中央，而不是整窗中央。
         anchors.horizontalCenterOffset: layoutC.columnOpen ? -Math.round(layoutC.columnReserve / 2) : 0

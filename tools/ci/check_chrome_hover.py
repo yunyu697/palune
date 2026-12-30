@@ -10,7 +10,9 @@ Palune），真实鼠标注入进不了 QML，所以这条回路只能靠结构�
 
 判定（全部结构判据，改回任一形态即红）：
   D1  Main.qml 的 chromeBarHovered 读 uiState.barHovered（不是自己养一份 bool）
-  D2  chromeHideTimer.running 含 `!root.chromeBarHovered`
+  D2  chromeHideTimerBottom.running 含 `!root.chromeBarHovered`、到点复核 `cursorInBottomBand`；
+      chromeHideTimerTop 到点复核 `cursorInTopBand`，且两只计时器互不引用对方热区
+      （4.9.0 T-106 起按带拆成两只，粘回去就是「鼠标在顶上，底下控制栏永远不走」）
   D3  三套布局的控制条根项里各有一个 HoverHandler 往 uiState.barHovered 写值
   D4  底部热区 controlZone 与顶部热区 topZone 的 HoverHandler 都是 blocking: false
       （任一为 true 都会把下层/条内控件的悬停吃掉）
@@ -69,17 +71,27 @@ def main() -> int:
         problems.append("D1 chromeBarHovered 不再读 uiState.barHovered"
                         "（自己养一份 bool 就没人写它，判定恒 false → 照旧闪）")
 
-    timer = block(main, r"id:\s*chromeHideTimer")
-    if not timer:
-        problems.append("D2 找不到 chromeHideTimer")
-    elif "chromeBarHovered" not in timer:
-        problems.append("D2 chromeHideTimer.running 不再读 chromeBarHovered（鼠标在条上也会照常隐藏 → 闪烁）")
-    elif "cursorInChromeBand" not in timer:
-        # 4.2.0：hover 判定有四方在抢独占（底热区、顶热区、底条本体、条内按钮），
-        # 任何一方在某个子控件上判成「不在」，2.5s 后就闪一次。到点时按光标与
-        # 两条界面带的几何关系再核一遍，是这条闪烁链上的最后一道闸，不许被删。
-        problems.append("D2 chromeHideTimer 到点没有做几何复核（cursorInChromeBand）"
-                        "：只信 hover 判定时，光标停在条上仍会 2.5s 闪一次")
+    # 4.9.0 T-106：隐藏计时器按带拆成两只。判据随之拆开，并且多一条「互不引用对方热区」——
+    # 拆带的意义就在这里：顶带计时器一旦去看 controlZone，鼠标在窗底就会把标题栏一直留住。
+    timer_top = block(main, r"id:\s*chromeHideTimerTop")
+    timer_bottom = block(main, r"id:\s*chromeHideTimerBottom")
+    if not timer_top or not timer_bottom:
+        problems.append("D2 找不到 chromeHideTimerTop / chromeHideTimerBottom（按带拆开的两只计时器）")
+    else:
+        if "chromeBarHovered" not in timer_bottom:
+            problems.append("D2 chromeHideTimerBottom.running 不再读 chromeBarHovered"
+                            "（鼠标在条上也会照常隐藏 → 闪烁）")
+        if "cursorInBottomBand" not in timer_bottom:
+            problems.append("D2 chromeHideTimerBottom 到点没有做几何复核（cursorInBottomBand）"
+                            "：只信 hover 判定时，光标停在条上仍会 2.5s 闪一次")
+        if "cursorInTopBand" not in timer_top:
+            problems.append("D2 chromeHideTimerTop 到点没有做几何复核（cursorInTopBand）")
+        if "controlZone" in timer_top:
+            problems.append("D2 chromeHideTimerTop 读了 controlZone：两条带又粘回去了"
+                            "（鼠标在窗底会让标题栏一直留着）")
+        if "topZone" in timer_bottom:
+            problems.append("D2 chromeHideTimerBottom 读了 topZone：两条带又粘回去了"
+                            "（鼠标在窗顶会让控制栏一直留着）")
 
     for theme, (path, bar_id) in BAR_FILES.items():
         if not path.exists():

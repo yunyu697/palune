@@ -219,6 +219,10 @@ void AppController::start()
         runQueueDockProbe();
         return;
     }
+    if (!m_options.chromeBandProbe.isEmpty()) {
+        runChromeBandProbe();
+        return;
+    }
     if (!m_options.seekPreviewShot.isEmpty()) {
         runSeekPreviewShot();
         return;
@@ -1096,6 +1100,12 @@ void AppController::startNormal()
                     if (auto *ui = m_windows->uiState()) {
                         shotState.insert(QStringLiteral("chromeVisible"), ui->chromeVisible());
                         shotState.insert(QStringLiteral("chromeReveal"), ui->chromeReveal());
+                        // T-106：两条带各留一份。聚合值写着 chromeVisible=1 时看不出是谁亮着，
+                        // 而本批要证的正是「只有一条亮」——只留聚合读数等于没留。
+                        shotState.insert(QStringLiteral("chromeTopVisible"), ui->chromeTopVisible());
+                        shotState.insert(QStringLiteral("chromeBottomVisible"), ui->chromeBottomVisible());
+                        shotState.insert(QStringLiteral("chromeTopReveal"), ui->chromeTopReveal());
+                        shotState.insert(QStringLiteral("chromeBottomReveal"), ui->chromeBottomReveal());
                     }
                     shotState.insert(QStringLiteral("generatedAt"),
                                      QDateTime::currentDateTime().toString(Qt::ISODate));
@@ -2575,6 +2585,188 @@ void AppController::runQueueDockProbe()
                       .arg(edgeTop)
                       .arg(edgeHeight)
                       .arg(m_options.queueDockProbe));
+        finishWithCode(pass ? 0 : 3);
+    });
+}
+
+// --chrome-band-probe（T-106）：逐条钉住顶/底两条热区，量「指针在哪条带、只有哪条亮」。
+// 判据不是「两带都亮」，而是三种组合各成立：只钉底 → 顶灭底亮；只钉顶 → 顶亮底灭；
+// 都不钉 → 两条都灭。单一可见位时代第二种组合根本不可能出现（任何一条热区一亮就是整窗
+// 全亮），所以这三步本身就是「拆开了」的证明。
+// 「到点自动收」这一步需要真的在播放：隐藏计时器带 hasFile && !paused 前置条件。
+// 没有可用媒体时报告标 SKIP-NO-MEDIA，不以几何读数冒充收敛结论。
+void AppController::runChromeBandProbe()
+{
+    m_player = new MpvClient(this);
+    if (!m_player->initialize()) {
+        Log::error(QStringLiteral("libmpv 初始化失败：%1").arg(m_player->loadError()));
+        finishWithCode(2);
+        return;
+    }
+    m_updater = new UpdateService(QUrl(m_options.updateUrl), m_options.downloadDir, this);
+    m_windows = new WindowController(m_player, m_updater, m_settings, m_library, this);
+    if (!m_windows->start(1180, 700)) {
+        finishWithCode(4);
+        return;
+    }
+    UiStateStore *ui = m_windows->uiState();
+
+    QTimer::singleShot(1200, this, [this, ui]() {
+        QQuickItem *root = m_windows->overlay() ? m_windows->overlay()->rootObject() : nullptr;
+        if (!root) {
+            Log::error(QStringLiteral("带探针：拿不到壳层根对象"));
+            finishWithCode(3);
+            return;
+        }
+
+        auto pump = [](int ms) {
+            QElapsedTimer clock;
+            clock.start();
+            while (clock.elapsed() < ms) {
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+                QThread::msleep(1);
+            }
+        };
+
+        // 隐藏档位固定成 2.5s：用户可能把自动隐藏设成 5s/10s/never，那样「到点收带」
+        // 这一步永远等不到，探针会拿档位当缺陷报红。跑完恢复原档位。
+        Preferences *prefs = m_windows->preferences();
+        const QString tierBefore = prefs ? prefs->chromeAutoHide() : QString();
+        if (prefs)
+            prefs->setChromeAutoHide(QStringLiteral("2.5s"));
+        // 光标伪到窗口正中：几何复核是隐藏计时器的最后一道兜底，真实光标若落在顶带里，
+        // 顶带永远收不掉，而这一步要量的正是「顶带该收」。只替换输入，不绕过规则。
+        qputenv("PALUNE_SHOT_CURSOR", "590,350");
+
+        QQuickItem *topZoneItem = root->findChild<QQuickItem *>(QStringLiteral("chromeTopZone"));
+        QQuickItem *bottomZoneItem = root->findChild<QQuickItem *>(QStringLiteral("chromeBottomZone"));
+
+        // 隐藏计时器要求「有文件且在播」。
+        const QString video = collectMedia().value(0);
+        bool playing = false;
+        if (!video.isEmpty()) {
+            m_windows->openFile(QUrl::fromLocalFile(video));
+            playing = waitFor([this]() { return m_player->position() >= 1.0; }, 15000);
+        }
+
+        auto setPins = [topZoneItem, bottomZoneItem](bool top, bool bottom) {
+            if (topZoneItem)
+                topZoneItem->setProperty("hoverPin", top);
+            if (bottomZoneItem)
+                bottomZoneItem->setProperty("hoverPin", bottom);
+        };
+        auto sample = [ui](const QString &name, bool expectTop, bool expectBottom) {
+            QJsonObject row;
+            row.insert(QStringLiteral("step"), name);
+            row.insert(QStringLiteral("top"), ui->chromeTopVisible());
+            row.insert(QStringLiteral("bottom"), ui->chromeBottomVisible());
+            row.insert(QStringLiteral("topReveal"), ui->chromeTopReveal());
+            row.insert(QStringLiteral("bottomReveal"), ui->chromeBottomReveal());
+            row.insert(QStringLiteral("aggregate"), ui->chromeVisible());
+            row.insert(QStringLiteral("expectTop"), expectTop);
+            row.insert(QStringLiteral("expectBottom"), expectBottom);
+            row.insert(QStringLiteral("ok"), ui->chromeTopVisible() == expectTop
+                                                && ui->chromeBottomVisible() == expectBottom);
+            Log::info(QStringLiteral("带探针采样 %1：top=%2 bottom=%3 expect=(%4,%5)")
+                          .arg(name)
+                          .arg(ui->chromeTopVisible() ? 1 : 0)
+                          .arg(ui->chromeBottomVisible() ? 1 : 0)
+                          .arg(expectTop ? 1 : 0)
+                          .arg(expectBottom ? 1 : 0));
+            return row;
+        };
+
+        QJsonArray steps;
+        // 收敛等待：2.5s 档 + 一段余量；没有在播时计时器不会跑，只等一次刷新。
+        const int settle = playing ? 3300 : 200;
+
+        // 1 两条热区都钉住：两带各亮各的，互不影响。
+        setPins(true, true);
+        ui->setChromeVisible(true);
+        pump(600);
+        steps.append(sample(QStringLiteral("both-pinned"), true, true));
+
+        // 2 只钉底带：顶带没人悬停，到点应该自己收掉，底带不动。
+        //   单一可见位时代这一步无法成立——它只能两条一起灭。
+        setPins(false, true);
+        ui->setChromeVisible(true);
+        pump(settle);
+        steps.append(sample(QStringLiteral("bottom-only"), false, true));
+
+        // 3 只钉顶带：底带收、顶带留。
+        setPins(true, false);
+        ui->setChromeVisible(true);
+        pump(settle);
+        steps.append(sample(QStringLiteral("top-only"), true, false));
+
+        // 4 都不钉：两条都到点收。
+        setPins(false, false);
+        ui->setChromeVisible(true);
+        pump(settle);
+        steps.append(sample(QStringLiteral("neither"), false, false));
+
+        // 几何：右缘热区必须让开上下两条带（T-106 的优先级要求）。
+        const int winH = qRound(root->height());
+        const int topZoneH = topZoneItem ? qRound(topZoneItem->height()) : -1;
+        const int bottomBand = root->property("chromeBottomBand").toInt();
+        int edgeTop = -1;
+        int edgeHeight = -1;
+        if (QQuickItem *zone = root->findChild<QQuickItem *>(QStringLiteral("queueEdgeZone"))) {
+            edgeTop = qRound(zone->y());
+            edgeHeight = qRound(zone->height());
+        }
+        // 容差 1：逻辑像素取整后边线可能差一格，差一格不算「伸进带里」。
+        const bool geometryOk = topZoneH > 0 && bottomBand > 0 && edgeHeight > 0
+                                && edgeTop >= topZoneH - 1
+                                && edgeTop + edgeHeight <= winH - bottomBand + 1;
+
+        bool stepsOk = true;
+        for (const QJsonValue &value : steps) {
+            if (!value.toObject().value(QStringLiteral("ok")).toBool())
+                stepsOk = false;
+        }
+
+        // 收尾：交还两条热区、恢复档位与光标输入。
+        setPins(false, false);
+        ui->setChromeVisible(true);
+        if (prefs && !tierBefore.isEmpty())
+            prefs->setChromeAutoHide(tierBefore);
+        qunsetenv("PALUNE_SHOT_CURSOR");
+        pump(150);
+
+        QJsonObject bands;
+        bands.insert(QStringLiteral("topZoneHeight"), topZoneH);
+        bands.insert(QStringLiteral("bottomBand"), bottomBand);
+        bands.insert(QStringLiteral("windowHeight"), winH);
+        bands.insert(QStringLiteral("edgeTop"), edgeTop);
+        bands.insert(QStringLiteral("edgeHeight"), edgeHeight);
+
+        const bool pass = playing && stepsOk && geometryOk;
+        QString verdict = QStringLiteral("FAIL");
+        if (pass)
+            verdict = QStringLiteral("PASS");
+        else if (!playing && stepsOk && geometryOk)
+            verdict = QStringLiteral("SKIP-NO-MEDIA");
+
+        QJsonObject report;
+        report.insert(QStringLiteral("probe"), QStringLiteral("chrome-band"));
+        report.insert(QStringLiteral("window"), QJsonArray{ 1180, 700 });
+        report.insert(QStringLiteral("playback"), playing ? QStringLiteral("playing")
+                                                          : QStringLiteral("none"));
+        report.insert(QStringLiteral("media"), video);
+        report.insert(QStringLiteral("bands"), bands);
+        report.insert(QStringLiteral("geometryOk"), geometryOk);
+        report.insert(QStringLiteral("steps"), steps);
+        report.insert(QStringLiteral("hideTier"), QStringLiteral("2.5s"));
+        report.insert(QStringLiteral("verdict"), verdict);
+        writeJsonReport(report, m_options.chromeBandProbe);
+        Log::info(QStringLiteral("带探针：%1（顶带高=%2 底带高=%3 右缘 y=%4 高=%5，报告 %6）")
+                      .arg(verdict)
+                      .arg(topZoneH)
+                      .arg(bottomBand)
+                      .arg(edgeTop)
+                      .arg(edgeHeight)
+                      .arg(m_options.chromeBandProbe));
         finishWithCode(pass ? 0 : 3);
     });
 }

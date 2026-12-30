@@ -1203,8 +1203,11 @@ void WindowController::dumpWindowState(const QString &tag)
         return QStringLiteral("%1x%2@%3,%4").arg(g.width()).arg(g.height()).arg(g.x()).arg(g.y());
     };
     // 单窗模型：没有第二个窗口的可见性与层序可对账，日志只留覆盖窗与内缩。
+    // T-106 起两条带各报一份：只写聚合值的话，「顶栏灭、底条还亮」这种正是本轮要证明的
+    // 状态在日志里写成 chromeVisible=1，看不出是谁亮着。
     Log::info(QStringLiteral("窗口状态[%1]：覆盖窗 vis=%2 geometry=%3 visibility=%4 | "
-                            "m_minimized=%5 内缩(右=%6) | chromeVisible=%7 chromeReveal=%8")
+                            "m_minimized=%5 内缩(右=%6) | chromeVisible=%7 chromeReveal=%8 "
+                            "| top(vis=%9 reveal=%10) bottom(vis=%11 reveal=%12)")
                   .arg(tag)
                   .arg(m_overlay && m_overlay->isVisible() ? 1 : 0)
                   .arg(rectOf(m_overlay))
@@ -1212,7 +1215,11 @@ void WindowController::dumpWindowState(const QString &tag)
                   .arg(m_minimized ? 1 : 0)
                   .arg(insetRight())
                   .arg(m_uiState && m_uiState->chromeVisible() ? 1 : 0)
-                  .arg(m_uiState ? m_uiState->chromeReveal() : -1.0));
+                  .arg(m_uiState ? m_uiState->chromeReveal() : -1.0)
+                  .arg(m_uiState && m_uiState->chromeTopVisible() ? 1 : 0)
+                  .arg(m_uiState ? m_uiState->chromeTopReveal() : -1.0)
+                  .arg(m_uiState && m_uiState->chromeBottomVisible() ? 1 : 0)
+                  .arg(m_uiState ? m_uiState->chromeBottomReveal() : -1.0));
 }
 
 void WindowController::rememberFile(const QString &path)

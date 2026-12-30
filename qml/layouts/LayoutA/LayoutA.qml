@@ -85,9 +85,11 @@ Item {
     // 空态下标题条隐藏，但仍需要能关闭/最小化窗口（窗口按钮单独浮在右上）。
     // 这一枚底下是舞台（无画面 → 界面底色），所以走界面色，不套浮层深底板。
     WindowButtons {
-        visible: !layoutA.hasFile && uiState.chromeReveal > 0.004 && !layoutA.librarySheetOpen
-        opacity: uiState.chromeReveal
-        transform: Translate { y: (1 - uiState.chromeReveal) * -6 }
+        // T-106：三键属顶带，只跟 chromeTopReveal。读聚合 chromeReveal 的话，
+        // 鼠标扫过窗底亮起控制栏时，这三个钮会在空态窗口右上角一起冒出来。
+        visible: !layoutA.hasFile && uiState.chromeTopReveal > 0.004 && !layoutA.librarySheetOpen
+        opacity: uiState.chromeTopReveal
+        transform: Translate { y: (1 - uiState.chromeTopReveal) * -6 }
         overVideo: false
         anchors {
             top: parent.top
@@ -111,12 +113,13 @@ Item {
         // 判据要的「左缝 == 右缝」只能读运行期值：A 的右缝藏在 Metrics.chromeRightGap
         // 函数内部，静态文本查不到它和 leftMargin 是不是同一个数。
         objectName: "chromeTopA"
-        // 控条族统一看 chromeReveal：这里不能再用 chromeVisible——
+        // 顶带只看 chromeTopReveal（T-106 拆带后）：这里不能用 chromeTopVisible——
         // 它一翻 false 就把 visible 关掉，淡出动画连第一帧都画不出来。
-        visible: layoutA.hasFile && uiState.chromeReveal > 0.004 && !layoutA.librarySheetOpen
-        opacity: uiState.chromeReveal
-        // 顶栏从上方收，底栏从下方收：同一个 reveal 值，靠符号表达"从哪来"。
-        transform: Translate { y: (1 - uiState.chromeReveal) * -6 }
+        // 也不能再读聚合 chromeReveal：底条一亮，顶栏会跟着淡进来。
+        visible: layoutA.hasFile && uiState.chromeTopReveal > 0.004 && !layoutA.librarySheetOpen
+        opacity: uiState.chromeTopReveal
+        // 顶栏从上方收，底栏从下方收：各用自己那条带的 reveal，靠符号表达"从哪来"。
+        transform: Translate { y: (1 - uiState.chromeTopReveal) * -6 }
         // 挤压档下顶栏也要收窄：窗口按钮必须停在画面右缘，不能浮在侧栏列上
         // （否则按钮压在面板背景上，对比度随面板底色变化，等于把系统控件画进了面板）。
         anchors {
@@ -187,9 +190,10 @@ Item {
         id: bottomBar
         objectName: "chromeBottomA"
         // 媒体库滑出面板打开时整条 chrome 退出：面板占 9/10，底条只会在面板下缘露出一截。
-        visible: layoutA.hasFile && uiState.chromeReveal > 0.004 && !layoutA.librarySheetOpen
-        opacity: uiState.chromeReveal
-        transform: Translate { y: (1 - uiState.chromeReveal) * 6 }
+        // T-106：底带只看 chromeBottomReveal——指针进窗顶时这条不该跟着亮。
+        visible: layoutA.hasFile && uiState.chromeBottomReveal > 0.004 && !layoutA.librarySheetOpen
+        opacity: uiState.chromeBottomReveal
+        transform: Translate { y: (1 - uiState.chromeBottomReveal) * 6 }
         // 4.2.0 把 A 的窗缘缝统一成 12；4.3.1 起统一成 spaceM 8（顶栏/底条/队列卡片三处同值）。
         // 4.9.0-beta10（T-95）：缝留着，圆角改成「窗口圆角本身」——旧算式 8 − 8 = 0，
         // 底条成了四角笔直的板子，与同屏队列面板的弧对不上，用户看到的就是「都变成直角了」。

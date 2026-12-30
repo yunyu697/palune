@@ -505,10 +505,10 @@ Item {
             bottomMargin: layoutB.barGap
         }
         color: tokens.chromePlate
-        // 4.3.1：底板圆角与窗口同心。B 的窗口圆角只有 8，而底板离窗缘 12（barGap），
-        // 缝比圆角还大 —— 同心值算出来是 0，底板就是一块直角板。
-        // 原来的 radiusM 12 比窗口本身还圆，玻璃高光在四个角上会往外翻。
-        radius: tokens.concentric(win.windowRadius, layoutB.barGap)
+        // 4.9.0-beta10（T-95）：圆角取窗口圆角本身，不再做「窗口圆角 − 缝」的减法。
+        // 旧算式在 B 上是 4 − 12 → 夹成 0，注释自己都写着「底板就是一块直角板」：
+        // 这不是设计，是把一条已知缺陷写进了注释。缝继续留着（barGap），弧跟着窗口走。
+        radius: win.windowRadius
         border.width: tokens.stroke
         border.color: tokens.border
 

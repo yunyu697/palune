@@ -216,6 +216,9 @@ public:
     Q_INVOKABLE qint64 startupElapsedMs() const;
     Q_INVOKABLE void dismissResumeNotice();
     bool startupFaded() const { return m_startupFaded; }
+    // 截图正在等帧（片子还没加载完）。抓图通道退出前要问这一句：等帧还挂着就退，
+    // 这一次截图直接丢掉，走查会把它记成「产品不出图」。
+    bool hasPendingCapture() const { return m_capturePending; }
     // 关联格式勾选：返回 {suffix, category, selected, handler} 列表；空 category 表示全部。
     Q_INVOKABLE QVariantList associationFormatRows(const QString &category = QString());
     // 只对传入的格式写「打开方式」关联；取消勾选的会撤销已写键。
@@ -367,6 +370,9 @@ private:
     // 单拍解决「这一帧好看」，连拍解决「这一秒里哪一帧好看」——手动连点做不到稳定间隔。
     void startBurstShots();
     void takeBurstShot();
+    // 用户截图：首帧还没渲染出来时 mpv 没有「当前帧」，截出来只会失败。
+    // 这类失败不是坏的截图能力，所以按 150ms 一拍重试，最多等 3 秒再如实报错。
+    void captureUserScreenshot(int attempt);
     void finishBurstShots();
     // 用户截图目录：走查时可被 PALUNE_SHOT_SCREENSHOT_DIR 顶掉，避免取证往家目录扔 PNG。
     QString userScreenshotDir() const;
@@ -387,6 +393,7 @@ private:
     void applyBackdropDim(bool dimmed);
     bool m_backdropDimmed = false;
     bool m_startupFaded = false;
+    bool m_capturePending = false;
     bool m_revealReported = false;
     // 布局重建后按 UiStateStore 记录的动作 ID 恢复焦点（跨主题等价控件）。
     void restoreFocus();

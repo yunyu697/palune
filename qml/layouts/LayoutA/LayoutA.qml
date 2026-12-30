@@ -124,9 +124,11 @@ Item {
             rightMargin: layoutA.barRightReserve
         }
         height: tokens.topBarHeight
-        // 4.3.1：顶栏与窗缘的缝是 spaceM，圆角取「窗口圆角 − 缝」= 4（同心），
-        // 原来写 radiusL 18，比窗口自己的 12 还圆，四个角看着是往外鼓的。
-        radius: tokens.concentric(win.windowRadius, tokens.spaceM)
+        // 4.9.0-beta10（T-95）：贴窗缘的面取「窗口圆角本身」，不再做「窗口圆角 − 缝」。
+        // 减法只在缝小于圆角时成立；A 的窗缘缝是 spaceM 8、窗口圆角也是 8，一减就是 0，
+        // 顶栏/控制条当场变成直角板（2026-12-30 实机判定）。半径等于窗口圆角不会往外鼓：
+        // 内层弧始终落在窗口弧内侧，45° 方向只是缝变窄，弧本身不越界。
+        radius: win.windowRadius
         color: "transparent"
         border.width: 0
 
@@ -172,10 +174,9 @@ Item {
         visible: layoutA.hasFile && uiState.chromeReveal > 0.004 && !layoutA.librarySheetOpen
         opacity: uiState.chromeReveal
         transform: Translate { y: (1 - uiState.chromeReveal) * 6 }
-        // 4.2.0 把 A 的窗缘缝统一成 12；4.3.1 起统一成 spaceM 8，理由是同心圆角：
-        // 缝必须小于窗口圆角（12），底条才留得下 4 的圆角；缝等于圆角时同心值为 0，
-        // 底条就成了一块直角板，跟同屏的队列卡片（缝 8、圆角 4）又不一致。
-        // 现在 A 的所有 chrome 共用一个缝 8、一个圆角 4，顶栏/底条/队列卡片三处同值。
+        // 4.2.0 把 A 的窗缘缝统一成 12；4.3.1 起统一成 spaceM 8（顶栏/底条/队列卡片三处同值）。
+        // 4.9.0-beta10（T-95）：缝留着，圆角改成「窗口圆角本身」——旧算式 8 − 8 = 0，
+        // 底条成了四角笔直的板子，与同屏队列面板的弧对不上，用户看到的就是「都变成直角了」。
         anchors {
             bottom: parent.bottom
             left: parent.left
@@ -187,8 +188,8 @@ Item {
             rightMargin: layoutA.barRightReserve
         }
         height: (layoutA.compact || layoutA.shortLayout) ? tokens.compactBarH : tokens.transportHeight
-        // 与窗缘的缝是 spaceM，圆角取「窗口圆角 − 缝」= 4（同心）。
-        radius: tokens.concentric(win.windowRadius, tokens.spaceM)
+        // 与窗缘的缝仍是 spaceM，圆角取窗口圆角本身（8），不再做减法。
+        radius: win.windowRadius
         // 底板走 chromePlate：样式（实色/着色/玻璃）与不透明度都由令牌层算，
         // 下限（深 0.75 / 浅 0.55）保证压在纯白画面上字还看得见（D17 复算）。
         color: tokens.chromePlate

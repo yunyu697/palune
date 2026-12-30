@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
-"""同心圆角门禁（4.3.1）。
+"""贴窗缘表面的圆角门禁（4.3.1 起，4.9.0-beta10 T-95 改口径）。
 
-判据来源：贴窗缘的 chrome（顶栏、控制条、队列卡片）圆角一直写死 `radiusL` 18，
-而主窗口自己的圆角 A=12 / B=8 / C=18。A 上就是「18 的卡片塞在 12 的窗口角里、
-只留 8 的缝」：两条弧不同心，45° 方向的缝忽宽忽窄，看着就是圆角对不上的粗糙感。
+判据来源：贴窗缘的 chrome（顶栏、控制条、右侧面板）圆角曾经写死 radiusL 18，
+比窗口自己的圆角还圆，四条弧不同心，看着就是「圆角对不上的粗糙感」。
 
-本批口径：贴窗缘的表面圆角 = 「窗口圆角 − 与窗缘的缝」，唯一算式在
-`Tokens.concentric(outer, inset)`；缝必须小于窗口圆角，否则内层落在直边区、
-同心值为 0（直角板）。
+4.3.1 的口径是「窗口圆角 − 与窗缘的缝」（Tokens.concentric）。它在缝小于圆角时成立，
+但 T-84 把外框弧交回 DWM 之后窗口圆角只剩 8/4，而 A 的窗缘缝就是 8、B 的缝是 12：
 
-R1 同心算式只有一处（Tokens.qml 的 concentric，且取 Math.max(0, round(outer - inset))）；
-R2 A 的顶栏 / 控制条 / 队列卡片必须调 tokens.concentric(win.windowRadius, …)，不许再写 radiusL；
-R3 A 的这三处与窗缘的缝必须是同一个值（一个缝、一个圆角），且该缝小于 A 的窗口圆角 12；
-R4 B 的控制条圆角走同一算式（B 的窗口圆角 8、缝 12 → 0，不许再写 radiusM 12）；
-R5 ChromeSheen 的 cornerRadius 必须跟父级 radius，不许自己写令牌（否则四个角露直角高光）。
+    8 − 8 = 0（A 顶栏/控制条）  4 − 12 → 夹成 0（B 控制条）
+
+于是控制条与右侧面板在实机上变成直角板。这不是新缺陷，是旧算式在参数一变就塌：
+减法只在缝 < 圆角时给出能看见的弧，缝一旦 ≥ 圆角就退化成 0，而 0 在屏幕上读作「没做圆角」。
+
+T-95 口径（现行）：贴窗缘的表面，圆角取**窗口圆角本身**，缝只决定它离窗缘多远。
+半径等于窗口圆角不会往外鼓——内层弧始终落在窗口弧内侧，45° 方向只是缝变窄。
+只有浮在画面上的卡片/提示框（四周都是缝、不与窗缘同弧）才继续做减法。
+
+R1 同心算式只有一处（Tokens.qml 的 concentric）；
+R2 A 的顶栏 / 控制条圆角必须是 win.windowRadius，且不得再调 concentric（减法会塌成 0）；
+R3 A 的这三处与窗缘的缝必须是同一个值（一个缝），缝不参与弧的大小；
+R4 B 的控制条圆角也是 win.windowRadius，不再走减法；
+R5 ChromeSheen 的 cornerRadius 必须跟父级 radius，不许自己写令牌；
+R6 Main 的拖放提示框是浮在画面上的卡片（缝 spaceS），继续走 concentric。
 """
 
 from __future__ import annotations
@@ -46,36 +54,43 @@ def main() -> int:
     queue = read(QUEUE)
     main = read(MAIN)
 
-    # R1 同心算式唯一
+    # R1 同心算式唯一（浮起卡片仍在用）
     if "function concentric(outer, inset)" not in tokens:
         failures.append("R1 Tokens.qml 缺 function concentric(outer, inset)")
     if "Math.max(0, Math.round(r - gap))" not in tokens:
         failures.append("R1 concentric 的算式必须是 Math.max(0, Math.round(outer - inset))")
 
-    # R2 A 的三处表面必须调 concentric
-    a_calls = re.findall(r"tokens\.concentric\(win\.windowRadius, tokens\.(\w+)\)", a)
-    if len(a_calls) < 2:
+    # R2 A 的顶栏 / 控制条：圆角 = 窗口圆角本身
+    a_surface = len(re.findall(r"^\s*radius:\s*win\.windowRadius\s*$", a, re.M))
+    if a_surface < 2:
         failures.append(
-            "R2 LayoutA 的顶栏/控制条必须调 tokens.concentric(win.windowRadius, …)"
-            f"（当前命中 {len(a_calls)} 处）")
+            "R2 LayoutA 的顶栏/控制条圆角必须是 win.windowRadius"
+            f"（当前命中 {a_surface} 处）")
+    if re.search(r"radius:\s*tokens\.concentric\(win\.windowRadius", a):
+        failures.append(
+            "R2 LayoutA 的贴窗面又用回了 concentric：窗口圆角 8 减窗缘缝 8 = 0，直角板会回来")
     if re.search(r"^\s*radius: tokens\.radius[LMS]\s*$", a, re.M):
-        failures.append("R2 LayoutA 里仍有写死 radiusL/radiusM/radiusS 的表面（贴窗缘的面必须同心）")
+        failures.append("R2 LayoutA 里仍有写死 radiusL/radiusM/radiusS 的表面（贴窗缘的面必须跟窗口圆角）")
 
-    # R3 A 一个缝：顶栏 / 控制条 / 队列卡片都用 spaceM
-    insets = set(a_calls)
-    if insets and insets != {"spaceM"}:
-        failures.append(f"R3 A 的同心缝必须统一为 spaceM（当前 {sorted(insets)}）")
+    # R3 A 一个缝：顶栏 / 控制条都用 spaceM（缝不参与弧的大小）
     if "bottomMargin: tokens.spaceM" not in a:
-        failures.append("R3 A 控制条的底缝必须是 spaceM（缝等于窗口圆角时圆角会退化成 0）")
+        failures.append("R3 A 控制条的底缝必须是 spaceM（缝只决定离窗缘多远）")
 
     # R4 B 控制条同源
-    if "radius: tokens.concentric(win.windowRadius, layoutB.barGap)" not in b:
-        failures.append("R4 LayoutB 控制条圆角必须走 tokens.concentric(win.windowRadius, layoutB.barGap)")
+    if not re.search(r"id:\s*controlBar[\s\S]{0,1600}?radius:\s*win\.windowRadius", b):
+        failures.append("R4 LayoutB 控制条的圆角必须是 win.windowRadius（不再走减法）")
+    if re.search(r"radius:\s*tokens\.concentric\(win\.windowRadius,\s*layoutB\.barGap\)", b):
+        failures.append("R4 LayoutB 控制条的同心减法必须删掉：4 − 12 会被夹成 0")
 
-    # R6 拖放提示框离窗缘 spaceS，也必须同心（4.3.2）
+    # R7 右侧面板：贴窗缘，圆角同样取窗口圆角本身
+    if re.search(r"id:\s*dockRing[\s\S]{0,900}?radius:\s*tokens\.concentric", queue):
+        failures.append("R7 QueuePanel 的外框圆角又用回了同心减法：卡片档 8 − 4 = 4，屏上读作直角")
+
+    # R6 拖放提示框离窗缘 spaceS，是浮在画面上的卡片，继续同心
     drop_pattern = r"anchors\.margins:\s*tokens\.spaceS[\s\S]{0,220}?radius:\s*tokens\.concentric\(win\.windowRadius,\s*tokens\.spaceS\)"
     if not re.search(drop_pattern, main):
         failures.append("R6 Main 的拖放提示框圆角必须走 tokens.concentric(win.windowRadius, tokens.spaceS)")
+
     # R5 sheen 跟父级
     for name, text in (("LayoutB", b), ("QueuePanel", queue)):
         for m in re.finditer(r"ChromeSheen\s*\{[^}]*cornerRadius:\s*([^\s;}]+)", text):
@@ -87,7 +102,7 @@ def main() -> int:
         for f in failures:
             print(f"[FAIL] {f}")
         return 1
-    print(f"[OK] 同心圆角：concentric 唯一算式；A 缝 {sorted(insets) or ['spaceM']}；B 走同一算式")
+    print("[OK] 贴窗面圆角：A 顶栏/控制条与 B 控制条、右侧面板都取窗口圆角本身；浮起卡片仍走 concentric")
     return 0
 
 

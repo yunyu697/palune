@@ -163,6 +163,9 @@ Q_INVOKABLE void frameStep(bool forward);
     Q_INVOKABLE QString screenshotToDir(const QString &dir, bool withSubtitles = false);
     // 截图标志的纯函数形式，便于回归测试断言（"subtitles" / "video"）。
     static QString screenshotFlag(bool withSubtitles);
+    // 上一次截图失败的原因（成功时清空）。界面据此区分「目录不可写」与「取不到画面帧」，
+    // 不要把所有失败都翻译成「请检查保存目录」。
+    QString lastScreenshotError() const { return m_lastShotError; }
     // 无 default 标记的内嵌字幕 mpv 不会自动选中：返回应自动选中的字幕轨 id。
     // 已有选中轨时返回 0（不干预）；没有可选项也返回 0。
     static int autoSelectSubtitleId(const QVariantList &tracks);
@@ -359,6 +362,10 @@ private:
     void clearVideoInfo();
     void refreshTrackList();
     void refreshChapterList();
+    // 取当前画面帧的原始像素（mpv screenshot-raw video）。返回 false 时 error 给出原因。
+    // 这条通道不经过视频输出，vo=libmpv（渲染 API 单窗）下也能拿到帧。
+    bool grabRawFrame(QByteArray *data, int *w, int *h, int *stride, QByteArray *pixFormat,
+                      QString *error) const;
     // 统一的属性写入入口：失败只告警，不影响播放。
     bool setStringProperty(const char *name, const char *value);
     template <typename T>
@@ -377,6 +384,7 @@ private:
 
     bool m_available = false;
     QString m_loadError;
+    QString m_lastShotError;
     double m_position = 0;
     double m_duration = 0;
 

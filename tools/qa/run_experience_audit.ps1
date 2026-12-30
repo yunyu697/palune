@@ -32,6 +32,16 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# -RepoRoot 要绝对化：传 `.` 时样本路径会变成相对路径，而应用是拿自己的 exe 目录当工作目录去
+# 解析媒体参数的，`./qa/runtime/samples/x.mp4` 会落到 `<exe 所在目录>\qa\...`（不存在）。
+# 2026-12-30 的走查 I3 就是这么红的：产品侧日志写着 Cannot open file … No such file or directory，
+# 场景却把「截图失败」记在了产品头上，差点被当成截图能力坏了两周的证据。
+if (Test-Path -LiteralPath $RepoRoot) {
+    $RepoRoot = (Resolve-Path -LiteralPath $RepoRoot).Path
+} else {
+    throw "仓库根不存在：$RepoRoot"
+}
+
 if (-not $Exe) { $Exe = Join-Path $RepoRoot 'build\Release\Palune.exe' }
 if (-not $OutDir) { $OutDir = Join-Path $RepoRoot 'docs\evidence\experience-audit\2026-12-15' }
 if (-not (Test-Path -LiteralPath $Exe)) { throw "找不到可执行文件：$Exe" }
@@ -742,7 +752,13 @@ foreach ($s in $scenarios) {
     if ($s.Theme) { $argList += @('--ui-theme', (& $q $s.Theme)) }
     if ($s.Panel) { $argList += @('--ui-panel', (& $q $s.Panel)) }
     if ($s.Actions) { $argList += @('--ui-actions', (& $q $s.Actions)) }
-    if ($s.Open) { $argList += @('--open', (& $q $s.Open)) }
+    if ($s.Open) {
+        # 样本必须真实存在且是绝对路径：路径写错时应用只是「打不开文件」，
+        # 而场景会把它记成「产品截图失败/首帧不来」，红得毫无指向性。
+        if (-not [IO.Path]::IsPathRooted($s.Open)) { throw "场景 $($s.Id) 的媒体路径必须是绝对路径：$($s.Open)" }
+        if (-not (Test-Path -LiteralPath $s.Open)) { throw "场景 $($s.Id) 的媒体不存在：$($s.Open)" }
+        $argList += @('--open', (& $q $s.Open))
+    }
     # 慢速 HTTP 场景：起一个限速服务，用「裸位置参数」传 URL（--open 只认本地路径）。
     $slowSrv = $null
     if ($s.SlowHttp) {

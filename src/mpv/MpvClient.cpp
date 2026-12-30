@@ -1079,10 +1079,15 @@ QString MpvClient::screenshotFlag(bool withSubtitles)
 
 QString MpvClient::screenshotToDir(const QString &dir, bool withSubtitles)
 {
-    if (!m_initialized || m_filePath.isEmpty())
+    m_lastShotError.clear();
+    if (!m_initialized || m_filePath.isEmpty()) {
+        m_lastShotError = QCoreApplication::translate("MpvClient", "当前没有正在播放的画面");
         return {};
+    }
     QDir target(dir.isEmpty() ? QDir::homePath() : dir);
     if (!target.exists() && !target.mkpath(QStringLiteral("."))) {
+        m_lastShotError = QCoreApplication::translate("MpvClient", "截图目录无法创建：%1")
+                              .arg(target.absolutePath());
         Log::warn(QStringLiteral("截图目录创建失败：%1").arg(target.absolutePath()));
         return {};
     }
@@ -1105,16 +1110,23 @@ QString MpvClient::screenshotToDir(const QString &dir, bool withSubtitles)
     QString path = target.absoluteFilePath(QStringLiteral("%1-%2.png").arg(base, stamp));
     for (int i = 1; QFileInfo::exists(path) && i < 100; ++i)
         path = target.absoluteFilePath(QStringLiteral("%1-%2-%3.png").arg(base, stamp).arg(i));
+
+    // mpv 自己的截图命令。字幕与 OSD 由视频输出合成，所以这一档最保真；
+    // 它要视频输出里有「当前帧」——没有帧时（文件还没打开、首帧还没渲染出来）
+    // 会回一个笼统的 MPV_ERROR_COMMAND，真正的句子只出现在 mpv 自己的日志里。
     const QByteArray file = path.toUtf8();
-    const char *args[] = {"screenshot-to-file", file.constData(),
-                          screenshotFlag(withSubtitles).toUtf8().constData(), nullptr};
+    const QByteArray flag = screenshotFlag(withSubtitles).toUtf8();
+    const char *args[] = {"screenshot-to-file", file.constData(), flag.constData(), nullptr};
     const int rc = m_api->command(m_mpv, args);
-    if (rc < 0) {
-        Log::warn(QStringLiteral("截图失败：%1").arg(m_api->errorString(rc)));
-        return {};
+    if (rc >= 0 && QFileInfo::exists(path) && QFileInfo(path).size() > 0) {
+        Log::info(QStringLiteral("截图已保存：%1").arg(path));
+        return path;
     }
-    Log::info(QStringLiteral("截图已保存：%1").arg(path));
-    return path;
+    const QString mpvReason = rc < 0 ? m_api->errorString(rc)
+                                     : QStringLiteral("命令返回成功但没有产出文件");
+    m_lastShotError = QCoreApplication::translate("MpvClient", "取不到当前画面帧（%1）").arg(mpvReason);
+    Log::warn(QStringLiteral("截图失败：%1").arg(m_lastShotError));
+    return {};
 }
 
 void MpvClient::setAudioDelay(double seconds)
@@ -2354,7 +2366,8 @@ void MpvClient::parseChapterList(const mpv_node *nodePtr)
     emit chaptersChanged();
 }
 
-bool MpvClient::sampleVideoLuminance(double *mean, int *width, int *height, QString *error)
+bool MpvClient::grabRawFrame(QByteArray *data, int *w, int *h, int *stride, QByteArray *pixFormat,
+                             QString *error) const
 {
     if (!m_initialized) {
         if (error) *error = QStringLiteral("mpv 未初始化");
@@ -2372,32 +2385,52 @@ bool MpvClient::sampleVideoLuminance(double *mean, int *width, int *height, QStr
         return false;
     }
 
-    int w = 0, h = 0, stride = 0;
+    int fw = 0;
+    int fh = 0;
+    int fstride = 0;
     QByteArray format;
-    QByteArray data;
+    QByteArray pixels;
     auto *list = result.u.list;
     for (int i = 0; i < list->num; ++i) {
         const QString key = QString::fromUtf8(list->keys[i]);
         const mpv_node &value = list->values[i];
         if (key == QLatin1String("w") && value.format == MPV_FORMAT_INT64)
-            w = static_cast<int>(value.u.int64);
+            fw = static_cast<int>(value.u.int64);
         else if (key == QLatin1String("h") && value.format == MPV_FORMAT_INT64)
-            h = static_cast<int>(value.u.int64);
+            fh = static_cast<int>(value.u.int64);
         else if (key == QLatin1String("stride") && value.format == MPV_FORMAT_INT64)
-            stride = static_cast<int>(value.u.int64);
+            fstride = static_cast<int>(value.u.int64);
         else if (key == QLatin1String("format") && value.format == MPV_FORMAT_STRING)
             format = QByteArray(value.u.string);
         else if (key == QLatin1String("data") && value.format == MPV_FORMAT_BYTE_ARRAY) {
-            data = QByteArray(reinterpret_cast<const char *>(value.u.ba->data),
-                              static_cast<int>(value.u.ba->size));
+            pixels = QByteArray(reinterpret_cast<const char *>(value.u.ba->data),
+                                static_cast<int>(value.u.ba->size));
         }
     }
     m_api->freeNodeContents(&result);
 
-    if (w <= 0 || h <= 0 || stride <= 0 || data.isEmpty()) {
-        if (error) *error = QStringLiteral("screenshot-raw 返回空帧");
+    if (fw <= 0 || fh <= 0 || fstride <= 0 || pixels.isEmpty()) {
+        if (error)
+            *error = QStringLiteral("screenshot-raw 返回空帧");
         return false;
     }
+    if (data) *data = pixels;
+    if (w) *w = fw;
+    if (h) *h = fh;
+    if (stride) *stride = fstride;
+    if (pixFormat) *pixFormat = format;
+    return true;
+}
+
+bool MpvClient::sampleVideoLuminance(double *mean, int *width, int *height, QString *error)
+{
+    QByteArray data;
+    QByteArray format;
+    int w = 0;
+    int h = 0;
+    int stride = 0;
+    if (!grabRawFrame(&data, &w, &h, &stride, &format, error))
+        return false;
     if (width) *width = w;
     if (height) *height = h;
 

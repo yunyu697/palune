@@ -2714,6 +2714,43 @@ void WindowController::startBurstShots()
         m_burstTimer->start();
 }
 
+void WindowController::captureUserScreenshot(int attempt)
+{
+    if (!m_player) {
+        emit uiActionRequested(QStringLiteral("notice"),
+                               QStringLiteral("截图失败：播放器还没准备好"));
+        return;
+    }
+    // 文件还没加载完（实测软件光栅器下 FILE_LOADED 能晚到 13 秒）时 mpv 手里没有当前帧，
+    // 这时调截图必然失败——不是截图坏了，是还没有画面。按 150ms 一拍等，最多等 15 秒；
+    // 期间不去动界面，也不阻塞 GUI 线程，更不会把一串失败写进日志。
+    const bool fileOpen = !m_player->filePath().isEmpty();
+    const bool frameReady = fileOpen && m_player->position() > 0.0;
+    if (fileOpen && !frameReady && attempt < 100) {
+        m_capturePending = true;
+        QTimer::singleShot(150, this, [this, attempt]() { captureUserScreenshot(attempt + 1); });
+        return;
+    }
+    m_capturePending = false;
+    // 用户截图期望「所见即所得」：带字幕与 OSD，而不是纯画面。
+    const QString saved = m_player->screenshotToDir(userScreenshotDir(), true);
+    if (!saved.isEmpty()) {
+        // 文件名是「片内时间码」，正文只报文件名就够定位；整条路径留给日志与「打开截图目录」。
+        emit uiActionRequested(QStringLiteral("notice"),
+                               QStringLiteral("截图已保存：%1").arg(QFileInfo(saved).fileName()));
+        CrashBreadcrumb::record(QStringLiteral("截图：%1").arg(saved));
+        return;
+    }
+    QString reason = m_player->lastScreenshotError();
+    if (reason.isEmpty())
+        reason = fileOpen ? QStringLiteral("取不到当前画面帧") : QStringLiteral("当前没有正在播放的画面");
+    // 提示要分清「目录写不进去」和「取不到帧」：以前统一写「请检查保存目录」，
+    // 把管线/时机问题翻译成了用户的目录问题，照提示去改目录永远改不好。
+    emit uiActionRequested(QStringLiteral("notice"),
+                           QStringLiteral("截图失败：%1").arg(reason));
+    CrashBreadcrumb::record(QStringLiteral("截图失败：%1（等了 %2 拍）").arg(reason).arg(attempt));
+}
+
 void WindowController::takeBurstShot()
 {
     const QString saved = m_player ? m_player->screenshotToDir(userScreenshotDir(), true) : QString();
@@ -3186,14 +3223,7 @@ void WindowController::action(const QString &name, const QVariant &value)
         if (m_player)
             m_player->setChapter(value.toInt());
     } else if (name == QLatin1String("screenshot")) {
-        // 用户截图期望「所见即所得」：带字幕与 OSD，而不是纯画面。
-        const QString saved = m_player ? m_player->screenshotToDir(userScreenshotDir(), true) : QString();
-        // 文件名是「片内时间码」，正文只报文件名就够定位；整条路径留给日志与「打开截图目录」。
-        emit uiActionRequested(QStringLiteral("notice"),
-                               saved.isEmpty() ? QStringLiteral("截图失败，请检查保存目录")
-                                               : QStringLiteral("截图已保存：%1")
-                                                     .arg(QFileInfo(saved).fileName()));
-        CrashBreadcrumb::record(QStringLiteral("截图：%1").arg(saved));
+        captureUserScreenshot(0);
     } else if (name == QLatin1String("burstShot")) {
         startBurstShots();
     } else if (name == QLatin1String("openUrl")) {

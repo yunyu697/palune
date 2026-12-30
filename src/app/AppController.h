@@ -93,6 +93,8 @@ private:
     void startNormal();
     void runShots();
     void finishWithCode(int code);
+    // 抓图通道退出前等「截图还在等帧」落定（waitedMs 记已等毫秒，上限 20s）。
+    void quitWhenCapturesSettle(int waitedMs);
     void runUpdateCheckOnly();
     void runUpdateE2E();
     void writeRestartMarker();

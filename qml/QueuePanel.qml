@@ -369,9 +369,12 @@ Item {
             x: -radius
             width: dock.width + radius
             height: dock.height
-            // 同心圆角：窗口圆角 − 与窗缘的间隙。卡片档间隙是 spaceXS，通高列是 0。
-            // 缝与半径必须同一个来源：改缝不改半径，角上就会出现「弧对不上、被窗角切掉一块」。
-            radius: tokens.concentric(win.windowRadius, queuePanel.cardMode ? tokens.spaceXS : 0)
+            // 圆角取窗口圆角本身（4.9.0-beta10 T-95）：面板贴着窗缘，弧就该跟窗口同大小。
+            // 旧算式「窗口圆角 − 缝」在两档都给不出能看见的弧——通高列是 8 − 0 = 8（对），
+            // 卡片档是 8 − 4 = 4，2x 屏上只有 8 个设备像素，读出来就是直角
+            // （用户原话「右侧面板的圆角，现在都变成直角了」）。缝只决定面板离窗缘多远，
+            // 不参与弧的大小；也不再会出现「缝一大、弧被夹成 0」的塌陷。
+            radius: win.windowRadius
             color: tokens.borderStrong
         }
 

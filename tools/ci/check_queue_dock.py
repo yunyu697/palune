@@ -81,14 +81,12 @@ def main() -> int:
     for pattern, why in (
         (r"anchors\.rightMargin:\s*queuePanel\.cardMode\s*\?\s*tokens\.spaceXS\s*:\s*0",
          "卡片没有右侧 spaceXS 外边距（T-79：缝收到 spaceXS，圆角才够圆）"),
-        # T-78：两档同一个外框口径——右两角恒为「窗口圆角 − 内缩」。
-        # 通高列内缩 0，于是半径正好等于窗口圆角：贴窗缘的面板自己就得把窗角画圆，
-        # 不能像以前那样写 0（写 0 = 面板方角压在窗角上，用户看到的就是"窗口右两角变直角"）。
-        # T-79：卡片档内缩 spaceXS（原来 spaceM）——同心要求 圆角 = 窗口圆角 − 缝，
-        # A 皮肤缝 8 时只剩 4px 弧，屏上读作直角（用户实测「描边的圆角呢？」）。
-        (r"radius:\s*tokens\.concentric\(win\.windowRadius,\s*"
-         r"queuePanel\.cardMode\s*\?\s*tokens\.spaceXS\s*:\s*0\)",
-         "外框圆角没有走同心算式（通高列必须是「窗口圆角−0」，卡片档缝必须是 spaceXS）"),
+        # T-78：外框右两角恒为圆角；T-95 起口径是「窗口圆角本身」，不再做减法。
+        # 减法时代的历史：通高列内缩 0 → 8 − 0 = 8 勉强能看；卡片档内缩 spaceXS →
+        # 8 − 4 = 4，2x 屏上 8 个设备像素，用户读作「右侧面板变成直角」。
+        # 所以两档都取 win.windowRadius：缝只决定面板离窗缘多远，不参与弧的大小。
+        (r"radius:\s*win\.windowRadius\s*\n\s*color:\s*tokens\.borderStrong",
+         "外框圆角没有取窗口圆角本身（两档都必须是 win.windowRadius，减法会塌成 0/4）"),
         # 描边只允许一种来源：外层填 borderStrong + 内面内缩 stroke。
         # 旧写法是给卡面挂 border、左缘再补一条独立 1px 线（T-76），四条边来源不一致，
         # 用户实测「右侧面板的描边和控制条不一样」。
@@ -103,19 +101,12 @@ def main() -> int:
         if not re.search(pattern, queue):
             failures.append(f"Q3 {why}")
 
-    # Q3b 缝与圆角必须同一个 token（T-79）：同心关系是 圆角 = 窗口圆角 − 缝，
-    # 两处各自取值就会「角上弧对不上、被窗角切掉一块」，而屏幕上看只像"没画圆角"。
-    # 这条闸把「记得一起改」变成「改一处另一处就红」。
+    # Q3b 缝只决定面板离窗缘多远（T-95）：弧的大小由窗口圆角决定，不再与缝配对。
+    # 两处各自取值仍会让「画面右缘与面板左缘错开、接缝上重新出现竖槽」，所以缝仍要同源。
     seam = re.search(r"anchors\.rightMargin:\s*queuePanel\.cardMode\s*\?\s*tokens\.(\w+)\s*:\s*0",
                      queue)
-    ring = re.search(r"radius:\s*tokens\.concentric\(win\.windowRadius,\s*"
-                     r"queuePanel\.cardMode\s*\?\s*tokens\.(\w+)\s*:\s*0\)", queue)
     yield_gap = re.search(r'return col \+ \(String\(mode\) === "squeeze" \? 0 : tokens\.(\w+)\)',
                           dock)
-    if seam and ring and seam.group(1) != ring.group(1):
-        failures.append(
-            f"Q3b 卡片缝（{seam.group(1)}）与卡片圆角用的缝（{ring.group(1)}）不一致："
-            "圆角必须 = 窗口圆角 − 同一个缝")
     if seam and yield_gap and seam.group(1) != yield_gap.group(1):
         failures.append(
             f"Q3b Dock.chromeReserve 的卡片缝（{yield_gap.group(1)}）与 QueuePanel 的"

@@ -305,3 +305,6 @@
 6. **二级只有一层**：点带 `›` 的行时先关本层再开子层（否则要关两次）；子层由调用方另开一个 `ContextMenu` 实例，组件不实例化自己。
 7. **行级入口落在被点的那一行**：队列行右键给「播放此项 / 上移 / 下移 / 从队列移除」，四个动作全部复用已有队列 API（`setCurrentIndex`/`moveUp`/`moveDown`/`removeAt`），首行上移与末行下移置灰。媒体库行级右键另立挂账（四套 delegate，成本另算）。
 8. 以上由 `tools/ci/check_context_menu.py` G1～G3 守（唯一实现 / 结构完整 / 动作已登记），注入见 `verify_context_menu_red.py`。
+
+## G. 截图的入图口径（4.9.0 T-94）
+走 mpv 的 `screenshot-to-file <path> <subtitles|video>`：字幕由 mpv 渲染，故 `subtitles` 档能带字幕；OSD、控制条、面板由 QML 画在 mpv 之上，**不进截图**（toast 还写着「已截图」）。缩略图抓帧用 `video` 档。**没有当前帧就不截**：等 `fileOpen && position() > 0`，150ms 一拍、上限 15s，不阻塞 GUI；等满则报「没有正在播放的画面」或「取不到当前画面帧（<mpv 原话>）」。报错分三档（播放器未就绪 / 截图目录无法创建，附路径 / 取不到帧），不再统一指向保存目录。文件名带片内时间码，seek 后截图落的就是目标位置。

@@ -873,8 +873,10 @@ void AppController::startNormal()
                 if (qEnvironmentVariableIsSet("PALUNE_SHOT_KEEP"))
                     return;
                 QTimer::singleShot(700, this, [this]() {
-                    Log::info(QStringLiteral("抓图完成，退出进程（PALUNE_SHOT_KEEP=1 可保持常驻）"));
-                    finishWithCode(0);
+                    // 截图还在等帧（片子没加载完，mpv 手里没有当前帧）：这时退会把这一次截图
+                    // 直接丢掉，走查只会看到「截图场景没有产出文件」，读起来像产品坏了。
+                    // 等它落定再退，最多再等 20 秒，绝不无限拖住进程。
+                    quitWhenCapturesSettle(0);
                 });
             };
             if (!m_options.uiCapture.isEmpty())
@@ -1914,6 +1916,22 @@ void AppController::runShots()
     }
     finishWithCode(saved >= states.size() ? 0 : 6);
 }
+
+void AppController::quitWhenCapturesSettle(int waitedMs)
+{
+    // 抓图通道的收尾还差一笔：用户截图可能正卡在「等第一帧」（软件光栅器下片子能晚十几秒
+    // 才加载完）。退出若不等它，这一次截图就凭空消失，走查报「截图场景没有产出文件」，
+    // 读起来像截图坏了——2026-12-30 的 I3 假红一半是这么来的。等它的上限 20 秒。
+    if (m_windows && m_windows->hasPendingCapture() && waitedMs < 20000) {
+        QTimer::singleShot(400, this, [this, waitedMs]() { quitWhenCapturesSettle(waitedMs + 400); });
+        return;
+    }
+    if (m_windows && m_windows->hasPendingCapture())
+        Log::warn(QStringLiteral("截图等帧超时 %1ms，按未完成退出").arg(waitedMs));
+    Log::info(QStringLiteral("抓图完成，退出进程（PALUNE_SHOT_KEEP=1 可保持常驻）"));
+    finishWithCode(0);
+}
+
 
 void AppController::finishWithCode(int code)
 {

@@ -111,7 +111,7 @@
 
 | T-95 | **贴窗面圆角塌成直角**：控制条与右侧队列面板在 A 上是直角板——「窗口圆角 − 缝」在窗口圆角降到 8/4 后算成 0（8−8、4−12、8−4 三处） | 三皮肤都画得出弧、弧 = 窗口圆角；门禁会红（写回减法或写死 radiusL/M） | **已完成（`75f175f`，包 64,730,140 B）**：贴窗面改取 `win.windowRadius`，浮起卡片仍做减法；根因与读数见 `CHANGELOG.md` 2026-12-30 |
 | T-96 | **媒体库覆盖面板的贴窗角**：面板上/右/下贴死窗缘、`radius: 0` 全靠 DWM 裁角；B 皮肤注释写着「留窗缘 + 圆角 + 描边」，代码里那条属性早被删，只剩一句悬空注释，B 与 A 的几何完全一样 | 三皮肤下媒体库右上/右下角画出窗口圆角；门禁会红（右角离开 `win.windowRadius`、整块写 radius、左角切角三条） | 待验收（4.9.0-beta11） |
-| T-97 | **版本号判据把 beta 上限写死 10，第 11 个迭代日卡死发版链**：CI 第一步 `check_version.py` 与程序内 `Version::parse` 双判 `4.9.0-beta11` 非法，包里程序连自己的版本号都解析不出来（更新器读当前版本即失败） | alpha/beta 上限 99（minor/patch ≤10、RC 无上限不变）；README / CMake / 校验脚本 / `validateVersionRule` 同口径；单测 `beta11` 可解析、`beta100` 仍拒 | 待验收（4.9.0-beta11 重建包） |
+| T-97 | **版本号判据把 beta 上限写死 10，第 11 个迭代日卡死发版链**：CI 第一步 `check_version.py` 与程序内 `Version::parse` 双判 `4.9.0-beta11` 非法，包里程序连自己的版本号都解析不出来（更新器读当前版本即失败） | alpha/beta 上限 99（minor/patch ≤10、RC 无上限不变）；README / CMake / 校验脚本 / `validateVersionRule` 同口径；单测 `beta11` 可解析、三位数序号仍拒 | 待验收（4.9.0-beta11 重建包） |
 
 
 | T-27 | **B3** 拖入语义可配：默认立即播放、`Shift` 追加队列；列表文件（m3u/m3u8）按列表展开 | 三皮肤实机：拖 1 个文件立即播；`Shift` 拖 3 个只入队不打断当前；拖 m3u8 展开 N 项 | 已完成（4.6.1 已发布）：偏好 `playback.dropAction`（`play`/`append`，坏值归 `play`）+ Shift 取反由纯函数 `dropAppendOnly` 定档；`readPlaylist` 展开 m3u/m3u8（跳 `#` 行、相对路径按列表目录解析、`file://` 转本地、网络地址原样留），空列表退回原文件交 mpv 报错；设置页播放页新增「拖入文件时」两档；单测 3 例（展开 / 空列表回退 / 四组合定档），红验证把 `shiftHeld ? !append : append` 改成双向 `append` → `red_exit=1`，还原 `green_exit=0`；i18n 1083 条 / 124135 B；三皮肤证据 `t27\{a,b,c}-1600-dropaction.png`（页尾落点 `settings-scroll-end` 才拍得到该行） |

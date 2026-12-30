@@ -43,6 +43,9 @@ Item {
     // 4.3.5 的读数是「让位时右缝 = 左缝 = spaceM」；口径写在该文件里，这里只留派生值。
     readonly property real barRightReserve: Metrics.chromeRightGap(tokens, layoutA.dockReserve,
                                                                     layoutA.squeezeReserve)
+    // 4.9.0-beta13（T-99）：控制条贴死窗缘，右端只让列宽、不留缝。
+    readonly property real barRightFlush: Metrics.chromeFlushRight(layoutA.dockReserve,
+                                                                    layoutA.squeezeReserve)
     readonly property real barWidth: Metrics.barWidth(tokens, layoutA.width, layoutA.dockReserve,
                                                       layoutA.squeezeReserve)
     // 常驻动作（播放 40 + 后退/前进/静音/设置/全屏各 32）与它们之间的间距，
@@ -177,24 +180,41 @@ Item {
         // 4.2.0 把 A 的窗缘缝统一成 12；4.3.1 起统一成 spaceM 8（顶栏/底条/队列卡片三处同值）。
         // 4.9.0-beta10（T-95）：缝留着，圆角改成「窗口圆角本身」——旧算式 8 − 8 = 0，
         // 底条成了四角笔直的板子，与同屏队列面板的弧对不上，用户看到的就是「都变成直角了」。
+        // 4.9.0-beta13（T-99）：缝本身是错的。底条是「窗口的底边」，留 8 的缝只会在窗底露出
+        // 一条窗底色带——深色档实测 18 设备像素，用户读作「所有主题底部都有一条黑线」。
+        // 现在三边贴死窗缘（左/下贴 0，右端让位只让列宽），靠 radius = 窗口圆角与窗角重合收边。
         anchors {
             bottom: parent.bottom
             left: parent.left
             right: parent.right
             topMargin: 0
-            bottomMargin: tokens.spaceM
-            leftMargin: tokens.spaceM
+            bottomMargin: 0
+            leftMargin: 0
             // 4.3.5：让位时右缝 = 左缝 = spaceM（见上面 barRightReserve 的说明）。
-            rightMargin: layoutA.barRightReserve
+            rightMargin: layoutA.barRightFlush
         }
         height: (layoutA.compact || layoutA.shortLayout) ? tokens.compactBarH : tokens.transportHeight
-        // 与窗缘的缝仍是 spaceM，圆角取窗口圆角本身（8），不再做减法。
+        // 贴窗三边不留缝，圆角取窗口圆角本身（8），与窗口弧重合。
         radius: win.windowRadius
         // 底板走 chromePlate：样式（实色/着色/玻璃）与不透明度都由令牌层算，
         // 下限（深 0.75 / 浅 0.55）保证压在纯白画面上字还看得见（D17 复算）。
         color: tokens.chromePlate
-        border.width: tokens.stroke
-        border.color: tokens.border
+        // 贴死窗缘后不许再画四周描边：左/下/右三条边都在窗缘上，描出来就是「给窗口描轮廓」。
+        // 与画面之间的分界改由下缘…上缘那一条 1px 线表达（两端让开圆角）。
+        border.width: 0
+
+        Rectangle {
+            objectName: "chromeBottomAHairline"
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: parent.top
+                leftMargin: bottomBar.radius
+                rightMargin: bottomBar.radius
+            }
+            height: tokens.stroke
+            color: tokens.border
+        }
 
         ChromeSheen {
             anchors.fill: parent

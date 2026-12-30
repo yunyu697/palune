@@ -166,8 +166,12 @@ def main() -> int:
         failures.append("Q7 右缝公式不在 LayoutMetrics.chromeRightGap：让位后控制条会贴死队列列")
     if not re.search(r"property real barRightReserve:\s*Metrics\.chromeRightGap\(", layout_a):
         failures.append("Q7 A 的 chrome 右缝没有走 LayoutMetrics：又会在布局里各算一份")
-    if layout_a.count("rightMargin: layoutA.barRightReserve") < 2:
-        failures.append("Q7 A 的顶栏与控制条没有共用 barRightReserve：两侧缝不一致")
+    # 4.9.0-beta13（T-99）：A 的顶栏是透明层，右端仍走 barRightReserve；控制条是贴窗的边，
+    # 右端走 barRightFlush（只让列宽、不留缝）。两条都必须出自 LayoutMetrics，不许就地重算。
+    if layout_a.count("rightMargin: layoutA.barRightReserve") < 1:
+        failures.append("Q7 A 的顶栏没有走 barRightReserve：让位时会压在队列列上")
+    if layout_a.count("rightMargin: layoutA.barRightFlush") < 1:
+        failures.append("Q7 A 的控制条没有走 barRightFlush：窗底会留一条黑带（T-99）")
     # 窗角口径（4.9.0-beta8 / T-84 重写）：**DWM 优先、Region 兜底**。
     #
     # 这条闸在 beta2～beta7 是反着写的——它要求 SurfaceShape 必须自己 CreateRoundRectRgn、

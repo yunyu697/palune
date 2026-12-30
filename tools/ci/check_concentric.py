@@ -75,15 +75,45 @@ def main() -> int:
     if re.search(r"^\s*radius: tokens\.radius[LMS]\s*$", a, re.M):
         failures.append("R2 LayoutA 里仍有写死 radiusL/radiusM/radiusS 的表面（贴窗缘的面必须跟窗口圆角）")
 
-    # R3 A 一个缝：顶栏 / 控制条都用 spaceM（缝不参与弧的大小）
-    if "bottomMargin: tokens.spaceM" not in a:
-        failures.append("R3 A 控制条的底缝必须是 spaceM（缝只决定离窗缘多远）")
+    # R3 贴窗通条贴死窗缘（4.9.0-beta13 / T-99 反转）。
+    #
+    # beta10～beta12 这条写的是「底缝必须是 spaceM」，理由是「缝只决定离窗缘多远」。
+    # 那个前提是错的：底条是窗口的一条边，不是浮在画面上的卡片。留 8 的缝，缝里露出的
+    # 是窗口清屏色——深色档 1440×900 实测量到 18 设备像素的窗底黑带，用户读作
+    # 「所有主题底部都有一条黑线」。所以判据反向：三边必须贴 0，右端只让列宽。
+    bottom_a = a.find("id: bottomBar")
+    seg = a[bottom_a:bottom_a + 3200] if bottom_a >= 0 else a
+    for margin, hint in (("bottomMargin", "底边"), ("leftMargin", "左边")):
+        if not re.search(rf"{margin}:\s*0\b", seg):
+            failures.append(f"R3 A 控制条的{hint}没有贴死窗缘：缝里会露出窗底色带（T-99 已废 spaceM 缝）")
+    if not re.search(r"rightMargin:\s*layoutA\.barRightFlush", seg):
+        failures.append("R3 A 控制条的右端没有走 LayoutMetrics.chromeFlushRight：让位时仍会留一道缝")
+    if re.search(r"rightMargin:\s*layoutA\.barRightReserve", seg):
+        failures.append("R3 A 控制条又用回了 barRightReserve（带 spaceM 的缝）：底条不是卡片，右端只让列宽")
 
     # R4 B 控制条同源
     if not re.search(r"id:\s*controlBar[\s\S]{0,1600}?radius:\s*win\.windowRadius", b):
         failures.append("R4 LayoutB 控制条的圆角必须是 win.windowRadius（不再走减法）")
     if re.search(r"radius:\s*tokens\.concentric\(win\.windowRadius,\s*layoutB\.barGap\)", b):
         failures.append("R4 LayoutB 控制条的同心减法必须删掉：4 − 12 会被夹成 0")
+    # 4.9.0-beta13（T-99）：B 也一样贴死，右端只让列宽。
+    cb = b.find("id: controlBar")
+    cseg = b[cb:cb + 3600] if cb >= 0 else b
+    for margin, hint in (("bottomMargin", "底边"), ("leftMargin", "左边")):
+        if not re.search(rf"{margin}:\s*0\b", cseg):
+            failures.append(f"R4 B 控制条的{hint}没有贴死窗缘：深色档窗底会留 26 设备像素的黑带")
+    if not re.search(r"rightMargin:\s*layoutB\.columnW\b", cseg):
+        failures.append("R4 B 控制条的右端没有只让列宽（不应再叠加 barGap）")
+
+    # R9 贴窗通条不画四周描边（4.9.0-beta13 / T-99）。
+    # 缝归零之后，四周描边的左/下/右三条边正好压在窗缘上，读作「给窗口描了一圈轮廓」——
+    # 这条口径用户在 4.4.0 已明确拒绝。分界改由条内侧上缘那条 1px 线表达。
+    for label, seg_text, hair in (("A 控制条", seg, "chromeBottomAHairline"),
+                                  ("B 控制条", cseg, "chromeBottomBHairline")):
+        if not re.search(r"border\.width:\s*0", seg_text):
+            failures.append(f"R9 {label}贴死窗缘后仍有四周描边：等于给窗口描轮廓线")
+        if hair not in seg_text:
+            failures.append(f"R9 {label}缺内部分界线（{hair}）：贴死后底板与画面没有分界")
 
     # R7 右侧面板：贴窗缘，圆角同样取窗口圆角本身
     if re.search(r"id:\s*dockRing[\s\S]{0,900}?radius:\s*tokens\.concentric", queue):

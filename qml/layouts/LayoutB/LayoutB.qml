@@ -68,9 +68,9 @@ Item {
     readonly property int columnW: layoutB.columnShown
                                    ? layoutB.dockWidth
                                    : (layoutB.columnOpen ? layoutB.columnReserve : 0)
-    // 条与列之间、条与窗缘之间共用同一个缝，宽窗 12、紧凑 8。
-    readonly property int barGap: layoutB.denseChrome ? tokens.spaceM : tokens.spaceL
-    // 视频右内缩 = 列占位：视频右缘正好贴住右列的分栏线，安全缝留给底条（条再内缩一个 barGap）。
+    // 4.9.0-beta13（T-99）：「条与窗缘之间的缝」退场——控制条贴死窗缘，
+    // 只按列宽让位，barGap 这个派生值已无人读，一并删掉，免得下次又从它算出一道理。
+    // 视频右内缩 = 列占位：视频右缘正好贴住右列的分栏线；控制条同样贴到窗缘。
     readonly property int videoInsetRight: layoutB.columnW
 
     // 技术条按宽度分档：字段全摆出来时窗口一窄就互相挤，最后两个字直接被截掉
@@ -496,21 +496,36 @@ Item {
 
         // 4.2.0：左 12、右 = 列占位 + 12（列收起时 = 12）。宽度随视频区自适应，
         // 与顶栏、视频内缩共用 layoutB.columnW 这一个来源。
+        // 4.9.0-beta13（T-99）：贴窗通条贴死窗缘——左、下贴 0，右端只让列宽。
+        // 原先左右各留 barGap（12）、底部留 barGap，缝里露出窗清屏色，深色档实测
+        // 窗底 26 设备像素的黑带（12 逻辑 + 1 边框），是三套里最粗的一条。
         anchors {
             left: parent.left
             right: parent.right
             bottom: parent.bottom
-            leftMargin: layoutB.barGap
-            rightMargin: layoutB.columnW + layoutB.barGap
-            bottomMargin: layoutB.barGap
+            leftMargin: 0
+            rightMargin: layoutB.columnW
+            bottomMargin: 0
         }
         color: tokens.chromePlate
         // 4.9.0-beta10（T-95）：圆角取窗口圆角本身，不再做「窗口圆角 − 缝」的减法。
-        // 旧算式在 B 上是 4 − 12 → 夹成 0，注释自己都写着「底板就是一块直角板」：
-        // 这不是设计，是把一条已知缺陷写进了注释。缝继续留着（barGap），弧跟着窗口走。
+        // 4.9.0-beta13（T-99）：缝归零后四周描边会在窗口三边画出一圈轮廓，改为上缘一条 1px 线。
         radius: win.windowRadius
-        border.width: tokens.stroke
-        border.color: tokens.border
+        border.width: 0
+
+        Rectangle {
+            objectName: "chromeBottomBHairline"
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: parent.top
+                leftMargin: controlBar.radius
+                rightMargin: controlBar.radius
+            }
+            height: tokens.stroke
+            color: tokens.border
+            z: 1
+        }
 
         // 4.1.4：底板有了圆角，玻璃档那道光必须跟着圆，否则四个角上会露出直角高光
         ChromeSheen { anchors.fill: parent; cornerRadius: parent.radius; reach: 0.22 }

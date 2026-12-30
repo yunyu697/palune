@@ -25,6 +25,17 @@ function chromeRightGap(tokens, reserve, squeezing) {
     return squeezing ? reserve + tokens.spaceM : tokens.spaceM
 }
 
+// 贴窗通条的右端：**不留缝**（4.9.0-beta13 / T-99）。
+//
+// 贴窗通条（A 的控制条、B 的控制条）是「窗口的一条边」，不是浮在画面上的卡片：
+// 给它留 spaceM 的缝，缝里露出来的就是窗口清屏色，深色档实测就是窗底一条黑线
+// （1440×900 走查 18 设备像素）。让位时同理——让位只让列宽，不再加那道 spaceM。
+// 顶栏仍走 chromeRightGap：A 的顶栏是透明层、B 的顶栏是通栏面，两者都贴窗顶，
+// 右端的让位口径归 T-100 一并处理，这里先只动底边。
+function chromeFlushRight(reserve, squeezing) {
+    return squeezing ? reserve : 0
+}
+
 // 控制条可用宽度：左缝 + 右缝对称，让位带宽另行扣掉。
 function barWidth(tokens, winWidth, reserve, squeezing) {
     return winWidth - tokens.spaceM * 2 - (squeezing ? reserve : 0)

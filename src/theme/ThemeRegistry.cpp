@@ -57,12 +57,13 @@ int ThemeRegistry::windowRadius(const QString &themeId)
     //
     // 4.9.0-beta8（T-84）：外框弧改由 DWM 画（Region 是二值掩码，必带锯齿），
     // 而 DWM 只有两档——ROUND 逻辑 8、ROUNDSMALL 逻辑 4，传 12/18 也是画 8。
-    // 所以这里只能回这两档：A/C 取 ROUND(8)，B 取 ROUNDSMALL(4)；
-    // 皮肤区分交给内层圆角与其它令牌，不再靠外框弧大小撑（旧值 A12/B8/C18 是"写了也不算数"）。
-    // tools/ci/check_design_tokens.py D8 校验：返回值只允许是 RadiusTokens::s / RadiusTokens::xs，
-    // 且三套不得全部相同。
-    if (themeId == QLatin1String("B"))
-        return RadiusTokens::xs;
+    //
+    // 4.9.0-beta12（T-98）：三套皮肤统一取 ROUND(8)。B 原先走 ROUNDSMALL(4)，
+    // 实机看是「同一个窗口，换个布局窗角就变小一圈」，皮肤区别靠外框弧大小表达
+    // 本身就是误解——外框是系统给的，不该承担皮肤识别。B 的区分改由内层令牌
+    // （面/线、控制条形态、检查器列宽）承担，这里三套同值。
+    // tools/ci/check_design_tokens.py D8 校验：返回值只允许 RadiusTokens::s / RadiusTokens::xs，
+    // 且三套必须同档（写回「两套各占一档」会红）。
     return RadiusTokens::s;
 }
 

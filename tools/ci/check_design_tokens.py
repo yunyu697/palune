@@ -986,10 +986,14 @@ def main() -> int:
                         f"src/theme/ThemeRegistry.cpp D8 外框圆角用了 RadiusTokens::{name}，"
                         f"DWM 只画 8（radiusS）/4（radiusXS）两档，写别的档在 Win11 上不生效"
                     )
-            # D8c 两档不许全占同一档：外框是两值系统，至少要让三套皮肤里有一套走 ROUNDSMALL。
-            if len(named) >= 2 and len(set(named)) < 2:
+            # D8c 三套皮肤必须同档（4.9.0-beta12 / T-98 改口径）。旧判据是「不许全占同一档」，
+            # 逼着至少一套走 ROUNDSMALL，结果同一个窗口换个布局窗角就小一圈——外框由系统给，
+            # 不该承担皮肤识别。现在反过来判：三个 return 分支出现两个不同档位就红，
+            # 皮肤区别只能落在内层令牌上。
+            if len(named) >= 2 and len(set(named)) > 1:
                 failures.append(
-                    "src/theme/ThemeRegistry.cpp D8 三套主题共用同一外框档位：%s" % named
+                    "src/theme/ThemeRegistry.cpp D8 三套主题外框档位不一致：%s"
+                    "（外框统一 ROUND 8，皮肤区别交给内层令牌）" % named
                 )
             if not named and not numeric:
                 failures.append(

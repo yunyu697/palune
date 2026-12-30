@@ -1132,15 +1132,23 @@ Item {
                                         // 面板一律用 bgElevated 而不是 border/borderStrong：这两个灰
                                         // 在 66px 高的缩略图里是「细条」，放大到 165 就成了三块亮灰板，
                                         // 看着不像界面反而像占位块。真实 B 的检查器是比画面浅一档的板。
+                                        // B 的三块占位各贴一条卡边，必须自己让开卡片的圆角：
+                                        // 之前在示意图里画出的是「圆角卡里塞了三个直角块」，
+                                        // 右上角那颗直角正好压在卡的弧上（2026-12-30 实测指出）。
+                                        // 只给与卡角重合的那个角半径，重叠关系由绘制顺序决定：
+                                        // 顶栏在最下 → 只留左上角；检查器其次 → 留右上角；
+                                        // 底条最后 → 右下角归它。
                                         Rectangle {
                                             visible: modelData === "B"
                                             anchors { top: parent.top; left: parent.left; right: parent.right }
                                             height: Math.round(9 * themePreview.k); color: tokens.stateRest
+                                            topLeftRadius: themePreview.radius
                                         }
                                         Rectangle {
                                             visible: modelData === "B"
                                             anchors { top: parent.top; right: parent.right; bottom: parent.bottom }
                                             width: Math.round(28 * themePreview.k); color: tokens.stateRest
+                                            topRightRadius: themePreview.radius
                                             // 左缘补一条 hairline，否则同色的顶栏与检查器会连成一块。
                                             Rectangle {
                                                 anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
@@ -1151,6 +1159,8 @@ Item {
                                             visible: modelData === "B"
                                             anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
                                             height: Math.round(13 * themePreview.k); color: tokens.stateRest
+                                            bottomLeftRadius: themePreview.radius
+                                            bottomRightRadius: themePreview.radius
                                         }
 
                                         // C：左上标题胶囊 + 右上窗口按钮 + 底部悬浮胶囊，无侧栏，信息密度最低

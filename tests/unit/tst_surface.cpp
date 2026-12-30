@@ -67,11 +67,11 @@ private slots:
         }
     }
 
-    // 三套皮肤只能在外框两档里选，且至少有一套走小档（否则 B 与 A/C 无差别）。
-    void windowRadiusUsesBothDwmTiers()
+    // 三套皮肤统一走 DWM 的 ROUND(8)：外框由系统给，不承担皮肤识别（4.9.0-beta12 / T-98）。
+    void windowRadiusIsUniformRound()
     {
         QCOMPARE(ThemeRegistry::windowRadius(QStringLiteral("A")), kDwmCornerLogical);
-        QCOMPARE(ThemeRegistry::windowRadius(QStringLiteral("B")), kDwmCornerSmallLogical);
+        QCOMPARE(ThemeRegistry::windowRadius(QStringLiteral("B")), kDwmCornerLogical);
         QCOMPARE(ThemeRegistry::windowRadius(QStringLiteral("C")), kDwmCornerLogical);
         // 未知主题按 A 处理，不能退成 0（退成 0 就是直角窗）。
         QCOMPARE(ThemeRegistry::windowRadius(QStringLiteral("Z")), kDwmCornerLogical);

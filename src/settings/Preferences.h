@@ -206,7 +206,7 @@ class Preferences : public QObject
     Q_PROPERTY(QString language READ language WRITE setLanguage NOTIFY preferencesChanged)
 
     // 播放队列的形态（4.3.0 起只管队列，媒体库是覆盖式大面板不受它影响）：
-    //   auto   = 跟随皮肤身份：经典（浮）→ 卡片；工作台/沉浸 → 通高列；
+    //   auto   = 跟随皮肤身份：经典（浮）→ 卡片；沉浸 → 通高列；
     //   float  = 卡片：四周留 8 的浮起卡片（圆角 + 描边）；
     //   squeeze= 通高列：贴死右缘（直角 + 左缘一条分隔线）。
     // 两档**都让位**：队列打开时顶栏与控制条右侧一律收窄，队列不再压着播放控制。

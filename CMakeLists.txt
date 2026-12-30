@@ -335,7 +335,6 @@ qt_add_resources(Palune "app_resources"
         qml/components/OutlinedText.qml
         qml/shell/VideoHost.qml
         qml/layouts/LayoutA/LayoutA.qml
-        qml/layouts/LayoutB/LayoutB.qml
         qml/layouts/LayoutC/LayoutC.qml
         qml/library/MediaLibraryEmpty.qml
         resources/trust/update.pub

@@ -535,16 +535,13 @@ QtObject {
     // 加 6 的内距成 52，两条加起来才进得了 900 高窗口的 90 预算（余 2）。
     // 4.9.0-beta14（T-100）：36 → 48。「上下各 2」正是用户说的「B 的间距太小」——
     // 8 的顶部内距 + 32 的按钮 + 8 的底部内距，顶栏才装得下与 A/C 同一条窗顶线。
-    readonly property int topBarB: 48
-    readonly property int techBarB: 34
-    readonly property int controlBarB: 52
-    readonly property int controlBarBCompact: 44
+    // 4.9.0-beta21（T-110）：B 主题整体移除，topBarB / techBarB / controlBarB /
+    // controlBarBCompact / settingsCardWB / dockBW / dockBCompactW 七个 B 专属令牌
+    // 一并删除。留着没人读的令牌，下一个改界面的人会以为还有一套 B 在跑。
     readonly property int compactBarH: 64
     readonly property int compactCapsuleH: 44
-    readonly property int dockBW: 344
-    readonly property int dockBCompactW: 224
-    // 播放队列侧栏（A/C 共用，B 用自带检查器）。360 与 dockBW 344 属同一读感档位，
-    // 不再另立一套数值；窄窗口由 QueuePanel 按「画面至少留 420」夹取。
+    // 播放队列侧栏（A/C 共用）。360 与历史 B 的 344 属同一读感档位，
+    // 窄窗口由 QueuePanel 按「画面至少留 420」夹取。
     readonly property int queueDockWidth: queueDockWidthTierValue
     readonly property int queueDockWidthCompact: queueDockWidthCompactTierValue
     readonly property int queueDockMinVideo: 420
@@ -553,7 +550,6 @@ QtObject {
     readonly property int libraryPanelW: 1120
     readonly property int libraryPanelH: 640
     readonly property int settingsCardW: 1020
-    readonly property int settingsCardWB: 1080
     readonly property int settingsCardH: 660
     readonly property int settingsCardCW: 560
     readonly property int settingsCardCH: 452
@@ -653,24 +649,20 @@ function queueDockWidthAt(winWidth, compact) {
     // ---------- 右侧侧栏槽位（媒体库滑出栏 / 播放队列共用） ----------
     // 两个面板是同一族的"右侧停靠列"，上下边界必须由壳层统一给，不能各自算：
     // 之前队列按 capsuleHeight、媒体库按固定 104，同屏差 34px，切换时面板会跳。
-    // 上边界 = 顶栏下沿 + 间距，三套同一个公式。B 以前多加了一条 techBarB：
-    // 技术条与面板从不共存（techBar.visible 带 !overlayAny），那条 34 只在面板顶上
-    // 留出一截空白，矮窗里更是直接从面板高度里扣掉。
+    // 上边界 = 顶栏下沿 + 间距，两套同一个公式（B 移除后不再有「多一条技术条」的
+    // 例外——技术条与面板从不共存，那条 34 只在面板顶上留一截空白，矮窗里直接从
+    // 面板高度里扣掉）。
     function dockTopAt(themeId) {
-        if (themeId === "B")
-            return topBarB + spaceM
         if (themeId === "C")
             return spaceXL + capsuleHeight + spaceM
         return topBarHeight + spaceM
     }
 
-    // 下边界 = 该主题控制条上沿（含外边距）。矮窗（窗口高 < bpShort）里三套控制条
+    // 下边界 = 该主题控制条上沿（含外边距）。矮窗（窗口高 < bpShort）里两套控制条
     // 都压到紧凑档（见各布局的 shortLayout），这里必须跟着压——面板底边多留的那
     // 8~18px 用户看不到，只会觉得「列表最后一行到不了底」。
     function dockBottomAt(themeId, opts) {
         const isShort = opts !== undefined && opts !== null && opts.short === true
-        if (themeId === "B")
-            return (isShort ? controlBarBCompact : controlBarB) + spaceS
         if (themeId === "C")
             // 紧凑/矮窗的胶囊底边距也从 space3XL 收到 spaceL，和 capsuleBandAt 同一口径。
             return isShort ? compactCapsuleH + spaceL : capsuleHeight + space3XL

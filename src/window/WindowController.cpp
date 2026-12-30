@@ -3304,8 +3304,7 @@ void WindowController::action(const QString &name, const QVariant &value)
     } else if (name == QLatin1String("toggleChrome")) {
         if (m_uiState)
             m_uiState->setChromeVisible(!m_uiState->chromeVisible());
-    } else if (name == QLatin1String("themeA") || name == QLatin1String("themeB")
-               || name == QLatin1String("themeC")) {
+    } else if (name == QLatin1String("themeA") || name == QLatin1String("themeC")) {
         m_themeRegistry->switchTo(name.right(1));
         CrashBreadcrumb::record(QStringLiteral("切换主题为 %1").arg(m_themeRegistry->currentTheme()));
     } else if (name == QLatin1String("cycleTheme")) {

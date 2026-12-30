@@ -26,7 +26,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 LIB = ROOT / "qml" / "LibraryPanel.qml"
 LAYOUT_A = ROOT / "qml" / "layouts" / "LayoutA" / "LayoutA.qml"
-LAYOUT_B = ROOT / "qml" / "layouts" / "LayoutB" / "LayoutB.qml"
 LAYOUT_C = ROOT / "qml" / "layouts" / "LayoutC" / "LayoutC.qml"
 MAIN = ROOT / "qml" / "Main.qml"
 DOCK = ROOT / "qml" / "components" / "Dock.js"
@@ -45,7 +44,6 @@ def read(path: Path) -> str:
 def main() -> int:
     lib = read(LIB)
     layout_a = read(LAYOUT_A)
-    layout_b = read(LAYOUT_B)
     dock = read(DOCK)
     tokens = read(TOKENS)
 
@@ -73,9 +71,8 @@ def main() -> int:
     if re.search(r"y:\s*libraryPanel\.", lib):
         failures.append("D3 面板 y 仍按库内属性偏移：应贴死窗缘（y: 0）")
 
-    # D4 面板打开时 chrome 让位：A 与 B 的顶栏/底栏都要排除媒体库
-    for name, text, flag in (("LayoutA", layout_a, "!layoutA.librarySheetOpen"),
-                             ("LayoutB", layout_b, "!layoutB.libraryCover")):
+    # D4 面板打开时 chrome 让位：A 的顶栏/底栏都要排除媒体库（4.9.0-beta21：B 移除）
+    for name, text, flag in (("LayoutA", layout_a, "!layoutA.librarySheetOpen"),):
         # 已经用 overlayAny 做过整体让位的行（检查器列等）不必再单独带媒体库旗标。
         # 4.9.0 T-106：可见条件从单一 chromeReveal 拆成按带的 chromeTopReveal /
         # chromeBottomReveal，三条都算「chrome 可见行」——只认旧名会让这条判据空转通过。

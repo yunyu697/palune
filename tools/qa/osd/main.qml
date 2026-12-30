@@ -28,7 +28,7 @@ Window {
 
     Tokens { id: tokens }
 
-    // theme：A/B 圆角矩形，C 胶囊。size：narrow/standard/wide。pos：top/center/bottom。
+    // theme：A 圆角矩形，C 胶囊。size：narrow/standard/wide。pos：top/center/bottom。
     readonly property var shots: [
         { file: "osd-a-dark-top.png", dark: true,  shape: "A", size: "standard", pos: "top",
           variant: "readout", icon: "volume.svg", value: "62", unit: "%", ratio: 0.62 },

@@ -58,10 +58,10 @@ int ThemeRegistry::windowRadius(const QString &themeId)
     // 4.9.0-beta8（T-84）：外框弧改由 DWM 画（Region 是二值掩码，必带锯齿），
     // 而 DWM 只有两档——ROUND 逻辑 8、ROUNDSMALL 逻辑 4，传 12/18 也是画 8。
     //
-    // 4.9.0-beta12（T-98）：三套皮肤统一取 ROUND(8)。B 原先走 ROUNDSMALL(4)，
-    // 实机看是「同一个窗口，换个布局窗角就变小一圈」，皮肤区别靠外框弧大小表达
-    // 本身就是误解——外框是系统给的，不该承担皮肤识别。B 的区分改由内层令牌
-    // （面/线、控制条形态、检查器列宽）承担，这里三套同值。
+    // 4.9.0-beta12（T-98）：B 原先走 ROUNDSMALL(4)，实机看是「同一个窗口，换个布局窗角
+    // 就变小一圈」，皮肤区别靠外框弧大小表达本身就是误解——外框是系统给的，不该承担
+    // 皮肤识别。B 的区分改由内层令牌（面/线、控制条形态、检查器列宽）承担，三套同值。
+    // 4.9.0-beta21（T-110）：B 已整体移除，这里只剩 A / C 两套，仍同档。
     // tools/ci/check_design_tokens.py D8 校验：返回值只允许 RadiusTokens::s / RadiusTokens::xs，
     // 且三套必须同档（写回「两套各占一档」会红）。
     return RadiusTokens::s;
@@ -79,6 +79,20 @@ void ThemeRegistry::resolveInitialTheme()
         m_currentTheme = kFallbackTheme;
         m_fallbackReason = tr("缺少 [ui] theme，已回退到布局 A");
         Log::warn(QStringLiteral("主题：%1").arg(m_fallbackReason));
+        return;
+    }
+    // 4.9.0-beta21（T-110）：B 主题已移除。旧配置里 theme=B 的用户不该看到
+    // 「非法主题值」——那个值曾经合法，是我自己把它删掉的，不是用户填错。
+    // 这里静默落到 A 并把新值写回，下次启动不再进这条分支。
+    if (raw == QLatin1String("B")) {
+        m_currentTheme = kFallbackTheme;
+        m_fallbackReason.clear();
+        if (m_settings && m_settings->setTheme(m_currentTheme)) {
+            QString saveError;
+            if (!m_settings->save(&saveError))
+                Log::warn(QStringLiteral("主题迁移写回失败：%1").arg(saveError));
+        }
+        Log::info(QStringLiteral("主题：B 已移除（4.9.0-beta21），迁移到 A 并写回配置"));
         return;
     }
     if (!isValidTheme(raw)) {

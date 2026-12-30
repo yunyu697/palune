@@ -14,8 +14,10 @@
 //     顶栏与控制条一律向右收窄，面板永远落在自己的列里。
 //   - 档位只决定材料：float = 浮起卡片（四周 spaceM、圆角、描边）；
 //     squeeze = 贴窗通高列（直角、无描边、左缘一条分隔线）。
-//   - `auto`（出厂值）按皮肤身份取：A（浮）→ 卡片；B（分栏）、C（覆盖）→ 通高列。
+//   - `auto`（出厂值）按皮肤身份取：A（浮）→ 卡片；C（覆盖）→ 通高列。
 //   - 媒体库不成列（它是 9/10 的覆盖式面板），`panelColumn` 对它恒返回 0。
+// 4.9.0-beta21（T-110）：B 主题移除，`auto` 的判据从「A 对 B/C」变成「A 对 C」，
+// 函数形状不变——这里只需要知道「是不是 A」，不需要枚举每个主题。
 
 function queueMode(pref, themeId) {
     const value = String(pref === undefined || pref === null ? "auto" : pref)
@@ -42,7 +44,7 @@ function panelColumn(tokens, overlayName, winWidth, compact) {
 // `col + spaceM * 2`（卡片档）/`col + spaceM`（挤压档），于是 chrome 右缘永远比
 // 面板左缘少 8px，中间那条 8px 竖缝从顶栏一直开到控制条：
 //   - 卡片档（A）缝落在画面里，深色下读成「窗口右缘被切掉一角」（用户批注：凹口）；
-//   - 挤压档（B）缝落在列左边，浅色顶栏贴着一列黑。
+//   - 挤压档缝落在列左边，浅色顶栏贴着一列黑。
 // 两档的正确值本来就不同，因为面板落点不同：
 //   - float 卡片：卡片距窗缘 spaceXS → 面板左缘 = width − col − spaceXS；
 //   - squeeze 通高列：列贴窗缘 → 面板左缘 = width − col。

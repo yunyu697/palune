@@ -18,8 +18,10 @@ $cases = @(
     @{ name = "no-settings";   content = $null;                                       expectTheme = "A"; expectReason = $false },
     @{ name = "no-ui";         content = "[window]`nwidth = 1180`nheight = 700`n";     expectTheme = "A"; expectReason = $false },
     @{ name = "invalid-theme"; content = "[ui]`ntheme = `"Z`"`n";                      expectTheme = "A"; expectReason = $true },
-    @{ name = "corrupt-toml";  content = "[ui`ntheme = `"B`"`n";                       expectTheme = "A"; expectReason = $true },
-    @{ name = "valid-b";       content = "[ui]`ntheme = `"B`"`n";                      expectTheme = "B"; expectReason = $false }
+    @{ name = "corrupt-toml";  content = "[ui`ntheme = `"Z`"`n";                       expectTheme = "A"; expectReason = $true },
+    @{ name = "valid-c";       content = "[ui]`ntheme = `"C`"`n";                      expectTheme = "C"; expectReason = $false },
+    # 4.9.0-beta21 删掉 B：旧值曾合法，写回后应静默落到 A，不算「非法主题值」。
+    @{ name = "legacy-b";      content = "[ui]`ntheme = `"B`"`n";                      expectTheme = "A"; expectReason = $false }
 )
 
 $results = @()

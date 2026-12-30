@@ -17,7 +17,7 @@
 #   pwsh -NoProfile -File tools/qa/capture_window_corner.ps1 -FullPng <已有全屏图> -RadiusLogical 8   # 复判旧帧
 param(
     [string]$Exe = "",
-    [ValidateSet("A", "B", "C")][string]$Theme = "A",
+    [ValidateSet("A", "C")][string]$Theme = "A",
     [string]$Media = "D:\palune-qa\t28\media\e01.mp4",
     [string]$OutDir = "D:\palune-qa\t84b",
     [int]$WinW = 2000,

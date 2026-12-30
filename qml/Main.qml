@@ -55,28 +55,23 @@ Item {
     readonly property bool cacheBuffering: typeof player !== "undefined" && player.cacheBuffering
     readonly property int bufferingPercent: typeof player !== "undefined" ? player.bufferingPercent : 0
     readonly property bool compactUi: typeof compactMode !== "undefined" && compactMode.compact
-    // 每个主题顶部可拖拽区的高度（A 浮动标题条 84 + 外边距，B 52，C 标题胶囊 40）。
-    readonly property int dragStripHeight: root.themeId === "B" ? tokens.topBarB : (root.themeId === "C" ? tokens.compactCapsuleH : tokens.dragStripA)
+    // 每个主题顶部可拖拽区的高度（A 浮动标题条 84 + 外边距，C 标题胶囊 40）。
+    readonly property int dragStripHeight: root.themeId === "C" ? tokens.compactCapsuleH : tokens.dragStripA
     // 控制条所在整条区域的高度（含隐藏状态），用于悬停热区。
     readonly property int controlZoneHeight: root.themeId === "A" ? (root.compactUi ? tokens.compactBarH : tokens.transportHeight)
-                                               : root.themeId === "B" ? (root.compactUi ? tokens.compactBarH : tokens.controlBarB)
-                                               : (root.compactUi ? tokens.compactCapsuleH : tokens.capsuleHeight)
+                                                                    : (root.compactUi ? tokens.compactCapsuleH : tokens.capsuleHeight)
     readonly property int controlZoneMargin: root.themeId === "A" ? tokens.spaceM
-                                             : (root.themeId === "C" ? (root.compactUi ? tokens.spaceL : tokens.space3XL) : 0)
-    // 4.2.0：底部「界面带」的实际高度——控制条本体 + 它的外边距 + B 的技术行。
+                                             : (root.compactUi ? tokens.spaceL : tokens.space3XL)
+    // 4.2.0：底部「界面带」的实际高度——控制条本体 + 它的外边距。
     // 隐藏计时器到点时会用这个值做一次几何复核（见 chromeHideTimer），不再只信 hover 判定：
     // 底热区、顶热区、底条本体、条内按钮四方抢独占 hover，任何一方在某个子控件上失效，
     // 都会演出「隐藏 → 光标落回热区 → 再亮」的闪。几何判断不参与这场抢夺。
-    readonly property int chromeBottomBand: root.themeId === "B"
-        ? (root.controlZoneHeight + (root.compactUi ? 0 : tokens.techBarB + tokens.spaceS)
-           + (root.compactUi ? tokens.spaceM : tokens.spaceL) + tokens.spaceS)
-        : (root.controlZoneHeight + root.controlZoneMargin + tokens.spaceS)
-    // 顶部热区高度：三主题的标题条与三键不在同一个位置，取各自的真实几何，不写一个通用值。
-    // A 的浮动标题条自带外边距（8 + 84）；B 的顶栏 36 之后三键再下一格（8 + 32）；
-    // C 的三键在 16 边距里、圆钮 32（= spaceXL + ctrlH + spaceXL 的一半余量）。
+    // 4.9.0-beta21（T-110）：B 的「技术信息条」随 B 一起移除，这条不再有主题分支。
+    readonly property int chromeBottomBand: root.controlZoneHeight + root.controlZoneMargin + tokens.spaceS
+    // 顶部热区高度：A / C 的标题条与三键不在同一个位置，取各自的真实几何，不写一个通用值。
+    // A 的浮动标题条自带外边距（8 + 84）；C 的三键在 16 边距里、圆钮 32（= spaceXL + ctrlH + spaceXL 的一半余量）。
     readonly property int chromeTopZoneHeight: root.themeId === "A" ? (tokens.topBarHeight + tokens.spaceM)
-                                              : root.themeId === "B" ? (tokens.topBarB + tokens.spaceM + tokens.ctrlHL)
-                                              : (tokens.spaceXL + tokens.ctrlH + tokens.spaceM)
+                                                                    : (tokens.spaceXL + tokens.ctrlH + tokens.spaceM)
 
     // ---------- 右侧队列列（设置项 ui.panelDock：auto / float / squeeze） ----------
     // 4.3.0 起**两档都让位**：队列一打开，顶栏与控制条右侧一律收窄，队列落在自己的列里。
@@ -559,7 +554,7 @@ Item {
         list.push({ label: qsTr("打开截图目录"),
                     run: function () { win.action("openScreenshotFolder") } })
         list.push({ label: qsTr("设置"), run: function () { win.action("openSettings") } })
-        // 三主题共用一个「切换布局」入口：不在控制条上随主题增减，
+        // 两主题共用一个「切换布局」入口：不在控制条上随主题增减，
         // 避免同一动作在某些主题里找不到。
         list.push({ label: qsTr("切换布局"), run: function () { win.action("cycleTheme") } })
         list.push({ kind: "sep" })

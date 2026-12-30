@@ -37,7 +37,11 @@ public:
 
     explicit ThemeRegistry(Settings *settings, ResourceChecker checker = {}, QObject *parent = nullptr);
 
-    static QStringList availableThemes() { return {QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C")}; }
+    // 4.9.0-beta21（T-110）：B 主题（顶部扁平栏 + 右侧常驻检查器列）已移除。
+    // 判据：它唯一独有的能力是「通高右列」，而 A + 播放列表面板已经覆盖同一用途；
+    // 留着一套只有 8 处分支差异的布局，等于每个界面改动都要在两处保持同心。
+    // 主题枚举只剩 A / C，旧配置里的 B 由 resolveInitialTheme 静默迁移到 A。
+    static QStringList availableThemes() { return {QStringLiteral("A"), QStringLiteral("C")}; }
     static QUrl layoutUrl(const QString &themeId);
     static bool isValidTheme(const QString &themeId);
     // 窗口圆角（逻辑像素，仅 Windows 10 Region 回退使用）：A=12 / B=8 / C=18。

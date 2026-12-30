@@ -10,7 +10,8 @@ UiStateStore::UiStateStore(Settings *settings, QObject *parent)
     , m_settings(settings)
 {
     if (m_settings) {
-        for (const QString &theme : {QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C")})
+        // 4.9.0-beta21（T-110）：B 主题移除，面板宽度记忆只剩 A / C 两条。
+        for (const QString &theme : {QStringLiteral("A"), QStringLiteral("C")})
             m_panelWidths.insert(theme, m_settings->panelWidth(theme));
     }
 }

@@ -21,7 +21,7 @@ private slots:
         const QString text = QStringLiteral(
             "# 用户注释\n"
             "[ui]\n"
-            "theme = \"B\"\n"
+            "theme = \"C\"\n"
             "futureKey = \"保留\"\n"
             "\n"
             "[window]\n"
@@ -33,7 +33,7 @@ private slots:
             "recent = [\"C:\\\\media\\\\a.mkv\", \"C:\\\\media\\\\b.mp4\"]\n");
         const QVariantMap values = Toml::parse(text, &error);
         QVERIFY2(error.isEmpty(), qPrintable(error));
-        QCOMPARE(values.value(QStringLiteral("ui.theme")).toString(), QStringLiteral("B"));
+        QCOMPARE(values.value(QStringLiteral("ui.theme")).toString(), QStringLiteral("C"));
         QCOMPARE(values.value(QStringLiteral("ui.futureKey")).toString(), QStringLiteral("保留"));
         QCOMPARE(values.value(QStringLiteral("window.width")).toInt(), 1200);
         QCOMPARE(values.value(QStringLiteral("files.recent")).toStringList().size(), 2);
@@ -175,7 +175,7 @@ private slots:
         const QString b = QStringLiteral("C:/media/b.mkv");
         settings.setResumePosition(a, 42.0);
         settings.setResumePosition(b, 7.0);
-        settings.setTheme(QStringLiteral("B"));
+        settings.setTheme(QStringLiteral("C"));
 
         settings.clearResumePositions();
 
@@ -183,7 +183,7 @@ private slots:
         QCOMPARE(settings.resumePosition(a), 0.0);
         QCOMPARE(settings.resumePosition(b), 0.0);
         // 别的键一条都不能动。
-        QCOMPARE(settings.rawTheme(), QStringLiteral("B"));
+        QCOMPARE(settings.rawTheme(), QStringLiteral("C"));
     }
 
     void uiStatePersistsPanelWidths()
@@ -191,10 +191,11 @@ private slots:
         QTemporaryDir dir;
         Settings settings(dir.filePath(QStringLiteral("settings.toml")));
         UiStateStore state(&settings);
-        QCOMPARE(state.panelWidth(QStringLiteral("B")), 320);
-        state.setPanelWidth(QStringLiteral("B"), 420);
-        QCOMPARE(state.panelWidth(QStringLiteral("B")), 420);
         QCOMPARE(state.panelWidth(QStringLiteral("C")), 320);
+        state.setPanelWidth(QStringLiteral("C"), 420);
+        QCOMPARE(state.panelWidth(QStringLiteral("C")), 420);
+        // 另一套主题不受影响（B 移除后另一套是 A）。
+        QCOMPARE(state.panelWidth(QStringLiteral("A")), 320);
         state.setScrollIndex(12);
         state.setSelectedItemId(QStringLiteral("item-42"));
         QCOMPARE(state.scrollIndex(), 12);

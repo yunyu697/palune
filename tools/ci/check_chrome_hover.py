@@ -30,7 +30,6 @@ QML = ROOT / "qml"
 MAIN_QML = QML / "Main.qml"
 BAR_FILES = {
     "A": (QML / "layouts" / "LayoutA" / "LayoutA.qml", "bottomBar"),
-    "B": (QML / "layouts" / "LayoutB" / "LayoutB.qml", "controlBar"),
     "C": (QML / "layouts" / "LayoutC" / "LayoutC.qml", "capsule"),
 }
 

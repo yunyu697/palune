@@ -133,7 +133,7 @@ private slots:
     // 「悬浮 = 面板压在控制条上」正是并列双底与边距透底的根。
     void bothDockModesGiveTheQueueAColumn()
     {
-        for (const char *theme : { "A", "B", "C" }) {
+        for (const char *theme : { "A", "C" }) {
             for (const char *mode : { "float", "squeeze", "auto" }) {
                 const QJSValue result = call(m_engine, "squeezePanel",
                                              { QJSValue(QString::fromLatin1(theme)),
@@ -153,15 +153,12 @@ private slots:
         }
     }
 
-    // auto 按皮肤身份取：经典（浮）= 卡片，工作台/沉浸 = 通高列；显式档位直接生效。
+    // auto 按皮肤身份取：经典（浮）= 卡片，沉浸 = 通高列；显式档位直接生效。
     void autoModeFollowsThemeIdentity()
     {
         QCOMPARE(call(m_engine, "queueMode", { QJSValue(QStringLiteral("auto")),
                                                QJSValue(QStringLiteral("A")) }).toString(),
                  QStringLiteral("float"));
-        QCOMPARE(call(m_engine, "queueMode", { QJSValue(QStringLiteral("auto")),
-                                               QJSValue(QStringLiteral("B")) }).toString(),
-                 QStringLiteral("squeeze"));
         QCOMPARE(call(m_engine, "queueMode", { QJSValue(QStringLiteral("auto")),
                                                QJSValue(QStringLiteral("C")) }).toString(),
                  QStringLiteral("squeeze"));
@@ -182,7 +179,7 @@ private slots:
     // 设置项 ui.panelDock 只作用于播放队列。
     void libraryNeverSqueezes()
     {
-        for (const char *theme : { "A", "B", "C" }) {
+        for (const char *theme : { "A", "C" }) {
             for (const char *mode : { "float", "squeeze", "auto" }) {
                 const QJSValue result = call(m_engine, "squeezePanel",
                                              { QJSValue(QString::fromLatin1(theme)),

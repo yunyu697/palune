@@ -106,7 +106,7 @@ SPECS = [
      ["-c:a", "pcm_s16le", "-ac", "2"], "matroska", []),
     # 双字幕样本：字幕菜单的「第二字幕」段只有 ≥2 条字幕轨时才出现。
     # 这一份过去是手工做的一次性文件（14-h264-1080p-dualsub.mkv），换个工作机或清过
-    # qa/runtime 就没了，N 链的三主题双字幕场景因此长期拍不出来。现在由本脚本产出。
+    # qa/runtime 就没了，N 链的两主题双字幕场景因此长期拍不出来。现在由本脚本产出。
     ("24-h264-1080p-dualsub.mkv", testsrc(1920, 1080, 30),
      ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"],
      ["-c:a", "aac", "-b:a", "128k", "-ac", "2"], "matroska", ["dualsub"]),

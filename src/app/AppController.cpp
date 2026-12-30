@@ -900,7 +900,7 @@ void AppController::startNormal()
                         return;
                     }
                     // 取证时强制显示控件：播放中控制条 2.5s 自动隐藏，否则抓到的图里
-                    // 三主题都没有控制条，根本比不了动作项（第一版证据就是这样被"拍空"的）。
+                    // 两个主题都没有控制条，根本比不了动作项（第一版证据就是这样被"拍空"的）。
                     // 代价是这条强制会盖掉「显隐规则本身」——不设 PALUNE_SHOT_CHROME=auto 时，
                     // 无论鼠标在不在热区、计时器怎么走，抓出来一律是常显版。
                     // 要拍规则（悬停不隐藏 / 静置 2.5s 隐藏）必须显式关掉这条强制。
@@ -3323,7 +3323,7 @@ void AppController::runM2StateSwitch()
     uiState->setSelectedItemId(QStringLiteral("D:/qa/recent-6.mp4"));
     uiState->setFocusActionId(QStringLiteral("playPause"));
     uiState->setChromeVisible(true);
-    uiState->setPanelWidth(QStringLiteral("B"), 360);
+    uiState->setPanelWidth(QStringLiteral("C"), 360);
     sleepMs(150);
 
     QQuickItem *root = m_windows->overlay() ? m_windows->overlay()->rootObject() : nullptr;
@@ -3395,7 +3395,7 @@ void AppController::runM2StateSwitch()
             // focus 属性仍能证明焦点项已经落到等价控件上。
             return findFocused(root) != nullptr;
         }();
-        const bool panelOk = uiState->panelWidth(QStringLiteral("B")) == 360;
+        const bool panelOk = uiState->panelWidth(QStringLiteral("C")) == 360;
         const bool noReload = m_player->startFileCount() == startBefore
             && m_player->endFileCount() == endBefore;
         const bool noBlack = lumaEarly >= 3.0 && lumaLate >= 3.0;
@@ -3421,7 +3421,7 @@ void AppController::runM2StateSwitch()
         item.insert(QStringLiteral("selectedItemId"), uiState->selectedItemId());
         item.insert(QStringLiteral("focusActionId"), uiState->focusActionId());
         item.insert(QStringLiteral("focusRestored"), focusOk);
-        item.insert(QStringLiteral("panelWidthB"), uiState->panelWidth(QStringLiteral("B")));
+        item.insert(QStringLiteral("panelWidthC"), uiState->panelWidth(QStringLiteral("C")));
         item.insert(QStringLiteral("lumaEarly"), lumaEarly);
         item.insert(QStringLiteral("lumaLate"), lumaLate);
         item.insert(QStringLiteral("soughtBack"), soughtBack);
@@ -3647,8 +3647,7 @@ void AppController::runM2Actions()
             demoUi.setChromeVisible(!demoUi.chromeVisible());
         } else if (id == QLatin1String("toggleFullscreen")) {
             shotWin.setFullscreen(!shotWin.fullscreen());
-        } else if (id == QLatin1String("themeA") || id == QLatin1String("themeB")
-                   || id == QLatin1String("themeC")) {
+        } else if (id == QLatin1String("themeA") || id == QLatin1String("themeC")) {
             demoTheme.switchTo(id.right(1));
             demoCompact.setTheme(id.right(1));
         } else if (id == QLatin1String("cycleTheme")) {
@@ -3752,7 +3751,7 @@ void AppController::runM2Actions()
     // 「有几个动作没默认键」不算失败：队列清空/存盘/载入、菜单类、方向复位本来就不该占键。
     bool allPass = registry.count() > 0 && registry.conflicts().isEmpty()
         && bindingSpecsResolve;
-    for (const QString &theme : {QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C")}) {
+    for (const QString &theme : {QStringLiteral("A"), QStringLiteral("C")}) {
         demoTheme.switchTo(theme);
         demoCompact.setTheme(theme);
         demoCompact.reset();
@@ -3871,13 +3870,11 @@ void AppController::runM2Actions()
         const QString theme1 = demoTheme.currentTheme();
         pressKey(Qt::Key_2, Qt::NoModifier);
         const QString theme2 = demoTheme.currentTheme();
-        pressKey(Qt::Key_3, Qt::NoModifier);
-        const QString theme3 = demoTheme.currentTheme();
         const QStringList keyDispatched = dispatched;
-        // 每轮起点可能是 A/B/C，按 1→2→3 之后应当依次落在 A→B→C。
+        // 4.9.0-beta21（T-110）：B 主题移除，主题键位收到 1=经典(A)、2=沉浸(C)。
+        // 键 3 不再绑定主题（原先的 1→2→3 = A→B→C 走不通了）。
         const bool case3 = muted && qAbs(volume - 95.0) < 0.01
-            && theme1 == QLatin1String("A") && theme2 == QLatin1String("B")
-            && theme3 == QLatin1String("C");
+            && theme1 == QLatin1String("A") && theme2 == QLatin1String("C");
 
         // 每个登记动作在该主题下都能被分发（绑定的可达性）
         dispatched.clear();
@@ -3901,7 +3898,7 @@ void AppController::runM2Actions()
             QJsonObject{{QStringLiteral("id"), QStringLiteral("mute-volume-theme")},
                         {QStringLiteral("muted"), muted},
                         {QStringLiteral("volume"), volume},
-                        {QStringLiteral("themes"), QJsonArray{theme1, theme2, theme3}},
+                        {QStringLiteral("themes"), QJsonArray{theme1, theme2}},
                         {QStringLiteral("dispatched"), QJsonArray::fromStringList(keyDispatched)},
                         {QStringLiteral("pass"), case3}},
         });
@@ -4190,7 +4187,7 @@ void AppController::runM2UiPerf()
 
     QJsonArray themes;
     bool allPass = true;
-    for (const QString &theme : {QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C")}) {
+    for (const QString &theme : {QStringLiteral("A"), QStringLiteral("C")}) {
         demoTheme.switchTo(theme);
         demoCompact.setTheme(theme);
         demoCompact.reset();
@@ -4786,7 +4783,7 @@ void AppController::runShotMatrix()
 
     QJsonArray index;
     int saved = 0;
-    for (const QString &theme : {QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C")}) {
+    for (const QString &theme : {QStringLiteral("A"), QStringLiteral("C")}) {
         demoTheme.switchTo(theme);
         demoCompact.setTheme(theme);
         for (const ShotSpec &shot : screens) {
@@ -4846,7 +4843,7 @@ void AppController::runShotMatrix()
     QJsonObject report;
     report.insert(QStringLiteral("mode"), QStringLiteral("m2-ui-baseline"));
     report.insert(QStringLiteral("version"), QStringLiteral(PALUNE_VERSION));
-    report.insert(QStringLiteral("themes"), QJsonArray{QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C")});
+    report.insert(QStringLiteral("themes"), QJsonArray{QStringLiteral("A"), QStringLiteral("C")});
     report.insert(QStringLiteral("logicalWidth"), normalSize.width());
     report.insert(QStringLiteral("logicalHeight"), normalSize.height());
     report.insert(QStringLiteral("screensPerTheme"), screens.size());

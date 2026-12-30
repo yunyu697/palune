@@ -8,7 +8,7 @@
 
 | 能力 | 状态 | 入口 |
 | --- | --- | --- |
-| 三主题 A/B/C + 四层主题架构 | 已实现 | `qml/layouts/*`、`src/theme/*` |
+| 两主题 A/C + 四层主题架构（B 于 4.9.0-beta21 移除） | 已实现 | `qml/layouts/*`、`src/theme/*` |
 | 本地媒体库（扫描 / 索引 / 缩略图 / 海报墙 + 列表） | 已实现 | `src/media/MediaLibraryService.*`、`qml/LibraryPanel.qml` |
 | 媒体服务器 | **Jellyfin / Emby 已可用**（连接表单、测试连接、保存/删除、重启回填、拉库与进度上报）；极空间、飞牛选「其他 Jellyfin」；**Plex 已接入 PIN 登录**（创建 PIN → 授权页 → 轮询 → 服务器列表 → 保存；仅直连播放），多服务器并行聚合、别名与媒体库筛选已可用，Plex 真机全链路未验证 | 设置 → 媒体库 → 媒体服务器；`src/media/JellyfinAdapter.*`、`PlexAdapter.*` |
 | 凭据存储 | token/密码走系统凭据存储（Windows Credential Manager；macOS Keychain / Linux libsecret 同接口），旧明文自动迁移并删除 | `src/core/CredentialStore.*` |
@@ -50,7 +50,7 @@
 
 ## 已完成（M2）
 
-- 三主题界面评审基线：A/B/C × 12 个界面 = 36 张 2880×1800 截图（mini 960×540），清单 `docs/evidence/m2-ui-baseline.json`，代表图 `docs/evidence/shots/m2-baseline/`
+- 界面评审基线：A/C × 12 个界面 = 24 张 2880×1800 截图（B 的 12 张随主题移除归档）（mini 960×540），清单 `docs/evidence/m2-ui-baseline.json`，代表图 `docs/evidence/shots/m2-baseline/`
 - 缩放/分辨率矩阵（6 组）：480×270、1280×720、4K（100%）与 125%/150%/200%（1440×900），每组 36 张全部 PASS；同时修掉两处尺寸回归——窄窗口设置面板（横向页签 + 可滚动内容）与布局 B 左坞（避让品牌栏、低高度压缩内容），见 `docs/evidence/m2-scale-matrix.json` 与代表图 `docs/evidence/shots/m2-scale/`
 - 50 次主题切换状态保持：滚动位置、选中项、面板宽度、播放位置、焦点全部保持；无黑帧 >100ms、无重新加载、`position` 不倒退
 - 紧凑模式自动降级：默认断点 560px、`settings.toml` 可配（非法值回退并提示）、±24px 滞回、60ms 防抖；10Hz 抖动 50 次切换数为 0

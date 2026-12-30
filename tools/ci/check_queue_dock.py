@@ -63,7 +63,7 @@ def main() -> int:
             failures.append("Q1 squeezePanel 又按主题分叉成列：两档两主题都该成列")
         if "mode" in squeeze.group("body"):
             failures.append("Q1 squeezePanel 又按档位决定「要不要成列」：档位只管材料")
-    for layout in ("A", "B", "C"):
+    for layout in ("A", "C"):
         path = ROOT / "qml" / "layouts" / f"Layout{layout}" / f"Layout{layout}.qml"
         text = read(path)
         if 'Dock.queueMode(' not in text:

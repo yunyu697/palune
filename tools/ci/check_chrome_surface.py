@@ -30,7 +30,6 @@ TOKENS = QML / "tokens" / "Tokens.qml"
 # 处数写死之后，多出一处就是「表面也去用了带 alpha 的令牌」。
 PLATE_QUOTA = {
     "layouts/LayoutA/LayoutA.qml": 1,   # bottomBar
-    "layouts/LayoutB/LayoutB.qml": 1,   # controlBar
     "layouts/LayoutC/LayoutC.qml": 2,   # capsule + 顶部标题胶囊
     "Main.qml": 2,                      # 迷你头底板 + 迷你条
 }

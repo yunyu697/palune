@@ -17,10 +17,26 @@ private slots:
     {
         QTemporaryDir dir;
         Settings settings(dir.filePath(QStringLiteral("settings.toml")));
+        settings.setTheme(QStringLiteral("C"));
+        ThemeRegistry registry(&settings, [](const QString &) { return true; });
+        QCOMPARE(registry.currentTheme(), QStringLiteral("C"));
+        QVERIFY(registry.fallbackReason().isEmpty());
+    }
+
+    // 4.9.0-beta21（T-110）：B 主题移除。旧配置里的 theme=B 曾经合法，不该被报成
+    // 「非法主题值」——静默落到 A 并把新值写回，用户不会看到一条红字解释我的决定。
+    void removedThemeBMigratesToA()
+    {
+        QTemporaryDir dir;
+        Settings settings(dir.filePath(QStringLiteral("settings.toml")));
         settings.setTheme(QStringLiteral("B"));
         ThemeRegistry registry(&settings, [](const QString &) { return true; });
-        QCOMPARE(registry.currentTheme(), QStringLiteral("B"));
+        QCOMPARE(registry.currentTheme(), QStringLiteral("A"));
         QVERIFY(registry.fallbackReason().isEmpty());
+
+        Settings reloaded(settings.path());
+        QVERIFY(reloaded.load());
+        QCOMPARE(reloaded.rawTheme(), QStringLiteral("A"));
     }
 
     void missingKeyFallsBackToA()
@@ -62,7 +78,7 @@ private slots:
         // 二进制本地连跑 15 次全绿），单次冷测在别人的机器上不构成产品回归。
         double best = -1.0;
         for (int attempt = 0; attempt < 3; ++attempt) {
-            const QString target = (attempt % 2 == 0) ? QStringLiteral("C") : QStringLiteral("B");
+            const QString target = (attempt % 2 == 0) ? QStringLiteral("C") : QStringLiteral("A");
             const ThemeRegistry::SwitchResult warm = registry.switchTo(target);
             QVERIFY(warm.ok);
             if (best < 0.0 || warm.elapsedMs < best)
@@ -97,9 +113,10 @@ private slots:
         QTemporaryDir dir;
         Settings settings(dir.filePath(QStringLiteral("settings.toml")));
         ThemeRegistry registry(&settings, [](const QString &) { return true; });
-        QCOMPARE(registry.cycleTheme(), QStringLiteral("B"));
+        // 两套主题：A → C → A（B 移除后不再是三站循环）。
         QCOMPARE(registry.cycleTheme(), QStringLiteral("C"));
         QCOMPARE(registry.cycleTheme(), QStringLiteral("A"));
+        QCOMPARE(registry.cycleTheme(), QStringLiteral("C"));
     }
 
     void uiStateSurvivesThemeContextSwitch()
@@ -110,8 +127,8 @@ private slots:
         UiStateStore state(&settings);
         state.setScrollIndex(7);
         state.setSelectedItemId(QStringLiteral("ep-12"));
-        registry.switchTo(QStringLiteral("B"));
         registry.switchTo(QStringLiteral("C"));
+        registry.switchTo(QStringLiteral("A"));
         QCOMPARE(state.scrollIndex(), 7);
         QCOMPARE(state.selectedItemId(), QStringLiteral("ep-12"));
     }

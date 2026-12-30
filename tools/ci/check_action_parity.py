@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""三主题「动作 -> 位置」一致性门禁（体验走查 EX-09 / EX-10）。
+"""两主题「动作 -> 位置」一致性门禁（体验走查 EX-09 / EX-10）。
 
 规则：
 - 唯一来源是 qml/shell/action_map.json。
 - 每个 theme 的布局文件（qml/layouts/Layout*/Layout*.qml）都必须出现 action_map 里的
   每一条 actionId（用 `actionId: "xxx"` 声明）；少一条即失败——这就是"某主题悄悄少一个入口"。
 - 布局里出现 actionId: "xxx" 但 action_map 里没有的，也失败（先登记再实现，避免各主题私加）。
-- 只在布局文件里查：面板、菜单不属于三主题对照范围。
-- 4.6.0（T-53）起加一条**顺序**判据：transport 区在三主题里的出现顺序必须等于
+- 只在布局文件里查：面板、菜单不属于两主题对照范围。
+- 4.6.0（T-53）起加一条**顺序**判据：transport 区在两主题里的出现顺序必须等于
   action_map.transport 的数组顺序。理由不是洁癖——播放→前后 10 秒→上一集→下一集→
   跳片头是一条动线，某皮肤把它排成「播放→下一集→后退」时，用户的肌肉记忆每换一次
   皮肤就要重建一次；此前只查「有没有」，这类错位全绿。
@@ -110,13 +110,13 @@ def main() -> int:
               f"transport 顺序 {'一致' if seen == transport else '不一致'}")
 
     if failures:
-        print("\n三主题动作不一致：")
+        print("\n两主题动作不一致：")
         for line in failures:
             print("  " + line)
         print("改法：先改 qml/shell/action_map.json，再补到对应布局；不要只在一两个主题上加减。")
         return 1
 
-    print(f"三主题动作一致性通过：{len(LAYOUTS)} 个布局，各 {len(required)} 项必备 + {len(optional)} 项可选")
+    print(f"两主题动作一致性通过：{len(LAYOUTS)} 个布局，各 {len(required)} 项必备 + {len(optional)} 项可选")
     return 0
 
 

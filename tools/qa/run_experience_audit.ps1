@@ -147,18 +147,15 @@ $scenarios = @(
     @{ Id = 'A1-空态启动';     Chain = 'A 本地播放';     Title = '冷启动空态（第一次打开看到什么）';        Theme = 'A'; Panel = ''; Actions = ''; Open = ''; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'A2-播放中';       Chain = 'A 本地播放';     Title = '打开 1080p 样本播放中（系统级截图）';      Theme = 'A'; Panel = ''; Actions = ''; Open = $sample1080; Env = @{}; Mode = 'os'; Wait = 5000 }
     @{ Id = 'A3-字幕菜单';     Chain = 'A 本地播放';     Title = '播放中打开字幕轨二级菜单';                Theme = 'A'; Panel = ''; Actions = 'showTrackMenu:subtitle'; Open = $sampleSub; Env = @{}; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'A3b-字幕菜单B';   Chain = 'E 三主题一致';   Title = '播放中打开字幕轨二级菜单（主题 B）';      Theme = 'B'; Panel = ''; Actions = 'showTrackMenu:subtitle'; Open = $sampleSub; Env = @{}; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'A3c-字幕菜单C';   Chain = 'E 三主题一致';   Title = '播放中打开字幕轨二级菜单（主题 C）';      Theme = 'C'; Panel = ''; Actions = 'showTrackMenu:subtitle'; Open = $sampleSub; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'A3c-字幕菜单C';   Chain = 'E 两主题一致';   Title = '播放中打开字幕轨二级菜单（主题 C）';      Theme = 'C'; Panel = ''; Actions = 'showTrackMenu:subtitle'; Open = $sampleSub; Env = @{}; Mode = 'qml'; Wait = 0 }
     # 1.2.2 画面方向：比例弹层里新增「画面方向」分组（逆/顺 90°、左右镜像、复位）。
     # 三个主题各一张，另加一张窄窗——弹层行数翻了近一倍，高度是否越界只能靠图看。
     @{ Id = 'M1-比例方向菜单A'; Chain = 'M 画面方向'; Title = '播放中打开画面比例弹层（含画面方向分组，主题 A）'; Theme = 'A'; Panel = ''; Actions = 'showAspectMenu'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'M2-比例方向菜单B'; Chain = 'M 画面方向'; Title = '播放中打开画面比例弹层（含画面方向分组，主题 B）'; Theme = 'B'; Panel = ''; Actions = 'showAspectMenu'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'M3-比例方向菜单C'; Chain = 'M 画面方向'; Title = '播放中打开画面比例弹层（含画面方向分组，主题 C）'; Theme = 'C'; Panel = ''; Actions = 'showAspectMenu'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'M4-比例方向菜单-窄窗'; Chain = 'M 画面方向'; Title = '画面比例弹层（660×500 窄窗）：分组不被窗口上沿吃掉'; Theme = 'A'; Panel = ''; Actions = 'showAspectMenu'; Open = $sample1080; Size = '660x500'; Env = @{}; Mode = 'qml'; Wait = 0 }
     # 1.3.0 双字幕：字幕菜单多出「第二字幕」一段（关闭行 + 非主字幕轨），
-    # 三主题各一张；窄窗那张专门看两段列表叠起来之后弹层是否越界。
+    # 两主题各一张；窄窗那张专门看两段列表叠起来之后弹层是否越界。
     @{ Id = 'N1-双字幕菜单A'; Chain = 'N 双字幕'; Title = '播放中打开字幕菜单（双字幕样本，主题 A）'; Theme = 'A'; Panel = ''; Actions = 'showTrackMenu:subtitle'; Open = $sampleDualSub; Env = @{}; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'N2-双字幕菜单B'; Chain = 'N 双字幕'; Title = '播放中打开字幕菜单（双字幕样本，主题 B）'; Theme = 'B'; Panel = ''; Actions = 'showTrackMenu:subtitle'; Open = $sampleDualSub; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'N3-双字幕菜单C'; Chain = 'N 双字幕'; Title = '播放中打开字幕菜单（双字幕样本，主题 C）'; Theme = 'C'; Panel = ''; Actions = 'showTrackMenu:subtitle'; Open = $sampleDualSub; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'N4-双字幕菜单-窄窗'; Chain = 'N 双字幕'; Title = '字幕菜单两段列表（660×500 窄窗）：弹层不越界、不压控制条'; Theme = 'A'; Panel = ''; Actions = 'showTrackMenu:subtitle'; Open = $sampleDualSub; Size = '660x500'; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'N5-设置字幕页-窄窗'; Chain = 'N 双字幕'; Title = '设置 → 字幕页（560 窄窗）：新增「第二字幕位置」行不挤坏排版'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Size = '560x470'; Env = @{ PALUNE_SETTINGS_PAGE = '3'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470' }; Mode = 'qml'; Wait = 0 }
@@ -194,8 +191,6 @@ $scenarios = @(
     # 让位方式两档 × 三主题（2026-12-20）：`[ui] panelDock` 以前只有 A 的队列会真挤压，
     # B/C 上画面让了 360 而面板还浮着（右缘一条空带）。现在挤压列在三主题都成立，
     # 所以按「B/C 各拍挤压与悬浮一对」取证；A 的两档图在 docs/evidence/dock-modes-2026-12-20/。
-    @{ Id = 'D3-队列B挤压'; Chain = 'D 队列'; Title = '主题 B：打开播放队列（挤压档 = 贴右缘通高列，顶栏与控制条让出列宽）'; Theme = 'B'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; SeedQueue = 'qa\runtime\wide-queue'; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{}; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'D4-队列B悬浮'; Chain = 'D 队列'; Title = '主题 B：打开播放队列（悬浮档 = 卡片浮在画面上，视频保持整幅）'; Theme = 'B'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; SeedQueue = 'qa\runtime\wide-queue'; SeedSettings = @{ 'ui.panelDock' = 'float' }; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'D5-队列C挤压'; Chain = 'D 队列'; Title = '主题 C：打开播放队列（挤压档 = 贴右缘通高列，胶囊与控制条一起左收）'; Theme = 'C'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; SeedQueue = 'qa\runtime\wide-queue'; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'D6-队列C悬浮'; Chain = 'D 队列'; Title = '主题 C：打开播放队列（悬浮档 = 卡片浮在画面上，胶囊居中不动）'; Theme = 'C'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; SeedQueue = 'qa\runtime\wide-queue'; SeedSettings = @{ 'ui.panelDock' = 'float' }; Env = @{}; Mode = 'qml'; Wait = 0 }
     # 媒体库的两档（D7/D8）与「挤压对库不生效」的旁证（D9/D10）。
@@ -204,7 +199,6 @@ $scenarios = @(
     # 没有这两张，后面很容易有人把它当 bug 又改回去。
     @{ Id = 'D7-库A挤压'; Chain = 'D 队列'; Title = '主题 A：打开媒体库（挤压档 = 贴右缘通高列，控制条与窗控让出列宽）'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'D8-库A悬浮'; Chain = 'D 队列'; Title = '主题 A：打开媒体库（悬浮档 = 滑出栏浮在画面上，控制条满宽）'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedSettings = @{ 'ui.panelDock' = 'float' }; Env = @{}; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'D9-库B挤压'; Chain = 'D 队列'; Title = '主题 B：选了挤压打开媒体库（库是居中模态，按设计不让位，控制条仍满宽）'; Theme = 'B'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{}; Mode = 'qml'; Wait = 0 }
     @{ Id = 'D10-库C挤压'; Chain = 'D 队列'; Title = '主题 C：选了挤压打开媒体库（库是抽屉，按设计不让位，胶囊居中不动）'; Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
     # D11：C 的库也要成对。C 的抽屉是全高、胶囊画在它上层，两档的区别不在面板宽度
     # 而在「抽屉里的内容有没有让开胶囊」——只有一张图时，那条底内距是多是少都看不出来。
@@ -221,30 +215,25 @@ $scenarios = @(
     # 窄窗（< bpCompact 720）走的是另一条底内距与另一套列宽预算。
     @{ Id = 'D14-库A列表挤压'; Chain = 'D 队列'; Title = '主题 A：挤压档 + 列表视图（列宽 360 下列表四列是否被裁）'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'squeeze'; 'library.viewMode' = 'list' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'D15-库A列表悬浮'; Chain = 'D 队列'; Title = '主题 A：悬浮档 + 列表视图（352 滑出栏下列表四列）'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'float'; 'library.viewMode' = 'list' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'D16-库B列表挤压'; Chain = 'D 队列'; Title = '主题 B：列表视图（居中模态，四列 + 两列日期目录都要排下）'; Theme = 'B'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'squeeze'; 'library.viewMode' = 'list' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'D17-库C列表窄窗'; Chain = 'D 队列'; Title = '主题 C：660 窄窗 + 请求列表（矮窗禁用列表：回退海报、列表 chip 置灰、一行说明出处）'; Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; Size = '660x500'; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'squeeze'; 'library.viewMode' = 'list' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'D18-库A列表窄窗'; Chain = 'D 队列'; Title = '主题 A：660 窄窗 + 挤压档 + 请求列表（回退海报；两条回退原因合成一行，不各占一行）'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; Size = '660x500'; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'squeeze'; 'library.viewMode' = 'list' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
     # D19–D21：矩阵原来只在 660 窄窗覆盖了 A/C 的列表，海报墙 660、队列 660、B 主题 660 三格没拍过。
     # 「静默回退 / 元素被切」最爱藏在这三格——D18 那个工具行溢出就是从这儿找出来的。
     @{ Id = 'D19-库A海报窄窗'; Chain = 'D 队列'; Title = '主题 A：660 窄窗 + 挤压档 + 海报墙，卡片不被顶栏与控制条挤没、回退提示出现'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; Size = '660x500'; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'D20-队列B窄窗挤压'; Chain = 'D 队列'; Title = '主题 B：660 窄窗 + 挤压档打开播放队列（列宽被夹到 240），行内标题与动作键互不压'; Theme = 'B'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; Size = '660x500'; SeedQueue = 'qa\runtime\wide-queue'; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{}; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'D21-库B海报窄窗'; Chain = 'D 队列'; Title = '主题 B：660 窄窗 + 海报墙（居中模态宽 564），工具行不折、卡片不出窗'; Theme = 'B'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; Size = '660x500'; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'squeeze' }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
 @{ Id = 'D22-队列时长列'; Chain = 'D 队列'; Title = '主题 A：宽屏队列 + 观看历史（播过的条目右侧标出时长，未知留空），标题/时长/动作键三段不互压'; Theme = 'A'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; SeedQueue = 'qa\runtime\wide-queue'; SeedHistory = @{ 'qa\runtime\wide-queue\第一季\第02集-夜航.mp4' = @(95, 1445); 'qa\runtime\wide-queue\第一季\第03集-回声.mp4' = @(3723, 3723) }; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
     # 顶栏导航组（2026-12-21 补）：B 的两枚面板入口长在顶栏、不参与控制条容量账本，
     # 但以前只有「媒体库」带 !compact，「播放队列」没有——紧凑模式下同一个导航组
     # 一半有一半没有。D23 拍紧凑档（560，CompactController 默认断点即 560 以下），
     # D24 拍宽窗，两格都要求两枚同时在、且不压右侧窗控。
-    @{ Id = 'D23-顶栏入口紧凑'; Chain = 'D 队列'; Title = '主题 B：560 紧凑档，顶栏「媒体库 / 播放队列」两枚都在，不压右侧窗控'; Theme = 'B'; Panel = ''; Actions = ''; Open = $sampleLong; Size = '560x470'; Env = @{}; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'D24-顶栏入口宽窗'; Chain = 'D 队列'; Title = '主题 B：1440 宽窗，顶栏两枚面板入口与右侧检查器同屏，不与窗控重叠'; Theme = 'B'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{}; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'E1-主题A同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 A）';           Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'E2-主题B同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 B）';           Theme = 'B'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'E3-主题C同态';    Chain = 'E 三主题一致';   Title = '播放中 + 媒体库面板（主题 C）';           Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'D23-顶栏入口紧凑'; Chain = 'D 队列'; Title = '主题 A：560 紧凑档，顶栏「媒体库 / 播放队列」两枚都在，不压右侧窗控'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; Size = '560x470'; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'D24-顶栏入口宽窗'; Chain = 'D 队列'; Title = '主题 A：1440 宽窗，顶栏两枚面板入口与右侧检查器同屏，不与窗控重叠'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'E1-主题A同态';    Chain = 'E 两主题一致';   Title = '播放中 + 媒体库面板（主题 A）';           Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
+    @{ Id = 'E3-主题C同态';    Chain = 'E 两主题一致';   Title = '播放中 + 媒体库面板（主题 C）';           Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sample1080; Env = @{}; Mode = 'qml'; Wait = 0 }
     # 设置页排版专项（2026-12-16 补）：小屏把设置窗压到 560 逻辑宽是缺陷高发区，
     # 通用页此前根本没有抓图场景，导致「标题被裁 + 卡片钻到滚动条下面」漏检。
     @{ Id = 'F1-设置通用页-标准';   Chain = 'F 设置排版'; Title = '设置 → 通用页（标准窗，主题 A）';           Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '1020'; PALUNE_SHOT_SETTINGS_HEIGHT = '660' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'F2-设置通用页-小窗';   Chain = 'F 设置排版'; Title = '设置 → 通用页（560 窄窗，主题 A）';         Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'F3-设置通用页-滚后切页'; Chain = 'F 设置排版'; Title = '设置 → 通用页（先滚到底再切页，验证回顶）'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470'; PALUNE_SHOT_SETTINGS_SCROLL = '1' }; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'F4-设置通用页-小窗B';  Chain = 'F 设置排版'; Title = '设置 → 通用页（560 窄窗，主题 B）';         Theme = 'B'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'F5-设置通用页-小窗C';  Chain = 'F 设置排版'; Title = '设置 → 通用页（560 窄窗，主题 C）';         Theme = 'C'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '0'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'F6-设置存储页-滚后切页'; Chain = 'F 设置排版'; Title = '设置 → 存储页（先滚到底再切页，验证回顶）'; Theme = 'A'; Panel = 'settings'; Actions = ''; Open = ''; Env = @{ PALUNE_SETTINGS_PAGE = '7'; PALUNE_SHOT_SETTINGS_WIDTH = '560'; PALUNE_SHOT_SETTINGS_HEIGHT = '470'; PALUNE_SHOT_SETTINGS_SCROLL = '1' }; Mode = 'qml'; Wait = 0 }
     # 其余设置页此前也没有场景，按「一页一行场景」补齐（标准窗 + 560 窄窗各一张）
@@ -318,13 +307,11 @@ $scenarios = @(
     # 所以 T 链必须显式带 PALUNE_SHOT_CHROME=auto 让真实计时器说话，且「钉住 / 不钉」成对出现：
     # 只有一张时，拍到的常显既可能是「悬停生效」也可能是「强制常显」，两种结论无法区分。
     # 抓图点推到进程启动后 10s（播放约 8.5s，越过 2.5s 阈值 3 倍以上），否则计时器还没走完。
-    # 三主题各一对：显隐规则是同一份（controlZone + chromeHideTimer），但三套壳层的
+    # 两主题各一对：显隐规则是同一份（controlZone + chromeHideTimer），但两套壳层的
     # chrome 组成不同（A 有顶栏 + 两行控制条，B 带技术信息条，C 是单行抽屉式），
     # 「隐藏时整层一起走」在三套壳层里是三次不同的实现，规则一致不等于视觉一致。
     @{ Id = 'T1-控制条-钉住热区'; Chain = 'T 控制条显隐'; Title = '播放中把鼠标钉在控制条热区：控制条与时间码始终在，不排期隐藏'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'T2-控制条-静置隐藏'; Chain = 'T 控制条显隐'; Title = '播放中鼠标不在热区：静置 2.5s 后控制条自己消失，整窗无控件（对照 T1）'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_DELAY = '10000'; PALUNE_SHOT_PIN = 'pointer-away'; PALUNE_SHOT_ALLOW_BLANK = '1' }; Mode = 'qml'; Wait = 0 ; ExpectChromeHidden = $true }
-    @{ Id = 'T3-控制条B-钉住热区'; Chain = 'T 控制条显隐'; Title = '主题 B：钉住热区时控制条、技术信息条与顶栏都在'; Theme = 'B'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'T4-控制条B-静置隐藏'; Chain = 'T 控制条显隐'; Title = '主题 B：静置后技术信息条与两层控制条一起消失（A 主题外最容易漏掉的一处）'; Theme = 'B'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_DELAY = '10000'; PALUNE_SHOT_PIN = 'pointer-away'; PALUNE_SHOT_ALLOW_BLANK = '1' }; Mode = 'qml'; Wait = 0 ; ExpectChromeHidden = $true }
     @{ Id = 'T5-控制条C-钉住热区'; Chain = 'T 控制条显隐'; Title = '主题 C：钉住热区时抽屉式控制条与顶栏都在'; Theme = 'C'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'T6-控制条C-静置隐藏'; Chain = 'T 控制条显隐'; Title = '主题 C：静置后整层消失，画面区不留抽屉底板'; Theme = 'C'; Panel = ''; Actions = ''; Open = $sampleLong; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_DELAY = '10000'; PALUNE_SHOT_PIN = 'pointer-away'; PALUNE_SHOT_ALLOW_BLANK = '1' }; Mode = 'qml'; Wait = 0 ; ExpectChromeHidden = $true }
     # Y 链：明暗两套配色（1.7 起）。深色是既有基线，浅色是新增的第二套 Palette。
@@ -340,16 +327,12 @@ $scenarios = @(
     # 舞台底色这一组：三套布局的「无画面」首屏各一张。A 只有一张浮卡、B 有顶栏与检查器、
     # C 有标题胶囊——三种壳层压在同一块舞台上，只有逐布局各拍一张才能证明「整个窗口都变浅了」。
     @{ Id = 'Y7-深色-播放控制条'; Chain = 'Y 明暗主题'; Title = '深色（基线）→ 播放中钉住控制条：与 Y4 同场景对照，深色观感不得被浅色改动带偏'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; SeedSettings = @{ 'ui.appearance' = 'dark' }; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'Y8-浅色-空态B';  Chain = 'Y 明暗主题'; Title = '浅色 → B 布局空态：顶栏 glass 底板与窗控三键都落在浅舞台上'; Theme = 'B'; Panel = ''; Actions = ''; Open = ''; SeedSettings = @{ 'ui.appearance' = 'light' }; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'Y9-浅色-空态C';  Chain = 'Y 明暗主题'; Title = '浅色 → C 布局空态：标题胶囊 + 右上窗控在浅舞台上成立'; Theme = 'C'; Panel = ''; Actions = ''; Open = ''; SeedSettings = @{ 'ui.appearance' = 'light' }; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
     # 浅色第二组：B / C 的「有内容」状态。1.7.0 只拍了 B/C 空态（Y8 / Y9），有文件时
     # 顶栏、技术信息条、抽屉式控制条都压在黑舞台上——那一层用的仍是 float* 固定色，
     # 与「界面面」上的浅色是两套取值，只有真的播起来才看得见它们有没有读清。
-    @{ Id = 'Y10-浅色-播放B'; Chain = 'Y 明暗主题'; Title = '浅色 → B 布局播放中：顶栏 glass 压浅舞台、技术信息条与两层控制条在画面上的取色'; Theme = 'B'; Panel = ''; Actions = ''; Open = $sampleLong; SeedSettings = @{ 'ui.appearance' = 'light' }; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'Y11-浅色-播放C'; Chain = 'Y 明暗主题'; Title = '浅色 → C 布局播放中：抽屉式控制条与标题胶囊压在黑舞台上的取色'; Theme = 'C'; Panel = ''; Actions = ''; Open = $sampleLong; SeedSettings = @{ 'ui.appearance' = 'light' }; Env = @{ PALUNE_SHOT_CHROME = 'auto'; PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '10000' }; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'Y12-浅色-媒体库B'; Chain = 'Y 明暗主题'; Title = '浅色 → B 布局打开媒体库（居中模态）：卡片、行选中、封面徽标在浅底上成立'; Theme = 'B'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedSettings = @{ 'ui.appearance' = 'light'; 'ui.panelDock' = 'squeeze' }; SeedLibrary = 'qa\runtime\lib-40'; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'Y13-浅色-媒体库C'; Chain = 'Y 明暗主题'; Title = '浅色 → C 布局打开媒体库（抽屉）：抽屉底板、日期分组、末行底部让开控制条'; Theme = 'C'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; SeedSettings = @{ 'ui.appearance' = 'light'; 'ui.panelDock' = 'float' }; SeedLibrary = 'qa\runtime\lib-40'; Env = @{ PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'Y14-浅色-队列B'; Chain = 'Y 明暗主题'; Title = '浅色 → B 布局打开播放队列（挤压列）：行底、当前行、时长列在浅底上成立'; Theme = 'B'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; SeedSettings = @{ 'ui.appearance' = 'light'; 'ui.panelDock' = 'squeeze' }; SeedQueue = 'qa\runtime\wide-queue'; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'Y15-浅色-队列C'; Chain = 'Y 明暗主题'; Title = '浅色 → C 布局打开播放队列（悬浮卡片）：卡片浮在画面上的底板与文字层级'; Theme = 'C'; Panel = ''; Actions = 'openQueue'; Open = $sampleLong; SeedSettings = @{ 'ui.appearance' = 'light'; 'ui.panelDock' = 'float' }; SeedQueue = 'qa\runtime\wide-queue'; Env = @{ PALUNE_SHOT_LIBRARY_STATE = 'on' }; Mode = 'qml'; Wait = 0 }
     # 浅色第三组：设置页只拍了通用页（Y3），其余八页仍是零覆盖。选三页最密的：
     # 文件关联（列表 + 徽标多）、字幕（多档下拉 + 数值行）、媒体库（路径行 + 开关）。
@@ -376,11 +359,8 @@ $scenarios = @(
     # U8 补「悬浮卡片不给控制条压住」（卡片高度按 顶栏下沿→控制条上沿 算）。
     @{ Id = 'U1-A-对照560'; Chain = 'U 矮窗'; Title = '主题 A：660×560（高于 520）对照——双行控制条仍是 86 高、进度条独占一行'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; Size = '660x560'; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '5000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'U2-A-矮窗519'; Chain = 'U 矮窗'; Title = '主题 A：660×519（矮窗）——控制条压到 64、主动作降 ctrlH，进度条与走带行都不被裁'; Theme = 'A'; Panel = ''; Actions = ''; Open = $sampleLong; Size = '660x519'; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '5000' }; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'U3-B-对照560'; Chain = 'U 矮窗'; Title = '主题 B：660×560 对照——顶栏 36 + 技术条 34 + 控制条 52 三层都在'; Theme = 'B'; Panel = ''; Actions = ''; Open = $sampleLong; Size = '660x560'; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '5000' }; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'U4-B-矮窗519'; Chain = 'U 矮窗'; Title = '主题 B：660×519 矮窗——技术条整条让位、控制条 44，顶栏两枚面板入口仍在'; Theme = 'B'; Panel = ''; Actions = ''; Open = $sampleLong; Size = '660x519'; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '5000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'U5-C-对照560'; Chain = 'U 矮窗'; Title = '主题 C：660×560 对照——胶囊 62 高、底距 24'; Theme = 'C'; Panel = ''; Actions = ''; Open = $sampleLong; Size = '660x560'; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '5000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'U6-C-矮窗519'; Chain = 'U 矮窗'; Title = '主题 C：660×519 矮窗——胶囊 44 高、底距 12，四枚动作不互相压'; Theme = 'C'; Panel = ''; Actions = ''; Open = $sampleLong; Size = '660x519'; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '5000' }; Mode = 'qml'; Wait = 0 }
-    @{ Id = 'U7-B-矮窗420'; Chain = 'U 矮窗'; Title = '主题 B：660×420——检查器四项并两行（时长｜音轨字幕 / 解码｜速度）全在，不出卡片'; Theme = 'B'; Panel = ''; Actions = ''; Open = $sampleLong; Size = '660x420'; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '5000' }; Mode = 'qml'; Wait = 0 }
     @{ Id = 'U8-A-库矮窗519'; Chain = 'U 矮窗'; Title = '主题 A：660×519 + 悬浮媒体库——卡片底在控制条上沿之上，末排海报不被控制条盖住'; Theme = 'A'; Panel = ''; Actions = 'openLibrary'; Open = $sampleLong; Size = '660x519'; SeedLibrary = 'qa\runtime\lib-40'; SeedSettings = @{ 'ui.panelDock' = 'float' }; Env = @{ PALUNE_SHOT_PIN = 'chrome-hover'; PALUNE_SHOT_DELAY = '9000' }; Mode = 'qml'; Wait = 0 }
     # U9：矮窗最矮一档的 C 抽屉。抽屉是全高的，420 高时「工具行 + 日期分组 + 海报墙」
     # 三段要挤进 420 - 胶囊带，最容易被挤掉的是海报墙本身——它一旦被压到 0 高，
@@ -559,7 +539,7 @@ if ($chromeAuto.Count -lt 2) {
 }
 # 逐主题成对：A / B / C 三套壳层的 chrome 组成不同（B 多一条技术信息条、C 是抽屉式单行），
 # 「隐藏时整层一起走」是三次独立实现，只测 A 等于默认另外两个皮肤没事。
-foreach ($theme in @('A', 'B', 'C')) {
+foreach ($theme in @('A', 'C')) {
     $pair = @($chromeAuto | Where-Object { $_.Theme -eq $theme })
     if (-not ($pair | Where-Object { $_.Env.PALUNE_SHOT_PIN -match 'chrome-hover' })) {
         throw ("主题 {0} 缺少「钉住控制条热区」场景：悬停不隐藏这一半没有覆盖。" -f $theme)
@@ -587,7 +567,7 @@ $shortScenes = @($scenarios | Where-Object { $_.Chain -match 'U 矮窗' })
 if (-not $shortScenes) {
     throw "缺少「矮窗形态」场景（U 链）：窗口高 < 520 时的 chrome 压档没有任何覆盖。"
 }
-foreach ($theme in @('A', 'B', 'C')) {
+foreach ($theme in @('A', 'C')) {
     $pair = @($shortScenes | Where-Object { $_.Theme -eq $theme })
     $hasTall = @($pair | Where-Object { $_.Size -and [int](($_.Size -split 'x')[1]) -ge 520 })
     $hasShort = @($pair | Where-Object { $_.Size -and [int](($_.Size -split 'x')[1]) -lt 520 })
@@ -615,8 +595,8 @@ $queueShortest = @($shortScenes | Where-Object {
 if (-not $queueShortest) {
     throw "缺少「主题 C + 队列浮卡 + 窗口高 ≤440」场景（U10）：队列卡底与控制条胶囊的间距拍不出来。"
 }
-# 静态锁：矮窗判定必须走 tokens.bpShort，不能退回裸数字（D6）。三套布局各查一次。
-foreach ($layout in @('LayoutA', 'LayoutB', 'LayoutC')) {
+# 静态锁：矮窗判定必须走 tokens.bpShort，不能退回裸数字（D6）。两套布局各查一次。
+foreach ($layout in @('LayoutA', 'LayoutC')) {
     $layoutPath = Join-Path $qmlRoot ("layouts\{0}\{0}.qml" -f $layout)
     if (-not (Test-Path -LiteralPath $layoutPath)) {
         throw ("找不到布局文件：" + $layoutPath)
@@ -626,18 +606,13 @@ foreach ($layout in @('LayoutA', 'LayoutB', 'LayoutC')) {
         throw ("{0} 的矮窗判定没有走 tokens.bpShort：裸数字阈值与令牌各存一份，改一处忘一处。" -f $layout)
     }
 }
-# 静态锁：B 的技术条必须在矮窗让位（矮窗里它只吃 34px 高度、不承担任何操作）。
-$layoutBText = [IO.File]::ReadAllText((Join-Path $qmlRoot 'layouts\LayoutB\LayoutB.qml'))
-if ($layoutBText -notmatch 'techBarHeight:\s*layoutB\.denseChrome\s*\?\s*0') {
-    throw "LayoutB 的技术条没有在矮窗（denseChrome）让位：660×500 下 chrome 会回到 122px。"
-}
 
 # 覆盖断言全部针对场景表本身（与 -Only 无关），所以过滤放在这些断言之后。
-# 让位方式断言（D 链）：B/C 各要有一对「挤压 / 悬浮」。
+# 让位方式断言（D 链）：C 要有一对「挤压 / 悬浮」。
 # 起因 2026-12-20：`[ui] panelDock` 只有 A 的队列会真挤压，B/C 上画面让了列宽、面板却还浮着，
-# 右缘留一条空带；而两档各自都「看起来正常」，谁都没拍过 B/C 的挤压。现在队列三主题都能成列，
-# 所以每主题必须同时有挤压与悬浮两张，缺一半就说明又有人把判定抄漏了。
-foreach ($theme in @('B', 'C')) {
+# 右缘留一条空带；而两档各自都「看起来正常」，谁都没拍过 C 的挤压。现在队列三主题都能成列，
+# 所以 C 必须同时有挤压与悬浮两张，缺一半就说明又有人把判定抄漏了。
+foreach ($theme in @('C')) {
     $dockScenes = @($scenarios | Where-Object { $_.Theme -eq $theme -and $_.Actions -match 'openQueue' })
     if (-not ($dockScenes | Where-Object { $_.SeedSettings -and $_.SeedSettings['ui.panelDock'] -eq 'squeeze' })) {
         throw ("主题 {0} 缺少「队列挤压」场景：宽度让位这一半没有覆盖。" -f $theme)
@@ -655,7 +630,7 @@ foreach ($mode in @('squeeze', 'float')) {
         throw ("主题 A 缺少「媒体库 {0}」场景：库是 A 唯一成列的侧栏，这一档没有覆盖。" -f $mode)
     }
 }
-foreach ($theme in @('B', 'C')) {
+foreach ($theme in @('C')) {
     if (-not ($libScenes | Where-Object { $_.Theme -eq $theme -and $_.SeedSettings -and $_.SeedSettings['ui.panelDock'] -eq 'squeeze' })) {
         throw ("主题 {0} 缺少「选了挤压仍打开媒体库」的场景：无法证明库在该主题按设计不让位。" -f $theme)
     }

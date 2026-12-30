@@ -491,7 +491,7 @@ QJsonObject SelfTest::run(WindowController *windows, MpvClient *player, const QS
             }
             return found;
         };
-        for (const QString &theme : {QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C")}) {
+        for (const QString &theme : {QStringLiteral("A"), QStringLiteral("C")}) {
             if (layoutHost && !layoutHost->switchTo(theme)) {
                 QJsonObject o;
                 o.insert(QStringLiteral("theme"), theme);

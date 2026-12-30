@@ -134,33 +134,62 @@ $evidence.launch["report"] = $launchReport
 $evidence.launch["ok"] = ($launchCode -eq 0) -and $null -ne $launchReport -and
     $launchReport.verdict -eq "PASS" -and $launchReport.theme -eq "A" -and $crashA.Count -eq 0
 
-# 第二个主题：B。历史门禁只用干净配置起窗，而干净配置会回退到布局 A，B 布局的收尾缺陷
+# 第二个主题：C。历史门禁只用干净配置起窗，而干净配置会回退到布局 A，第二个布局的收尾缺陷
 # （2026-12-19 实测：Component.onDestruction 回调在覆盖窗销毁途中 SIGABRT，退出码 3）
-# 一直漏网。这里补一次 [ui] theme="B" 的起窗，退出码必须同为 0。
-$themeBDir = Join-Path $outFull "cfg-theme-b"
-New-Item -ItemType Directory -Force -Path $themeBDir | Out-Null
-Set-Content -LiteralPath (Join-Path $themeBDir "settings.toml") `
-    -Value "[ui]`ntheme = `"B`"`n" -Encoding UTF8
-$reportB = Join-Path $outFull "install-launch-theme-b.json"
-if (Test-Path $reportB) { [IO.File]::Delete($reportB) }
-Write-Output "Launching installed binary (theme B) ..."
-$env:PALUNE_CONFIG_DIR = $themeBDir
+# 一直漏网。这里补一次 [ui] theme="C" 的起窗，退出码必须同为 0。
+$themeCDir = Join-Path $outFull "cfg-theme-c"
+New-Item -ItemType Directory -Force -Path $themeCDir | Out-Null
+Set-Content -LiteralPath (Join-Path $themeCDir "settings.toml") `
+    -Value "[ui]`ntheme = `"C`"`n" -Encoding UTF8
+$reportC = Join-Path $outFull "install-launch-theme-c.json"
+if (Test-Path $reportC) { [IO.File]::Delete($reportC) }
+Write-Output "Launching installed binary (theme C) ..."
+$env:PALUNE_CONFIG_DIR = $themeCDir
 & $Launcher -Exe (Join-Path $InstallDir "bin\Palune.exe") -Mode "m2-config-check" `
-    -Report $reportB -WorkingDir $InstallDir -TimeoutSec $TimeoutSec
-$launchCodeB = $LASTEXITCODE
+    -Report $reportC -WorkingDir $InstallDir -TimeoutSec $TimeoutSec
+$launchCodeC = $LASTEXITCODE
 Remove-Item Env:\PALUNE_CONFIG_DIR -ErrorAction SilentlyContinue
-$launchReportB = if (Test-Path $reportB) { Get-Content $reportB -Raw | ConvertFrom-Json } else { $null }
-$crashB = @(Get-ChildItem (Join-Path $themeBDir "crashes") -Filter "crash-*.json" -ErrorAction SilentlyContinue)
-if ($launchCodeB -ne 0 -and $null -ne $launchReportB -and $launchReportB.verdict -eq "PASS") {
-    Write-Output "::error::theme B 自检报告 PASS 但进程退出码 $launchCodeB；退出码优先，判失败"
+$launchReportC = if (Test-Path $reportC) { Get-Content $reportC -Raw | ConvertFrom-Json } else { $null }
+$crashC = @(Get-ChildItem (Join-Path $themeCDir "crashes") -Filter "crash-*.json" -ErrorAction SilentlyContinue)
+if ($launchCodeC -ne 0 -and $null -ne $launchReportC -and $launchReportC.verdict -eq "PASS") {
+    Write-Output "::error::theme C 自检报告 PASS 但进程退出码 $launchCodeC；退出码优先，判失败"
 }
-$evidence.launch["themeB"] = @{
-    exitCode   = $launchCodeB
-    report     = $launchReportB
-    crashFiles = @($crashB | ForEach-Object { $_.Name })
-    ok         = ($launchCodeB -eq 0) -and $null -ne $launchReportB -and
-                 $launchReportB.verdict -eq "PASS" -and $launchReportB.theme -eq "B" -and
-                 $crashB.Count -eq 0
+$evidence.launch["themeC"] = @{
+    exitCode   = $launchCodeC
+    report     = $launchReportC
+    crashFiles = @($crashC | ForEach-Object { $_.Name })
+    ok         = ($launchCodeC -eq 0) -and $null -ne $launchReportC -and
+                 $launchReportC.verdict -eq "PASS" -and $launchReportC.theme -eq "C" -and
+                 $crashC.Count -eq 0
+}
+
+# 第三段：已移除的旧值。4.9.0-beta21 删掉 B 主题，老用户的 settings.toml 里仍可能写着
+# theme = "B"。它当初合法，所以既不能崩、也不能被报成「非法主题值」——必须静默落到 A 并写回。
+$legacyDir = Join-Path $outFull "cfg-theme-legacy-b"
+New-Item -ItemType Directory -Force -Path $legacyDir | Out-Null
+Set-Content -LiteralPath (Join-Path $legacyDir "settings.toml") `
+    -Value "[ui]`ntheme = `"B`"`n" -Encoding UTF8
+$reportLegacy = Join-Path $outFull "install-launch-theme-legacy-b.json"
+if (Test-Path $reportLegacy) { [IO.File]::Delete($reportLegacy) }
+Write-Output "Launching installed binary (legacy theme B) ..."
+$env:PALUNE_CONFIG_DIR = $legacyDir
+& $Launcher -Exe (Join-Path $InstallDir "bin\Palune.exe") -Mode "m2-config-check" `
+    -Report $reportLegacy -WorkingDir $InstallDir -TimeoutSec $TimeoutSec
+$launchCodeLegacy = $LASTEXITCODE
+Remove-Item Env:\PALUNE_CONFIG_DIR -ErrorAction SilentlyContinue
+$launchReportLegacy = if (Test-Path $reportLegacy) { Get-Content $reportLegacy -Raw | ConvertFrom-Json } else { $null }
+$crashLegacy = @(Get-ChildItem (Join-Path $legacyDir "crashes") -Filter "crash-*.json" -ErrorAction SilentlyContinue)
+$legacyToml = Join-Path $legacyDir "settings.toml"
+$legacyRewritten = (Test-Path $legacyToml) -and
+    ((Get-Content $legacyToml -Raw) -match 'theme\s*=\s*"A"')
+$evidence.launch["legacyThemeB"] = @{
+    exitCode        = $launchCodeLegacy
+    report          = $launchReportLegacy
+    crashFiles      = @($crashLegacy | ForEach-Object { $_.Name })
+    rewrittenToA    = $legacyRewritten
+    ok              = ($launchCodeLegacy -eq 0) -and $null -ne $launchReportLegacy -and
+                      $launchReportLegacy.verdict -eq "PASS" -and $launchReportLegacy.theme -eq "A" -and
+                      $legacyRewritten -and $crashLegacy.Count -eq 0
 }
 
 # 安装树里的 QML 全量加载自检：任何 QML 编译错误都意味着窗口起不来，
@@ -195,7 +224,8 @@ $uninstallClean = $evidence.uninstall.installDirGone -and $evidence.uninstall.st
 
 $noStray = @($evidence.shortcuts.startMenuRootStray).Count -eq 0
 $pass = ($evidence.installExitCode -eq 0) -and $filesOk -and $startOk -and $desktopOk -and $noStray -and
-    $uninstallOk -and $evidence.launch.ok -and $evidence.launch.themeB.ok -and
+    $uninstallOk -and $evidence.launch.ok -and $evidence.launch.themeC.ok -and
+    $evidence.launch.legacyThemeB.ok -and
     $evidence.launch.qmlCheckOk -and $uninstallClean
 $evidence.verdict = if ($pass) { "PASS" } else { "FAIL" }
 

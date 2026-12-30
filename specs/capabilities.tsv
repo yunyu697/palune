@@ -39,8 +39,7 @@ speedUp	command	speed	global	Shift+]	加速 +0.1x	Speed up by 0.1x	8
 speedDown	command	speed	global	Shift+[	减速 −0.1x	Speed down by 0.1x	9
 speedReset	command	speed	global	0	恢复 1x	Reset speed	0
 themeA	command	theme	ui	1	主题 A	Theme A	0
-themeB	command	theme	ui	2	主题 B	Theme B	0
-themeC	command	theme	ui	3	主题 C	Theme C	0
+themeC	command	theme	ui	2	主题 C	Theme C	0
 cycleTheme	command	theme	ui	T	切换布局	Cycle layout	0
 toggleChrome	command	window	ui	C	显示/隐藏控件	Toggle chrome	12
 toggleFullscreen	command	window	window	F11	全屏	Fullscreen	7

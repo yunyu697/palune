@@ -38,7 +38,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TOKENS = ROOT / "qml" / "tokens" / "Tokens.qml"
 LAYOUT_A = ROOT / "qml" / "layouts" / "LayoutA" / "LayoutA.qml"
-LAYOUT_B = ROOT / "qml" / "layouts" / "LayoutB" / "LayoutB.qml"
 QUEUE = ROOT / "qml" / "QueuePanel.qml"
 MAIN = ROOT / "qml" / "Main.qml"
 LIBRARY = ROOT / "qml" / "LibraryPanel.qml"
@@ -56,7 +55,6 @@ def read(path: Path) -> str:
 def main() -> int:
     tokens = read(TOKENS)
     a = read(LAYOUT_A)
-    b = read(LAYOUT_B)
     queue = read(QUEUE)
     main = read(MAIN)
 
@@ -95,26 +93,14 @@ def main() -> int:
     if "barRightFlush" in seg:
         failures.append("R3 A 控制条又用回了 barRightFlush（T-109 已退役：贴死会让卡片粘住窗缘）")
 
-    # R4 B 控制条同源
-    if not re.search(r"id:\s*controlBar[\s\S]{0,1600}?radius:\s*win\.windowRadius", b):
-        failures.append("R4 LayoutB 控制条的圆角必须是 win.windowRadius（不再走减法）")
-    if re.search(r"radius:\s*tokens\.concentric\(win\.windowRadius,\s*layoutB\.barGap\)", b):
-        failures.append("R4 LayoutB 控制条的同心减法必须删掉：4 − 12 会被夹成 0")
-    # 4.9.0-beta20（T-109）：B 也浮起，四周缝 = spaceM，右端 = 列宽 + spaceM。
-    cb = b.find("id: controlBar")
-    cseg = b[cb:cb + 3600] if cb >= 0 else b
-    for margin, hint in (("bottomMargin", "底边"), ("leftMargin", "左边")):
-        if not re.search(rf"{margin}:\s*tokens\.spaceM\b", cseg):
-            failures.append(f"R4 B 控制条的{hint}没有留 spaceM 缝：卡片会贴死窗缘")
-    if not re.search(r"rightMargin:\s*layoutB\.columnW\s*\+\s*tokens\.spaceM", cseg):
-        failures.append("R4 B 控制条的右端没有 = 列宽 + spaceM：让位时卡片会粘住队列列")
+    # R4 已随 B 主题退役（4.9.0-beta21 / T-110）：原先校验 B 控制条的圆角与四周缝。
+    # 不要因为「少了一条规则看着不整齐」把它挪到 C 上——C 是胶囊形态，没有贴窗面的条。
 
     # R9 浮卡必须自带 1px 描边（4.9.0-beta20 / T-109 反转）。
     # 贴死窗缘时描边的三边压在外框上，会被读成「给窗口描轮廓」（T-99 因此删掉描边，
     # 改用条内侧上缘那条 hairline 分界）。离开窗缘之后描边是卡片自己的边界，必须有；
     # hairline 反而会与描边叠成双线。
-    for label, seg_text, hair in (("A 控制条", seg, "chromeBottomAHairline"),
-                                  ("B 控制条", cseg, "chromeBottomBHairline")):
+    for label, seg_text, hair in (("A 控制条", seg, "chromeBottomAHairline"),):
         if not re.search(r"border\.width:\s*tokens\.stroke", seg_text):
             failures.append(f"R9 {label}浮起后没有 1px 描边：卡片边界不成立")
         if hair in seg_text:
@@ -128,13 +114,10 @@ def main() -> int:
         failures.append("R10 Tokens 里没有 chromeTopInset：窗顶内距会退回各皮肤自己凑")
     c_layout = read(ROOT / "qml" / "layouts" / "LayoutC" / "LayoutC.qml")
     for label, text, need in (("A（顶栏三键 + 空态三键）", a, 2),
-                              ("B（顶栏内容 + 窗控层）", b, 2),
                               ("C（窗控三键）", c_layout, 1)):
         hits = len(re.findall(r"topMargin:\s*tokens\.chromeTopInset", text))
         if hits < need:
             failures.append(f"R10 {label}的顶边没走 chromeTopInset（命中 {hits} 处，需 ≥{need}）")
-    if re.search(r"topMargin:\s*Math\.round\(\(layoutB\.topBarHeight", b):
-        failures.append("R10 B 的三键又按「顶栏居中」算顶距：顶栏高度一变它就漂")
 
     # R7 右侧面板：贴窗缘，圆角同样取窗口圆角本身
     if re.search(r"id:\s*dockRing[\s\S]{0,900}?radius:\s*tokens\.concentric", queue):
@@ -146,7 +129,7 @@ def main() -> int:
         failures.append("R6 Main 的拖放提示框圆角必须走 tokens.concentric(win.windowRadius, tokens.spaceS)")
 
     # R5 sheen 跟父级
-    for name, text in (("LayoutB", b), ("QueuePanel", queue)):
+    for name, text in (("QueuePanel", queue),):
         for m in re.finditer(r"ChromeSheen\s*\{[^}]*cornerRadius:\s*([^\s;}]+)", text):
             value = m.group(1)
             if value not in ("parent.radius", "bottomBar.radius", "cornerRadius"):

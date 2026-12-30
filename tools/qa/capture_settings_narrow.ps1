@@ -18,7 +18,6 @@ $cfg = Join-Path $root 'qa\cfg-audit'
 $cases = @(
     @{ Id = 'S1-通用-小窗-主题A';  Theme = 'A'; Page = 0; W = 560; H = 470; Scroll = $false },
     @{ Id = 'S2-通用-小窗-滚后切页-A'; Theme = 'A'; Page = 0; W = 560; H = 470; Scroll = $true },
-    @{ Id = 'S3-通用-小窗-主题B';  Theme = 'B'; Page = 0; W = 560; H = 470; Scroll = $false },
     @{ Id = 'S4-通用-小窗-主题C';  Theme = 'C'; Page = 0; W = 560; H = 470; Scroll = $false },
     @{ Id = 'S5-通用-标准-A';      Theme = 'A'; Page = 0; W = 1020; H = 660; Scroll = $false },
     @{ Id = 'S6-存储-小窗-滚后切页-A'; Theme = 'A'; Page = 6; W = 560; H = 470; Scroll = $true }

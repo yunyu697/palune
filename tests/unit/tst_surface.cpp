@@ -71,7 +71,7 @@ private slots:
     void windowRadiusIsUniformRound()
     {
         QCOMPARE(ThemeRegistry::windowRadius(QStringLiteral("A")), kDwmCornerLogical);
-        QCOMPARE(ThemeRegistry::windowRadius(QStringLiteral("B")), kDwmCornerLogical);
+        QCOMPARE(ThemeRegistry::windowRadius(QStringLiteral("C")), kDwmCornerLogical);
         QCOMPARE(ThemeRegistry::windowRadius(QStringLiteral("C")), kDwmCornerLogical);
         // 未知主题按 A 处理，不能退成 0（退成 0 就是直角窗）。
         QCOMPARE(ThemeRegistry::windowRadius(QStringLiteral("Z")), kDwmCornerLogical);

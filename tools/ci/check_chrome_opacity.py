@@ -33,7 +33,6 @@ TOKENS_QML = QML / "tokens" / "Tokens.qml"
 SETTINGS_QML = QML / "SettingsPanel.qml"
 BAR_FILES = {
     "A": (QML / "layouts" / "LayoutA" / "LayoutA.qml", "bottomBar"),
-    "B": (QML / "layouts" / "LayoutB" / "LayoutB.qml", "controlBar"),
     "C": (QML / "layouts" / "LayoutC" / "LayoutC.qml", "capsule"),
 }
 

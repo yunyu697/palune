@@ -325,15 +325,14 @@ Item {
     // Plex 适配器只走直连 Play（playbackUrl 固定 DirectPlay），播放方式对它无意义。
     readonly property bool plexPrimary: typeof library !== "undefined"
                                         && library.serverKind === "plex"
-    // 设置形态跟随布局（设计稿 §1.3）：A 居中 1020×660 双栏、B 居中 1080×660 三栏、
+    // 设置形态跟随布局（设计稿 §1.3）：A 居中 1020×660 三栏、
     // C 右下 560×452 弹出卡（两栏：导航 + 表单）。
+    // 4.9.0-beta21（T-110）：B 主题移除，原先的「B 居中 1080×660」分支一并删掉。
     readonly property string layoutMode: typeof themeRegistry !== "undefined"
                                          ? themeRegistry.currentTheme : "A"
     readonly property bool capsulePopup: panelRoot.layoutMode === "C"
-    // 设计稿 a-settings / b-settings 均为「导航 + 表单 + 字幕预览」三栏；A 旧实现只有两栏，
-    // 右侧留出大片空白，与原型不一致。C 保持两栏弹出卡。
-    readonly property bool threeColumn: (panelRoot.layoutMode === "A"
-                                         || panelRoot.layoutMode === "B")
+    // 设计稿 a-settings 为「导航 + 表单 + 字幕预览」三栏；C 保持两栏弹出卡。
+    readonly property bool threeColumn: panelRoot.layoutMode === "A"
                                         && !panelRoot.narrow
     // 第三栏是「字幕预览 + BT.2390」，只跟播放/字幕两页有关。
     // 之前它对所有页面常驻，在「媒体库」这类页上既是无关内容又白占 1/3 宽（体验走查 EX-14）。
@@ -345,8 +344,7 @@ Item {
                                      ? panelRoot.width
                                      : (panelRoot.capsulePopup
                                         ? Math.min(tokens.settingsCardCW, parent.width - tokens.space3XL)
-                                        : Math.min(panelRoot.layoutMode === "B" ? tokens.settingsCardWB
-                                                                                : tokens.settingsCardW,
+                                        : Math.min(tokens.settingsCardW,
                                                    parent.width - (panelRoot.narrow ? tokens.spaceXL
                                                                                     : tokens.settingsGutter)))
     // 浮层形态下，标题栏是压在面板上面的一层（它不是面板的一部分）。
@@ -355,14 +353,12 @@ Item {
     // 所以浮层要先让出标题栏高度，再在剩下的区域里居中。
     readonly property int overlayTop: panelRoot.windowMode || panelRoot.capsulePopup
                                       ? 0
-                                      : (panelRoot.layoutMode === "B" ? tokens.topBarB
-                                                                      : tokens.topBarHeight)
+                                      : tokens.topBarHeight
     // 底部同理：控制条也是压在浮层上面的常驻 chrome，卡片伸进去就会被它盖掉最后一屏内容
     // （660×500 实测：新加的「观看历史」说明与「导出配置…」整行都落在控制条底下）。
     readonly property int overlayBottom: panelRoot.windowMode || panelRoot.capsulePopup
                                          ? 0
-                                         : (panelRoot.layoutMode === "B" ? tokens.controlBarB
-                                                                        : tokens.transportHeight)
+                                         : tokens.transportHeight
     readonly property int overlayAvailable: Math.max(0, parent.height - panelRoot.overlayTop
                                                         - panelRoot.overlayBottom)
     readonly property int cardHeight: panelRoot.windowMode
@@ -1066,22 +1062,29 @@ Item {
                             font.pixelSize: tokens.fontBody
                         }
                         Item {
-                            // 三张布局卡按内容区等分（上限 300）：早先钉死 108×66，1080 宽的
-                            // 设置窗里三张窄卡挤在左边、右侧空出大半行，示意图里的控制条与
-                            // 检查器条只有几像素高，A/B/C 的差别根本看不出来。
+                            // 两张布局卡按内容区等分（上限 300）：早先钉死 108×66，1080 宽的
+                            // 设置窗里窄卡挤在左边、右侧空出大半行，示意图里的控制条与
+                            // 检查器条只有几像素高，A/C 的差别根本看不出来。
                             // 窄内容区（560 窗）仍留 72 下限，再窄就整体不缩、交给后面的滚动。
+                            // 4.9.0-beta21（T-110）：B 移除后卡从三张变两张。张数变少时不把卡
+                            // 拉宽（300 已经能把控制条形态表达清楚，再宽高度按 66:108 一起长，
+                            // 会顶高整行），改成两张居中——留着左对齐会让右侧空出一大块。
                             Layout.fillWidth: true
                             Layout.preferredHeight: themeRow.height
                             Row {
                             id: themeRow
                             readonly property real cardW: Math.min(300,
-                                Math.max(72, (parent.width - 2 * tokens.spaceM - 2 * spacing) / 3))
+                                Math.max(72, (parent.width - 2 * tokens.spaceM - spacing) / 2))
                             // 示意图按设计尺寸 108×66 画，再按卡宽等比放大（不拉扁：
                             // 高宽比固定 66:108，卡变宽时高度一起长，才是真实窗口的形状）。
                             readonly property real previewH: Math.round(cardW * 66 / 108)
-                            x: tokens.spaceM
+                            // 居中不再用 `x: (parent.width - width) / 2`：这个 Item 的宽度由
+                            // ColumnLayout 在下一帧才定下来，x 的绑定在首帧算出负值后被
+                            // `Math.max(spaceM, …)` 夹成 8，两张卡就贴在左边（beta21 实测）。
+                            // 锚点由布局每次重排时重算，不依赖一次性的父宽求值。
+                            anchors.horizontalCenter: parent.horizontalCenter
                             spacing: tokens.spaceL
-                            width: 3 * cardW + 2 * spacing
+                            width: 2 * cardW + spacing
                             height: previewH + tokens.spaceXS + Math.round(tokens.fontBody * 1.6)
                             Repeater {
                                 model: typeof themeRegistry !== "undefined" ? themeRegistry.themes : []
@@ -1128,41 +1131,6 @@ Item {
                                             Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top; margins: themePreview.pad } height: tokens.trackThickness; radius: tokens.radiusXS; color: panelRoot.accent }
                                         }
 
-                                        // B：顶部扁平栏 + 右侧常驻检查器 + 底部技术条/控制条，信息密度高
-                                        // 面板一律用 bgElevated 而不是 border/borderStrong：这两个灰
-                                        // 在 66px 高的缩略图里是「细条」，放大到 165 就成了三块亮灰板，
-                                        // 看着不像界面反而像占位块。真实 B 的检查器是比画面浅一档的板。
-                                        // B 的三块占位各贴一条卡边，必须自己让开卡片的圆角：
-                                        // 之前在示意图里画出的是「圆角卡里塞了三个直角块」，
-                                        // 右上角那颗直角正好压在卡的弧上（2026-12-30 实测指出）。
-                                        // 只给与卡角重合的那个角半径，重叠关系由绘制顺序决定：
-                                        // 顶栏在最下 → 只留左上角；检查器其次 → 留右上角；
-                                        // 底条最后 → 右下角归它。
-                                        Rectangle {
-                                            visible: modelData === "B"
-                                            anchors { top: parent.top; left: parent.left; right: parent.right }
-                                            height: Math.round(9 * themePreview.k); color: tokens.stateRest
-                                            topLeftRadius: themePreview.radius
-                                        }
-                                        Rectangle {
-                                            visible: modelData === "B"
-                                            anchors { top: parent.top; right: parent.right; bottom: parent.bottom }
-                                            width: Math.round(28 * themePreview.k); color: tokens.stateRest
-                                            topRightRadius: themePreview.radius
-                                            // 左缘补一条 hairline，否则同色的顶栏与检查器会连成一块。
-                                            Rectangle {
-                                                anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-                                                width: tokens.stroke; color: tokens.border
-                                            }
-                                        }
-                                        Rectangle {
-                                            visible: modelData === "B"
-                                            anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
-                                            height: Math.round(13 * themePreview.k); color: tokens.stateRest
-                                            bottomLeftRadius: themePreview.radius
-                                            bottomRightRadius: themePreview.radius
-                                        }
-
                                         // C：左上标题胶囊 + 右上窗口按钮 + 底部悬浮胶囊，无侧栏，信息密度最低
                                         Rectangle {
                                             visible: modelData === "C"
@@ -1190,12 +1158,10 @@ Item {
                                     Text {
                                         id: themeLabel
                                         anchors.horizontalCenter: parent.horizontalCenter
-                                        // 名称就是唯一标识。A/B/C 只是内部枚举（ThemeRegistry、
-                                        // ui.theme、currentTheme 仍是 A/B/C），不该出现在界面上——
-                                        // 用户要选的是「经典/工作台/沉浸」，那个字母对他们没有信息量。
-                                        text: modelData === "A" ? qsTr("经典")
-                                              : modelData === "B" ? qsTr("工作台")
-                                              : qsTr("沉浸")
+                                        // 名称就是唯一标识。A/C 只是内部枚举（ThemeRegistry、
+                                        // ui.theme、currentTheme 仍是 A/C），不该出现在界面上——
+                                        // 用户要选的是「经典/沉浸」，那个字母对他们没有信息量。
+                                        text: modelData === "A" ? qsTr("经典") : qsTr("沉浸")
                                         color: selected ? panelRoot.accent : panelRoot.textColor
                                         // 卡放大后名称也跟着长一档（11 → 12），否则标签比卡小得太多。
                                         font.pixelSize: tokens.fontBody
@@ -1215,9 +1181,7 @@ Item {
                                         ToolTip.delay: 600
                                         ToolTip.text: modelData === "A"
                                                       ? qsTr("经典：顶部悬浮标题条 + 底部双行控制栏，无侧栏")
-                                                      : modelData === "B"
-                                                        ? qsTr("工作台：顶部扁平栏 + 右侧常驻检查器，信息密度最高")
-                                                        : qsTr("沉浸：左上标题胶囊 + 底部悬浮胶囊，最少干扰")
+                                                      : qsTr("沉浸：左上标题胶囊 + 底部悬浮胶囊，最少干扰")
                                     }
                                 }
                             }
@@ -1234,7 +1198,7 @@ Item {
                             Layout.fillWidth: true
                         }
                         Text {
-                            text: qsTr("配色只有深色 / 浅色两套，与布局无关；布局只有经典 / 工作台 / 沉浸三套，不设皮肤或主题包入口。")
+                            text: qsTr("配色只有深色 / 浅色两套，与布局无关；布局只有经典 / 沉浸两套，不设皮肤或主题包入口。")
                             color: panelRoot.mutedColor
                             font.pixelSize: tokens.fontSmall
                             wrapMode: Text.WordWrap
@@ -4759,7 +4723,7 @@ ColumnLayout {
 
                         SettingRow {
                             label: qsTr("播放队列形态")
-                            hint: qsTr("只作用于播放队列，且两档都会给队列让出右侧列（顶栏与控制条收窄）。跟随皮肤＝经典用卡片、工作台与沉浸用通高列；卡片＝浮起带圆角与描边；通高列＝贴死窗口右缘。媒体库不受这一项影响——它是覆盖式大面板。")
+                            hint: qsTr("只作用于播放队列，且两档都会给队列让出右侧列（顶栏与控制条收窄）。跟随皮肤＝经典用卡片、沉浸用通高列；卡片＝浮起带圆角与描边；通高列＝贴死窗口右缘。媒体库不受这一项影响——它是覆盖式大面板。")
                             tech: "[ui] panelDock"
                             SettingSegments {
                                 current: prefs.panelDock

@@ -30,7 +30,6 @@ ROOT = Path(__file__).resolve().parents[2]
 # 每个皮肤里必须存在的 chrome 条寻址名（S2）。
 REQUIRED_NAMES = {
     "qml/layouts/LayoutA/LayoutA.qml": ["chromeTopA", "chromeBottomA"],
-    "qml/layouts/LayoutB/LayoutB.qml": ["chromeTopB", "chromeBottomB"],
     "qml/layouts/LayoutC/LayoutC.qml": ["chromeBottomC"],
 }
 

@@ -289,7 +289,7 @@ private slots:
         Settings probe(path);
         Preferences prefs(&settings, nullptr, nullptr, nullptr, nullptr);
 
-        // 默认 auto：未配置时按皮肤身份取（经典=卡片、工作台/沉浸=通高列），两档都让位。
+        // 默认 auto：未配置时按皮肤身份取（经典=卡片、沉浸=通高列），两档都让位。
         QCOMPARE(prefs.panelDock(), QStringLiteral("auto"));
 
         prefs.setPanelDock(QStringLiteral("squeeze"));

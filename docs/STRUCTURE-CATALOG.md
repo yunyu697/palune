@@ -43,15 +43,15 @@
 | 进度条 SeekBar | `qml/components/SeekBar.qml` | ✅ | 4 处 | Play |
 | 音量条 VolumeBar / 传输容量 TransportCapacity | `qml/components/*.qml` | ✅ | 4 / 4 | Play |
 | 空态 EmptyState | `qml/components/EmptyState.qml` | ✅ | 2 处 | Find |
-| **顶栏 TopBar** | ❌ 无组件；`LayoutA.qml:1-329`、`LayoutB.qml`、`LayoutC.qml` 各写一份 | 多份 | A/B/C 三套 | **搬迁 T-43** |
-| **控制条 TransportBar** | ❌ 无组件；A 329 行 / B 740 行 / C 264 行里各有一套几何与排布 | 多份 | A/B/C 三套 | **搬迁 T-43** |
-| **让位带宽 / 条宽 / 右缝（LayoutMetrics）** | `qml/components/LayoutMetrics.js`：`yieldWidth` / `chromeRightGap` / `barWidth` / `videoInsetRight` | ✅ 单点（4.4.0） | `Main.dockInsetRight`、`LayoutA.barRightReserve`+`barWidth`、`LayoutB/C.columnReserve` | T-38 已收敛；壳层搬迁见 T-43 |
+| **顶栏 TopBar** | ❌ 无组件；`LayoutA.qml:1-329`、`LayoutC.qml` 各写一份 | 多份 | A/C 两套 | **搬迁 T-43** |
+| **控制条 TransportBar** | ❌ 无组件；`LayoutA.qml`（403 行）、`LayoutC.qml`（311 行）里各有一套几何与排布 | 多份 | A/C 两套 | **搬迁 T-43** |
+| **让位带宽 / 条宽 / 右缝（LayoutMetrics）** | `qml/components/LayoutMetrics.js`：`yieldWidth` / `chromeRightGap` / `barWidth` / `videoInsetRight` | ✅ 单点（4.4.0） | `Main.dockInsetRight`、`LayoutA.barRightReserve`+`barWidth`、`LayoutC.columnReserve` | T-38 已收敛；壳层搬迁见 T-43 |
 | **贴边形状 SurfaceShape** | ⚠️ 双份：Win32 `SetWindowRgn`（`WindowController.cpp`）+ QML 各表面 `radius` 自写 | 多份 | 视频窗 / 队列卡 | **搬迁 T-38** |
 | 队列面板 QueuePanel | `qml/QueuePanel.qml`（585 行） | ✅ 单点 | Main 内一处 Loader | Play |
 | 媒体库面板 LibraryPanel | `qml/LibraryPanel.qml`（1480 行） | ✅ 单点 | Main 内一处 | Find |
 | 设置面板 SettingsPanel | `qml/SettingsPanel.qml`（5543 行） | ⚠️ 单点但过大，页内结构无子组件 | 10 页共用一套行组件 | Tune |
 | 轨道菜单 TrackMenu / 倍速 SpeedMenu / 画幅 AspectPopup | `qml/TrackMenu.qml` 等 | ✅ | 4 / 4 / 3 | Tune |
-| 状态提示带 StatusChips | `qml/components/StatusChips.qml` | ✅ 单点（4.5.0） | A/B/C 各 1 处，数据只来自 `playerState.chipKeys` | Tune |
+| 状态提示带 StatusChips | `qml/components/StatusChips.qml` | ✅ 单点（4.5.0） | A/C 各 1 处，数据只来自 `playerState.chipKeys` | Tune |
 | OSD（音量/亮度浮条） | `qml/components/AdjustOsd.qml` | ⚠️ 已存在但 **0 引用**（实际 OSD 在各布局内自绘） | 无 | **待收编** |
 | 堆叠条 StackBar | `qml/components/StackBar.qml` | 🗑 0 引用 | 无 | **删除或登记用途** |
 
@@ -195,7 +195,6 @@
 | `qml/components/WheelAction.js` | L1 | 滚轮语义唯一份 | 无 | 🧩 单源 |
 | `qml/components/WindowButtons.qml` | L1 | 窗控三键 | 无 | ⚠️ 组件单点、几何仍在各布局（T-43） |
 | `qml/layouts/LayoutA/LayoutA.qml` | L2 | 布局 A：经典播放器 | 皮肤 A | ⚠️ 条几何待搬（T-43） |
-| `qml/layouts/LayoutB/LayoutB.qml` | L2 | 布局 B：专业工作台 | 皮肤 B | ⚠️ 条几何待搬（T-43） |
 | `qml/layouts/LayoutC/LayoutC.qml` | L2 | 布局 C：紧凑影院 | 皮肤 C | ⚠️ 条几何待搬（T-43） |
 | `qml/CommandPalette.qml` | L3 | 命令面板（Ctrl+K，动作 + 设置项全量可搜） | 三皮肤同形；设置索引经 `SettingsPanel.paletteEntries` → `SettingsWindow.settingEntriesJson()` → `WindowController.settingEntries()` 三层转发 | ✅ |
 | `qml/library/MediaLibraryEmpty.qml` | L2 | 媒体库空状态 | 无 | ✅ |

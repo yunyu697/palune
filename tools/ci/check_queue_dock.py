@@ -15,6 +15,7 @@ Q5 来源可辨（T-28 起队列自由）：来源条 + 摘标记出口必须都
    隐藏增删排序；
 Q6 偏好层认 auto（默认 auto，写坏回 auto）；
 Q7 接缝连续：卡片左两角与视频窗让位态右两角都必须是直角，且 A 的 chrome 右缝 = 左缝。
+Q8 卡片档上下缝同源：dock 的 y 与 usableHeight 的扣减必须是同一个 token（T-101）。
 """
 
 from __future__ import annotations
@@ -111,6 +112,23 @@ def main() -> int:
         failures.append(
             f"Q3b Dock.chromeReserve 的卡片缝（{yield_gap.group(1)}）与 QueuePanel 的"
             f"（{seam.group(1)}）不一致：画面右缘会与面板左缘错开，接缝上重新出现竖槽")
+
+    # Q8 卡片档的上下缝必须同源（T-101）。
+    # 定位用 `y: spaceXS`、高度扣减却写 `height - spaceM * 2`——T-79 把缝从 8 收到 4 时
+    # 只改了定位，扣减没跟上，于是 A 上缝 4、下缝 12，用户看到的是「底部间距明显不一样」。
+    # 缝只能有一个来源：谁决定离窗缘多远，就由谁同时决定上下各扣多少。
+    top_gap = re.search(r"y:\s*queuePanel\.cardMode\s*\?\s*tokens\.(\w+)\s*:\s*0", queue)
+    bottom_gap = re.search(
+        r"usableHeight:\s*Math\.max\(0,\s*height\s*-\s*\(queuePanel\.cardMode\s*\?\s*"
+        r"tokens\.(\w+)\s*\*\s*2\s*:\s*0\)\)", queue)
+    if not top_gap:
+        failures.append("Q8 卡片档没有顶部缝（dock.y 不走令牌）：卡片会贴死窗顶")
+    if not bottom_gap:
+        failures.append("Q8 usableHeight 没按卡片档扣上下缝：面板会压到窗底")
+    if top_gap and bottom_gap and top_gap.group(1) != bottom_gap.group(1):
+        failures.append(
+            f"Q8 卡片档上缝（{top_gap.group(1)}）与下缝扣减（{bottom_gap.group(1)}）不同源："
+            f"上下间距会不一样（T-101 就是这样来的上 4 下 12）")
 
     # Q4 让位带不透明底
     if "dockInsetRight" not in main:

@@ -213,8 +213,13 @@ Item {
         }
     }
     readonly property int columnWidth: Dock.columnWidth(tokens, width, queuePanel.compact)
-    // 两档都通高（chrome 已让开，队列不再需要躲顶栏与控制条）；卡片再扣掉自己上下各 8。
-    readonly property int usableHeight: Math.max(0, height - (queuePanel.cardMode ? tokens.spaceM * 2 : 0))
+    // 两档都通高（chrome 已让开，队列不再需要躲顶栏与控制条）；卡片档再扣掉上下两条缝。
+    //
+    // T-101：扣的缝必须与 `dock.y` 用的是同一个（`spaceXS`）。以前这里是 `spaceM * 2`
+    // 而定位用的是 `spaceXS`——T-79 把卡片缝从 8 收到 4 时只改了定位，扣减没跟上，
+    // 于是 A（卡片档）上缝 4、下缝 12，用户一眼看出「底部间距明显不一样」。
+    // 缝只有一个来源：谁决定离窗缘多远，就由谁同时决定上下各扣多少。
+    readonly property int usableHeight: Math.max(0, height - (queuePanel.cardMode ? tokens.spaceXS * 2 : 0))
     // 矮窗口里「最近打开」会把队列本体挤没：低于 520（≈4 行队列 + 组头 + 最近区标题）
     // 就先让位给队列条目。320 / 420 两档都实测过：640 高的窗口里队列只剩三行多，
     // 末行被裁成半截、还多出一条几乎不动的滑块，比看不到"最近打开"更难看。

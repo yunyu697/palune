@@ -43,9 +43,6 @@ Item {
     // 4.3.5 的读数是「让位时右缝 = 左缝 = spaceM」；口径写在该文件里，这里只留派生值。
     readonly property real barRightReserve: Metrics.chromeRightGap(tokens, layoutA.dockReserve,
                                                                     layoutA.squeezeReserve)
-    // 4.9.0-beta13（T-99）：控制条贴死窗缘，右端只让列宽、不留缝。
-    readonly property real barRightFlush: Metrics.chromeFlushRight(layoutA.dockReserve,
-                                                                    layoutA.squeezeReserve)
     readonly property real barWidth: Metrics.barWidth(tokens, layoutA.width, layoutA.dockReserve,
                                                       layoutA.squeezeReserve)
     // 常驻动作（播放 40 + 后退/前进/静音/设置/全屏各 32）与它们之间的间距，
@@ -194,44 +191,34 @@ Item {
         visible: layoutA.hasFile && uiState.chromeBottomReveal > 0.004 && !layoutA.librarySheetOpen
         opacity: uiState.chromeBottomReveal
         transform: Translate { y: (1 - uiState.chromeBottomReveal) * 6 }
-        // 4.2.0 把 A 的窗缘缝统一成 12；4.3.1 起统一成 spaceM 8（顶栏/底条/队列卡片三处同值）。
-        // 4.9.0-beta10（T-95）：缝留着，圆角改成「窗口圆角本身」——旧算式 8 − 8 = 0，
-        // 底条成了四角笔直的板子，与同屏队列面板的弧对不上，用户看到的就是「都变成直角了」。
-        // 4.9.0-beta13（T-99）：缝本身是错的。底条是「窗口的底边」，留 8 的缝只会在窗底露出
-        // 一条窗底色带——深色档实测 18 设备像素，用户读作「所有主题底部都有一条黑线」。
-        // 现在三边贴死窗缘（左/下贴 0，右端让位只让列宽），靠 radius = 窗口圆角与窗角重合收边。
+        // 4.9.0-beta20（T-109）：控制条四周留 spaceM 缝，回到「浮在画面上的卡片」。
+        //
+        // beta13（T-99）贴死窗缘，是为了消掉「窗口底部一条黑线」。那条黑线的成因不是
+        // 「有缝」，而是**只有底边一条缝、左右贴死**：缝在窗底横贯整窗，两端接到窗角，
+        // 加上浅色底板截在它上面，就成了给窗口描的一条边。四周都有缝时读法完全不同——
+        // 卡片四周一圈等宽的底，是「卡片浮在画面上」，不是「窗口有一条边」。
+        // 而且 T-74 之后画面由 VideoHost 在场景图里画、铺满整窗，缝里露出的是画面本身，
+        // 不是窗口清屏色（beta13 时代的成因），所以不会再出现「窗底色带」。
         anchors {
             bottom: parent.bottom
             left: parent.left
             right: parent.right
             topMargin: 0
-            bottomMargin: 0
-            leftMargin: 0
-            // 4.3.5：让位时右缝 = 左缝 = spaceM（见上面 barRightReserve 的说明）。
-            rightMargin: layoutA.barRightFlush
+            bottomMargin: tokens.spaceM
+            leftMargin: tokens.spaceM
+            // 让位时右缝 = 让位带 + spaceM，与左缝同值；不让位时 = spaceM。
+            rightMargin: layoutA.barRightReserve
         }
         height: (layoutA.compact || layoutA.shortLayout) ? tokens.compactBarH : tokens.transportHeight
-        // 贴窗三边不留缝，圆角取窗口圆角本身（8），与窗口弧重合。
+        // 浮起的卡片：圆角取窗口圆角本身（8），与窗弧同一档，不往外鼓。
         radius: win.windowRadius
         // 底板走 chromePlate：样式（实色/着色/玻璃）与不透明度都由令牌层算，
         // 下限（深 0.75 / 浅 0.55）保证压在纯白画面上字还看得见（D17 复算）。
         color: tokens.chromePlate
-        // 贴死窗缘后不许再画四周描边：左/下/右三条边都在窗缘上，描出来就是「给窗口描轮廓」。
-        // 与画面之间的分界改由下缘…上缘那一条 1px 线表达（两端让开圆角）。
-        border.width: 0
-
-        Rectangle {
-            objectName: "chromeBottomAHairline"
-            anchors {
-                left: parent.left
-                right: parent.right
-                top: parent.top
-                leftMargin: bottomBar.radius
-                rightMargin: bottomBar.radius
-            }
-            height: tokens.stroke
-            color: tokens.border
-        }
+        // 浮卡四周画 1px 描边：卡片四边都离开窗缘，描边是卡片自己的边界，不再压在窗缘上，
+        // 因此不会读成「给窗口描轮廓」（那是贴死时的问题，见 T-99）。
+        border.width: tokens.stroke
+        border.color: tokens.border
 
         ChromeSheen {
             anchors.fill: parent

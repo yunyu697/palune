@@ -515,36 +515,23 @@ Item {
 
         // 4.2.0：左 12、右 = 列占位 + 12（列收起时 = 12）。宽度随视频区自适应，
         // 与顶栏、视频内缩共用 layoutB.columnW 这一个来源。
-        // 4.9.0-beta13（T-99）：贴窗通条贴死窗缘——左、下贴 0，右端只让列宽。
-        // 原先左右各留 barGap（12）、底部留 barGap，缝里露出窗清屏色，深色档实测
-        // 窗底 26 设备像素的黑带（12 逻辑 + 1 边框），是三套里最粗的一条。
+        // 4.9.0-beta20（T-109）：四周回到 spaceM 8 的缝，控制条是一张浮在画面上的卡。
+        // beta13（T-99）贴死是为了消「窗底一条黑线」，成因是只有底缝、左右贴死；
+        // 四周都有缝时它是「卡片的一圈底」，不是窗口的一条边。缝里露出画面（T-74 单窗管线）。
         anchors {
             left: parent.left
             right: parent.right
             bottom: parent.bottom
-            leftMargin: 0
-            rightMargin: layoutB.columnW
-            bottomMargin: 0
+            leftMargin: tokens.spaceM
+            rightMargin: layoutB.columnW + tokens.spaceM
+            bottomMargin: tokens.spaceM
         }
         color: tokens.chromePlate
         // 4.9.0-beta10（T-95）：圆角取窗口圆角本身，不再做「窗口圆角 − 缝」的减法。
-        // 4.9.0-beta13（T-99）：缝归零后四周描边会在窗口三边画出一圈轮廓，改为上缘一条 1px 线。
+        // 4.9.0-beta20（T-109）：离开窗缘之后描边是卡片自己的边界，不再读作窗口轮廓。
         radius: win.windowRadius
-        border.width: 0
-
-        Rectangle {
-            objectName: "chromeBottomBHairline"
-            anchors {
-                left: parent.left
-                right: parent.right
-                top: parent.top
-                leftMargin: controlBar.radius
-                rightMargin: controlBar.radius
-            }
-            height: tokens.stroke
-            color: tokens.border
-            z: 1
-        }
+        border.width: tokens.stroke
+        border.color: tokens.border
 
         // 4.1.4：底板有了圆角，玻璃档那道光必须跟着圆，否则四个角上会露出直角高光
         ChromeSheen { anchors.fill: parent; cornerRadius: parent.radius; reach: 0.22 }

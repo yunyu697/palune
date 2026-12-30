@@ -213,13 +213,24 @@ Item {
         }
     }
     readonly property int columnWidth: Dock.columnWidth(tokens, width, queuePanel.compact)
-    // 两档都通高（chrome 已让开，队列不再需要躲顶栏与控制条）；卡片档再扣掉上下两条缝。
+    // 卡片档离开窗缘的那条缝。**唯一来源**：rightMargin / y / usableHeight 三处都读它。
     //
-    // T-101：扣的缝必须与 `dock.y` 用的是同一个（`spaceXS`）。以前这里是 `spaceM * 2`
+    // T-101：扣的缝必须与 `dock.y` 用的是同一个。以前这里是 `spaceM * 2`
     // 而定位用的是 `spaceXS`——T-79 把卡片缝从 8 收到 4 时只改了定位，扣减没跟上，
     // 于是 A（卡片档）上缝 4、下缝 12，用户一眼看出「底部间距明显不一样」。
-    // 缝只有一个来源：谁决定离窗缘多远，就由谁同时决定上下各扣多少。
-    readonly property int usableHeight: Math.max(0, height - (queuePanel.cardMode ? tokens.spaceXS * 2 : 0))
+    //
+    // T-108：缝还要看**有没有画面**。空态时舞台是 `stageIdle`（浅色 #eceef2），
+    // 面板面是 `layerPopover`（#ffffff），缝里露出那条浅灰与面板只差 18 级——
+    // 实机读作「描边外面还有一圈白底」（空态 A 右缘逐像素：白 255 → 描边 177 → 缝 236,238,242×8）。
+    // 有画面时缝里是 `stageVideo`（#0b0c10），面板浮在黑边上才对。
+    // 所以：没有画面可浮的时候不浮——缝收 0，面板就是窗口的一部分，没有"外面"可露。
+    //
+    // 同一批把有画面时的缝从 spaceXS 恢复到 spaceM：T-79 为了「有画面时也看见弧」
+    // 把缝一路收到 4，卡片贴得离窗缘太近，读起来就是「控制栏、面板的间距全被去掉了」。
+    // 缝与弧本来就是两件事（T-95 已定弧只取窗口圆角），缝该给回 8。
+    readonly property int dockInset: queuePanel.cardMode && root.hasFile ? tokens.spaceM : 0
+    // 两档都通高（chrome 已让开，队列不再需要躲顶栏与控制条）；卡片档再扣掉上下两条缝。
+    readonly property int usableHeight: Math.max(0, height - queuePanel.dockInset * 2)
     // 矮窗口里「最近打开」会把队列本体挤没：低于 520（≈4 行队列 + 组头 + 最近区标题）
     // 就先让位给队列条目。320 / 420 两档都实测过：640 高的窗口里队列只剩三行多，
     // 末行被裁成半截、还多出一条几乎不动的滑块，比看不到"最近打开"更难看。
@@ -345,6 +356,9 @@ Item {
     // 用户实测「描边的圆角呢？」。现在卡片档的缝取 spaceXS(4)，圆角随之成为
     // A=8 / B=4 / C=14，圆心仍然重合（间隙处处等于 4）。通高列内缩 0，圆角即窗口圆角。
     //
+    // T-108：缝还要看有没有画面（见 `dockInset` 的说明）——空态舞台是浅色，
+    // 缝里那条浅灰在实机上就是「描边外面还有一圈白底」，所以空态不浮、缝收 0。
+    //
     // 4.3.5：左缘两角必须是直角——画面与队列列是同一条连续表面，交界处不能再有圆角
     // （圆弧落在视频画面上，深色桌面下接缝上下各被抠掉一个亮缺口）。
     // Rectangle 只有单一 radius，做不到「左直右圆」，所以拆成「容器 + 外框 + 内面」：
@@ -361,8 +375,8 @@ Item {
         width: queuePanel.columnWidth
         height: queuePanel.usableHeight
         anchors.right: parent.right
-        anchors.rightMargin: queuePanel.cardMode ? tokens.spaceXS : 0
-        y: queuePanel.cardMode ? tokens.spaceXS : 0
+        anchors.rightMargin: queuePanel.dockInset
+        y: queuePanel.dockInset
         // 两档都要裁：左缘那半个圆弧必须被容器切掉，否则接缝上会露弧。
         clip: true
 

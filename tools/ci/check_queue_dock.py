@@ -15,7 +15,8 @@ Q5 来源可辨（T-28 起队列自由）：来源条 + 摘标记出口必须都
    隐藏增删排序；
 Q6 偏好层认 auto（默认 auto，写坏回 auto）；
 Q7 接缝连续：卡片左两角与视频窗让位态右两角都必须是直角，且 A 的 chrome 右缝 = 左缝。
-Q8 卡片档上下缝同源：dock 的 y 与 usableHeight 的扣减必须是同一个 token（T-101）。
+Q8 卡片档上下缝同源：dock 的 y 与 usableHeight 的扣减必须是同一个来源（T-101 / T-108）；
+Q9 空态不许留缝：缝里铺的是 stageIdle 浅色，与面板白只差 18 级，实机读作「描边外一圈白底」。
 """
 
 from __future__ import annotations
@@ -80,8 +81,9 @@ def main() -> int:
     if "queuePanel.cardMode" not in queue:
         failures.append("Q3 QueuePanel 缺 cardMode：卡片与通高列的材料分不出来")
     for pattern, why in (
-        (r"anchors\.rightMargin:\s*queuePanel\.cardMode\s*\?\s*tokens\.spaceXS\s*:\s*0",
-         "卡片没有右侧 spaceXS 外边距（T-79：缝收到 spaceXS，圆角才够圆）"),
+        # T-108：缝的唯一来源是 dockInset（rightMargin / y / usableHeight 三处都读它）。
+        (r"anchors\.rightMargin:\s*queuePanel\.dockInset",
+         "右侧缝没走 dockInset：卡片档的缝又散成多处各算一份"),
         # T-78：外框右两角恒为圆角；T-95 起口径是「窗口圆角本身」，不再做减法。
         # 减法时代的历史：通高列内缩 0 → 8 − 0 = 8 勉强能看；卡片档内缩 spaceXS →
         # 8 − 4 = 4，2x 屏上 8 个设备像素，用户读作「右侧面板变成直角」。
@@ -104,31 +106,36 @@ def main() -> int:
 
     # Q3b 缝只决定面板离窗缘多远（T-95）：弧的大小由窗口圆角决定，不再与缝配对。
     # 两处各自取值仍会让「画面右缘与面板左缘错开、接缝上重新出现竖槽」，所以缝仍要同源。
-    seam = re.search(r"anchors\.rightMargin:\s*queuePanel\.cardMode\s*\?\s*tokens\.(\w+)\s*:\s*0",
-                     queue)
+    # T-108 起 QueuePanel 的缝收进 dockInset，取值的那一句在 dockInset 定义里。
+    seam = re.search(r"property int dockInset:[^\n]*tokens\.(\w+)", queue)
     yield_gap = re.search(r'return col \+ \(String\(mode\) === "squeeze" \? 0 : tokens\.(\w+)\)',
                           dock)
     if seam and yield_gap and seam.group(1) != yield_gap.group(1):
         failures.append(
             f"Q3b Dock.chromeReserve 的卡片缝（{yield_gap.group(1)}）与 QueuePanel 的"
             f"（{seam.group(1)}）不一致：画面右缘会与面板左缘错开，接缝上重新出现竖槽")
+    # Q9 空态不许有缝（T-108）。
+    # 缝里铺的是让位带底色：有画面 = stageVideo(#0b0c10)，没画面 = stageIdle(#eceef2)。
+    # 后者与面板面 layerPopover(#ffffff) 只差 18 级，实机读作「描边外面还有一圈白底」
+    # （空态 A 右缘逐像素：白 255 → 描边 177 → 缝 236,238,242×8）。
+    # 所以 dockInset 必须由 hasFile 决定：没有画面可浮的时候不浮。
+    inset = re.search(r"property int dockInset:[^\n]*", queue)
+    if not inset:
+        failures.append("Q9 没有 dockInset：卡片缝的来源丢了")
+    elif "hasFile" not in inset.group(0):
+        failures.append("Q9 dockInset 不看 hasFile：空态仍留缝，描边外会露出一圈浅灰白底（T-108）")
 
-    # Q8 卡片档的上下缝必须同源（T-101）。
+    # Q8 卡片档的上下缝必须同源（T-101 / T-108）。
     # 定位用 `y: spaceXS`、高度扣减却写 `height - spaceM * 2`——T-79 把缝从 8 收到 4 时
     # 只改了定位，扣减没跟上，于是 A 上缝 4、下缝 12，用户看到的是「底部间距明显不一样」。
     # 缝只能有一个来源：谁决定离窗缘多远，就由谁同时决定上下各扣多少。
-    top_gap = re.search(r"y:\s*queuePanel\.cardMode\s*\?\s*tokens\.(\w+)\s*:\s*0", queue)
-    bottom_gap = re.search(
-        r"usableHeight:\s*Math\.max\(0,\s*height\s*-\s*\(queuePanel\.cardMode\s*\?\s*"
-        r"tokens\.(\w+)\s*\*\s*2\s*:\s*0\)\)", queue)
+    top_gap = re.search(r"y:\s*queuePanel\.dockInset", queue)
+    bottom_gap = re.search(r"usableHeight:\s*Math\.max\(0,\s*height\s*-\s*"
+                           r"queuePanel\.dockInset\s*\*\s*2\)", queue)
     if not top_gap:
-        failures.append("Q8 卡片档没有顶部缝（dock.y 不走令牌）：卡片会贴死窗顶")
+        failures.append("Q8 卡片档没有顶部缝（dock.y 不走 dockInset）：卡片会贴死窗顶")
     if not bottom_gap:
-        failures.append("Q8 usableHeight 没按卡片档扣上下缝：面板会压到窗底")
-    if top_gap and bottom_gap and top_gap.group(1) != bottom_gap.group(1):
-        failures.append(
-            f"Q8 卡片档上缝（{top_gap.group(1)}）与下缝扣减（{bottom_gap.group(1)}）不同源："
-            f"上下间距会不一样（T-101 就是这样来的上 4 下 12）")
+        failures.append("Q8 usableHeight 没按 dockInset 扣上下缝：面板会压到窗底")
 
     # Q4 让位带不透明底
     if "dockInsetRight" not in main:

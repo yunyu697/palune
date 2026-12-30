@@ -225,10 +225,11 @@ private slots:
             QCOMPARE(reserve.toInt(), 0);
         }
         // 队列的 chromeReserve 按档位算，值 = 面板左缘到窗口右缘：
-        // 通高列贴窗缘 → 列宽；卡片距窗缘 spaceXS → 列宽 + spaceXS。
+        // 通高列贴窗缘 → 列宽；卡片距窗缘 spaceM → 列宽 + spaceM。
         // 4.3.4 起两档都不再多让一道 spaceM（会在 chrome 与面板之间留 8px 竖缝）。
-        // 4.9.0-beta4 起卡片的缝从 spaceM 收到 spaceXS：卡片圆角必须按同心关系取
-        // 「窗口圆角 − 缝」，缝 8 时 A 皮肤只剩 4px 弧（屏上读作直角），缝 4 才有 8px。
+        // 4.9.0-beta4 曾把卡片的缝收到 spaceXS（当时圆角按同心关系取「窗口圆角 − 缝」）。
+        // T-95 起弧只取窗口圆角、不再与缝配对，T-108 于是把缝给回 spaceM：
+        // 缝 4 让卡片贴死窗缘，读起来就是「间距被去掉了」。
         const QJSValue queueReserve = call(m_engine, "chromeReserve",
                                            { tokens, QJSValue(1440), QJSValue(false),
                                              QJSValue(QStringLiteral("queue")),
@@ -238,9 +239,9 @@ private slots:
                                           { tokens, QJSValue(1440), QJSValue(false),
                                             QJSValue(QStringLiteral("queue")),
                                             QJSValue(QStringLiteral("float")) });
-        QCOMPARE(cardReserve.toInt(), 364);
+        QCOMPARE(cardReserve.toInt(), 368);
         // 卡片档与通高列的 reserve 必须严格等于各自的面板左缘：chrome 右缘 = 面板左缘，缝 0。
-        QCOMPARE(1440 - cardReserve.toInt(), 1440 - 360 - 4);
+        QCOMPARE(1440 - cardReserve.toInt(), 1440 - 360 - 8);
         QCOMPARE(1440 - queueReserve.toInt(), 1440 - 360);
     }
 

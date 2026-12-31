@@ -23,7 +23,7 @@ Item {
     implicitWidth: tokens.audioFigureW
     implicitHeight: tokens.audioFieldH
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     // Canvas 的 ctx.font 不继承 QML 字体：不写族名就落到 canvas 默认 sans-serif，
     // 与界面正文不同族（4.1.0 机侧对比可见字重不一致）。Qt.application.font 在 Qt 6

@@ -40,7 +40,7 @@ Item {
         NumberAnimation { duration: tokens.motionDur1; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
     }
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     implicitWidth: buttonSize
     implicitHeight: buttonSize

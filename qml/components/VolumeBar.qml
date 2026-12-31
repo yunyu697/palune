@@ -13,7 +13,7 @@ Item {
 
     readonly property real ratio: Math.min(1, Math.max(0, volume.value / 100))
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     Rectangle {
         id: track

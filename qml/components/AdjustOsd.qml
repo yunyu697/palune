@@ -24,7 +24,7 @@ Item {
                                      : size === "wide" ? tokens.osdWidthWide
                                                        : tokens.osdWidthStandard
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     implicitWidth: variant === "action" ? actionContent.implicitWidth + tokens.spaceXL * 2
                                         : Math.max(plateWidth, tokens.osdWidthNarrow)

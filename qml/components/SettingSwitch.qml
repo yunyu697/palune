@@ -12,7 +12,7 @@ Item {
     implicitHeight: tokens.switchH
     activeFocusOnTab: true
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     Rectangle {
         anchors.fill: parent

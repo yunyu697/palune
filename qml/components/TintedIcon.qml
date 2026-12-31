@@ -20,7 +20,7 @@ Item {
     implicitWidth: size
     implicitHeight: size
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     Image {
         id: mask

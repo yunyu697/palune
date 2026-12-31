@@ -8,7 +8,7 @@ Item {
     id: root
     focus: true
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     // 窗口轮廓只由系统圆角决定，系统那圈 1px 边线已在 C++ 里关掉（DWMWA_COLOR_NONE）。
     // 换主题时不需要再向 C++ 报边框色，面板自身跟随 Tokens 换色即可。

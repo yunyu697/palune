@@ -20,7 +20,7 @@ Popup {
     dim: false
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     // 弹层打开时把片名从当前片源里读出来预填，并立刻跑一次搜索：
     // 用户点「在线搜索」的意图就是「给我这部片的字幕」，不该再让他按一次搜索。

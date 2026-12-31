@@ -52,7 +52,7 @@ Item {
                                              - (columnOpen ? columnReserve : 0),
                                              compact ? 720 : 980)
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
     readonly property string iconBase: "qrc:/resources/icons/"
 
     // 容量账本：单行胶囊里进度条与按钮抢同一行，所以要先扣掉进度条的最小宽度

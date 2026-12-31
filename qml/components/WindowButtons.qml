@@ -34,7 +34,7 @@ Row {
     readonly property color closeHoverPlate: row.overVideo ? tokens.dangerHover : tokens.danger
     readonly property color closeHoverGlyph: row.overVideo ? tokens.dangerHoverText : tokens.bg
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     // 最小化：一条 10×1 横线
     Rectangle {

@@ -16,7 +16,7 @@ Item {
     implicitWidth: tokens.stepperW
     implicitHeight: tokens.ctrlH
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     function formatted() {
         return value.toFixed(decimals) + suffix

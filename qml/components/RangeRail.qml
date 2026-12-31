@@ -23,7 +23,7 @@ Item {
     // 由 SettingRow.applyControlColumn() 算好后写进来（它会先扣掉同排定宽控件的宽度）。
     property int slotWidth: 0
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     width: slotWidth > 0 ? slotWidth : implicitWidth
     // 轨道两端各留出圆点半径，否则 value=min 时圆点会被裁掉一半。

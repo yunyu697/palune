@@ -18,7 +18,7 @@ Item {
     implicitWidth: tokens.audioFigureW
     implicitHeight: tokens.audioChainH
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     readonly property real unit: width / 330
     readonly property real blockW: 76 * unit

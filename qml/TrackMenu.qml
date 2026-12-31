@@ -20,7 +20,7 @@ Popup {
     dim: false
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     // 本层只负责「说一句话」，由 Main 决定怎么显示（toast）：菜单不该自己再养一套提示条。
     signal toast(string text)

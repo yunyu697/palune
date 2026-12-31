@@ -35,7 +35,7 @@ Item {
         return base + Math.round(extra / 2)
     }
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     readonly property color accent: tokens.accent
     readonly property color textColor: tokens.text

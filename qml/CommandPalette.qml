@@ -25,7 +25,7 @@ Popup {
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     focus: true
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     // 打开时拉一次快照：面板是短命浮层，不需要跟着键位改动作实时重排；
     // 每次打开都重新取，改完键位再唤出看到的自然是新值。

@@ -30,7 +30,7 @@ Item {
         return Math.min(1, Math.max(0, (slider.value - slider.minValue) / span))
     }
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     Rectangle {
         id: track

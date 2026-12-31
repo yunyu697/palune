@@ -21,7 +21,7 @@ Item {
     signal fileSelected(string path)
     signal settingsRequested()
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     // 扫描进行中且还没有任何结果时的轻量指示（不引入 Qt Quick Controls 依赖之外的模块）。
     component BusyLabel: Item {

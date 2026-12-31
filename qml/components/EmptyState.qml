@@ -23,7 +23,7 @@ Rectangle {
     id: empty
     signal openRequested()
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     readonly property var recent: (typeof win !== "undefined" && win.recentFiles)
                                   ? win.recentFiles : []

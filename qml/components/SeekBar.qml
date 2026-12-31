@@ -113,7 +113,7 @@ Item {
         : Math.round(tokens.seekThumbH / seek.thumbAspect)
     readonly property real thumbShowH: Math.round(seek.thumbShowW * seek.thumbAspect)
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     // 位置停下 90ms 再问后台：拖动时连发几十个请求也只留最后那一格。
     Timer {

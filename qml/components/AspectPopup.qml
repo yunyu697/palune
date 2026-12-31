@@ -19,7 +19,7 @@ Popup {
     // 半透明底透出下排图标，看着像弹层画在了按钮下面。
     y: parent ? Math.max(tokens.spaceL, parent.height - height - tokens.menuBottomGap) : 0
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     readonly property var options: [
         { label: qsTr("自动（跟随片源）"), value: "auto" },

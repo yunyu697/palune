@@ -32,7 +32,7 @@ Rectangle {
         ringRadius: tokens.radiusS
     }
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     Text {
         id: labelText

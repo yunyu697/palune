@@ -25,7 +25,7 @@ Item {
     objectName: "queuePanel"
     signal closeRequested()
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     // 图标统一从这里取，避免 20 处重复写 qrc 前缀。
     readonly property string iconBase: "qrc:/resources/icons/"

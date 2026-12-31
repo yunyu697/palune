@@ -40,7 +40,7 @@ Item {
     activeFocusOnTab: true
     opacity: enabled ? 1 : 0.45
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     Rectangle {
         id: selectPlate

@@ -78,7 +78,7 @@ Item {
     implicitWidth: width
     implicitHeight: height
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
     property var optionWidths: []
     readonly property real measuredFontM: tokens.fontM
     onMeasuredFontMChanged: remeasureOptions()

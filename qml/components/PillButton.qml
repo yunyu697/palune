@@ -51,7 +51,7 @@ Rectangle {
     }
     activeFocusOnTab: restorable && enabled
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     // 键盘焦点环（4.9.0 T-80）：原来这圈是 `border.width` 上的 activeFocus 分支，
     // 鼠标点一下就常驻 2px 强调边；改成独立叠层，只在键盘走到时淡入。

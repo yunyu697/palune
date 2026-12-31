@@ -33,7 +33,7 @@ Item {
     implicitHeight: button.implicitHeight
     visible: visibleWhen
 
-    readonly property QtObject tokens: Tokens
+    readonly property Tokens tokens: Tokens
 
     readonly property bool abActive: typeof playerState !== "undefined" && playerState.abLoopActive
     readonly property string aspectText: {

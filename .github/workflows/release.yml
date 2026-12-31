@@ -224,7 +224,7 @@ jobs:
       - name: 打包（AppImage + deb + rpm）
         run: bash tools/release/package_linux.sh
 
-      - name: 双主题起窗自检（AppImage，A + B 各一次）
+      - name: 双主题起窗自检（AppImage，A + C 各一次）
         # 直接跑要发出去的 AppImage：APPIMAGE_EXTRACT_AND_RUN=1 不需要 FUSE。
         # 报告在收尾前写出，析构阶段崩掉时报告仍是 PASS，所以退出码与崩溃记录都要看。
         env:

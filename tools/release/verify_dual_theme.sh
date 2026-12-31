@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 双主题起窗自检（macOS / Linux）：同一个二进制按 theme A、theme B 各起一次窗，
+# 双主题起窗自检（macOS / Linux / AppImage）：同一个二进制按 theme A、theme C 各起一次窗，
 # 每次都要满足三件事，缺一即失败：
 #   1. 进程退出码为 0（退出码优先 —— 报告 PASS 但退出码非 0 一律判失败）；
 #   2. 自检报告 verdict=PASS 且报告里的 theme 就是这一次钉死的主题；
@@ -82,7 +82,7 @@ PY
 failed=0
 rows=""
 
-for theme in A B; do
+for theme in A C; do
     low="$(printf '%s' "$theme" | tr 'A-Z' 'a-z')"
     cfg="$OUT/cfg-theme-$low"
     report="$OUT/launch-theme-$low.json"

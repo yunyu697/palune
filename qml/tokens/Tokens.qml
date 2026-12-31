@@ -466,6 +466,17 @@ QtObject {
     // 进度条轨道的最小可读长度（除两侧时间标签之外）：低于这个长度就别再挤同行按钮，
     // 该收的是可收的按钮，不是进度条。
     readonly property int seekTrackMin: 120
+    // 进度条缩略图（4.9.0 T-113）：三档显示宽（逻辑像素），高按片子长宽比装进 16:9 的框。
+    // 出图像素宽是这里的 2 倍（SeekThumbService::pixelWidthForTier），缩放屏不糊。
+    readonly property string seekThumbTier: (typeof prefs === "undefined" || prefs === null
+                                             || !prefs.seekThumbSize)
+                                            ? "medium" : prefs.seekThumbSize
+    readonly property int seekThumbWSmall: 160
+    readonly property int seekThumbWMedium: 240
+    readonly property int seekThumbWLarge: 360
+    readonly property int seekThumbW: seekThumbTier === "small" ? seekThumbWSmall
+                                    : seekThumbTier === "large" ? seekThumbWLarge : seekThumbWMedium
+    readonly property int seekThumbH: Math.round(seekThumbW * 9 / 16)
     readonly property int volumeW: 120
     // 设置页比例滑杆（2.2 控制条不透明度）：比音量条短一档，
     // 一行里还要放得下「标签 + 滑杆 + 百分比」，560 窄窗不折行。

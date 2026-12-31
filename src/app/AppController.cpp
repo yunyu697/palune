@@ -4397,6 +4397,16 @@ void AppController::runPreferencesProbe(const QString &path)
         uiTiers.insert(QStringLiteral("seekPreviewOff"), !prefs->seekPreview());
         prefs->setSeekPreview(true);
         uiTiers.insert(QStringLiteral("seekPreviewDefaultOn"), prefs->seekPreview());
+        // 进度条缩略图（4.9.0 / T-113）：开关写两次读回、尺寸档写读、非法档回中档，收尾恢复默认。
+        prefs->setSeekThumb(false);
+        uiTiers.insert(QStringLiteral("seekThumbOff"), !prefs->seekThumb());
+        prefs->setSeekThumb(true);
+        uiTiers.insert(QStringLiteral("seekThumbDefaultOn"), prefs->seekThumb());
+        prefs->setSeekThumbSize(QStringLiteral("large"));
+        uiTiers.insert(QStringLiteral("seekThumbSizeLarge"), prefs->seekThumbSize());
+        prefs->setSeekThumbSize(QStringLiteral("giant"));
+        uiTiers.insert(QStringLiteral("seekThumbSizeInvalidFallsBack"),
+                       prefs->seekThumbSize() == QLatin1String("medium"));
     }
 
     // 存储整组行为验证：真实写文件、真实删除、真实导出/导入，不是只读键值。

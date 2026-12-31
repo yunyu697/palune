@@ -4215,8 +4215,28 @@ Log: </translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="839"/>
-        <source>鼠标停在进度条上先浮出目标时间和落点线，按下才真正跳转。关掉后只有拖动时才出气泡。预览只给时间，不给画面缩略图：控制条压在原生视频子窗上，拿不到帧像素</source>
-        <translation>Hovering the progress bar first floats the target time and a landing line; the jump only happens on press. Turned off, the bubble appears only while dragging. The preview gives time only, no frame thumbnail: the control bar sits over the native video child window, so frame pixels are out of reach.</translation>
+        <source>鼠标停在进度条上先浮出目标时间和落点线，按下才真正跳转。关掉后只有拖动时才出气泡</source>
+        <translation>Hovering the progress bar first floats the target time and a landing line; the jump only happens on press. Turned off, the bubble appears only while dragging.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="848"/>
+        <source>进度条缩略图</source>
+        <translation>Progress bar thumbnails</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="849"/>
+        <source>鼠标停在进度条或拖动时，气泡位置显示该时刻的画面，定位不用靠时间猜画面。由后台独立实例截帧，不动当前播放；关闭后只显示时间</source>
+        <translation>Hovering or dragging the progress bar shows the frame at that moment in the bubble, so you locate by picture instead of guessing from time. Frames are grabbed by a separate background instance without touching playback; turned off, only the time is shown.</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="857"/>
+        <source>缩略图尺寸</source>
+        <translation>Thumbnail size</translation>
+    </message>
+    <message>
+        <location filename="../qml/SettingsPanel.qml" line="858"/>
+        <source>小 %1 / 中 %2 / 大 %3 像素宽，高按片子长宽比定；关闭缩略图时这一项不生效</source>
+        <translation>Small %1 / Medium %2 / Large %3 pixels wide, height follows the video aspect ratio. Has no effect while thumbnails are off.</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="706"/>

@@ -23,6 +23,7 @@ namespace palune {
 
 class MpvClient;
 class MpvRenderItem;
+class SeekThumbService;
 class AbClipExporter;
 class UpdateService;
 class Settings;
@@ -318,6 +319,9 @@ public:
     Q_INVOKABLE void setWindowSize(int width, int height);
     // 轨道可读名：QML 的轨道菜单 / 设置页都调它，保证同一字幕在三处只有一种叫法。
     Q_INVOKABLE QString trackLabel(const QVariantMap &track) const;
+    // 进度条缩略图（T-113）：传整秒桶，命中缓存直接回 URL（file://），没命中排后台并回空串；
+    // 生成好以后发 seekThumbReady(url, 桶)。开关与档位由 Preferences 决定，QML 不重复判。
+    Q_INVOKABLE QString seekThumb(int bucketSeconds);
 
     ApplyResult applyGeometry(const QRect &rect);
     ApplyResult toggleFullscreenForTest();
@@ -371,6 +375,8 @@ signals:
     // QML 侧据此点亮 chrome：恢复后光标通常在任务栏那侧，没有 hover 事件，
     // 只等鼠标进来会出现「窗口回来了但控制条一直不出现」的观感。
     void restoredFromMinimize();
+    // 进度条缩略图已生成（T-113）：url 是缓存 jpg 的 file:// 地址，bucket 是整秒桶号。
+    void seekThumbReady(const QString &url, int bucketSeconds);
 
 private:
     // holdMs = 0 时按形态取默认停留：读数型 900（连续调节会被下一次调用续期）、动作型 1200。
@@ -395,6 +401,8 @@ private:
     void exportAbSegment(const QString &targetPath);
     // 导出器按需创建：多数会话从不导出，没必要一启动就多一个线程与 libmpv 实例。
     AbClipExporter *m_abExporter = nullptr;
+    // 进度条缩略图后台（T-113）：同样按需创建，第一次 hover 进度条才起线程。
+    SeekThumbService *m_seekThumbs = nullptr;
     QString m_abExportName;
     QTimer *m_burstTimer = nullptr;
     int m_burstLeft = 0;

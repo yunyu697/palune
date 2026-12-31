@@ -141,6 +141,9 @@ const QString kAccentSeed = QStringLiteral("ui.accentSeed");
 const QString kChromeStyle = QStringLiteral("ui.chromeStyle");
 const QString kChromeOpacity = QStringLiteral("ui.chromeOpacity");
 const QString kSeekPreview = QStringLiteral("ui.seekPreview");
+// 4.9.0（T-113）：进度条缩略图开关与尺寸档（small / medium / large）。
+const QString kSeekThumb = QStringLiteral("ui.seekThumb");
+const QString kSeekThumbSize = QStringLiteral("ui.seekThumbSize");
 // 调整提示与鼠标（2.10）：只存档名与开关，像素与步长换算在令牌层与 QML 里各写一次。
 const QString kOsdEnabled = QStringLiteral("ui.osdEnabled");
 const QString kOsdPosition = QStringLiteral("ui.osdPosition");
@@ -513,6 +516,12 @@ void Preferences::reload()
         m_chromeOpacity = 0.92;
     // 悬停预览默认开：不点不动，只是把目标时间先亮出来，关掉也不丢任何功能。
     m_seekPreview = boolValue(kSeekPreview, true);
+    // 缩略图默认开、中档：默认就比「只有时间」好定位，又不会把气泡撑得挡画面。
+    // 档位只认三档，别的值（旧配置、手改成奇怪名字）一律回中档。
+    m_seekThumb = boolValue(kSeekThumb, true);
+    m_seekThumbSize = stringValue(kSeekThumbSize, QStringLiteral("medium"));
+    if (m_seekThumbSize != QLatin1String("small") && m_seekThumbSize != QLatin1String("large"))
+        m_seekThumbSize = QStringLiteral("medium");
 
     // 调整提示默认开、顶部居中、标准宽度：中间偏上是画面主体，压那儿必然挡内容。
     // 位置只认三档、尺寸只认三档，别的值一律回默认，免得旧配置或手改成不可渲染的值。
@@ -1825,6 +1834,26 @@ void Preferences::setSeekPreview(bool value)
         return;
     m_seekPreview = value;
     store(kSeekPreview, value);
+    emit preferencesChanged();
+}
+
+void Preferences::setSeekThumb(bool value)
+{
+    if (value == m_seekThumb)
+        return;
+    m_seekThumb = value;
+    store(kSeekThumb, value);
+    emit preferencesChanged();
+}
+
+void Preferences::setSeekThumbSize(const QString &value)
+{
+    const QString tier = value == QLatin1String("small") || value == QLatin1String("large")
+                             ? value : QStringLiteral("medium");
+    if (tier == m_seekThumbSize)
+        return;
+    m_seekThumbSize = tier;
+    store(kSeekThumbSize, tier);
     emit preferencesChanged();
 }
 

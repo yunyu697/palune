@@ -1,7 +1,17 @@
 #include <QtTest>
 
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QImage>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QUrl>
+
+#include "core/AppPaths.h"
 #include "mpv/LoopMode.h"
 #include "mpv/MpvClient.h"
+#include "mpv/SeekThumbService.h"
 #include "mpv/SkipWindow.h"
 #include "window/WindowController.h"
 
@@ -169,7 +179,107 @@ private slots:
         // 跳到片头（目标被夹到 0）从任何非零位置出发都是后退。
         QCOMPARE(WindowController::seekOsdIcon(0.5, 0.0), QStringLiteral("seek-back.svg"));
     }
+
+    // ---- 进度条缩略图（T-113）----
+
+    void seekThumbBucketFloorsToSecond()
+    {
+        // 桶号与气泡里的 mm:ss 一致：向下取整；负数/0 都归 0 秒。
+        QCOMPARE(SeekThumbService::bucketFor(-3.0), 0);
+        QCOMPARE(SeekThumbService::bucketFor(0.0), 0);
+        QCOMPARE(SeekThumbService::bucketFor(0.999), 0);
+        QCOMPARE(SeekThumbService::bucketFor(29.999), 29);
+        QCOMPARE(SeekThumbService::bucketFor(30.0), 30);
+    }
+
+    void seekThumbTierPixelWidths()
+    {
+        // 出图像素宽 = 逻辑档位宽的 2 倍：小 160 / 中 240 / 大 360；未知档位按中档。
+        QCOMPARE(SeekThumbService::pixelWidthForTier(QStringLiteral("small")), 320);
+        QCOMPARE(SeekThumbService::pixelWidthForTier(QStringLiteral("medium")), 480);
+        QCOMPARE(SeekThumbService::pixelWidthForTier(QStringLiteral("large")), 720);
+        QCOMPARE(SeekThumbService::pixelWidthForTier(QStringLiteral("huge")), 480);
+    }
+
+    void seekThumbCacheKeyedByFile()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        AppPaths::setConfigDirOverride(dir.path());
+        const QString a = SeekThumbService::cacheDir(QStringLiteral("/movies/a.mp4"));
+        const QString b = SeekThumbService::cacheDir(QStringLiteral("/movies/b.mp4"));
+        const QString aAgain = SeekThumbService::cacheDir(QStringLiteral("/movies/a.mp4"));
+        AppPaths::setConfigDirOverride(QString());
+        // 每部片子一个目录（sha1 40 位）：换片不串图，也不互相顶掉；同一路径永远同一目录。
+        QVERIFY(a != b);
+        QVERIFY(a.startsWith(QDir(dir.path()).absoluteFilePath(QStringLiteral("seek-thumbs"))));
+        QCOMPARE(QFileInfo(a).fileName().size(), 40);
+        QCOMPARE(aAgain, a);
+    }
+
+    void seekThumbPruneKeepsNewest()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString sub = dir.path() + QStringLiteral("/pic");
+        QVERIFY(QDir().mkpath(sub));
+        const QDateTime now = QDateTime::currentDateTime();
+        const QStringList names = {QStringLiteral("old.jpg"), QStringLiteral("mid.jpg"),
+                                   QStringLiteral("new.jpg")};
+        for (int i = 0; i < names.size(); ++i) {
+            QFile file(sub + QLatin1Char('/') + names[i]);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write(QByteArray(100, 'x'));
+            file.close();
+            file.open(QIODevice::ReadWrite);
+            file.setFileTime(now.addSecs(-3600 * (names.size() - i)), QFileDevice::FileModificationTime);
+            file.close();
+        }
+        // 上限 250：三张 100 字节只能留两张，最旧的那张必须被删掉。
+        QCOMPARE(SeekThumbService::pruneCache(dir.path(), 250), 1);
+        QVERIFY(!QFileInfo::exists(sub + QStringLiteral("/old.jpg")));
+        QVERIFY(QFileInfo::exists(sub + QStringLiteral("/mid.jpg")));
+        QVERIFY(QFileInfo::exists(sub + QStringLiteral("/new.jpg")));
+        // 没超上限时一个不动。
+        QCOMPARE(SeekThumbService::pruneCache(dir.path(), 1000), 0);
+        QVERIFY(QFileInfo::exists(sub + QStringLiteral("/mid.jpg")));
+    }
+
+    void seekThumbGeneratesFromRealSample()
+    {
+        // 真实截帧集成测：要一个本地样片，CI 没给就跳过（判据靠 --ui-capture 与探针读数兜）。
+        const QString sample = qEnvironmentVariable("PALUNE_SEEKTHUMB_SAMPLE");
+        if (sample.isEmpty() || !QFileInfo::exists(sample))
+            QSKIP("未给 PALUNE_SEEKTHUMB_SAMPLE（真实样片），跳过截帧集成测");
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        AppPaths::setConfigDirOverride(dir.path());
+        SeekThumbService service;
+        QSignalSpy spy(&service, &SeekThumbService::thumbReady);
+        // 30.4 秒落第 30 秒桶；小档出图宽 320；没命中缓存时同步回空串。
+        QCOMPARE(service.thumbFor(sample, 30.4, QStringLiteral("small")), QString());
+        QVERIFY2(spy.wait(8000), "8 秒内没有产出缩略图");
+        QCOMPARE(spy.first().at(1).toInt(), 30);
+        const QString url = spy.first().at(0).toString();
+        const QString file = QUrl(url).toLocalFile();
+        QVERIFY(QFileInfo::exists(file));
+        const QImage image(file);
+        QVERIFY(!image.isNull());
+        QCOMPARE(image.width(), 320);
+        QVERIFY(qAbs(image.height() - 180) <= 2);
+        // 同一桶第二次同步命中缓存，地址一致、不再走后台。
+        QCOMPARE(service.thumbFor(sample, 30.1, QStringLiteral("small")), url);
+        // 大档 720 另出一张，不与小档同文件。
+        QCOMPARE(service.thumbFor(sample, 30.4, QStringLiteral("large")), QString());
+        QVERIFY2(spy.wait(8000), "大档没产出缩略图");
+        const QString largeUrl = spy.last().at(0).toString();
+        QVERIFY(largeUrl != url);
+        const QImage large(QUrl(largeUrl).toLocalFile());
+        QVERIFY(!large.isNull());
+        QCOMPARE(large.width(), 720);
+        AppPaths::setConfigDirOverride(QString());
+    }
 };
 
-QTEST_APPLESS_MAIN(TestPlaybackPolish)
+QTEST_GUILESS_MAIN(TestPlaybackPolish)
 #include "tst_playback_polish.moc"

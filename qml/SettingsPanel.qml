@@ -1350,11 +1350,38 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("进度条悬停预览")
-                            hint: qsTr("鼠标停在进度条上先浮出目标时间和落点线，按下才真正跳转。关掉后只有拖动时才出气泡。预览只给时间，不给画面缩略图：控制条压在原生视频子窗上，拿不到帧像素")
+                            hint: qsTr("鼠标停在进度条上先浮出目标时间和落点线，按下才真正跳转。关掉后只有拖动时才出气泡")
                             tech: "[ui] seekPreview = true / false"
                             SettingSwitch {
                                 checked: prefs.seekPreview
                                 onToggled: function (v) { prefs.seekPreview = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("进度条缩略图")
+                            hint: qsTr("鼠标停在进度条或拖动时，气泡位置显示该时刻的画面，定位不用靠时间猜画面。由后台独立实例截帧，不动当前播放；关闭后只显示时间")
+                            tech: "[ui] seekThumb = true / false"
+                            SettingSwitch {
+                                checked: prefs.seekThumb
+                                onToggled: function (v) { prefs.seekThumb = v }
+                            }
+                        }
+                        SettingRow {
+                            label: qsTr("缩略图尺寸")
+                            hint: qsTr("小 %1 / 中 %2 / 大 %3 像素宽，高按片子长宽比定；关闭缩略图时这一项不生效")
+                                      .arg(tokens.seekThumbWSmall)
+                                      .arg(tokens.seekThumbWMedium)
+                                      .arg(tokens.seekThumbWLarge)
+                            tech: "[ui] seekThumbSize = small / medium / large"
+                            SettingSegments {
+                                enabled: prefs.seekThumb
+                                current: prefs.seekThumbSize
+                                options: [
+                                    { label: qsTr("小"), value: "small" },
+                                    { label: qsTr("中"), value: "medium" },
+                                    { label: qsTr("大"), value: "large" }
+                                ]
+                                onPicked: function (v) { prefs.seekThumbSize = v }
                             }
                         }
                         SettingRow {

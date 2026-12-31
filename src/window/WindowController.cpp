@@ -19,6 +19,7 @@
 #include "mpv/LoopMode.h"
 #include "mpv/MpvClient.h"
 #include "mpv/AbClipExporter.h"
+#include "mpv/SeekThumbService.h"
 #include "mpv/SkipWindow.h"
 #include "player/PlayerState.h"
 #include "settings/Preferences.h"
@@ -1937,6 +1938,24 @@ QString WindowController::thumbnailPathFor(const QString &path) const
         return QString();
     // QML 的 Image.source 要 URL：直接给盘符路径在 Windows 上会被当成相对地址。
     return QUrl::fromLocalFile(file).toString();
+}
+
+QString WindowController::seekThumb(int bucketSeconds)
+{
+    if (!m_player || !m_preferences)
+        return QString();
+    if (!m_preferences->seekThumb())
+        return QString();
+    const QString path = m_player->filePath();
+    if (path.isEmpty())
+        return QString();
+    // 后台实例按需起：从不 hover 进度条的会话不会多一个线程与一个内核实例。
+    if (!m_seekThumbs) {
+        m_seekThumbs = new SeekThumbService(this);
+        connect(m_seekThumbs, &SeekThumbService::thumbReady, this,
+                [this](const QString &url, int bucket) { emit seekThumbReady(url, bucket); });
+    }
+    return m_seekThumbs->thumbFor(path, double(bucketSeconds), m_preferences->seekThumbSize());
 }
 
 void WindowController::tryCaptureThumbnail()

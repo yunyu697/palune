@@ -1149,6 +1149,7 @@ Item {
                     duration: player.duration
                     live: player.live
                     previewEnabled: typeof prefs !== "undefined" ? prefs.seekPreview : true
+                    thumbEnabled: typeof prefs !== "undefined" ? prefs.seekThumb : true
                     onSeekRequested: function (value) { win.action("seekTo", value) }
                     onScrubStarted: win.action("seekScrubBegin")
                     onScrubMoved: function (value) { win.action("seekScrubTo", value) }

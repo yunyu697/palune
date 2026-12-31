@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import "../tokens"
 import "SeekScrub.js" as SeekScrub
@@ -34,8 +35,20 @@ Item {
     property double nowMs: 0
     // <0 表示鼠标不在轨道上；>=0 时显示悬停预览（设置里可关）。
     property real hoverRatio: -1
+    // 截图取证用（T-113）：PALUNE_SHOT_PIN=seek-hover 时把悬停预览钉在 62% 处——
+    // 锁屏会话里移不了真鼠标，只能从这里造出悬停这一帧。
+    readonly property bool shotHoverPinned: typeof win !== "undefined"
+        && typeof win.shotPin === "function" && win.shotPin("seek-hover")
+    readonly property real hoverRatioShown: seek.shotHoverPinned ? 0.62 : seek.hoverRatio
     // 悬停预览总开关（[ui] seekPreview）：关掉后只有拖动才出气泡。
     property bool previewEnabled: true
+    // 画面缩略图开关（[ui] seekThumb，T-113）：开着时气泡换成「该时刻画面 + 时间条」。
+    property bool thumbEnabled: true
+    // 当前气泡的缩略图地址与所属整秒桶：桶对不上不换图，
+    // 免得出现「时间已经指到新的落点、画面还停着上一格」。
+    property string thumbUrl: ""
+    property int thumbBucket: -1
+    property bool thumbImageReady: false
     // 截图/取证用：不按下鼠标也能强制显示预览气泡。
     property bool forcePreview: false
     signal seekRequested(real value)
@@ -64,16 +77,76 @@ Item {
     // （它已经含了松手后的落点，鼠标一离开轨道气泡不会跳回旧时间）。
     readonly property real previewRatio: seek.dragRatio >= 0
         ? seek.dragRatio
-        : (seek.hoverRatio >= 0 ? seek.hoverRatio : seek.displayFrame.ratio)
+        : (seek.hoverRatioShown >= 0 ? seek.hoverRatioShown : seek.displayFrame.ratio)
     readonly property bool previewVisible: !seek.live && seek.duration > 0
         && (seek.dragRatio >= 0
-            || (seek.previewEnabled && seek.hoverRatio >= 0)
+            || (seek.previewEnabled && seek.hoverRatioShown >= 0)
             || seek.forcePreview)
     // 悬停/拖动时滑块放大一档：热区和视觉同时"变胖"，抓得住的信号才明确。
     readonly property bool active: seek.dragRatio >= 0
-        || (seek.previewEnabled && seek.hoverRatio >= 0)
+        || (seek.previewEnabled && seek.hoverRatioShown >= 0)
+
+    // ---- 缩略图（T-113）----
+    // 气泡要的是哪一秒的缩略图（整秒桶，与时间标签向下取整一致）；<0 = 不要。
+    readonly property int thumbWantedBucket: seek.thumbEnabled && seek.previewVisible
+        && !seek.live && seek.duration > 0
+        ? Math.floor(seek.previewRatio * seek.duration) : -1
+    // 图已就绪且桶对得上才把时间气泡换成缩略图卡；否则退回纯时间气泡。
+    readonly property bool thumbReady: seek.thumbUrl !== ""
+        && seek.thumbBucket === seek.thumbWantedBucket && seek.thumbImageReady
+    // 显示尺寸：按片子长宽比装进档位框（宽 seekThumbW、高 seekThumbH），竖屏不撑出画面。
+    readonly property real thumbAspect: thumbImage.implicitWidth > 0 && thumbImage.implicitHeight > 0
+        ? thumbImage.implicitHeight / thumbImage.implicitWidth : 9 / 16
+    readonly property real thumbShowW: seek.thumbAspect >= tokens.seekThumbH / tokens.seekThumbW
+        ? tokens.seekThumbW
+        : Math.round(tokens.seekThumbH / seek.thumbAspect)
+    readonly property real thumbShowH: Math.round(seek.thumbShowW * seek.thumbAspect)
 
     Tokens { id: tokens }
+
+    // 位置停下 90ms 再问后台：拖动时连发几十个请求也只留最后那一格。
+    Timer {
+        id: thumbDebounce
+        interval: 90
+        repeat: false
+        onTriggered: seek.requestThumb()
+    }
+    onThumbWantedBucketChanged: {
+        if (seek.thumbWantedBucket < 0) {
+            seek.thumbBucket = -1
+            seek.thumbUrl = ""
+            seek.thumbImageReady = false
+            thumbDebounce.stop()
+            return
+        }
+        if (seek.thumbWantedBucket !== seek.thumbBucket) {
+            seek.thumbUrl = ""
+            seek.thumbImageReady = false
+        }
+        thumbDebounce.restart()
+    }
+    // 命中缓存时同步拿到地址；没命中则由后台生成后发 seekThumbReady 回来。
+    function requestThumb() {
+        const bucket = seek.thumbWantedBucket
+        if (bucket < 0)
+            return
+        if (typeof win === "undefined" || win === null || typeof win.seekThumb !== "function")
+            return
+        const url = win.seekThumb(bucket)
+        if (url && url.length > 0 && bucket === seek.thumbWantedBucket) {
+            seek.thumbBucket = bucket
+            seek.thumbUrl = url
+        }
+    }
+    Connections {
+        target: typeof win !== "undefined" && win !== null ? win : null
+        function onSeekThumbReady(url, bucket) {
+            if (bucket !== seek.thumbWantedBucket)
+                return
+            seek.thumbBucket = bucket
+            seek.thumbUrl = url
+        }
+    }
 
     // 落点期间每 16ms 推一次时钟：超时是「时间流逝」判出来的，属性绑定不会自己重算。
     // 落定后立刻停表并把落点清掉，回到纯绑定状态。
@@ -203,11 +276,78 @@ Item {
             }
         }
 
-        // 预览气泡：拖动中显示目标时间；开着悬停预览时，鼠标停在轨道上也显示。
+        // 缩略图卡（T-113）：画面在上，时间条压在画面下缘；圆角靠蒙版裁（矩形 radius 不裁子项），
+        // 描边单独叠一层。画面尺寸由档位框与片子长宽比推出来，全部读令牌，不裸写像素。
+        Item {
+            id: thumbCard
+            visible: seek.previewVisible && seek.thumbReady
+            z: 20
+            width: seek.thumbShowW
+            height: seek.thumbShowH
+            y: -height - tokens.spaceXS
+            x: Math.round(Math.min(trackBg.width - width,
+                                   Math.max(0, trackBg.width * seek.previewRatio - width / 2)))
+
+            Image {
+                id: thumbImage
+                visible: false
+                anchors.fill: parent
+                source: seek.thumbUrl
+                asynchronous: true
+                cache: false
+                smooth: true
+                fillMode: Image.PreserveAspectFit
+                onStatusChanged: seek.thumbImageReady = status === Image.Ready
+            }
+            // 蒙版源必须自己开层：MultiEffect 的 maskSource 只认带纹理的项，
+            // 只给 Rectangle 开 visible:false 的话遮罩拿不到内容，整张缩略图不画。
+            Rectangle {
+                id: thumbMask
+                visible: false
+                layer.enabled: true
+                anchors.fill: parent
+                radius: tokens.radiusS
+                color: tokens.text
+            }
+            MultiEffect {
+                anchors.fill: parent
+                source: thumbImage
+                maskEnabled: true
+                maskSource: thumbMask
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: tokens.radiusS
+                color: "transparent"
+                border.width: tokens.stroke
+                border.color: tokens.borderStrong
+            }
+            Rectangle {
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: tokens.spaceXS
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: thumbTime.implicitWidth + tokens.spaceM * 2
+                height: tokens.chipH
+                radius: tokens.radiusS
+                color: tokens.layerSolid
+                border.width: tokens.stroke
+                border.color: tokens.borderStrong
+                Text {
+                    id: thumbTime
+                    anchors.centerIn: parent
+                    text: fmtTime(seek.previewRatio * seek.duration)
+                    color: tokens.text
+                    font.pixelSize: tokens.fontS
+                    font.family: tokens.fontMono
+                }
+            }
+        }
+
+        // 预览气泡（没有缩略图时的样子）：拖动中显示目标时间；开着悬停预览时，鼠标停在轨道上也显示。
         // 固定在轨道上方（不压住进度条），x 取整避免文字/描边发虚。
         Rectangle {
             id: previewBubble
-            visible: seek.previewVisible
+            visible: seek.previewVisible && !seek.thumbReady
             z: 20
             width: previewLabel.implicitWidth + tokens.spaceM * 2
             height: tokens.chipH

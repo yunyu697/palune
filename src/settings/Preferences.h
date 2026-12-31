@@ -249,8 +249,13 @@ class Preferences : public QObject
     Q_PROPERTY(double chromeOpacity READ chromeOpacity WRITE setChromeOpacity
                    NOTIFY preferencesChanged)
     // 进度条悬停预览：鼠标停在轨道上先浮出目标时间，按下才定位（默认开）。
-    // 不做画面缩略图——控制条压在原生视频子窗上，拿不到帧像素。
     Q_PROPERTY(bool seekPreview READ seekPreview WRITE setSeekPreview NOTIFY preferencesChanged)
+    // 进度条缩略图（4.9.0 / T-113）：悬停/拖动时在时间气泡处显示该时刻画面（默认开）。
+    // 2.2.3 曾写「不给画面缩略图」——那时只有主内核取不到像素；现在由独立后台实例截帧。
+    Q_PROPERTY(bool seekThumb READ seekThumb WRITE setSeekThumb NOTIFY preferencesChanged)
+    // 缩略图尺寸：small / medium / large（160 / 240 / 360 逻辑宽，按 2 倍像素出图）。
+    Q_PROPERTY(QString seekThumbSize READ seekThumbSize WRITE setSeekThumbSize
+                   NOTIFY preferencesChanged)
 
     // ---------- 调整提示（OSD，2.10） ----------
     // 调节类动作（音量/倍速/跳转/换轨/循环…）的即时反馈。关掉只是不显示，动作照旧生效。
@@ -524,6 +529,10 @@ public:
     void setChromeOpacity(double value);
     bool seekPreview() const { return m_seekPreview; }
     void setSeekPreview(bool value);
+    bool seekThumb() const { return m_seekThumb; }
+    void setSeekThumb(bool value);
+    QString seekThumbSize() const { return m_seekThumbSize; }
+    void setSeekThumbSize(const QString &value);
 
     bool osdEnabled() const { return m_osdEnabled; }
     void setOsdEnabled(bool value);
@@ -764,6 +773,8 @@ private:
     QString m_chromeStyle = QStringLiteral("tinted");
     double m_chromeOpacity = 0.92;
     bool m_seekPreview = true;
+    bool m_seekThumb = true;
+    QString m_seekThumbSize = QStringLiteral("medium");
     // 调整提示（2.10）：显示开关 + 位置 + 尺寸。
     bool m_osdEnabled = true;
     QString m_osdPosition = QStringLiteral("top");

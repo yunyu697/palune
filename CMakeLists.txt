@@ -111,6 +111,8 @@ add_library(palune_core STATIC
     src/mpv/MpvClient.h
     src/mpv/AbClipExporter.cpp
     src/mpv/AbClipExporter.h
+    src/mpv/SeekThumbService.cpp
+    src/mpv/SeekThumbService.h
     src/player/PlayerState.cpp
     src/player/PlayerState.h
     src/settings/Settings.cpp

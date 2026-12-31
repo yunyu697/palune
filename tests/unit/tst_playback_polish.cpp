@@ -194,11 +194,12 @@ private slots:
 
     void seekThumbTierPixelWidths()
     {
-        // 出图像素宽 = 逻辑档位宽的 2 倍：小 160 / 中 240 / 大 360；未知档位按中档。
-        QCOMPARE(SeekThumbService::pixelWidthForTier(QStringLiteral("small")), 320);
-        QCOMPARE(SeekThumbService::pixelWidthForTier(QStringLiteral("medium")), 480);
-        QCOMPARE(SeekThumbService::pixelWidthForTier(QStringLiteral("large")), 720);
-        QCOMPARE(SeekThumbService::pixelWidthForTier(QStringLiteral("huge")), 480);
+        // 出图像素宽 = 逻辑档位宽的 2 倍：小 240 / 中 360 / 大 480 / 特大 640；未知档位按中档。
+        QCOMPARE(SeekThumbService::pixelWidthForTier(QStringLiteral("small")), 480);
+        QCOMPARE(SeekThumbService::pixelWidthForTier(QStringLiteral("medium")), 720);
+        QCOMPARE(SeekThumbService::pixelWidthForTier(QStringLiteral("large")), 960);
+        QCOMPARE(SeekThumbService::pixelWidthForTier(QStringLiteral("xlarge")), 1280);
+        QCOMPARE(SeekThumbService::pixelWidthForTier(QStringLiteral("huge")), 720);
     }
 
     void seekThumbCacheKeyedByFile()
@@ -256,7 +257,7 @@ private slots:
         AppPaths::setConfigDirOverride(dir.path());
         SeekThumbService service;
         QSignalSpy spy(&service, &SeekThumbService::thumbReady);
-        // 30.4 秒落第 30 秒桶；小档出图宽 320；没命中缓存时同步回空串。
+        // 30.4 秒落第 30 秒桶；小档出图宽 480（原中档）；没命中缓存时同步回空串。
         QCOMPARE(service.thumbFor(sample, 30.4, QStringLiteral("small")), QString());
         QVERIFY2(spy.wait(8000), "8 秒内没有产出缩略图");
         QCOMPARE(spy.first().at(1).toInt(), 30);
@@ -265,18 +266,18 @@ private slots:
         QVERIFY(QFileInfo::exists(file));
         const QImage image(file);
         QVERIFY(!image.isNull());
-        QCOMPARE(image.width(), 320);
-        QVERIFY(qAbs(image.height() - 180) <= 2);
+        QCOMPARE(image.width(), 480);
+        QVERIFY(qAbs(image.height() - 270) <= 2);
         // 同一桶第二次同步命中缓存，地址一致、不再走后台。
         QCOMPARE(service.thumbFor(sample, 30.1, QStringLiteral("small")), url);
-        // 大档 720 另出一张，不与小档同文件。
-        QCOMPARE(service.thumbFor(sample, 30.4, QStringLiteral("large")), QString());
-        QVERIFY2(spy.wait(8000), "大档没产出缩略图");
-        const QString largeUrl = spy.last().at(0).toString();
-        QVERIFY(largeUrl != url);
-        const QImage large(QUrl(largeUrl).toLocalFile());
-        QVERIFY(!large.isNull());
-        QCOMPARE(large.width(), 720);
+        // 特大档 1280 另出一张，不与小档同文件。
+        QCOMPARE(service.thumbFor(sample, 30.4, QStringLiteral("xlarge")), QString());
+        QVERIFY2(spy.wait(8000), "特大档没产出缩略图");
+        const QString xlargeUrl = spy.last().at(0).toString();
+        QVERIFY(xlargeUrl != url);
+        const QImage xlarge(QUrl(xlargeUrl).toLocalFile());
+        QVERIFY(!xlarge.isNull());
+        QCOMPARE(xlarge.width(), 1280);
         AppPaths::setConfigDirOverride(QString());
     }
 };

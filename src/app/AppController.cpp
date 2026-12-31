@@ -4404,6 +4404,8 @@ void AppController::runPreferencesProbe(const QString &path)
         uiTiers.insert(QStringLiteral("seekThumbDefaultOn"), prefs->seekThumb());
         prefs->setSeekThumbSize(QStringLiteral("large"));
         uiTiers.insert(QStringLiteral("seekThumbSizeLarge"), prefs->seekThumbSize());
+        prefs->setSeekThumbSize(QStringLiteral("xlarge"));
+        uiTiers.insert(QStringLiteral("seekThumbSizeXLarge"), prefs->seekThumbSize());
         prefs->setSeekThumbSize(QStringLiteral("giant"));
         uiTiers.insert(QStringLiteral("seekThumbSizeInvalidFallsBack"),
                        prefs->seekThumbSize() == QLatin1String("medium"));

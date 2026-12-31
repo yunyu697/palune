@@ -517,10 +517,11 @@ void Preferences::reload()
     // 悬停预览默认开：不点不动，只是把目标时间先亮出来，关掉也不丢任何功能。
     m_seekPreview = boolValue(kSeekPreview, true);
     // 缩略图默认开、中档：默认就比「只有时间」好定位，又不会把气泡撑得挡画面。
-    // 档位只认三档，别的值（旧配置、手改成奇怪名字）一律回中档。
+    // 档位只认四档（beta24 起小/中/大/特大），别的值（旧配置、手改成奇怪名字）一律回中档。
     m_seekThumb = boolValue(kSeekThumb, true);
     m_seekThumbSize = stringValue(kSeekThumbSize, QStringLiteral("medium"));
-    if (m_seekThumbSize != QLatin1String("small") && m_seekThumbSize != QLatin1String("large"))
+    if (m_seekThumbSize != QLatin1String("small") && m_seekThumbSize != QLatin1String("medium")
+        && m_seekThumbSize != QLatin1String("large") && m_seekThumbSize != QLatin1String("xlarge"))
         m_seekThumbSize = QStringLiteral("medium");
 
     // 调整提示默认开、顶部居中、标准宽度：中间偏上是画面主体，压那儿必然挡内容。
@@ -1848,7 +1849,8 @@ void Preferences::setSeekThumb(bool value)
 
 void Preferences::setSeekThumbSize(const QString &value)
 {
-    const QString tier = value == QLatin1String("small") || value == QLatin1String("large")
+    const QString tier = value == QLatin1String("small") || value == QLatin1String("medium")
+                                 || value == QLatin1String("large") || value == QLatin1String("xlarge")
                              ? value : QStringLiteral("medium");
     if (tier == m_seekThumbSize)
         return;

@@ -176,11 +176,14 @@ QImage grabFrame(void *ctx, const Api &api)
 
 int SeekThumbService::pixelWidthForTier(const QString &tier)
 {
+    // beta24：小档 = 原中档 480（显示 240），中 720（360）、大 960（480）、特大 1280（640）。
     if (tier == QLatin1String("small"))
-        return 320;
+        return 480;
     if (tier == QLatin1String("large"))
-        return 720;
-    return 480;
+        return 960;
+    if (tier == QLatin1String("xlarge"))
+        return 1280;
+    return 720;
 }
 
 int SeekThumbService::bucketFor(double seconds)

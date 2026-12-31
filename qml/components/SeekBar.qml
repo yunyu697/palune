@@ -40,6 +40,11 @@ Item {
     readonly property bool shotHoverPinned: typeof win !== "undefined"
         && typeof win.shotPin === "function" && win.shotPin("seek-hover")
     readonly property real hoverRatioShown: seek.shotHoverPinned ? 0.62 : seek.hoverRatio
+    // 截图取证用（beta24）：PALUNE_SHOT_PIN=seek-drag 把拖动态钉在 62%——
+    // 锁屏会话按不住鼠标，用这一帧证明「拖动期只出时间气泡，不叠缩略图」。
+    readonly property bool shotDragPinned: typeof win !== "undefined"
+        && typeof win.shotPin === "function" && win.shotPin("seek-drag")
+    Component.onCompleted: if (seek.shotDragPinned) seek.dragRatio = 0.62
     // 悬停预览总开关（[ui] seekPreview）：关掉后只有拖动才出气泡。
     property bool previewEnabled: true
     // 画面缩略图开关（[ui] seekThumb，T-113）：开着时气泡换成「该时刻画面 + 时间条」。
@@ -86,11 +91,14 @@ Item {
     readonly property bool active: seek.dragRatio >= 0
         || (seek.previewEnabled && seek.hoverRatioShown >= 0)
 
-    // ---- 缩略图（T-113）----
+    // ---- 缩略图（T-113，beta24 收口）----
+    // 只在「鼠标停在轨道上、没按下」时出缩略图：拖动时画面已经跟着指针走（T-111），
+    // 同一位置再叠一张缩略图既重复又挡画面，所以拖动期只留时间气泡。
+    readonly property bool thumbHovering: seek.dragRatio < 0 && seek.previewEnabled
+        && seek.hoverRatioShown >= 0 && !seek.live && seek.duration > 0
     // 气泡要的是哪一秒的缩略图（整秒桶，与时间标签向下取整一致）；<0 = 不要。
-    readonly property int thumbWantedBucket: seek.thumbEnabled && seek.previewVisible
-        && !seek.live && seek.duration > 0
-        ? Math.floor(seek.previewRatio * seek.duration) : -1
+    readonly property int thumbWantedBucket: seek.thumbEnabled && seek.thumbHovering
+        ? Math.floor(seek.hoverRatioShown * seek.duration) : -1
     // 图已就绪且桶对得上才把时间气泡换成缩略图卡；否则退回纯时间气泡。
     readonly property bool thumbReady: seek.thumbUrl !== ""
         && seek.thumbBucket === seek.thumbWantedBucket && seek.thumbImageReady

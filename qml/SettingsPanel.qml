@@ -1359,7 +1359,7 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("进度条缩略图")
-                            hint: qsTr("鼠标停在进度条或拖动时，气泡位置显示该时刻的画面，定位不用靠时间猜画面。由后台独立实例截帧，不动当前播放；关闭后只显示时间")
+                            hint: qsTr("鼠标停在进度条上时，气泡位置显示光标处的画面，定位不用靠时间猜画面；拖动时画面直接跟手，不再叠缩略图。由后台独立实例截帧，不动当前播放；关闭后只显示时间")
                             tech: "[ui] seekThumb = true / false"
                             SettingSwitch {
                                 checked: prefs.seekThumb
@@ -1368,18 +1368,20 @@ Item {
                         }
                         SettingRow {
                             label: qsTr("缩略图尺寸")
-                            hint: qsTr("小 %1 / 中 %2 / 大 %3 像素宽，高按片子长宽比定；关闭缩略图时这一项不生效")
+                            hint: qsTr("小 %1 / 中 %2 / 大 %3 / 特大 %4 像素宽，高按片子长宽比定；关闭缩略图时这一项不生效")
                                       .arg(tokens.seekThumbWSmall)
                                       .arg(tokens.seekThumbWMedium)
                                       .arg(tokens.seekThumbWLarge)
-                            tech: "[ui] seekThumbSize = small / medium / large"
+                                      .arg(tokens.seekThumbWXLarge)
+                            tech: "[ui] seekThumbSize = small / medium / large / xlarge"
                             SettingSegments {
                                 enabled: prefs.seekThumb
                                 current: prefs.seekThumbSize
                                 options: [
                                     { label: qsTr("小"), value: "small" },
                                     { label: qsTr("中"), value: "medium" },
-                                    { label: qsTr("大"), value: "large" }
+                                    { label: qsTr("大"), value: "large" },
+                                    { label: qsTr("特大"), value: "xlarge" }
                                 ]
                                 onPicked: function (v) { prefs.seekThumbSize = v }
                             }

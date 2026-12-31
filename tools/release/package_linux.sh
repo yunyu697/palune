@@ -109,11 +109,14 @@ if command -v rpmbuild >/dev/null 2>&1; then
     RPM_TOP="${BUILD_DIR}/rpmbuild"
     rm -rf "$RPM_TOP"
     mkdir -p "$RPM_TOP"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
-    # rpm 的 Release 不允许出现 '-'，alpha 后缀改成 ".alphaN"。
-    RPM_RELEASE="0.${VERSION#1.0.0-}"
+    # rpm 的 Version/Release 不允许出现 '-'，任意主版本下的预发布后缀改成 ".betaN"。
+    RPM_VERSION="${VERSION%%-*}"
+    RPM_SUFFIX=""
+    case "${VERSION}" in *-*) RPM_SUFFIX=".${VERSION#*-}" ;; esac
+    RPM_RELEASE="0${RPM_SUFFIX}"
     cat > "$RPM_TOP/SPECS/palune.spec" <<EOF
 Name: palune
-Version: 1.0.0
+Version: ${RPM_VERSION}
 Release: ${RPM_RELEASE}
 Summary: Palune media player
 License: LGPL-3.0-or-later

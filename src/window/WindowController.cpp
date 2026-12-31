@@ -2981,10 +2981,9 @@ void WindowController::action(const QString &name, const QVariant &value)
             const bool scrubbing = m_player->scrubbing();
             const double anchor = scrubbing ? m_player->scrubAnchor() : m_player->position();
             const double target = qMax(0.0, qMin(value.toDouble(), m_player->duration()));
-            // 预览已经精确落到（或正在落到）松手这一刻的位置时，不再重解一遍：
-            // 再发一次 exact seek 等于从关键帧重解到同一帧，那一下停顿就是「松手卡一下」。
-            if (!scrubbing || qAbs(m_player->scrubLandedTarget() - target) > 0.05)
-                m_player->seek(target);
+            // T-124：拖动预览只落关键帧（跟手），松手必须由 seek() 走「关键帧→精确」两段式收束；
+            // 少了精确段，画面会停在离落点最近的关键帧上。
+            m_player->seek(target);
             m_player->endScrub();
             showSeekOsd(seekOsdIcon(anchor, target), target);
         }

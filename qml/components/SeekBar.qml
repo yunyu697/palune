@@ -432,8 +432,17 @@ Item {
             onPressed: function (mouse) {
                 pressChapter = chapterAt(mouse.x)
                 pressX = mouse.x
-                seek.scrubActive = false
-                seek.dragRatio = ratioAt(mouse.x)
+                const ratio = ratioAt(mouse.x)
+                seek.dragRatio = ratio
+                // T-124：按下就发关键帧预览，画面不等松手才动；松手后由 seekTo 的精确段收束。
+                // 按在章节刻度上不抢先预览：那一下是跳章，松手走 setChapter。
+                if (pressChapter < 0 && seek.duration > 0) {
+                    seek.scrubActive = true
+                    seek.scrubStarted()
+                    seek.scrubMoved(ratio * seek.duration)
+                } else {
+                    seek.scrubActive = false
+                }
             }
             onPositionChanged: function (mouse) {
                 seek.hoverRatio = ratioAt(mouse.x)

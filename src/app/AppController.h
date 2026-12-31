@@ -72,6 +72,9 @@ public:
         // --seek-scrub-probe：离屏跑一遍「拖动→松手→播放器到位」，逐帧记下进度条
         // 显示的比例与时间，验证松手不弹回旧位置（T-103）。
         QString seekScrubProbe;
+        // --seek-latency-probe：真实窗口里打开 --video，量点击落点后
+        // 命令→PLAYBACK_RESTART→时间戳/首帧的端到端耗时（4K 定位性能基线）。
+        QString seekLatencyProbe;
         // --queue-dock-probe：在真实壳层上跑一遍「开关关→钉右缘→点开→移开→钉右缘→关」，
         // 逐步记下面板在不在、开关在哪一档，验证 T-105 的显隐规则。
         QString queueDockProbe;
@@ -122,6 +125,8 @@ private:
     void runSeekPreviewShot();
     // --seek-scrub-probe：离屏驱动 SeekBar 走一遍松手→到位，逐帧落 JSON 读数。
     void runSeekScrubProbe();
+    // --seek-latency-probe：真实窗口里量点击定位的端到端耗时，落 JSON。
+    void runSeekLatencyProbe();
     // --queue-dock-probe：真实壳层上跑「开关关→钉右缘→点开→移开→钉右缘→关」，落 JSON 读数。
     void runQueueDockProbe();
     // --chrome-band-probe：钉顶带/底带热区各一遍，断言「只亮对应对」，并量右缘热区让开的区段。

@@ -4,6 +4,7 @@
 #include <QLibrary>
 #include <QObject>
 #include <QTimer>
+#include <atomic>
 #include <cstdint>
 
 struct mpv_handle;
@@ -121,6 +122,15 @@ public:
     double scrubLandedTarget() const { return m_scrubLastExactTarget; }
     // 距上一次 seek（含拖动预览）过去多少毫秒；从没 seek 过返回一个极大值。
     qint64 msSinceLastSeek() const;
+    // 定位耗时探针（--seek-latency-probe）用的观测值：最近一次 seek 命令发出到内核
+    // 回 PLAYBACK_RESTART 的毫秒数，以及累计完成次数/渲染帧数（渲染线程原子递增）。
+    qint64 lastPlaybackRestartMs() const { return m_lastPlaybackRestartMs; }
+    int playbackRestartCount() const { return m_playbackRestartCount; }
+    quint64 renderedFrameCount() const { return m_renderedFrameCount.load(); }
+    // 两段式定位（T-124）：同一回点击从命令发出到关键帧预览帧、到最终精确帧的耗时。
+    qint64 lastSeekKeyframeMs() const { return m_lastSeekKeyframeMs; }
+    qint64 lastSeekExactMs() const { return m_lastSeekExactMs; }
+    int seekCompletedCount() const { return m_seekCompletedCount; }
     // 暂停态下强制重绘当前帧（同位置 seek），用于失焦/最小化恢复时清除合成残留。
     Q_INVOKABLE void refreshFrame();
     Q_INVOKABLE void setVolume(double volume);
@@ -528,6 +538,26 @@ private:
     double m_scrubPendingTarget = -1.0;
     double m_scrubLastExactTarget = -1.0;
     QElapsedTimer m_lastSeekTimer;
+    qint64 m_lastPlaybackRestartMs = -1;
+    int m_playbackRestartCount = 0;
+    std::atomic<quint64> m_renderedFrameCount{0};
+    // ── 两段式定位（T-124）──────────────────────────────────────────────────
+    // 单击/快捷键/系统定位都先发 absolute+keyframes：长 GOP 4K 片源从关键帧起播只要几十毫秒，
+    // 画面立刻有反馈；PLAYBACK_RESTART 回来后紧接着发 absolute+exact 收束到落点帧。
+    // 期间由本状态机暂时按住内核，精确帧到位才恢复播放，避免关键帧位置先漏出一截声音。
+    QTimer *m_seekWatchdog = nullptr;
+    bool m_seekActive = false;
+    bool m_seekExactPhase = false;
+    bool m_seekOwnsPause = false;
+    double m_seekTarget = -1.0;
+    QElapsedTimer m_seekSequenceTimer;
+    qint64 m_lastSeekKeyframeMs = -1;
+    qint64 m_lastSeekExactMs = -1;
+    int m_seekCompletedCount = 0;
+    // 内部步骤：取消/接管拖动预览、发起两段式定位与收尾、内核事件回调。
+    void cancelFinalSeekForScrub();
+    void finishFinalSeek();
+    void onFinalSeekRestart();
 };
 
 } // namespace palune

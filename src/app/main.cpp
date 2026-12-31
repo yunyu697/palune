@@ -414,6 +414,7 @@ int main(int argc, char *argv[])
     options.libraryGateProbe = hasArg(argc, argv, "--library-gate-probe");
     options.seekPreviewShot = valueArg(argc, argv, "--seek-preview-shot");
     options.seekScrubProbe = valueArg(argc, argv, "--seek-scrub-probe");
+    options.seekLatencyProbe = valueArg(argc, argv, "--seek-latency-probe");
     options.queueDockProbe = valueArg(argc, argv, "--queue-dock-probe");
     options.chromeBandProbe = valueArg(argc, argv, "--chrome-band-probe");
     options.qmlCheck = hasArg(argc, argv, "--qml-check");
@@ -457,7 +458,7 @@ int main(int argc, char *argv[])
                                 "--ui-theme", "--ui-panel", "--ui-capture", "--ui-screen-capture", "--ui-actions", "--ui-size", "--lang",
                                 "--settings-query", "--settings-search-select",
                                 "--settings-preset",
-                                "--seek-preview-shot", "--seek-scrub-probe",
+                                "--seek-preview-shot", "--seek-scrub-probe", "--seek-latency-probe",
                                 "--queue-dock-probe",
                                 "--chrome-band-probe",
                                 "--assoc-root", "--pq-seconds", "--pq-shot"};

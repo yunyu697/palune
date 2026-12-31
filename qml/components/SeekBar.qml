@@ -403,7 +403,10 @@ Item {
                 return Math.max(0, Math.min(1, x / Math.max(1, trackBg.width)))
             }
 
-            onEntered: function (mouse) { seek.hoverRatio = ratioAt(mouse.x) }
+            // T-116：MouseArea.entered() 没有事件参数（Qt 6.9 头文件 entered()），
+            // 以前写成 function (mouse) 取 mouse.x，进轨道那一刻抛 TypeError，悬停比例
+            // 就没写上——光标停住不进 onPositionChanged 时干脆不出预览。改用 mouseX 属性。
+            onEntered: seek.hoverRatio = ratioAt(trackMouse.mouseX)
             onExited: seek.hoverRatio = -1
 
             function chapterAt(x) {

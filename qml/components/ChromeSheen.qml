@@ -14,7 +14,7 @@ Rectangle {
     // 光衰减到 0 的位置（占底板高度的比例）。0.18 在 64 高的条上约 12 像素。
     property real reach: 0.18
 
-    Tokens { id: tokens }
+    readonly property QtObject tokens: Tokens
 
     visible: tokens.chromeStyleTier === "glass"
     radius: cornerRadius

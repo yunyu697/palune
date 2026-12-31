@@ -1,6 +1,6 @@
 # Palune 待办（唯一清单）
 
-**待办 117 · 进行中 0 · 待验收 23 · 已完成 79 · 挂账 15 · 待开工 1**
+**待办 118 · 进行中 0 · 待验收 23 · 已完成 80 · 挂账 15 · 待开工 1**
 
 主线（2026-12-26 四次校准）：产品目标是「原生感标杆的上手体验 + 高控制粒度播放器的可控性 + 媒体库连接，整体体验超过两者」，**不是**复刻 mpv 配置生态。执行顺序改为**先有全局设计，再谈功能**：
 
@@ -69,6 +69,7 @@
 | ID | 内容 | 出口判据 | 状态 |
 | --- | --- | --- | --- |
 | T-120 | 显示模型统一（ADR-0005）：面板状态收敛到 `Main.overlayPanel`，`ShowModel.js` 统一表面判据，LayoutA/C 接入；C 进度条宽度冲突、LibraryPanel 死分支、IconButton 禁用态、容量账本逐枚计费、分带位写入、SeekBar 预览条件收敛、设置形态按尺寸且删旧 `settingsLoader`、悬停揭示规范 | `tst_showmodel` 9 过 / `tst_seekscrub` 11 过 / `qml-check` 49 过 / 30 项静态门禁过 / 已发 4.9.0-beta30（tag `4f1ccd9`，CI 全绿；win-x64.exe sha256 `c30a76fe…`） | 已完成 |
+| T-121 | 性能治理批：Tokens 改 QML 单例、SettingSegments 消 cellWidth 绑定环、缩略图异步抓帧、MpvClient 事件唤醒+50ms 看门狗、预热避开播放 | 冷启动 2156–2214→1940–1998ms、RSS 295→242MB（播放 379→323–329MB）、15s 丢帧 14–17→8–13、绑定环 0；qml-check 49/49、静态门禁 30 项通过 | 已完成（4.9.0-beta31） |
 | T-11 | B 的 `barGap` 12 是否收到 ≤8 | 定论入 DESIGN-SYSTEM | 已完成（保 12；B 圆角 8 边线内收 2.34px，1.7px 旧读数作废） |
 | T-12 | 卡片档四周 8px 露视频底是否接受 | 定论入 DESIGN-SYSTEM | 已完成（外缝 8 保，缝里即画面） |
 | T-13 | C 面板打开时窗控三键是否隐藏 | 定论 + 三皮肤一致 | 已完成（`drawerCovering` 藏三键，C 抽屉机侧图证） |
@@ -100,7 +101,7 @@
 | T-83 | 媒体库行级右键（拆自 T-82） | `LibraryPanel.qml` 四套 delegate 各给一份右键（播放 / 加入队列 / 资源管理器打开 / 从库移除），共用一个入口、复用已有媒体库 API | 挂账（四套 delegate 坐标与选中态换算成本高于队列单列表，等 T-82 实测反馈再定） |
 | T-84 | 4.9.0-beta7 实测：窗口圆角有明显锯齿 | 外框弧改由 DWM 合成画（Win11 只有这条路带抗锯齿），Region 只留作 Win10 兜底；面板/卡片同心链与三皮肤圆角令牌随机制一起重算，不靠补描边遮 | 已完成（beta8）：读数与门禁原文见 `CHANGELOG.md`「待办清单瘦身：T-84」段 |
 | T-85 | 4.9.0-beta1～beta9 九版没有更新日志（release-notes 只到 4.8.1），且中文补齐后仍缺英文通道 | `docs/release-notes/` 每版中英各一份，第一人称写判断与代价，不写悬项；英文对齐 `4.8.1.en.md` 的结构与收尾句 | 已完成：中文 `4.9.0-beta1.md`～`4.9.0-beta9.md` 九份、英文 `4.9.0-beta1.en.md`～`4.9.0-beta9.en.md` 九份，`check_docs` OK。英文按中文逐份对译，判据口径随代码现状走——`beta8` §五第三条原写「颜色数 ≥120 判抗锯齿 / ≤80 判硬边」，T-84 复测实测同机 25～227 色随窗面内容变，阈值会误判，中英一起改成「机制因果判、像素只作旁证」 |
-| T-86 | 打包缺 Qt 软件 OpenGL 兜底 `opengl32sw.dll`：硬件 GL 不可用的机器上应用起不来 | 安装目录带该 dll 并在硬件 GL 不可用时自动落到它；判据=无硬件 GL 环境冷启动出画面、日志无 `Failed to create RHI`；写成打包白名单项 + 机侧探针 | 已完成（4.9.0-beta9）：漏在打包链——`windeployqt` 只在这个 exe 直接导入 `opengl32.dll` 时才部署软件光栅器，Palune 走 Qt 的 GL 入口被跳过；本机 Qt 6.9.3 的 `bin` 没有该文件而 CI 的 aqt Qt 有，所以「CI 绿」掩盖了本地包缺口。改法：CMake 安装阶段显式落位（所用 Qt 的 `bin` → `third_party/opengl-sw`，两处皆无则 FATAL_ERROR 拒绝出包），打包白名单与 `runtimeDeps` 记字节/sha256；判据 `probe_software_gl.ps1` 两轮启动 + 红轮（去掉 DLL）读回 `Failed to create RHI` 判 FAIL。读数（本机无硬件 GL，2000×1400）：强制 1,411,150 B/268 色、自动 1,731,106 B/355 色，包 64,729,003 B。未测：软件光栅器帧率与 4K 软解 |
+| T-86 | 打包缺 Qt 软件 OpenGL 兜底 `opengl32sw.dll`（无硬件 GL 时起不来） | 安装目录带该 dll 并自动回落；无硬件 GL 冷启动出画面、日志无 `Failed to create RHI` | 已完成（4.9.0-beta9）：CMake 安装阶段显式落位 `third_party/opengl-sw`（两处皆无则 FATAL_ERROR），打包白名单与 `runtimeDeps` 记字节/sha256；`probe_software_gl.ps1` 读回无 RHI 错误；读数强制 1,411,150 B / 自动 1,731,106 B，包 64,729,003 B |
 | T-87 | T-73 的 C 判据（搬窗期间视频区像素）在本机会话里取不到证：`CopyFromScreen` 整屏全黑、`GetForegroundWindow` 返回空——锁屏或没有可交互桌面，像素判据没有样本 | 桌面会话可用时对 beta9 打包树跑 `pwsh -NoProfile -File tools\qa\measure_drag_single_window.ps1 -Exe <bbin\Palune.exe> -Media <1080p 样本>`，24 步每步视频区颜色数 ≥8，整轮退出 0 | 挂账（台架已就绪，解锁后一条命令出读数；在此之前不允许把「A/B 绿」当整条判据绿） |
 | T-88 | 英文发版说明建好了通道却没有配对判据：3.8.0 起更新提示从 `<版本>.en.md` 取英文说明，但没有任何门禁要求这份文件存在，取不到就静默退回「只显示版本号」——中文界面完全正常，只有英文界面看得出来，4.9.0-beta1～beta9 九版就这样空转了一个系列 | `check_docs.py` 增加 D5：3.8.0 及以后的每份 `docs/release-notes/X.md` 必须有 `X.en.md`，反过来单独立一份 `.en.md` 也判红 | 已完成：`check_docs.py` 加 D5（`EN_NOTES_SINCE=(3,8,0)`），会红验证用临时移走 `4.9.0-beta5.en.md` → exit 1 报 `D5 4.9.0-beta5.md 缺英文版`，还原后 exit 0；现存 3.8.0～4.9.0-beta9 全部配对，1.0.0～3.7.0 的历史版不受此约束 |
 | T-89 | **功能对账欠账**：随机播放。`PRODUCT.md` §3.4 把它记成「要做（并入 T-28 队列自由）」，T-28 已标完成、功能实际没有：全仓 `shuffle`/`randomOrder`/`randomize` 只命中 `JellyfinAdapter` 一处且与队列无关 | 队列有可见的「随机」开关（三皮肤入口 + 键位 + 命令面板三处同一 `actionId`），开启后前进序随机且一轮内不重复、`nextEpisode` 走同一序；关闭即回原序并保留当前项；`tst_playqueue` 增随机态用例（一轮不重复 / 关掉后序恢复） | 挂账（对账查出：口径写「并入已完成批次」，但批次收口时没逐条点回执，导致功能静默丢失；本身是独立小件，不阻塞任何在途批） |

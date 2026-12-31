@@ -23,7 +23,7 @@ Item {
 
     signal picked(string value)
 
-    Tokens { id: tokens }
+    readonly property QtObject tokens: Tokens
 
     // 截图/自检用：把菜单打开（正常由点药丸触发）。
     function openMenu() {

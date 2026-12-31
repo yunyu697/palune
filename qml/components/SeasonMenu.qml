@@ -18,7 +18,7 @@ Item {
     property var options: panel ? panel.seasonOptions : []
     property int current: panel ? panel.seasonFilter : -1
 
-    Tokens { id: tokens }
+    readonly property QtObject tokens: Tokens
 
     // 截图/自检用：把季菜单打开（正常由点药丸触发）。
     function openMenu() {

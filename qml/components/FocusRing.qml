@@ -40,7 +40,7 @@ Item {
         }
     }
 
-    Tokens { id: tokens }
+    readonly property QtObject tokens: Tokens
 
     Rectangle {
         anchors.fill: parent

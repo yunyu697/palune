@@ -448,6 +448,7 @@ private:
     // 只在「这部片还没有图」时抓一次；失败就保持无图（QML 回落类型色块），
     // 不做重试——缩略图是锦上添花，不能为它反复打断播放。
     void tryCaptureThumbnail();
+    void processCapturedThumbnail(const QString &sourcePath, const QString &shotPath);
     QString thumbnailPathFor(const QString &path) const;
     void playSibling(int delta);
     void saveResumePosition();

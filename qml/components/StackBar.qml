@@ -26,7 +26,7 @@ Item {
     implicitHeight: barHeight
     implicitWidth: 0
 
-    Tokens { id: tokens }
+    readonly property QtObject tokens: Tokens
 
     readonly property real total: {
         var sum = 0

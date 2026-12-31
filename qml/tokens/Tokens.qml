@@ -1,3 +1,4 @@
+pragma Singleton
 import QtQuick
 
 // L0：设计令牌（单例对象）。所有间距/字号/行高/圆角/描边/控件高度/动效/断点只在这里取值，

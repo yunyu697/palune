@@ -25,7 +25,7 @@ Item {
     objectName: "queuePanel"
     signal closeRequested()
 
-    Tokens { id: tokens }
+    readonly property QtObject tokens: Tokens
 
     // 图标统一从这里取，避免 20 处重复写 qrc 前缀。
     readonly property string iconBase: "qrc:/resources/icons/"
@@ -1038,7 +1038,7 @@ Item {
     // 不新增 C++ 能力，也不会出现「菜单里有、别处没有」的第二份实现。
     ContextMenu {
         id: rowMenu
-        tokens: tokens
+        tokens: queuePanel.tokens
         iconBase: queuePanel.iconBase
         onActivated: function (entry) {
             if (entry && entry.run)

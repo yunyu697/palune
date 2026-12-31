@@ -26,7 +26,7 @@ Popup {
     property string iconBase: ""
     // 令牌必须由调用方传同一份实例：组件自己 new 一个 Tokens，会在弹层上下文里
     // 读到另一套明暗（实测整张表变白底黑字），主体与菜单各说一套话。
-    required property Tokens tokens
+    required property QtObject tokens
 
     // 点中普通行（菜单已关闭）
     signal activated(var entry)

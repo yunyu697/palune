@@ -45,6 +45,9 @@ struct MpvClient::Api {
     int (*getPropertyAsync)(mpv_handle *, uint64_t, const char *, mpv_format) = nullptr;
     // 异步写：写请求入队就返回，不等 mpv 核心锁（同步 set 在打开文件时能等 1.6s）。
     int (*setPropertyAsync)(mpv_handle *, uint64_t, const char *, mpv_format, void *) = nullptr;
+    // 事件驱动：mpv 有新事件时回调唤醒，不再靠 5ms 定时器空转。
+    void (*setWakeupCallback)(mpv_handle *, void (*)(void *), void *) = nullptr;
+    int (*commandAsync)(mpv_handle *, uint64_t, const char **) = nullptr;
 };
 
 // 单窗渲染管线（T-74）的导出符号。与 Api 分开是因为它是可选能力：
@@ -56,6 +59,15 @@ struct MpvClient::RenderApi {
     void (*setUpdateCallback)(mpv_render_context *, void (*)(void *), void *) = nullptr;
     int (*setParameter)(mpv_render_context *, mpv_render_param *) = nullptr;
 };
+
+void MpvClient::wakeupThunk(void *ctx)
+{
+    // mpv 内核线程：只投递到 GUI 线程，不在回调里碰 Qt 对象。
+    auto *self = static_cast<MpvClient *>(ctx);
+    if (!self)
+        return;
+    QMetaObject::invokeMethod(self, [self]() { self->poll(); }, Qt::QueuedConnection);
+}
 
 void MpvClient::renderUpdateThunk(void *ctx)
 {
@@ -260,6 +272,10 @@ bool MpvClient::resolveSymbols()
     ok &= resolve(m_api->observeProperty, "mpv_observe_property");
     ok &= resolve(m_api->getPropertyAsync, "mpv_get_property_async");
     ok &= resolve(m_api->setPropertyAsync, "mpv_set_property_async");
+    m_api->setWakeupCallback = reinterpret_cast<decltype(m_api->setWakeupCallback)>(
+        m_library->resolve("mpv_set_wakeup_callback"));
+    m_api->commandAsync = reinterpret_cast<decltype(m_api->commandAsync)>(
+        m_library->resolve("mpv_command_async"));
     return ok;
 }
 
@@ -305,6 +321,9 @@ bool MpvClient::setVideoWindow(qintptr wid)
         m_api->requestLogMessages(m_mpv, qEnvironmentVariableIsSet("PALUNE_MPV_VERBOSE") ? "v" : "warn");
         m_initialized = true;
         setupPropertyObservers();
+        if (m_api->setWakeupCallback)
+            m_api->setWakeupCallback(m_mpv, &MpvClient::wakeupThunk, this);
+        updatePollInterval();
         m_timer.start();
         // 让 QML 侧的渲染项立刻来建渲染上下文：mpv 打开第一个文件之前必须有输出面可用。
         emit renderFrameReady();
@@ -674,6 +693,14 @@ void MpvClient::setSpeed(double speed)
 
 // A-B 循环分两步落到 mpv：起点先只存在内存里，终点到位后才把两端一起写给 mpv。
 // 只设 A 就推给 mpv 会让 mpv 以为「A 已定、B 为空」并立刻从 A 跳回 A，表现为卡在起点。
+void MpvClient::updatePollInterval()
+{
+    // 有 A-B 循环时 5ms 兜底按位置判越界；其余时间 mpv 事件由 wakeup 推送，
+    // 定时器只当断线看门狗，降到 50ms，减少空转唤醒。
+    const bool abActive = m_abLoopA >= 0.0 && m_abLoopB > m_abLoopA;
+    m_timer.setInterval(abActive ? 5 : 50);
+}
+
 void MpvClient::setAbLoopPointA(double seconds)
 {
     if (!m_initialized)
@@ -682,6 +709,7 @@ void MpvClient::setAbLoopPointA(double seconds)
     m_abLoopB = -1.0;
     setStringProperty("ab-loop-a", "no");
     setStringProperty("ab-loop-b", "no");
+    updatePollInterval();
     emit abLoopChanged();
 }
 
@@ -699,6 +727,7 @@ bool MpvClient::setAbLoopPointB(double seconds)
         return false;
     }
     m_abLoopB = b;
+    updatePollInterval();
     emit abLoopChanged();
     Log::info(QStringLiteral("A-B 循环 %1s – %2s").arg(a, 0, 'f', 2).arg(b, 0, 'f', 2));
     return true;
@@ -715,8 +744,10 @@ void MpvClient::clearAbLoop()
         setStringProperty("ab-loop-a", "no");
         setStringProperty("ab-loop-b", "no");
     }
-    if (had)
+    if (had) {
+        updatePollInterval();
         emit abLoopChanged();
+    }
 }
 
 void MpvClient::frameStep(bool forward)
@@ -1234,6 +1265,43 @@ QString MpvClient::screenshotToDir(const QString &dir, bool withSubtitles)
     m_lastShotError = QCoreApplication::translate("MpvClient", "取不到当前画面帧（%1）").arg(mpvReason);
     Log::warn(QStringLiteral("截图失败：%1").arg(m_lastShotError));
     return {};
+}
+
+void MpvClient::captureThumbnailAsync(const QString &dir)
+{
+    if (!m_initialized || m_filePath.isEmpty() || !m_api->commandAsync)
+        return;
+    if (!m_pendingThumbPath.isEmpty())
+        return;
+    QDir target(dir.isEmpty() ? QDir::homePath() : dir);
+    if (!target.exists() && !target.mkpath(QStringLiteral(".")))
+        return;
+    QString base = m_title.isEmpty() ? QFileInfo(m_filePath).completeBaseName() : m_title;
+    base.replace(QRegularExpression(QStringLiteral("[\\\\/:*?\"<>|\\r\\n]+")), QStringLiteral("_"));
+    const QString suffix = QFileInfo(m_filePath).suffix();
+    if (!suffix.isEmpty() && base.endsWith(QLatin1Char('.') + suffix, Qt::CaseInsensitive))
+        base.chop(suffix.size() + 1);
+    base = base.trimmed().left(80);
+    if (base.isEmpty())
+        base = QStringLiteral("palune");
+    const int total = qMax(0, int(m_position));
+    const QString stamp = QStringLiteral("%1h%2m%3s")
+                              .arg(total / 3600, 2, 10, QLatin1Char('0'))
+                              .arg((total % 3600) / 60, 2, 10, QLatin1Char('0'))
+                              .arg(total % 60, 2, 10, QLatin1Char('0'));
+    QString path = target.absoluteFilePath(QStringLiteral("%1-%2.png").arg(base, stamp));
+    for (int i = 1; QFileInfo::exists(path) && i < 100; ++i)
+        path = target.absoluteFilePath(QStringLiteral("%1-%2-%3.png").arg(base, stamp).arg(i));
+    const QByteArray file = path.toUtf8();
+    const QByteArray flag = QStringLiteral("video").toUtf8();
+    const char *args[] = {"screenshot-to-file", file.constData(), flag.constData(), nullptr};
+    const int rc = m_api->commandAsync(m_mpv, 0x3000, args);
+    if (rc < 0) {
+        Log::warn(QStringLiteral("缩略图异步截图请求失败：%1").arg(m_api->errorString(rc)));
+        return;
+    }
+    m_pendingThumbSource = m_filePath;
+    m_pendingThumbPath = path;
 }
 
 void MpvClient::setAudioDelay(double seconds)
@@ -1987,6 +2055,19 @@ void MpvClient::handleEvents()
                 if (m_videoInfoPending > 0 && --m_videoInfoPending == 0)
                     applyVideoInfo();
                 break;
+            }
+            break;
+        }
+        case MPV_EVENT_COMMAND_REPLY: {
+            if (event->reply_userdata == 0x3000 && !m_pendingThumbPath.isEmpty()) {
+                const QString shot = m_pendingThumbPath;
+                const QString source = m_pendingThumbSource;
+                m_pendingThumbPath.clear();
+                m_pendingThumbSource.clear();
+                if (event->error >= 0 && QFileInfo::exists(shot) && QFileInfo(shot).size() > 0)
+                    emit thumbnailCaptured(source, shot);
+                else
+                    QFile::remove(shot);
             }
             break;
         }

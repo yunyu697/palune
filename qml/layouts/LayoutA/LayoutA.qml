@@ -63,7 +63,7 @@ Item {
     // 控制条：图标按钮 + 悬停提示（文字只做动态提示，不再常驻占位）。
     readonly property string iconBase: "qrc:/resources/icons/"
 
-    Tokens { id: tokens }
+    readonly property QtObject tokens: Tokens
 
     // 控制条容量：进度条独占一行，所以它不占同行像素；只需扣掉两侧内边距与常驻动作。
     TransportCapacity {

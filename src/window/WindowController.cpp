@@ -415,6 +415,8 @@ WindowController::WindowController(MpvClient *player,
                 m_library->reportRemoteProgress(m_player->filePath(), pos);
             }
         });
+        connect(m_player, &MpvClient::thumbnailCaptured, this,
+                &WindowController::processCapturedThumbnail);
     }
 }
 
@@ -529,11 +531,16 @@ void WindowController::tryPrewarmWhenIdle()
     if (m_settingsWindow || !m_ready)
         return;
     const qint64 idleMs = QDateTime::currentMSecsSinceEpoch() - m_lastInputAt;
-    if (idleMs < 1200 && m_idlePrewarmTries < 40) {
+    // 正在播放时不预热：设置窗构造会在 GUI 线程阻塞 1s 以上，正好撞上播放启动，
+    // 丢帧与画面卡顿都是这么来的（m1-perf 打开文件后 2s 正好落进预热）。
+    const bool playing = m_player && !m_player->filePath().isEmpty() && !m_player->paused();
+    if ((idleMs < 1200 || playing) && m_idlePrewarmTries < 40) {
         ++m_idlePrewarmTries;
         QTimer::singleShot(300, this, [this]() { tryPrewarmWhenIdle(); });
         return;
     }
+    if (playing)
+        return;
     prewarmSettingsWindow();
 }
 
@@ -1988,14 +1995,20 @@ void WindowController::tryCaptureThumbnail()
         return;
     // 一次播放只试一次：失败了就保持无图（QML 回落色块），不重试、不打断播放。
     m_thumbTriedKey = normalized;
-
-    const QString id = QString::fromLatin1(
-        QCryptographicHash::hash(normalized.toUtf8(), QCryptographicHash::Sha1).toHex());
+    // 异步截图：mpv_command_async 不再把 GUI 线程按住 300–600ms；完成后由
+    // processCapturedThumbnail 解码缩放写盘。
     const QDir config(AppPaths::configDir());
     const QString tempDir = config.absoluteFilePath(QStringLiteral("thumbs-tmp"));
-    const QString shot = m_player->screenshotToDir(tempDir, false);
-    if (shot.isEmpty())
+    m_player->captureThumbnailAsync(tempDir);
+}
+
+void WindowController::processCapturedThumbnail(const QString &sourcePath, const QString &shot)
+{
+    if (!m_settings || shot.isEmpty())
         return;
+    const QString normalized = QDir::fromNativeSeparators(QFileInfo(sourcePath).absoluteFilePath());
+    const QString id = QString::fromLatin1(
+        QCryptographicHash::hash(normalized.toUtf8(), QCryptographicHash::Sha1).toHex());
     QImage frame(shot);
     QFile::remove(shot);
     if (frame.isNull())
@@ -2003,6 +2016,7 @@ void WindowController::tryCaptureThumbnail()
     // 封面按 2 倍屏出图：首条封面 96×54 逻辑像素，320 宽够用且一张十几 KB。
     const QImage scaled =
         frame.width() > 320 ? frame.scaledToWidth(320, Qt::SmoothTransformation) : frame;
+    const QDir config(AppPaths::configDir());
     const QDir thumbs(config.absoluteFilePath(QStringLiteral("thumbs")));
     if (!thumbs.exists() && !QDir().mkpath(thumbs.absolutePath()))
         return;
@@ -2012,7 +2026,6 @@ void WindowController::tryCaptureThumbnail()
         return;
     }
     Log::info(QStringLiteral("缩略图已生成：%1").arg(file));
-    // 每写一张就检查一次上限：封面目录此前完全不淘汰，长期用下去只涨不降。
     m_settings->pruneCoverCache();
 }
 

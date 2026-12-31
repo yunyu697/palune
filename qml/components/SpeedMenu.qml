@@ -9,7 +9,7 @@ Item {
     implicitWidth: pill.implicitWidth
     implicitHeight: pill.implicitHeight
 
-    Tokens { id: tokens }
+    readonly property QtObject tokens: Tokens
 
     readonly property var presets: [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
 

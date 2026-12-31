@@ -45,7 +45,7 @@ ColumnLayout {
     Layout.maximumWidth: row.parent && row.parent.width !== undefined ? row.parent.width : 100000
     spacing: tokens.spaceXS
 
-    Tokens { id: tokens }
+    readonly property QtObject tokens: Tokens
 
     RowLayout {
         Layout.fillWidth: true

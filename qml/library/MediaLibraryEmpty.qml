@@ -8,7 +8,7 @@ import "../components"
 Item {
     id: emptyLibrary
 
-    Tokens { id: tokens }
+    readonly property QtObject tokens: Tokens
 
     // 「粘贴路径」是给已经知道目录在哪的用户准备的第三条路：
     // 系统对话框要一层层点进去，拖拽又得先找到窗口，复制一条路径最快。

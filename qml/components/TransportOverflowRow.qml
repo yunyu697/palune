@@ -19,7 +19,7 @@ Rectangle {
     radius: tokens.radiusM
     color: rowArea.containsMouse ? tokens.stateHover : "transparent"
 
-    Tokens { id: tokens }
+    readonly property QtObject tokens: Tokens
 
     signal activated()
 

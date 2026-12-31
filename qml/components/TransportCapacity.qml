@@ -84,5 +84,5 @@ QtObject {
     readonly property bool showVolume: !compact && afterTracks >= volumeCost
 
     // Tokens 是 QtObject（没有默认属性），只能作为属性值实例化，不能当子项挂。
-    readonly property Tokens tokens: Tokens {}
+    readonly property QtObject tokens: Tokens
 }

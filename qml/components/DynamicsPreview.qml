@@ -28,7 +28,7 @@ Item {
     readonly property real sx: width / baseW
     readonly property real sy: height / baseH
 
-    Tokens { id: tokens }
+    readonly property QtObject tokens: Tokens
 
     // 与 ChannelField 同一条理由：Canvas 不继承 QML 字体，族名取隐藏 Text 的（Qt 6 没有 Qt.application.font）。
     Text {

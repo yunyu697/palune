@@ -10,7 +10,7 @@ ColumnLayout {
     Layout.minimumWidth: 0
     spacing: tokens.spaceL
 
-    Tokens { id: tokens }
+    readonly property QtObject tokens: Tokens
 
     readonly property color accent: tokens.accent
     readonly property color textColor: tokens.text

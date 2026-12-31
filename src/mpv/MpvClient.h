@@ -178,6 +178,8 @@ Q_INVOKABLE void frameStep(bool forward);
     // 截图：保存到指定目录，返回实际写出的绝对路径（失败返回空）。
     // withSubtitles=true 时把字幕与 OSD 一起截进去（默认为纯画面）。
     Q_INVOKABLE QString screenshotToDir(const QString &dir, bool withSubtitles = false);
+    // 缩略图专用：异步截图，不阻塞 GUI 线程；完成后发 thumbnailCaptured(sourcePath, shotPath)。
+    Q_INVOKABLE void captureThumbnailAsync(const QString &dir);
     // 截图标志的纯函数形式，便于回归测试断言（"subtitles" / "video"）。
     static QString screenshotFlag(bool withSubtitles);
     // 上一次截图失败的原因（成功时清空）。界面据此区分「目录不可写」与「取不到画面帧」，
@@ -329,6 +331,7 @@ void videoInfoChanged();
     void abLoopChanged();
     // mpv 有新帧可画（由 mpv 的渲染线程回调转投到 GUI 线程）：QML 侧的渲染项据此重绘。
     void renderFrameReady();
+    void thumbnailCaptured(const QString &sourcePath, const QString &shotPath);
 
 private slots:
     void poll();
@@ -338,6 +341,7 @@ private:
     bool resolveSymbols();
     void applyOptions(qintptr wid);
     void handleEvents();
+    void updatePollInterval();
     // mpv 属性一律走 observe 事件推送：核心锁被解码/视频输出占住时，GUI 线程上的
     // mpv_get_property 会一直等到锁放出来（实测单次 388ms、整段 1.7s）。
     enum ObservedProperty : uint64_t {
@@ -396,6 +400,7 @@ private:
     struct RenderApi;
     // mpv 渲染上下文的更新回调（在 mpv 的渲染线程上跑，必须转投 GUI 线程）。
     static void renderUpdateThunk(void *ctx);
+    static void wakeupThunk(void *ctx);
     Api *m_api = nullptr;
     RenderApi *m_renderApi = nullptr;
     mpv_render_context *m_render = nullptr;
@@ -488,6 +493,8 @@ private:
     QString m_hdrMode;
     double m_abLoopA = -1.0;
     double m_abLoopB = -1.0;
+    QString m_pendingThumbSource;
+    QString m_pendingThumbPath;
     double m_videoFps = 0.0;
     double m_videoBitrate = 0.0;
     qint64 m_lastVideoInfoMs = 0;

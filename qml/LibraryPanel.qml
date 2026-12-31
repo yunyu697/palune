@@ -21,7 +21,7 @@ Item {
     signal fileSelected(string path)
     signal settingsRequested()
 
-    Tokens { id: tokens }
+    readonly property QtObject tokens: Tokens
 
     // 扫描进行中且还没有任何结果时的轻量指示（不引入 Qt Quick Controls 依赖之外的模块）。
     component BusyLabel: Item {
@@ -1954,7 +1954,7 @@ Item {
     // 行级右键菜单：条目本身不保存状态，所有动作都从当前点击的 modelData 现场构造。
     ContextMenu {
         id: itemMenu
-        tokens: tokens
+        tokens: libraryPanel.tokens
         iconBase: "qrc:/resources/icons/"
         onActivated: function (entry) {
             if (entry && entry.run)

@@ -16,7 +16,7 @@ Row {
     // 由调用方传 LibraryPanel 根对象：海报/列表状态挂在面板上（posterMode）。
     property var panel
 
-    Tokens { id: tokens }
+    readonly property QtObject tokens: Tokens
 
     readonly property string mode: panel && panel.posterMode ? "poster" : "list"
     // 列表能不能用：面板按窗口高度判（LibraryPanel.listFits），组件不自己再猜一遍。

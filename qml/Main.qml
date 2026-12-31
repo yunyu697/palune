@@ -120,7 +120,7 @@ Item {
     onDockInsetRightChanged: syncDockInsets()
     Component.onCompleted: syncDockInsets()
 
-    Tokens { id: tokens }
+    readonly property QtObject tokens: Tokens
 
     // 窗口轮廓只由系统圆角决定，系统那圈 1px 边线已在 C++ 里关掉（DWMWA_COLOR_NONE），
     // QML 既不自绘窗口描边，也不再向 C++ 报边框色。
@@ -449,7 +449,7 @@ Item {
 
     ContextMenu {
         id: contextMenu
-        tokens: tokens
+        tokens: root.tokens
         iconBase: root.iconBase
         onActivated: function (entry) {
             if (entry && entry.run)
@@ -464,7 +464,7 @@ Item {
     // 二级菜单单独一个实例：组件不实例化自己，嵌套只有一层且由调用方负责。
     ContextMenu {
         id: subMenu
-        tokens: tokens
+        tokens: root.tokens
         iconBase: root.iconBase
         onActivated: function (entry) {
             if (entry && entry.run)

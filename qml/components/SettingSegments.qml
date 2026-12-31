@@ -63,7 +63,7 @@ Item {
             return Math.max(tokens.ctrlH, (slotWidth - inset * 2) / options.length)
         var widest = 0
         for (var i = 0; i < options.length; ++i) {
-            const w = measureWidth(String(options[i].label)) + tokens.spaceM * 2
+            const w = (optionWidths[i] || 0) + tokens.spaceM * 2
                 + (anySwatch ? swatchW + swatchGap : 0)
             if (w > widest)
                 widest = w
@@ -78,13 +78,25 @@ Item {
     implicitWidth: width
     implicitHeight: height
 
-    Tokens { id: tokens }
+    readonly property QtObject tokens: Tokens
+    property var optionWidths: []
+    readonly property real measuredFontM: tokens.fontM
+    onMeasuredFontMChanged: remeasureOptions()
+    onOptionsChanged: remeasureOptions()
+    Component.onCompleted: remeasureOptions()
     TextMetrics { id: labelMetrics; font.pixelSize: tokens.fontM }
 
     // TextMetrics 只量当前 text，所以逐个赋值再读 advanceWidth。
-    function measureWidth(labelText) {
-        labelMetrics.text = labelText
-        return labelMetrics.advanceWidth
+    // 量宽不能放在 cellWidth 的响应式绑定里：写 labelMetrics.text 会重新触发
+    // "cellWidth" 绑定环，设置页加载时同一条告警能刷上百次。改成 options/fontM
+    // 变化时一次性量好写进 optionWidths，cellWidth 只读缓存。
+    function remeasureOptions() {
+        const widths = []
+        for (var i = 0; i < options.length; ++i) {
+            labelMetrics.text = String(options[i].label)
+            widths.push(labelMetrics.advanceWidth)
+        }
+        optionWidths = widths
     }
 
     // 底槽：一块连续的面，不是一堆并排的小块。

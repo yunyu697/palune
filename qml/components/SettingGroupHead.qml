@@ -16,7 +16,7 @@ ColumnLayout {
     Layout.topMargin: tokens.spaceM
     spacing: tokens.spaceXS
 
-    Tokens { id: tokens }
+    readonly property QtObject tokens: Tokens
 
     Text {
         text: groupHead.title

@@ -290,6 +290,7 @@ qt_add_resources(Palune "app_resources"
         qml/TrackMenu.qml
         qml/SubtitleSearch.qml
         qml/CommandPalette.qml
+        qml/tokens/qmldir
         qml/tokens/Tokens.qml
         qml/components/PillButton.qml
     qml/components/StatusChips.qml

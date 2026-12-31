@@ -1106,6 +1106,7 @@ void AppController::startNormal()
                         shotState.insert(QStringLiteral("chromeBottomVisible"), ui->chromeBottomVisible());
                         shotState.insert(QStringLiteral("chromeTopReveal"), ui->chromeTopReveal());
                         shotState.insert(QStringLiteral("chromeBottomReveal"), ui->chromeBottomReveal());
+                        shotState.insert(QStringLiteral("dockReveal"), ui->dockReveal());
                     }
                     shotState.insert(QStringLiteral("generatedAt"),
                                      QDateTime::currentDateTime().toString(Qt::ISODate));

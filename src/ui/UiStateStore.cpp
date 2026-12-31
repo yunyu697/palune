@@ -102,6 +102,16 @@ void UiStateStore::setChromeBottomReveal(qreal progress)
     syncChromeAggregate();
 }
 
+void UiStateStore::setDockReveal(qreal progress)
+{
+    // 与 chromeReveal 同口径夹到 0..1：动画末帧浮点可能越一点，布局按 >0 判让位是否还在。
+    const qreal clamped = qBound(0.0, progress, 1.0);
+    if (qFuzzyCompare(m_dockReveal + 1.0, clamped + 1.0))
+        return;
+    m_dockReveal = clamped;
+    emit dockRevealChanged();
+}
+
 void UiStateStore::syncChromeAggregate()
 {
     const bool visible = m_chromeTopVisible || m_chromeBottomVisible;

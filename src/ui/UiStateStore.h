@@ -39,6 +39,10 @@ class UiStateStore : public QObject
                NOTIFY chromeTopRevealChanged)
     Q_PROPERTY(qreal chromeBottomReveal READ chromeBottomReveal WRITE setChromeBottomReveal
                NOTIFY chromeBottomRevealChanged)
+    // 队列让位进度 0..1（4.9.0 T-123）：由 Main.qml 的 queueLoader.reveal 逐帧写入，
+    // 视频内缩 / 让位带 / A/C 顶栏与控制条 / C 胶囊 / 队列面板平移全读这一位。
+    // 动画在 QML 跑；这里只保存当前拍，避免每个表面各自起一套过渡而失步重叠。
+    Q_PROPERTY(qreal dockReveal READ dockReveal WRITE setDockReveal NOTIFY dockRevealChanged)
     Q_PROPERTY(bool overlayOpen READ overlayOpen WRITE setOverlayOpen NOTIFY overlayOpenChanged)
     // 控制条本体是否被悬停（4.1.3）。三套布局的底条各挂一个 HoverHandler 往这里报。
     // 4.1.2 把同一个值写在 `Window.window` 上——`Window.window` 是 QQuickView 那个窗口，
@@ -86,6 +90,8 @@ public:
     void setChromeTopReveal(qreal progress);
     qreal chromeBottomReveal() const { return m_chromeBottomReveal; }
     void setChromeBottomReveal(qreal progress);
+    qreal dockReveal() const { return m_dockReveal; }
+    void setDockReveal(qreal progress);
     bool overlayOpen() const { return m_overlayOpen; }
     void setOverlayOpen(bool open);
     bool barHovered() const { return m_barHovered; }
@@ -111,6 +117,7 @@ signals:
     void chromeRevealChanged();
     void chromeTopRevealChanged();
     void chromeBottomRevealChanged();
+    void dockRevealChanged();
     void overlayOpenChanged();
     void overlayNameChanged();
     void barHoveredChanged();
@@ -133,6 +140,7 @@ private:
     bool m_chromeBottomVisible = true;
     qreal m_chromeTopReveal = 1.0;
     qreal m_chromeBottomReveal = 1.0;
+    qreal m_dockReveal = 0.0;
     bool m_overlayOpen = false;
     QString m_overlayName;
     bool m_barHovered = false;

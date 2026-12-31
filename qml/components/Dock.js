@@ -61,13 +61,43 @@ function panelColumn(tokens, overlayName, winWidth, compact) {
 // 4.3.5：**画面/卡片之间无缝**这条不变，但 chrome 自己要再退一道 spaceM
 // （`LayoutA.barRightReserve`）——顶栏与控制条右端贴死列会读成粘在一起，
 // 用户要的是右缝等于左缝 8。所以本函数只管「让位带宽」，不含 chrome 的呼吸位。
-function chromeReserve(tokens, winWidth, compact, overlayName, mode) {
-    var col = panelColumn(tokens, overlayName, winWidth, compact)
+// 队列满开时让位带的总宽度（不受进度影响）。画面右缘、让位带右缘与面板左缘
+// 都用它算，开合过程中只乘同一个 0..1 进度，避免三处各算一份再漂移。
+function queueFullReserve(tokens, winWidth, compact, mode) {
+    const col = columnWidth(tokens, winWidth, compact)
     if (col <= 0)
         return 0
     // 三个布局传进来的 mode 都已经是解析过的 float/squeeze；没解析过的按卡片档算
     // （auto 的出厂解析在 A 皮肤上就是卡片）。
     return col + (String(mode) === "squeeze" ? 0 : tokens.spaceM)
+}
+
+function clampUnit(value) {
+    const n = Number(value)
+    if (isNaN(n))
+        return 0
+    return Math.max(0, Math.min(1, n))
+}
+
+// T-123：让位进度是队列面板开合的唯一时基。旧写法只在 overlayName === "queue" 时
+// 给满额让位，收起那一刻 overlayName 先变空、位置立刻弹回 0，面板还在出场动画里，
+// 控制条已经伸到面板下面——过渡帧就叠在一起。现在进度由面板自己的 reveal 写进
+// uiState.dockReveal，收起期间即使 overlayName 已清空也继续按队列列宽 × 进度收回。
+function chromeReserve(tokens, winWidth, compact, overlayName, mode, reveal) {
+    const hasProgress = reveal !== undefined && reveal !== null
+    const progress = hasProgress ? clampUnit(reveal) : 1
+    const queueYielding = String(overlayName) === "queue" || (hasProgress && progress > 0.0001)
+    if (!queueYielding)
+        return 0
+    return queueFullReserve(tokens, winWidth, compact, mode) * progress
+}
+
+// 面板出场/入场的平移距离：与 chromeReserve 共用 queueFullReserve。
+// 进度 p 时面板左缘 = 终态左缘 + (1-p)×满开让位带 = 窗口右缘 − p×满开让位带，
+// 恰好贴着让位带边界一起走，因此不会跨进控制条的呼吸位。
+function queueSlideOffset(tokens, winWidth, compact, mode, reveal) {
+    const progress = clampUnit(reveal)
+    return (1 - progress) * queueFullReserve(tokens, winWidth, compact, mode)
 }
 
 // 队列打开即成一列（两档都让位）。保留这个函数名：三个布局与 Main 都在问它。

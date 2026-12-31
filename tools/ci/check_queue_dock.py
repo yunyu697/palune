@@ -17,6 +17,8 @@ Q6 偏好层认 auto（默认 auto，写坏回 auto）；
 Q7 接缝连续：卡片左两角与视频窗让位态右两角都必须是直角，且 A 的 chrome 右缝 = 左缝。
 Q8 卡片档上下缝同源：dock 的 y 与 usableHeight 的扣减必须是同一个来源（T-101 / T-108）；
 Q9 空态不许留缝：缝里铺的是 stageIdle 浅色，与面板白只差 18 级，实机读作「描边外一圈白底」。
+Q10 队列开合让位共用唯一进度：queueLoader.reveal 写 uiState.dockReveal，队列面板平移、
+    视频内缩、让位带与 A/C chrome 只乘这一个进度；关闭期间 overlayName 清空不得让让位瞬间归零。
 """
 
 from __future__ import annotations
@@ -230,6 +232,32 @@ def main() -> int:
         failures.append("Q7 没在兜底前关 DWM 圆角：DWM 与 Region 同时生效会在角内侧留 1px 透明缝")
     if "dwmCornerNote" not in shape:
         failures.append("Q7 形状取证没报 DWM 偏好：又只能靠「Set 成功了」自证圆角（T-78 的坑）")
+
+    # Q10 队列开合让位动画（T-123）
+    if not re.search(r"function chromeReserve\(tokens, winWidth, compact, overlayName, mode, reveal\)", dock):
+        failures.append("Q10 Dock.chromeReserve 不吃 reveal 进度：让位无法随面板连续开合")
+    elif "return queueFullReserve(tokens, winWidth, compact, mode) * progress" not in dock:
+        failures.append("Q10 chromeReserve 没按进度缩放满开让位带宽")
+    if not re.search(r"function queueSlideOffset\(tokens, winWidth, compact, mode, reveal\)", dock):
+        failures.append("Q10 缺 Dock.queueSlideOffset：面板平移与让位各算一份会重叠")
+    if "uiState.dockReveal = queueLoader.effectiveReveal" not in main:
+        failures.append("Q10 Main 没把 queueLoader.effectiveReveal 写进 uiState.dockReveal：让位与面板不同源")
+    if "Dock.queueSlideOffset(tokens, root.width, root.compactUi, root.queueMode" not in main:
+        failures.append("Q10 队列面板平移没走 Dock.queueSlideOffset：收起时又会原地淡出压住控制条")
+    if "(1 - queueLoader.reveal) * 14" in main:
+        failures.append("Q10 队列面板又回到只挪 14px 的淡入：让位与面板跨不过过渡帧")
+    if not re.search(r"property real dockInsetRight:\s*Metrics\.videoInsetRight\([^)]*root\.dockReveal",
+                     main, re.S):
+        failures.append("Q10 视频内缩没跟随 root.dockReveal：画面与面板开合不同步")
+    layout_c = read(ROOT / "qml" / "layouts" / "LayoutC" / "LayoutC.qml")
+    if "uiState.dockReveal" not in layout_a or "uiState.dockReveal" not in layout_c:
+        failures.append("Q10 A/C 布局没有读 uiState.dockReveal：顶栏/控制条/胶囊仍会瞬移")
+    if not re.search(r"property real dockReserve:\s*Dock\.chromeReserve\([^)]*layoutA\.dockReveal",
+                     layout_a, re.S):
+        failures.append("Q10 LayoutA.dockReserve 没吃 dockReveal：控制条与面板不同步")
+    if not re.search(r"property real columnReserve:\s*Metrics\.yieldWidth\([^)]*layoutC\.dockReveal",
+                     layout_c, re.S):
+        failures.append("Q10 LayoutC.columnReserve 没吃 dockReveal：C 胶囊与面板不同步")
 
     if failures:
         print(f"播放队列形态判据未通过 {len(failures)} 条：")

@@ -1,6 +1,6 @@
 # Palune 待办（唯一清单）
 
-**待办 119 · 进行中 0 · 待验收 23 · 已完成 81 · 挂账 15 · 待开工 1**
+**待办 120 · 进行中 0 · 待验收 23 · 已完成 82 · 挂账 15 · 待开工 1**
 
 主线（2026-12-26 四次校准）：产品目标是「原生感标杆的上手体验 + 高控制粒度播放器的可控性 + 媒体库连接，整体体验超过两者」，**不是**复刻 mpv 配置生态。执行顺序改为**先有全局设计，再谈功能**：
 
@@ -70,7 +70,8 @@
 | --- | --- | --- | --- |
 | T-120 | 显示模型统一（ADR-0005）：面板状态收敛到 `Main.overlayPanel`，`ShowModel.js` 统一表面判据，LayoutA/C 接入；C 进度条宽度冲突、LibraryPanel 死分支、IconButton 禁用态、容量账本逐枚计费、分带位写入、SeekBar 预览条件收敛、设置形态按尺寸且删旧 `settingsLoader`、悬停揭示规范 | `tst_showmodel` 9 过 / `tst_seekscrub` 11 过 / `qml-check` 49 过 / 30 项静态门禁过 / 已发 4.9.0-beta30（tag `4f1ccd9`，CI 全绿；win-x64.exe sha256 `c30a76fe…`） | 已完成 |
 | T-121 | 性能治理批：Tokens 改 QML 单例、SettingSegments 消 cellWidth 绑定环、缩略图异步抓帧、MpvClient 事件唤醒+50ms 看门狗、预热避开播放 | 冷启动 2156–2214→1940–1998ms、RSS 295→242MB（播放 379→323–329MB）、15s 丢帧 14–17→8–13、绑定环 0；qml-check 49/49、静态门禁 30 项通过 | 已完成（4.9.0-beta31） |
-| T-122 | 性能治理批第二项：设置窗 10 页拆为 `qml/settings/SettingsPage*.qml` 按页懒加载（独立 Loader，首屏只加载当前页），搜索索引改为构建期生成 108 条并由 C++ 提供，页数上限改由 `pageKeys` 动态读取；同步修掉拆页后页面宿主属性自遮蔽与关于页被钳回存储页 | settingsPrewarmed 3402→2837–2881ms、settings 首开 8–10ms、qml-check 59/59、ctest 33/33、30 项静态门禁全过；10 页+窄窗截图与命令面板定位（页 8 / 滚动 114）取证通过 | 已完成（4.9.0-beta32） |
+| T-122 | 设置窗 10 页按页懒加载与构建期搜索索引（已完成；读数原文归档 CHANGELOG 4.9.0-beta32 条与瘦身段） | settingsPrewarmed 3402→2837–2881ms、首开 8–10ms、ctest 33/33、静态门禁 30 项过 | 已完成（4.9.0-beta32） |
+| T-123 | 队列开合让位动画与过渡重叠：`queueLoader.effectiveReveal` 唯一时基写 `uiState.dockReveal`，A/C 让位、视频内缩、面板滑入共用 0..1 进度；Q10 与 `tst_docklayout` 守旧写法回红 | 机侧 A/C 终态 `dockReveal=1`、中点 `0.5` 无重叠；ctest 33/33、30 项静态门禁过；Q10 红证 exit 1、单测 red exit 1 | 已完成（4.9.0-beta33） |
 | T-11 | B 的 `barGap` 12 是否收到 ≤8 | 定论入 DESIGN-SYSTEM | 已完成（保 12；B 圆角 8 边线内收 2.34px，1.7px 旧读数作废） |
 | T-12 | 卡片档四周 8px 露视频底是否接受 | 定论入 DESIGN-SYSTEM | 已完成（外缝 8 保，缝里即画面） |
 | T-13 | C 面板打开时窗控三键是否隐藏 | 定论 + 三皮肤一致 | 已完成（`drawerCovering` 藏三键，C 抽屉机侧图证） |

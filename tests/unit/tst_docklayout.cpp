@@ -242,6 +242,51 @@ private slots:
         QCOMPARE(1440 - queueReserve.toInt(), 1440 - 360);
     }
 
+    // T-123：队列开合动画期间让位必须连续收回，且面板滑入距离与让位共用同一把尺子。
+    // 旧实现 panelName 一清空就让位立刻归零，面板还在淡出、控制条已经弹回全宽，
+    // 过渡帧里两者叠在一起；这里逐档逐进度钉住「面板左缘始终在条右缘之外」。
+    void queueYieldAnimatesWithPanelWithoutOverlap()
+    {
+        const QJSValue tokens = m_engine.evaluate(QStringLiteral(
+            "({ spaceXS: 4, spaceL: 12, spaceXL: 16, spaceM: 8,"
+            "   queueDockWidthAt: function (w, compact) { return compact ? 240 : Math.min(360, Math.max(240, w - 420)); } })"));
+        QVERIFY(!tokens.isError());
+        const QJSValue slideFn = m_engine.globalObject().property(QStringLiteral("queueSlideOffset"));
+        QVERIFY2(slideFn.isCallable(), "Dock.queueSlideOffset 必须存在：面板滑入与让位要同源");
+
+        for (const char *mode : { "float", "squeeze" }) {
+            const QJSValue modeArg(QString::fromLatin1(mode));
+            const QJSValue full = call(m_engine, "chromeReserve",
+                                       { tokens, QJSValue(1440), QJSValue(false),
+                                         QJSValue(QStringLiteral("queue")), modeArg,
+                                         QJSValue(1.0) });
+            const QJSValue fullSlide = slideFn.call({ tokens, QJSValue(1440), QJSValue(false),
+                                                      modeArg, QJSValue(0.0) });
+            QCOMPARE(fullSlide.toNumber(), full.toNumber());
+            const double panelBaseLeft = 1440.0 - (QString::fromLatin1(mode) == QStringLiteral("float")
+                                                     ? 8.0 : 0.0) - 360.0;
+            for (int step = 0; step <= 20; ++step) {
+                const double p = step / 20.0;
+                // 关闭动画中 overlayName 已经变成空串，进度还在 1→0；让位必须仍按队列算。
+                const QJSValue reserve = call(m_engine, "chromeReserve",
+                                              { tokens, QJSValue(1440), QJSValue(false),
+                                                QJSValue(QString()), modeArg, QJSValue(p) });
+                QVERIFY2(qAbs(reserve.toNumber() - full.toNumber() * p) < 1e-6,
+                         qPrintable(QStringLiteral("%1 进度 %2 让位 %3 未按满开值 %4 连续缩放")
+                                        .arg(QString::fromLatin1(mode)).arg(p)
+                                        .arg(reserve.toNumber()).arg(full.toNumber())));
+                const QJSValue offset = slideFn.call({ tokens, QJSValue(1440), QJSValue(false),
+                                                       modeArg, QJSValue(p) });
+                const double panelLeft = panelBaseLeft + offset.toNumber();
+                const double barRight = 1440.0 - 8.0 - reserve.toNumber();
+                QVERIFY2(panelLeft >= barRight - 1e-6,
+                         qPrintable(QStringLiteral("%1 进度 %2 面板左缘 %3 压进控制条右缘 %4")
+                                        .arg(QString::fromLatin1(mode)).arg(p)
+                                        .arg(panelLeft).arg(barRight)));
+            }
+        }
+    }
+
     // 时长文本：三处（媒体库、播放内菜单、队列）共用一份，格式不许分叉。
     void timeTextFormatsConsistently()
     {

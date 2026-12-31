@@ -1737,9 +1737,10 @@ void WindowController::setVideoInsets(double left, double top, double right, dou
     m_insetTop = qMax(0.0, top);
     m_insetRight = qMax(0.0, right);
     m_insetBottom = qMax(0.0, bottom);
-    // 内缩变化要把视频窗立即对齐到覆盖窗当前几何，否则会短暂露出桌面底色。
-    syncVideoToOverlay();
-    // 内缩是"画面让位"的唯一开关（B 检查器 / A·C 队列侧栏），留一行可复核的日志：
+    // T-123：队列开合时这个值每帧都在变，单窗模型下窗口形状只跟 fullscreen/maximized 走，
+    // 与内缩无关；不能再每帧调 applyWindowRegion（DWM/Region 一路都是重活）。视频画面由
+    // VideoHost 的 anchors.rightMargin 直接跟 QML 进度缩放，不需要 C++ 再搬第二个窗。
+    // 内缩是"画面让位"的唯一开关（A·C 队列侧栏），留一行可复核的日志：
     // 现场只凭截图分不清"画面被压窄"和"侧栏压在画面上"，这行能直接给数值。
     Log::info(QStringLiteral("视频内缩：左 %1 上 %2 右 %3 下 %4")
                   .arg(m_insetLeft).arg(m_insetTop).arg(m_insetRight).arg(m_insetBottom));

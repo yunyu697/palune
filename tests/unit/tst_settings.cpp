@@ -255,6 +255,21 @@ private slots:
         QVERIFY(state.chromeTopVisible());
         QVERIFY(state.chromeBottomVisible());
     }
+
+    // T-123：队列让位进度是 0..1 的动画时基，初值 0，越界夹回。
+    void uiStateDockRevealClamps()
+    {
+        QTemporaryDir dir;
+        Settings settings(dir.filePath(QStringLiteral("settings.toml")));
+        UiStateStore state(&settings);
+        QCOMPARE(state.dockReveal(), 0.0);
+        state.setDockReveal(0.5);
+        QCOMPARE(state.dockReveal(), 0.5);
+        state.setDockReveal(1.7);
+        QCOMPARE(state.dockReveal(), 1.0);
+        state.setDockReveal(-0.3);
+        QCOMPARE(state.dockReveal(), 0.0);
+    }
 };
 
 QTEST_GUILESS_MAIN(TestSettings)

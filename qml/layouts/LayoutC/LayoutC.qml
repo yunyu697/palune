@@ -35,6 +35,8 @@ Item {
     // 面板状态唯一来源（T-120）：与 A 一样只读 Main 同步下来的 overlayName。
     readonly property string overlayName: typeof uiState !== "undefined"
                                           ? ShowModel.normalizePanel(uiState.overlayName) : ""
+    // T-123：队列让位进度（0..1），与 Main / A 共用同一个时基。
+    readonly property real dockReveal: typeof uiState !== "undefined" ? uiState.dockReveal : 0
     readonly property bool queueButtonLit: ShowModel.queueButtonActive(layoutC.overlayName,
                                                                         typeof prefs !== "undefined" && prefs.queuePinned)
     // 4.3.0：队列两档都让位（C 出厂走通高列），媒体库是覆盖面板不让位。
@@ -44,10 +46,13 @@ Item {
     readonly property bool columnOpen: Dock.squeezePanel("C",
                                                           layoutC.queueMode,
                                                           layoutC.overlayName,
-                                                          layoutC.overlayName === "queue") !== ""
+                                                          layoutC.overlayName === "queue"
+                                                          || layoutC.dockReveal > 0) !== ""
     // 4.4.0：让位带宽统一读 LayoutMetrics（与 A / B / Main 同一个函数）。
-    readonly property int columnReserve: Metrics.yieldWidth(tokens, layoutC.width, layoutC.compact,
-                                                            layoutC.overlayName, layoutC.queueMode)
+    // T-123：跟随队列开合进度连续缩放，关闭时不再在 overlayName 清空那一刻弹回 0。
+    readonly property real columnReserve: Metrics.yieldWidth(tokens, layoutC.width, layoutC.compact,
+                                                             layoutC.overlayName, layoutC.queueMode,
+                                                             layoutC.dockReveal)
     readonly property real capsuleW: Math.min(width - (compact ? 24 : 48)
                                              - (columnOpen ? columnReserve : 0),
                                              compact ? 720 : 980)
@@ -157,7 +162,8 @@ Item {
         transform: Translate { y: (1 - uiState.chromeBottomReveal) * 6 }
         anchors.horizontalCenter: parent.horizontalCenter
         // 挤压档：视觉中心落在画面中央，而不是整窗中央。
-        anchors.horizontalCenterOffset: layoutC.columnOpen ? -Math.round(layoutC.columnReserve / 2) : 0
+        // T-123：按动画进度连续左移，不取整，避免开合时胶囊逐帧抖动/贴合。
+        anchors.horizontalCenterOffset: layoutC.columnOpen ? -layoutC.columnReserve / 2 : 0
         anchors.bottom: parent.bottom
         anchors.bottomMargin: layoutC.denseChrome ? tokens.spaceL : tokens.space3XL
         // 胶囊高度只取令牌：紧凑档 44 以前在这里写死，令牌里的 compactCapsuleH 没人用，

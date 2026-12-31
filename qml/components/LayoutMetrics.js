@@ -17,8 +17,9 @@
 // 皮肤差异只允许在参数里（列宽上限、半径、描边、材质），不允许各写一套算式。
 
 // 让位带宽：面板左缘到窗口右缘。卡片档含卡片自己的 spaceM 外边距，通高列没有。
-function yieldWidth(tokens, winWidth, compact, overlayName, mode) {
-    return Dock.chromeReserve(tokens, winWidth, compact, overlayName, mode)
+// reveal 是队列开合进度（0..1，缺省 1 兼容静态几何）；动画期间只缩放这一条带宽。
+function yieldWidth(tokens, winWidth, compact, overlayName, mode, reveal) {
+    return Dock.chromeReserve(tokens, winWidth, compact, overlayName, mode, reveal)
 }
 
 // chrome（顶栏 / 控制条 / 窗控三键 / C 胶囊）右端与窗缘的缝。
@@ -39,7 +40,7 @@ function barWidth(tokens, winWidth, reserve, squeezing) {
     return winWidth - tokens.spaceM * 2 - (squeezing ? reserve : 0)
 }
 
-// 视频窗右内缩：与让位带宽同值，接缝处画面与面板左缘严丝合缝。
-function videoInsetRight(tokens, winWidth, compact, overlayName, mode) {
-    return yieldWidth(tokens, winWidth, compact, overlayName, mode)
+// 视频右内缩：与让位带宽同值，接缝处画面与面板左缘严丝合缝；同样跟随开合进度。
+function videoInsetRight(tokens, winWidth, compact, overlayName, mode, reveal) {
+    return yieldWidth(tokens, winWidth, compact, overlayName, mode, reveal)
 }

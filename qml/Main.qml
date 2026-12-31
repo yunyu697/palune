@@ -89,26 +89,15 @@ Item {
     // 「哪个面板能成列」只由 Dock.js 判一次：队列能，媒体库是 9/10 覆盖面板不让位。
     readonly property string queueMode: Dock.queueMode(typeof prefs !== "undefined" ? prefs.panelDock : "auto",
                                                        root.themeId)
-    readonly property int dockColumnWidth: Dock.panelColumn(tokens, root.panelName, width, root.compactUi)
-    readonly property bool dockColumnOpen: Dock.squeezePanel(root.themeId,
-                                                             root.queueMode,
-                                                             root.panelName,
-                                                             root.queueDockOpen) !== ""
-    readonly property bool dockSqueezing: root.dockColumnOpen
-    // 视频让位宽度：两档都让位。卡片还要把自己的右侧外边距（spaceM）算进去，
-    // 否则卡片右缘会伸到窗口外 8px、左边压住画面 8px（那 8px 正是「边距透底」的来源）。
-    // chrome（顶栏/控制条/三键/C 胶囊）的让位：LayoutA/B/C 各自调 Dock.chromeReserve，
-// 它算的就是「面板左缘到窗口右缘」，与本值同口径（4.3.4 起两处同值）。
-    // 以前它比本值多一道 spaceM，那道缝落在画面里，深色下就是顶栏与控制条之间
-    // 那条 8px 竖槽（用户批注：凹口）。
-    // 4.4.0（T-38）：让位带宽不再在本文件里拼公式，统一读 components/LayoutMetrics.js，
-    // 与三套布局的 `dockReserve` 同一个函数——两处同值不是靠"记得改成一样"，而是同一个调用。
-    // 队列没开的那一档必须返回 0：`overlayPanel` 是覆盖面板的状态位，与队列开关不是一回事
-    // （见上面 `queueDockOpen` 的注释），所以门还是由 `dockSqueezing` 把。
-    readonly property int dockInsetRight: root.dockSqueezing
-                                          ? Metrics.videoInsetRight(tokens, width, root.compactUi,
-                                                                    root.panelName, root.queueMode)
-                                          : 0
+    // T-123：队列开合的唯一时基。queueLoader.reveal 每帧写进 uiState.dockReveal，
+    // 视频内缩、让位带、顶栏/控制条/三键/C 胶囊与面板平移只乘这一个 0..1 进度，
+    // 不再在 overlayName 清空那一刻直接归零（那会让条先弹回、压住还在出场动画的面板）。
+    readonly property real dockReveal: typeof uiState !== "undefined" ? uiState.dockReveal : 0
+    // 视频让位宽度：与布局让位共读 Metrics / Dock，并跟随同一个开合进度。
+    // 队列没开且进度归零时为 0，媒体库覆盖面板不参与让位。
+    readonly property real dockInsetRight: Metrics.videoInsetRight(tokens, width, root.compactUi,
+                                                                    root.panelName, root.queueMode,
+                                                                    root.dockReveal)
     // 让位带的不透明底：原生视频窗在覆盖窗**下方**，覆盖窗没被不透明元素盖住的像素会直接
     // 露出桌面。卡片四周的外边距、列左边的缝都属于这种像素，于是「面板边距变透明」。
     // 这里给整条让位带铺一层舞台底色（有片=黑边色，无片=空态色），边距区域不再是洞。
@@ -1636,17 +1625,33 @@ Item {
         id: queueLoader
         anchors.fill: parent
         z: 3
-        // 队列侧栏从右边滑入 14px：既表明"它从右边来"，又不至于把画面挤得晃。
-        // 出场压到 dur-3，随手一按就收敛。
+        // T-123：面板与让位带共用同一进度，整张从右缘贴着让位带边界滑入/滑出；
+        // 只挪 14px 的旧写法会让控制条先恢复全宽、再等面板淡出，过渡帧必然叠在一起。
         readonly property bool want: root.queueDockOpen
         // 同上（T-47）：只赋一次值，别用 binding 驱动 Behavior。这条就是
         // 「队列面板永远差几像素、与画面的缝忽宽忽窄」的根因所在。
         property real reveal: 0
+        // 走查钉拍：PALUNE_SHOT_PIN=dock-mid 把进度钉在 0.5，专门看过渡帧有没有
+        // 控制条跨进面板/让位带里；正常启动恒为 false，不参与产品状态。
+        readonly property bool shotDockMid: typeof win !== "undefined" && win.shotPin("dock-mid")
+        readonly property real effectiveReveal: shotDockMid ? 0.5 : reveal
         onWantChanged: reveal = want ? 1 : 0
-        Component.onCompleted: reveal = want ? 1 : 0
-        visible: reveal > 0.004
-        opacity: reveal
-        transform: Translate { x: (1 - queueLoader.reveal) * 14 }
+        Component.onCompleted: {
+            reveal = want ? 1 : 0
+            if (typeof uiState !== "undefined")
+                uiState.dockReveal = effectiveReveal
+        }
+        onEffectiveRevealChanged: {
+            // 唯一时基：视频内缩、让位带、A/C 顶栏控制条与 C 胶囊都读这一位。
+            if (typeof uiState !== "undefined")
+                uiState.dockReveal = queueLoader.effectiveReveal
+        }
+        visible: effectiveReveal > 0.004
+        opacity: effectiveReveal
+        transform: Translate {
+            x: Dock.queueSlideOffset(tokens, root.width, root.compactUi, root.queueMode,
+                                     queueLoader.effectiveReveal)
+        }
         Behavior on reveal {
             NumberAnimation {
                 duration: queueLoader.want ? tokens.motionDur4 : tokens.motionDur3

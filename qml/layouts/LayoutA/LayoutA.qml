@@ -25,6 +25,8 @@ Item {
     // 布局只读它；「哪个面板会让 chrome 退出」统一问 ShowModel，不再各写一套布尔。
     readonly property string overlayName: typeof uiState !== "undefined"
                                           ? ShowModel.normalizePanel(uiState.overlayName) : ""
+    // T-123：队列让位进度（0..1），与 Main 的视频内缩、队列面板平移同一个时基。
+    readonly property real dockReveal: typeof uiState !== "undefined" ? uiState.dockReveal : 0
     readonly property bool libraryOpen: layoutA.overlayName === "library"
     // 4.3.0：媒体库是 9/10 宽的滑出面板，打开时 chrome 全部退出（用户口径：
     // 「媒体库面板显示的时候不显示标题栏和控制条，因为这个时候没有必要显示」）。
@@ -39,9 +41,11 @@ Item {
     readonly property bool squeezeReserve: Dock.squeezePanel("A",
                                                               layoutA.queueMode,
                                                               layoutA.overlayName,
-                                                              layoutA.queueOpen) !== ""
-    readonly property int dockReserve: Dock.chromeReserve(tokens, layoutA.width, layoutA.compact,
-                                                          layoutA.overlayName, layoutA.queueMode)
+                                                              layoutA.queueOpen
+                                                              || layoutA.dockReveal > 0) !== ""
+    readonly property real dockReserve: Dock.chromeReserve(tokens, layoutA.width, layoutA.compact,
+                                                           layoutA.overlayName, layoutA.queueMode,
+                                                           layoutA.dockReveal)
     // 4.4.0（T-38）：条宽与右缝不再在本文件里算，统一读 components/LayoutMetrics.js。
     // 4.3.5 的读数是「让位时右缝 = 左缝 = spaceM」；口径写在该文件里，这里只留派生值。
     readonly property real barRightReserve: Metrics.chromeRightGap(tokens, layoutA.dockReserve,
@@ -101,9 +105,9 @@ Item {
             topMargin: tokens.chromeTopInset
             // 4.4.0：让位时的右缝走 LayoutMetrics（右缝 = 左缝 = spaceM）；不让位时保持
             // 与 topMargin 对称的 spaceXL——这枚按钮在空态是单独浮的，上下都留 16。
-            rightMargin: layoutA.squeezeReserve
-                         ? Metrics.chromeRightGap(tokens, layoutA.dockReserve, true)
-                         : tokens.spaceXL
+            // T-123：队列开合期间在同一进度上从 spaceXL 连续过渡到让位态右缝，避免收尾跳 8px。
+            rightMargin: tokens.spaceXL + Math.max(0, layoutA.dockReserve
+                                                      - tokens.spaceM * layoutA.dockReveal)
         }
         compact: layoutA.compact
     }

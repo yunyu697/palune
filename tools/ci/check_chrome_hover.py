@@ -18,6 +18,10 @@ Palune），真实鼠标注入进不了 QML，所以这条回路只能靠结构�
       （任一为 true 都会把下层/条内控件的悬停吃掉）
   D5  任何地方都不许把状态写到 `Window.window` 上（4.1.2 的写法：属性不在窗口对象上，
       赋值被静默丢弃，判定恒 false，所以「修了照样闪」，且 qmllint 不报错）
+  D6  controlZone 的 z 必须低于 layoutSlot（4.9.0-beta27 真机实测：HoverHandler 压在
+      布局上方会独占底带悬停投递，下层 SeekBar 的 MouseArea 收不到任何 enter/move/exit）
+  D7  SeekBar 的 trackMouse.onReleased 不得写 hoverRatio（悬停比例只由真实悬停事件维护，
+      点击补写会在悬停失效时伪装成「点一下才出图」并留下移不走的残影）
 """
 from __future__ import annotations
 
@@ -112,6 +116,35 @@ def main() -> int:
         if not re.search(r"blocking\s*:\s*false", zone):
             problems.append(f"D4 {zone_id} 的 HoverHandler 不是 blocking: false（会吃掉条内控件的悬停）")
 
+    # D6：底部热区必须压在 layoutSlot 之下。blocking: false 只对其它 Pointer Handler
+    # 有效，对下层 MouseArea 的 hoverEnabled 悬停投递不成立——实测上层 HoverHandler
+    # 在时，下层 trackMouse 的 onEntered/onPositionChanged/onExited 一条都收不到。
+    zone = block(main, r"id:\s*controlZone\b")
+    slot = block(main, r"objectName:\s*\"layoutSlot\"")
+    if not zone or not slot:
+        problems.append("D6 找不到 controlZone 或 layoutSlot（主窗底部热区/布局槽）")
+    else:
+        zone_z = re.search(r"^\s*z\s*:\s*(-?\d+)\s*$", zone, re.M)
+        slot_z = re.search(r"^\s*z\s*:\s*(-?\d+)\s*$", slot, re.M)
+        if not zone_z or not slot_z:
+            problems.append("D6 controlZone / layoutSlot 需要显式 z（否则层级靠声明顺序，判定不可靠）")
+        elif int(zone_z.group(1)) >= int(slot_z.group(1)):
+            problems.append(f"D6 controlZone 的 z={zone_z.group(1)} 不低于 layoutSlot 的 "
+                            f"z={slot_z.group(1)}：整条底带的悬停会被上层 HoverHandler 独占，"
+                            "下层 SeekBar / 按钮的 MouseArea 收不到悬停（缩略图纯悬停不出、"
+                            "点一下才出、移走不清）")
+
+    # D7：松手不能代写 hoverRatio。悬停态与悬停比例是两条独立输入：按下/拖动走 dragRatio，
+    # 松开后若指针还在轨道上，hoverRatio 本来就由悬停事件维护着，不需要也不该在 onReleased 补。
+    seek_path = QML / "components" / "SeekBar.qml"
+    seek_text = seek_path.read_text(encoding="utf-8", errors="replace") if seek_path.exists() else ""
+    released = re.search(r"onReleased\s*:[\s\S]*?(?=onCanceled\s*:)", seek_text)
+    if not released:
+        problems.append("D7 找不到 SeekBar.qml 的 trackMouse.onReleased（判据取样点失效）")
+    elif re.search(r"hoverRatio\s*=", re.sub(r"//[^\n]*", "", released.group(0))):
+        problems.append("D7 SeekBar.qml 的 trackMouse.onReleased 仍在写 hoverRatio：点击后悬停比例"
+                        "由松手补写，悬停事件失效时会伪装成点一下才出图且移走不消失")
+
     # D5：往 Window.window 写状态。属性不在 QQuickView 上，赋值静默丢弃，qmllint 也不报。
     # 只认「取属性再赋值」的形状；`const w = Window.window` 这种读取不算。
     write_re = re.compile(r"(?:Window\.window|shellWindow)\.\w+\s*=(?!=)")
@@ -123,12 +156,12 @@ def main() -> int:
                 problems.append(f"D5 {path.relative_to(ROOT)}:{line_no} 往 Window.window 写状态"
                                 "（属性不在窗口对象上，赋值被静默丢弃）")
 
-    print("控制条自动隐藏：判定 = 热区 ∪ 控制条本体（三套布局各自上报）")
+    print("控制条悬停：隐藏判定 = 热区 ∪ 控制条本体；热区在布局之下，松手不代写悬停比例")
     if problems:
         for p in problems:
             print(f"  ✗ {p}")
         return 1
-    print("  通过：5 条结构判据全绿（鼠标停在条上不会判成离开，无自反馈闪烁）")
+    print("  通过：7 条结构判据全绿（悬停能送达条内控件，松手不伪装悬停，隐藏判定无自反馈闪烁）")
     return 0
 
 

@@ -1,6 +1,6 @@
 # Palune 待办（唯一清单）
 
-**待办 116 · 进行中 0 · 待验收 21 · 已完成 78 · 挂账 15 · 待开工 2**
+**待办 117 · 进行中 0 · 待验收 22 · 已完成 78 · 挂账 15 · 待开工 2**
 
 主线（2026-12-26 四次校准）：产品目标是「原生感标杆的上手体验 + 高控制粒度播放器的可控性 + 媒体库连接，整体体验超过两者」，**不是**复刻 mpv 配置生态。执行顺序改为**先有全局设计，再谈功能**：
 
@@ -200,3 +200,4 @@
 | T-114 | **缩略图收口**（我说的是「缩略图是在调节进度的时候用的，在当前位置上显示缩略的意义在哪……鼠标在进度条上时才显示光标位置的缩略图；现在大号的缩略图还是太小了」）：缩略图只在悬停时显示，拖动期只留时间气泡；尺寸改小/中/大/特大四档，原中档降为小档 | 悬停按光标位置出图、拖动不叠缩略图；四档显示宽 240/360/480/640、截帧宽 480/720/960/1280；未知档回中档 | 待验收（beta24）：`SeekBar.thumbHovering` 只在悬停且未按下时出图；四档机侧截图 240/360/480/640 宽、`seek-drag` 图只剩 `00:37` 气泡；设置页四段槽选中「中」；单测 `tst_playback_polish` 24 passed（小档 480 宽、特大档 1280 宽） |
 | T-115 | **全新配置打开设置页顶着橙色告警「缺少 [ui] theme，已回退到布局 A」**（我实际跑 beta24 干净配置看见的）：首次启动没有 `[ui] theme` 键是正常状态，不该报错，也不该把内部枚举 A 露到界面上 | 全新配置打开设置 → 通用：无告警行；`settings.toml` 自动写回 `theme = "A"`；非法值 / 资源缺失仍告警且只说「经典布局」 | 待验收（beta25）：`ThemeRegistry::resolveInitialTheme()` 空值与 `theme=B` 同一静默路径并写回 `theme="A"`；非法值/资源缺失文案改为「经典布局」；`tst_theme` 7 项过（`missingKeyDefaultsToAAndWritesBack`）；干净配置设置页截图无告警行 |
 | T-116 | **进度条缩略图专项检查中查出的缺陷**：光标刚进入轨道那一刻 `MouseArea.onEntered` 给无参信号写了 `function (mouse)` 再读 `mouse.x`，Qt 6.9 的 `entered()` 没有参数，进入即抛 TypeError、`hoverRatio` 未赋值（指针继续移动才由 `onPositionChanged` 补上；移入后停住不动的第一拍不出缩略图） | 进入轨道即按 `trackMouse.mouseX` 落悬停比例；新增静态门禁 `check_mousearea_entered.py`，任何 `MouseArea` 的 `onEntered` / `onExited` 声明形参即红 | 待验收（beta26）：`SeekBar.qml` 改读 `trackMouse.mouseX`；门禁先注入旧写法报红 1 条（`SeekBar.qml:409`）、还原后 85 个 MouseArea 全绿；全量静态门禁 29 项（27 项直接过 + `check_exe_deps`/`check_pixels` 需实参按原方式单独跑） |
+| T-117 | **进度条缩略图真实悬停失效 + 控制条空白区鼠标穿透**：`controlZone` 以 `z: 2` 压在 `layoutSlot`（`z: 1`）上，`HoverHandler` 即使 `blocking: false` 也独占底带悬停投递，`SeekBar.trackMouse` 收不到 enter/move/exit；旧 `onReleased` 代写 `hoverRatio`，移走不清。控制条空白处会把左键/双击/右键/滚轮/中键/侧键漏给视频层 | 热区降到 `z: 0`；松手不写 `hoverRatio`；A/C/迷你控制条加覆盖整条的空白拦截层（`Qt.AllButtons`、空 `onClicked/onDoubleClicked`、`onWheel` 拦截、不启 `hoverEnabled`）；`check_chrome_hover.py` 增 D6/D7，新增 `check_chrome_click_guard.py` | 待验收（4.9.0-beta27）：真鼠标落轨道出 `27_w720.jpg`、720×405 缩略图与 `00:27` 药丸；停 4.6s 条在图在；离轨图消失；空白左键单击/双击后仍播且窗口矩形不变；右键无菜单、滚轮不改音量/进度、中键/侧键无动作；条内播放键可暂停并恢复；移出 3.4s 条隐藏；门禁注入旧写法各红 1 条、还原全绿；静态门禁 28 项直接绿、`check_version` exit 0、`ctest` 32/32（详见 CHANGELOG beta27） |

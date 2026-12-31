@@ -453,7 +453,10 @@ Item {
                 seek.scrubActive = false
                 const value = seek.dragRatio * seek.duration
                 seek.dragRatio = -1
-                seek.hoverRatio = ratioAt(mouse.x)
+                // 悬停比例只由 trackMouse 的 onEntered / onPositionChanged / onExited 维护。
+                // 以前这里补写 `hoverRatio = ratioAt(mouse.x)`，在上层热区吃掉悬停事件时
+                // 伪装成「点一下才出图」，而且 onExited 收不到就永远清不掉。松手后指针若
+                // 还在轨道上，hover 状态与比例本来就还在；离开轨道由 onExited 清零。
                 if (chapter >= 0 && Math.abs(mouse.x - pressX) <= 5) {
                     // 拖动预览按住的内核要在跳章前放开，否则播放停在按下那一刻。
                     if (wasScrub)

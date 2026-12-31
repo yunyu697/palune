@@ -225,6 +225,17 @@ Item {
             cornerRadius: bottomBar.radius
         }
 
+        // 控制条空白处吞掉全部鼠标操作，不让单击 / 双击 / 右键 / 滚轮 / 侧键穿透到视频层。
+        // 不启 hoverEnabled：悬停仍由底条 HoverHandler 与条内控件自己收。
+        MouseArea {
+            objectName: "chromeBlankClickGuard"
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onClicked: {}
+            onDoubleClicked: {}
+            onWheel: function (wheel) { wheel.accepted = true }
+        }
+
         // 4.1.2：底条本体也上报悬停，Main.qml 的 chromeHideTimer 取「底部热区 ∪ 本条」并集。
         // 只让热区作数时，控制条压在热区之上、抢走 hover，热区就判成「鼠标离开」，
         // 2.5s 后照常隐藏、光标落回热区又亮起——用户看到的就是「鼠标停在控制条上一直闪」。

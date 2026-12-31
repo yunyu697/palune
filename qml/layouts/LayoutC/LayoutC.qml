@@ -160,6 +160,16 @@ Item {
 
         ChromeSheen { anchors.fill: parent; cornerRadius: parent.radius; reach: 0.30 }
 
+        // 控制条空白处吞掉全部鼠标操作，不让单击 / 双击 / 右键 / 滚轮 / 侧键穿透到视频层；不启 hoverEnabled。
+        MouseArea {
+            objectName: "chromeBlankClickGuard"
+            anchors.fill: parent
+            acceptedButtons: Qt.AllButtons
+            onClicked: {}
+            onDoubleClicked: {}
+            onWheel: function (wheel) { wheel.accepted = true }
+        }
+
         // 4.1.3：胶囊本体上报悬停，走 uiState（C++ 单例）。4.1.2 写的
         // `Window.window.chromeBarHovered` 落在 QQuickView 窗口对象上，属性不在那里，
         // 赋值被静默丢弃，判定恒 false，闪烁照旧。

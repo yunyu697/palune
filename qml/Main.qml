@@ -674,10 +674,15 @@ Item {
         objectName: "chromeBottomZone"
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: root.controlZoneHeight + root.controlZoneMargin
-        // 4.1.3：抬到布局槽位之上。热区是「只读悬停」的一层（下面 blocking: false，不消费点击），
-        // 压在布局上面不会抢走任何点击；反过来留在布局下面时，控制条一旦就位就把它挡成
-        // 「鼠标不在热区」，隐藏计时器照跑，于是隐藏→光标落回热区→又亮，来回闪。
-        z: 2
+        // 4.1.3 曾把它抬到布局槽位之上（z: 2），出发点是隐藏计时器只看热区会闪烁。
+        // 4.9.0-beta27 实测：HoverHandler 即使 blocking: false、不拦点击，压在布局上面
+        // 仍会独占整条底带的悬停投递——下层 SeekBar 的 MouseArea（hoverEnabled）拿不到
+        // onEntered / onPositionChanged / onExited，纯悬停不出缩略图，只有按下/松手能
+        // 落到 MouseArea（旧代码 onReleased 代写 hoverRatio，于是看起来像“点一下才出、
+        // 移走也不消失”）。热区必须留在 layoutSlot（z: 1）之下：控制条隐藏时它接悬停
+        // 负责唤出；控制条可见时由底条自己的 HoverHandler 上报 uiState.barHovered，
+        // 条内控件也能正常收到悬停。隐藏判定同时有「热区 ∪ barHovered」与到点几何复核。
+        z: 0
         // 「鼠标在这条热区里」只在这里算一次。下面 Timer 与亮相逻辑都读 controlZone.hovered，
         // 与 miniShell 同一形状——两处各读一次 HoverHandler.hovered，就会出现「一处钉得住、
         // 另一处照旧」的裂缝，而裂缝在截图上表现为"规则时灵时不灵"。
@@ -1129,6 +1134,16 @@ Item {
             border.color: tokens.border
 
             ChromeSheen { anchors.fill: parent }
+
+            // 迷你控制条空白处同样吞掉全部鼠标操作，不让任何点击 / 滚轮落到视频层；不启 hoverEnabled。
+            MouseArea {
+                objectName: "chromeBlankClickGuard"
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+                onClicked: {}
+                onDoubleClicked: {}
+                onWheel: function (wheel) { wheel.accepted = true }
+            }
 
             RowLayout {
                 anchors.fill: parent

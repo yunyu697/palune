@@ -59,6 +59,10 @@ ColumnLayout {
         // 4.9.0-beta21（T-110）：B 移除后卡从三张变两张。张数变少时不把卡
         // 拉宽（300 已经能把控制条形态表达清楚，再宽高度按 66:108 一起长，
         // 会顶高整行），改成两张居中——留着左对齐会让右侧空出一大块。
+        // 容器必须吃满内容区宽度：ColumnLayout 里不带 Layout.fillWidth 的 Item
+        // 宽度是 0，下面 cardW 会夹到 72、Row 又按 0 宽居中，结果「经典」卡被
+        // 推到内容区左侧外面，界面上只剩半截「沉浸」卡。
+        Layout.fillWidth: true
         Layout.preferredHeight: themeRow.height
         Row {
         id: themeRow

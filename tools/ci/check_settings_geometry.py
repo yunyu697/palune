@@ -11,6 +11,8 @@ B 1080×660 / C 560×452）。那张表来自「C = 右下角弹出卡」的旧�
 G1 `sizeForTheme()` 里只允许一个 `return QSize(...)`，且函数体内不得出现按皮肤的分叉。
 G2 允许 `theme` 形参存在（调用点很多），但必须显式 `Q_UNUSED`，否则读代码的人会以为它在用。
 G3 `maxWidthForTheme()` 同理不得按皮肤分叉——否则「上限随皮肤变」会以另一种形式让窗口跳尺寸。
+G4 通用页布局卡容器（`themeRow` 的父 `Item`）必须 `Layout.fillWidth: true`：ColumnLayout 里不带它宽度就是 0，
+   `cardW` 会夹到 72、Row 按 0 宽居中，两张卡只剩一张缩在内容区左侧（T-125）。
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src" / "window" / "SettingsWindow.cpp"
+GENERAL = ROOT / "qml" / "settings" / "SettingsPageGeneral.qml"
 
 
 def function_body(text: str, name: str) -> str:
@@ -62,6 +65,24 @@ def main() -> int:
     max_body = function_body(text, "maxWidthForTheme")
     if re.search(r'if\s*\(\s*theme\s*==', max_body):
         failures.append("G3 maxWidthForTheme 按皮肤分叉：上限随皮肤变会让窗口再次跳尺寸")
+
+    if not GENERAL.exists():
+        failures.append(f"G4 缺文件：{GENERAL.relative_to(ROOT)}")
+    else:
+        general = GENERAL.read_text(encoding="utf-8", errors="replace")
+        marker = re.search(r"Layout\.preferredHeight\s*:\s*themeRow\.height", general)
+        if marker is None:
+            failures.append("G4 找不到布局卡容器（Layout.preferredHeight: themeRow.height），判据锚点失效")
+        else:
+            head = general[max(0, marker.start() - 900):marker.start()]
+            item_at = head.rfind("\n    Item {")
+            if item_at < 0:
+                failures.append("G4 找不到 themeRow 外层 Item{ 容器")
+            elif not re.search(r"Layout\.fillWidth\s*:\s*true", head[item_at:]):
+                failures.append(
+                    "G4 布局卡容器没有 Layout.fillWidth: true：ColumnLayout 下宽度为 0，"
+                    "经典布局卡会被推出内容区左侧、只剩缩小的沉浸卡"
+                )
 
     if failures:
         print(f"设置窗几何判据未通过 {len(failures)} 条：")

@@ -1,6 +1,6 @@
 # Palune 待办（唯一清单）
 
-**待办 121 · 进行中 0 · 待验收 23 · 已完成 83 · 挂账 15 · 待开工 1**
+**待办 122 · 进行中 0 · 待验收 23 · 已完成 84 · 挂账 15 · 待开工 1**
 
 主线（2026-12-26 四次校准）：产品目标是「原生感标杆的上手体验 + 高控制粒度播放器的可控性 + 媒体库连接，整体体验超过两者」，**不是**复刻 mpv 配置生态。执行顺序改为**先有全局设计，再谈功能**：
 
@@ -73,13 +73,14 @@
 | T-122 | 设置窗 10 页按页懒加载与构建期搜索索引（已完成；读数原文归档 CHANGELOG 4.9.0-beta32 条与瘦身段） | settingsPrewarmed 3402→2837–2881ms、首开 8–10ms、ctest 33/33、静态门禁 30 项过 | 已完成（4.9.0-beta32） |
 | T-123 | 队列开合让位动画与过渡重叠：`queueLoader.effectiveReveal` 唯一时基写 `uiState.dockReveal`，A/C 让位、视频内缩、面板滑入共用 0..1 进度；Q10 与 `tst_docklayout` 守旧写法回红 | 机侧 A/C 终态 `dockReveal=1`、中点 `0.5` 无重叠；ctest 33/33、30 项静态门禁过；Q10 红证 exit 1、单测 red exit 1 | 已完成（4.9.0-beta33） |
 | T-124 | **调节进度明显慢于对照播放器**：4K HEVC 片源单击进度条要顿一下才到落点（基线 exact 首帧 800–1900ms） | 按下即显示关键帧预览（≤250ms），松手精确收束到目标帧；拖动预览单飞关键帧；`check_seek_pipeline.py` S1–S7 与 `--seek-latency-probe` 守回归 | 已完成（4.9.0-beta34）：两段式 keyframes→exact + 临时按住内核；4K HEVC 2s GOP 首帧 64–72ms、精确 258–458ms，10s GOP 首帧 73–104ms、精确 941–2044ms；探针 verdict PASS；门禁注入回红 exit 1、还原 exit 0 |
+| T-125 | **设置页布局卡只显示一张**（我实际跑构建时看见的）：通用 → 外观 → 布局只剩缩小的「沉浸」卡，「经典」卡不见 | 两张卡各 300 宽居中并排可见，A/C 选中态正确；check_settings_geometry.py G4 守容器 Layout.fillWidth: true | 已完成（4.9.0-beta35）：根因是 ColumnLayout 里布局卡容器 Item 缺 Layout.fillWidth，宽度 0 使 cardW 夹到 72、Row 按 0 宽居中把「经典」推出内容区；补 Layout.fillWidth: true；G4 注入去掉该行报红 1 条 exit 1、还原 SHA-256 一致 exit 0；机侧 A/C 1280×500 截图两张 300 宽卡居中并排 |
 | T-11 | B 的 `barGap` 12 是否收到 ≤8 | 定论入 DESIGN-SYSTEM | 已完成（保 12；B 圆角 8 边线内收 2.34px，1.7px 旧读数作废） |
 | T-12 | 卡片档四周 8px 露视频底是否接受 | 定论入 DESIGN-SYSTEM | 已完成（外缝 8 保，缝里即画面） |
 | T-13 | C 面板打开时窗控三键是否隐藏 | 定论 + 三皮肤一致 | 已完成（`drawerCovering` 藏三键，C 抽屉机侧图证） |
 | T-14 | 队列只读来源出口是否够显眼 | 机侧截图 + 判定 | 已完成（改胶囊「改为我的顺序」，机侧图证） |
 | T-15 | 全屏态下入口顺序复核 | 全屏四态截图 | 已完成（媒体库→队列→设置→全屏，四态同序） |
 | T-20 | 设置窗宽上限怎么取 | 定论入 DESIGN-SYSTEM | 已完成（上限 ×1.25、内容按设计宽居中；A1280/B1350/C700） |
-| T-62 | 4.8.0 Release 的 win exe（CI 66.0MB）与本地打包链产物（59.2MB）不是同一份，机侧取证用的是本地那份 | 同一 commit 双产物对比，或收敛成一条链 | 已完成（`tools\release\verify_release_artifact.ps1`）：根因=部署集合不同、代码同源——解包 CI 66,018,859 B 与本机 59,239,886 B 两份安装器逐文件比，**本地有发布没有 = 0 项**，发布多 33 项 / 26.55 MB 全是 Qt 自带件（32 个 `bin\translations\qt_*.qm` + `bin\opengl32sw.dll` 20,639,888 B；另有 8 个 `$PLUGINSDIR\*` 是 NSIS 引导件），libmpv/libsodium/Qt/CRT 四组哈希两边一致。脚本 SHA256SUMS 校验 → 7z 解包 → 逐文件对账，红只一种（发布缺本地已有文件）；见红自证塞假文件 `bin\ShouldNotExist.dll` → `exit=1`，对 4.8.0 资产跑绿 `exit=0`，`-SmokeShots` 用解包出来的发布产物抓 2 张图证明发的能跑；用法与红/绿判据已写进 runbook 的发布产物对账一节 |
+| T-62 | 4.8.0 Release 的 win exe 与本地打包链产物对账 | `verify_release_artifact.ps1` 红绿自证 | 已完成（读数原文归档 CHANGELOG 4.9.0-beta35 条） |
 | T-63 | 体验走查脚本长期空转：预检断言钉在已改名的绑定上 + 双字幕样本是手工一次性产物，N 链 N1–N4 三主题双字幕场景不可跑 | 一条命令铺料 + 预检能见红，N1 真出图 | 已完成：断言改钉 `visible: empty.recent.length === 0`（3.7/H3 后真身；注入 `visible: true` → `red_exit=1`，还原 sha 885645458C14）；gen_samples.py 增 24 号双字幕样本（subrip chi 默认 + eng，ffprobe 两轨在）；新增 provision_samples.ps1 一条命令铺 samples+wide-queue+lib-40（幂等，从 C:\ 调 `exit=0`，24/10/40）；同轮钉死三处漂移判据（C 抽屉底内距改钉 `anchors.bottomMargin）。N1 在发布产物上真出图 42,205 B：菜单读到 中文·SRT(默认)/英语·SRT/第二字幕 |
 | T-64 | INTERACTION 交互册欠 4.6.1→4.8.0 五条定则 | 补齐且过 docs 预算 | 已完成：新增 D 节五条（队列处处可编辑 / 筛选在列表头上方 / 被抽屉盖住处不留窗控 / 入口顺序不随全屏变 / 设置窗宽度不是硬上限），压 A10 与 C 节口径段，24554 / 24576 B、288 / 300 行，`check_docs.py` 绿 |
 | T-65 | 控制条「静置隐藏」三条场景本机取证稳定性（发布产物上拿到隐藏态图） | 6 场景 0 未拿到、判据红 0；完整读数归档见 CHANGELOG | 已完成（4.8.1；读数归档 CHANGELOG） |

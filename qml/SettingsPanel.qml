@@ -330,9 +330,15 @@ Item {
     // 4.9.0-beta21（T-110）：B 主题移除，原先的「B 居中 1080×660」分支一并删掉。
     readonly property string layoutMode: typeof themeRegistry !== "undefined"
                                          ? themeRegistry.currentTheme : "A"
-    readonly property bool capsulePopup: panelRoot.layoutMode === "C"
-    // 设计稿 a-settings 为「导航 + 表单 + 字幕预览」三栏；C 保持两栏弹出卡。
-    readonly property bool threeColumn: panelRoot.layoutMode === "A"
+    // 设置形态按尺寸判定，不按皮肤名（T-120）：三皮肤共用同一个 1020×660 独立设置窗，
+    // C 不再固定走右下角 560×452 弹出卡（会缩成半张窗、右侧控件被裁）。
+    // 只有「在主窗内弹层且窗体本身很小」时才用小卡片形态；独立窗口一律大窗形态，
+    // 小窗口由 narrow 维度接管。
+    readonly property bool capsulePopup: !panelRoot.windowMode
+                                         && panelRoot.width <= tokens.settingsCardCW
+                                         && panelRoot.height <= tokens.settingsCardCH
+    // 设计稿 a-settings 为「导航 + 表单 + 字幕预览」三栏；宽窗三栏，窄窗收成两栏。
+    readonly property bool threeColumn: panelRoot.width >= tokens.settingsCardW
                                         && !panelRoot.narrow
     // 第三栏是「字幕预览 + BT.2390」，只跟播放/字幕两页有关。
     // 之前它对所有页面常驻，在「媒体库」这类页上既是无关内容又白占 1/3 宽（体验走查 EX-14）。
@@ -373,9 +379,8 @@ Item {
     // 避免设置卡片超出窗口造成截断（M2 缩放基线判据）。
     // 独立窗口（windowMode）同样要判：小屏上 Windows 会把 1020×660 压到屏幕尺寸，
     // 这时仍按「宽栏 + 固定宽度卡片」排版，就会出现标题被裁、卡片钻到滚动条下面的问题。
-    readonly property bool narrow: !panelRoot.capsulePopup
-                                   && (panelRoot.width < tokens.bpCompact
-                                       || panelRoot.height < tokens.bpShort)
+    readonly property bool narrow: panelRoot.width < tokens.bpCompact
+                                   || panelRoot.height < tokens.bpShort
 
     // 滚动位置：截图/走查通过 alias 读写，页签切换时必须回到顶部，
     // 否则从长页（存储/关于）滚下来再切到短页，新页的第一个标题就贴在裁切边上。

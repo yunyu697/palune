@@ -852,7 +852,11 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: tokens.spaceHair
                             // 4.6.1：悬停动作不再因来源是媒体库而隐藏（队列处处可编辑）。
-                            visible: queueHover.containsMouse && rowItem.modelData.kind === "item"
+                            // T-120：统一悬停揭示规范——鼠标悬停显示；键盘操作（列表有焦点且当前行）
+                            // 同样显示，次要动作不得只对指针可达；右键菜单与快捷键始终是另一条入口。
+                            visible: (queueHover.containsMouse
+                                      || (queueList.activeFocus && rowItem.ListView.isCurrentItem))
+                                     && rowItem.modelData.kind === "item"
 
                             IconButton {
                                 buttonSize: tokens.ctrlHS

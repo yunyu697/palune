@@ -129,26 +129,8 @@ Item {
     property string panelTimingName: ""
     property double panelTimingStart: 0
 
-    // 截图/走查专用：打开设置并停在第 page 页，再把内容区滚到 scrollY。
-    // 页切换会把 contentScrollY 复位到 0，所以滚动必须排在换页之后的下一帧。
-    function openSettingsAt(page, scrollY) {
-        root.openPanel("settings")
-        const go = function () {
-            const settings = settingsLoader.item as SettingsPanel
-            if (!settings)
-                return
-            settings.page = page
-            Qt.callLater(function () {
-                const again = settingsLoader.item as SettingsPanel
-                if (again)
-                    again.contentScrollY = scrollY
-            })
-        }
-        if (settingsLoader.item)
-            go()
-        else
-            Qt.callLater(go)
-    }
+    // 设置不再走主窗内覆盖层（T-120）：真实入口是 C++ 独立 SettingsWindow，
+    // 旧 settingsLoader 路径已删除，避免主题 C 误用右下角弹出卡尺寸。
 
     // ---------- 播放队列：开关 + 抽屉（4.9.0 T-105）----------
     // 两个状态位，别混：
@@ -1587,49 +1569,6 @@ Item {
         }
     }
 
-    // 面板延迟加载：设置/媒体库/队列都只在首次打开时实例化。
-    // 三者合计 2000+ 行 QML，启动时全量编译会占掉冷启动最大的那一段；
-    // Loader 首次激活后保持 Ready，不重复实例化。
-    Loader {
-        id: settingsLoader
-        anchors.fill: parent
-        // 整页覆盖：进 dur-5（淡入 + 上浮 10px），出 dur-4（淡出 + 下沉 6px）。
-        // 位移只给 10px——整页滑动幅度一大，边缘抖动比"有过渡"本身更抢眼。
-        readonly property bool want: root.panelName === "settings"
-        // 4.4.0（T-47）：不要写成 `property real reveal: want ? 1 : 0` 这种 binding。
-        // binding 每次重算都会把 reveal 重新赋成目标值，Behavior 于是从「当前动画值」
-        // 再起跑，目标恒不可达——实测队列面板入场 20s 后仍差 3.7px，三次读数
-        // 0.7 / 2.6 / 3.7 无收敛趋势，面板永远比终位偏左几像素。
-        // 改成只在 want 变化（与首次完成）时赋一次值，动画才能真正落到 0 / 1。
-        property real reveal: 0
-        onWantChanged: reveal = want ? 1 : 0
-        Component.onCompleted: reveal = want ? 1 : 0
-        visible: reveal > 0.004
-        opacity: reveal
-        transform: Translate { y: (1 - settingsLoader.reveal) * (settingsLoader.want ? 10 : 6) }
-        Behavior on reveal {
-            NumberAnimation {
-                duration: settingsLoader.want ? tokens.motionDur5 : tokens.motionDur4
-                easing.type: settingsLoader.want ? tokens.easingEnter : tokens.easingExit
-                easing.bezierCurve: settingsLoader.want ? tokens.easingEnterCurve : tokens.easingExitCurve
-            }
-        }
-        active: root.panelName === "settings" || status === Loader.Ready
-        asynchronous: false
-        source: "SettingsPanel.qml"
-        onLoaded: {
-            if (root.panelTimingName === "settings") {
-                win.panelOpenMeasured("settings", Date.now() - root.panelTimingStart)
-                root.panelTimingName = ""
-            }
-        }
-    }
-    // Loader.item 是 QObject，不能直接引用未注册类型的信号；用 Connections 按信号名连接。
-    Connections {
-        target: settingsLoader.item
-        function onCloseRequested() { root.closePanel() }
-    }
-
     Loader {
         id: libraryLoader
         anchors.fill: parent
@@ -1783,7 +1722,8 @@ Item {
         target: win
         function onUiActionRequested(name, value) {
             if (name === "openSettings") {
-                root.openPanel("settings")
+                // 设置是独立顶层窗（C++ SettingsWindow），不再在主窗内开覆盖层。
+                win.action("openSettings")
             } else if (name === "openLibrary") {
                 root.openPanel("library")
             } else if (name === "closeLibrary") {
@@ -1839,22 +1779,11 @@ Item {
                     applyMeta()
                 else
                     Qt.callLater(applyMeta)
-            } else if (name === "openStoragePage") {
-                // 截图用：打开设置并翻到「存储」页，再把内容区滚到 value 指定的位置。
-                root.openSettingsAt(6, Number(value || 0))
-            } else if (name === "openSettingsPage") {
-                // 截图用：value 形如 "2:220"（页号:滚动位置），页号见 SettingsPanel.pageKeys。
-                const parts = String(value || "0").split(":")
-                root.openSettingsAt(Number(parts[0] || 0), Number(parts[1] || 0))
             } else if (name === "openQueue") {
                 root.openPanel("queue")
             } else if (name === "showQueue") {
                 // 抓图/自动化专用：不看开关位，打开并钉住（见 showQueueForShot 的注释）。
                 root.showQueueForShot()
-            } else if (name === "importEqCurves") {
-                // 走查用：按路径导入一份曲线文件并停在音频页，取「已导入 N 条」那行提示。
-                prefs.importAudioEqCurvesFile(String(value))
-                root.openSettingsAt(4, 360)
             } else if (name === "notice") {
                 root.showToast(String(value))
             } else if (name === "openUrlDialog") {

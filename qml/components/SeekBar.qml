@@ -83,24 +83,27 @@ Item {
     readonly property real previewRatio: seek.dragRatio >= 0
         ? seek.dragRatio
         : (seek.hoverRatioShown >= 0 ? seek.hoverRatioShown : seek.displayFrame.ratio)
-    readonly property bool previewVisible: !seek.live && seek.duration > 0
+    // T-120：预览相关的显示条件只在这里判一次，缩略图卡 / 时间气泡 / 竖线 / 滑块放大
+    // 全部消费同一组派生位，不再各写一套条件（以前三者条件互不相同，会出现线在气泡不在）。
+    // 拖动优先，其次悬停且总开关开着，最后是强制预览；直播与无时长一律不预览。
+    readonly property bool previewActive: !seek.live && seek.duration > 0
         && (seek.dragRatio >= 0
             || (seek.previewEnabled && seek.hoverRatioShown >= 0)
             || seek.forcePreview)
+    readonly property bool previewVisible: seek.previewActive
     // 悬停/拖动时滑块放大一档：热区和视觉同时"变胖"，抓得住的信号才明确。
-    readonly property bool active: seek.dragRatio >= 0
-        || (seek.previewEnabled && seek.hoverRatioShown >= 0)
+    readonly property bool active: seek.previewActive
 
     // ---- 缩略图（T-113，beta24 收口）----
     // 只在「鼠标停在轨道上、没按下」时出缩略图：拖动时画面已经跟着指针走（T-111），
     // 同一位置再叠一张缩略图既重复又挡画面，所以拖动期只留时间气泡。
-    readonly property bool thumbHovering: seek.dragRatio < 0 && seek.previewEnabled
-        && seek.hoverRatioShown >= 0 && !seek.live && seek.duration > 0
+    readonly property bool thumbHovering: seek.previewActive && seek.dragRatio < 0
+        && seek.previewEnabled && seek.hoverRatioShown >= 0
     // 气泡要的是哪一秒的缩略图（整秒桶，与时间标签向下取整一致）；<0 = 不要。
     readonly property int thumbWantedBucket: seek.thumbEnabled && seek.thumbHovering
         ? Math.floor(seek.hoverRatioShown * seek.duration) : -1
     // 图已就绪且桶对得上才把时间气泡换成缩略图卡；否则退回纯时间气泡。
-    readonly property bool thumbReady: seek.thumbUrl !== ""
+    readonly property bool thumbReady: seek.thumbWantedBucket >= 0 && seek.thumbUrl !== ""
         && seek.thumbBucket === seek.thumbWantedBucket && seek.thumbImageReady
     // 显示尺寸：按片子长宽比装进档位框（宽 seekThumbW、高 seekThumbH），竖屏不撑出画面。
     readonly property real thumbAspect: thumbImage.implicitWidth > 0 && thumbImage.implicitHeight > 0
@@ -288,7 +291,7 @@ Item {
         // 描边单独叠一层。画面尺寸由档位框与片子长宽比推出来，全部读令牌，不裸写像素。
         Item {
             id: thumbCard
-            visible: seek.previewVisible && seek.thumbReady
+            visible: seek.previewActive && seek.thumbReady
             z: 20
             width: seek.thumbShowW
             height: seek.thumbShowH
@@ -355,7 +358,7 @@ Item {
         // 固定在轨道上方（不压住进度条），x 取整避免文字/描边发虚。
         Rectangle {
             id: previewBubble
-            visible: seek.previewVisible && !seek.thumbReady
+            visible: seek.previewActive && !seek.thumbReady
             z: 20
             width: previewLabel.implicitWidth + tokens.spaceM * 2
             height: tokens.chipH
@@ -378,7 +381,7 @@ Item {
 
         // 悬停竖向指示线：气泡只给时间，落点还给一根 1px 的线，读得出"会跳到哪"。
         Rectangle {
-            visible: seek.previewVisible && seek.dragRatio < 0
+            visible: seek.previewActive && seek.dragRatio < 0
             z: 19
             width: tokens.stroke
             height: tokens.trackThickness + 10

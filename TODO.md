@@ -68,7 +68,7 @@
 
 | ID | 内容 | 出口判据 | 状态 |
 | --- | --- | --- | --- |
-| T-120 | 显示模型统一（ADR-0005）：面板状态收敛到 `Main.overlayPanel`，`ShowModel.js` 统一表面判据，LayoutA/C 接入；C 进度条宽度冲突、LibraryPanel 死分支、IconButton 禁用态、容量账本逐枚计费、分带位写入 | `tst_showmodel` 9 过 / `tst_queuedock` 11 过 / `qml-check` 49 过 / CI 静态门禁全绿 | 待验收 |
+| T-120 | 显示模型统一（ADR-0005）：面板状态收敛到 `Main.overlayPanel`，`ShowModel.js` 统一表面判据，LayoutA/C 接入；C 进度条宽度冲突、LibraryPanel 死分支、IconButton 禁用态、容量账本逐枚计费、分带位写入、SeekBar 预览条件收敛、设置形态按尺寸且删旧 `settingsLoader`、悬停揭示规范 | `tst_showmodel` 9 过 / `tst_seekscrub` 11 过 / `qml-check` 49 过 / CI 静态门禁全绿 | 待验收 |
 | T-11 | B 的 `barGap` 12 是否收到 ≤8 | 定论入 DESIGN-SYSTEM | 已完成（保 12；B 圆角 8 边线内收 2.34px，1.7px 旧读数作废） |
 | T-12 | 卡片档四周 8px 露视频底是否接受 | 定论入 DESIGN-SYSTEM | 已完成（外缝 8 保，缝里即画面） |
 | T-13 | C 面板打开时窗控三键是否隐藏 | 定论 + 三皮肤一致 | 已完成（`drawerCovering` 藏三键，C 抽屉机侧图证） |

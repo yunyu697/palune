@@ -33,8 +33,8 @@ REQUIRED_NAMES = {
     "qml/layouts/LayoutC/LayoutC.qml": ["chromeBottomC"],
 }
 
-# Main.qml 里三个覆盖面板的 reveal 驱动（S3）。
-PANEL_LOADERS = ["settingsLoader", "libraryLoader", "queueLoader"]
+# Main.qml 里两个覆盖面板的 reveal 驱动（T-120：设置已改独立窗，不再有 settingsLoader）。
+PANEL_LOADERS = ["libraryLoader", "queueLoader"]
 
 BINDING_FORM = re.compile(r"property\s+real\s+reveal\s*:\s*want\s*\?")
 

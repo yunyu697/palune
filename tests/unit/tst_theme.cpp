@@ -39,13 +39,19 @@ private slots:
         QCOMPARE(reloaded.rawTheme(), QStringLiteral("A"));
     }
 
-    void missingKeyFallsBackToA()
+    // 4.9.0-beta25（T-115）：全新配置没有 [ui] theme 是正常第一次启动，不是故障：
+    // 静默落经典布局并写回配置，设置页不该出现橙色告警。
+    void missingKeyDefaultsToAAndWritesBack()
     {
         QTemporaryDir dir;
         Settings settings(dir.filePath(QStringLiteral("settings.toml")));
         ThemeRegistry registry(&settings, [](const QString &) { return true; });
         QCOMPARE(registry.currentTheme(), QStringLiteral("A"));
-        QVERIFY(registry.fallbackReason().contains(QStringLiteral("缺少")));
+        QVERIFY(registry.fallbackReason().isEmpty());
+
+        Settings reloaded(settings.path());
+        QVERIFY(reloaded.load());
+        QCOMPARE(reloaded.rawTheme(), QStringLiteral("A"));
     }
 
     void invalidValueFallsBackToA()

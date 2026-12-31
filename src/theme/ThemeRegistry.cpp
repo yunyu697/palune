@@ -75,35 +75,31 @@ bool ThemeRegistry::resourceExists(const QString &themeId) const
 void ThemeRegistry::resolveInitialTheme()
 {
     const QString raw = m_settings ? m_settings->rawTheme() : QString();
-    if (raw.isEmpty()) {
-        m_currentTheme = kFallbackTheme;
-        m_fallbackReason = tr("缺少 [ui] theme，已回退到布局 A");
-        Log::warn(QStringLiteral("主题：%1").arg(m_fallbackReason));
-        return;
-    }
-    // 4.9.0-beta21（T-110）：B 主题已移除。旧配置里 theme=B 的用户不该看到
-    // 「非法主题值」——那个值曾经合法，是我自己把它删掉的，不是用户填错。
-    // 这里静默落到 A 并把新值写回，下次启动不再进这条分支。
-    if (raw == QLatin1String("B")) {
+    // 4.9.0-beta25（T-115）：全新配置里还没有 [ui] theme 这个键，这是正常的首次启动，
+    // 不是配置损坏。原先把空值也当成兜底分支，设置页通用页顶会挂一条橙色告警
+    // （还带着内部枚举 A），每个新用户第一次打开设置就看得到。现在和 theme=B 的旧配置
+    // 一样静默落到默认经典布局并把值写回，下次启动键就在了。
+    if (raw.isEmpty() || raw == QLatin1String("B")) {
         m_currentTheme = kFallbackTheme;
         m_fallbackReason.clear();
         if (m_settings && m_settings->setTheme(m_currentTheme)) {
             QString saveError;
             if (!m_settings->save(&saveError))
-                Log::warn(QStringLiteral("主题迁移写回失败：%1").arg(saveError));
+                Log::warn(QStringLiteral("主题默认值写回失败：%1").arg(saveError));
         }
-        Log::info(QStringLiteral("主题：B 已移除（4.9.0-beta21），迁移到 A 并写回配置"));
+        Log::info(raw.isEmpty() ? QStringLiteral("主题：配置为空，使用默认布局 A 并写回配置")
+                                : QStringLiteral("主题：B 已移除（4.9.0-beta21），迁移到 A 并写回配置"));
         return;
     }
     if (!isValidTheme(raw)) {
         m_currentTheme = kFallbackTheme;
-        m_fallbackReason = tr("非法主题值 \"%1\"，已回退到布局 A").arg(raw);
+        m_fallbackReason = tr("非法主题值 \"%1\"，已回退到经典布局").arg(raw);
         Log::warn(QStringLiteral("主题：%1").arg(m_fallbackReason));
         return;
     }
     if (!resourceExists(raw)) {
         m_currentTheme = kFallbackTheme;
-        m_fallbackReason = tr("主题 %1 资源缺失，已回退到布局 A").arg(raw);
+        m_fallbackReason = tr("主题 %1 资源缺失，已回退到经典布局").arg(raw);
         Log::warn(QStringLiteral("主题：%1").arg(m_fallbackReason));
         return;
     }

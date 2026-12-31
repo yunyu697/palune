@@ -169,14 +169,19 @@ def main() -> int:
     if 'QLatin1String("auto")' not in prefs_cpp:
         failures.append('Q6 Preferences.cpp 不认 auto：档位只能在两档间来回')
 
-    # Q7 接缝连续（4.3.5）：画面与队列列是一条连续表面，交界处不许留圆角。
-    # T-78 起两档都裁（通高列也有右两角弧，左缘那半段弧同样要裁掉）。
+    # Q7 接缝连续（4.3.5）只在贴窗通高列成立：画面与通高列是一条连续表面，交界处不留圆角。
+    # 浮起卡片（T-119，4.9.0-beta28）四周有缝、不与窗缘同弧，四角必须完整圆角：
+    # 旧实现把 clip 与左移一刀切到两档，卡片左侧永远被裁成直角（用户实机截图复报）。
     if not re.search(r"clip:\s*true", queue):
-        failures.append("Q7 队列列没裁切：左两角的圆弧裁不掉，接缝上会露弧")
-    if not re.search(r"x:\s*-radius", queue):
-        failures.append("Q7 外框没有左移一个 radius：左两角仍是圆的")
-    if not re.search(r"width:\s*dock\.width\s*\+\s*radius", queue):
-        failures.append("Q7 外框没有补回左移的宽度：面板左缘会短一个 radius")
+        failures.append("Q7 队列列没裁切：通高列左两角的圆弧裁不掉，接缝上会露弧")
+    if not re.search(r"x:\s*queuePanel\.cardMode\s*\?\s*0\s*:\s*-radius", queue):
+        failures.append("Q7 外框左移没按 cardMode 分档：浮起卡片左两角会被裁成直角")
+    if not re.search(r"width:\s*dock\.width\s*\+\s*\(queuePanel\.cardMode\s*\?\s*0\s*:\s*radius\)", queue):
+        failures.append("Q7 外框宽度没按 cardMode 分档：浮起卡片左缘会短一个 radius")
+    # 浮起卡片外框必须从容器左缘开始、通高列仍保留左半弧裁切。
+    if not re.search(r"objectName:\s*\"queueDockRing\"[\s\S]{0,260}?"
+                     r"x:\s*queuePanel\.cardMode\s*\?\s*0\s*:\s*-radius", queue):
+        failures.append("Q7 queueDockRing 的 x 没按 cardMode 区分浮起卡片与通高列")
     # 独立左线退场：四边必须来自外框那一层，不许再单挂一条 1px 竖线补边。
     if re.search(r"width:\s*tokens\.stroke\r?\n\s*height:\s*parent\.height", queue):
         failures.append("Q7 又出现了独立左缘竖线：四边描边来源不统一（T-78 已改为外框环形）")

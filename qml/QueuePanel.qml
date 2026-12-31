@@ -359,10 +359,10 @@ Item {
     // T-108：缝还要看有没有画面（见 `dockInset` 的说明）——空态舞台是浅色，
     // 缝里那条浅灰在实机上就是「描边外面还有一圈白底」，所以空态不浮、缝收 0。
     //
-    // 4.3.5：左缘两角必须是直角——画面与队列列是同一条连续表面，交界处不能再有圆角
-    // （圆弧落在视频画面上，深色桌面下接缝上下各被抠掉一个亮缺口）。
-    // Rectangle 只有单一 radius，做不到「左直右圆」，所以拆成「容器 + 外框 + 内面」：
-    // 外框向左多画一个 radius，由容器把左半段圆弧裁掉，只剩右两角是圆的。
+    // 卡片档是浮在画面上的独立卡：四角都取窗口圆角，左右一致。
+    // 4.3.5 的「左缘两角必须是直角」只适用于贴窗通高列（画面与列是同一条连续表面），
+    // 但旧实现把 clip 与左移一刀切到两档，导致浮起卡片左侧永远露出直角。
+    // 现在只对 squeeze 档裁掉左半弧；float 档外框留在容器内，四个角都画完整圆弧。
     //
     // T-78：改成「外框色矩形 + 内面矩形」的嵌套画法，而不是给卡面加 border。
     // 为什么：border 只画在卡面自己的矩形上，卡面左移一个 radius 被裁之后左缘那 1px 一起没了，
@@ -377,16 +377,16 @@ Item {
         anchors.right: parent.right
         anchors.rightMargin: queuePanel.dockInset
         y: queuePanel.dockInset
-        // 两档都要裁：左缘那半个圆弧必须被容器切掉，否则接缝上会露弧。
+        // 贴窗通高列要裁掉左半弧；浮起卡片四角完整圆角，不裁。
         clip: true
 
         // 外框层：整块填 borderStrong，内面盖在它上面留出 1px，露出来的那圈就是描边。
+        // 卡片档留在容器内四角全圆；只有通高列向左多移一个 radius 再由容器裁掉。
         Rectangle {
             id: dockRing
             objectName: "queueDockRing"
-            // 左缘：整体左移一个 radius，多出来的那段弧落在容器外被裁掉。
-            x: -radius
-            width: dock.width + radius
+            x: queuePanel.cardMode ? 0 : -radius
+            width: dock.width + (queuePanel.cardMode ? 0 : radius)
             height: dock.height
             // 圆角取窗口圆角本身（4.9.0-beta10 T-95）：面板贴着窗缘，弧就该跟窗口同大小。
             // 旧算式「窗口圆角 − 缝」在两档都给不出能看见的弧——通高列是 8 − 0 = 8（对），

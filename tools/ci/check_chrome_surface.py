@@ -110,9 +110,9 @@ def main() -> int:
             if blk and "tokens.chromePlate" in blk:
                 problems.append(f"D3 {rel} 的 {hint}* 块里用了 chromePlate（表面必须不透明）")
 
-    # D5
-    panel = QML / "SettingsPanel.qml"
-    ptext = panel.read_text(encoding="utf-8", errors="replace")
+    # D5：设置页拆到 qml/settings/ 后滑杆在通用页文件里，按目录全量搜。
+    setting_files = sorted((QML / "settings").glob("*.qml"))
+    ptext = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in setting_files)
     if "minValue: tokens.chromeOpacityFloor" not in ptext:
         problems.append("D5 控制条不透明度滑杆的下限不再读 chromeOpacityFloor")
 

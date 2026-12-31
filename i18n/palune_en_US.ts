@@ -5188,4 +5188,2338 @@ Log: </translation>
         <translation>All</translation>
     </message>
 </context>
+<context>
+    <name>SettingsPageAbout</name>
+    <message>
+        <source> · 渲染路径：</source>
+        <translation> · render path: </translation>
+    </message>
+    <message>
+        <source>配置：</source>
+        <translation>Config: </translation>
+    </message>
+    <message>
+        <source>
+日志：</source>
+        <translation>
+Log: </translation>
+    </message>
+    <message>
+        <source>
+崩溃：</source>
+        <translation>
+Crash: </translation>
+    </message>
+    <message>
+        <source>更新</source>
+        <translation>Update</translation>
+    </message>
+    <message>
+        <source>更新通道</source>
+        <translation>Update channel</translation>
+    </message>
+    <message>
+        <source>可选 stable / beta；beta 通道需仓库先发布测试清单后才有内容</source>
+        <translation>stable / beta; the beta channel only has content after the repository publishes a test manifest</translation>
+    </message>
+    <message>
+        <source>正式版</source>
+        <translation>Stable</translation>
+    </message>
+    <message>
+        <source>测试版</source>
+        <translation>Beta</translation>
+    </message>
+    <message>
+        <source>启动时自动检查更新</source>
+        <translation>Check for updates at startup</translation>
+    </message>
+    <message>
+        <source>默认开；启动 3 秒后静默检查，只提示下载，不自动安装</source>
+        <translation>On by default; checks silently 3 seconds after startup, only offers the download, never installs</translation>
+    </message>
+    <message>
+        <source>网络代理</source>
+        <translation>Network proxy</translation>
+    </message>
+    <message>
+        <source>默认跟随系统；手动时填 host:port，仅作用于更新检查与下载</source>
+        <translation>Follows the system by default; manual mode takes host:port and only affects update checks and downloads</translation>
+    </message>
+    <message>
+        <source>跟随系统</source>
+        <translation>Follow system</translation>
+    </message>
+    <message>
+        <source>不使用代理</source>
+        <translation>No proxy</translation>
+    </message>
+    <message>
+        <source>手动</source>
+        <translation>Manual</translation>
+    </message>
+    <message>
+        <source>代理地址</source>
+        <translation>Proxy address</translation>
+    </message>
+    <message>
+        <source>应用</source>
+        <translation>Apply</translation>
+    </message>
+    <message>
+        <source>格式应为 host:port，端口范围 1–65535</source>
+        <translation>Expected format is host:port with a port in 1–65535</translation>
+    </message>
+    <message>
+        <source>下载目录</source>
+        <translation>Download folder</translation>
+    </message>
+    <message>
+        <source>选择…</source>
+        <translation>Choose…</translation>
+    </message>
+    <message>
+        <source>截图目录</source>
+        <translation>Screenshot folder</translation>
+    </message>
+    <message>
+        <source>打开</source>
+        <translation>Open</translation>
+    </message>
+    <message>
+        <source>许可与诊断</source>
+        <translation>Licenses &amp; diagnostics</translation>
+    </message>
+    <message>
+        <source>查看许可与开源声明</source>
+        <translation>View licenses and open-source notices</translation>
+    </message>
+    <message>
+        <source>打开配置目录</source>
+        <translation>Open config folder</translation>
+    </message>
+    <message>
+        <source>打开崩溃目录</source>
+        <translation>Open crash folder</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPageAssociations</name>
+    <message>
+        <source>设为默认播放器</source>
+        <translation>Set as default player</translation>
+    </message>
+    <message>
+        <source>只写入 Palune 自己的 ProgID 与 RegisteredApplications，不伪造 Windows UserChoice；默认程序由你在系统设置里确认。</source>
+        <translation>Only writes Palune&apos;s own ProgID and RegisteredApplications; it never fakes Windows UserChoice. Confirm the default app in system settings.</translation>
+    </message>
+    <message>
+        <source>设为默认播放器…</source>
+        <translation>Set as default player…</translation>
+    </message>
+    <message>
+        <source>关联格式（视频）</source>
+        <translation>Associated formats (video)</translation>
+    </message>
+    <message>
+        <source>当前默认：</source>
+        <translation>Current default: </translation>
+    </message>
+    <message>
+        <source>当前默认：未设置</source>
+        <translation>Current default: not set</translation>
+    </message>
+    <message>
+        <source>已关联</source>
+        <translation>Associated</translation>
+    </message>
+    <message>
+        <source>关联</source>
+        <translation>Associate</translation>
+    </message>
+    <message>
+        <source>关联格式（音频）</source>
+        <translation>Associated formats (audio)</translation>
+    </message>
+    <message>
+        <source>只写「打开方式」候选；不修改 .ext 默认值与 UserChoice。取消勾选会撤销已写的键。</source>
+        <translation>Only writes &quot;Open with&quot; candidates; it does not change .ext defaults or UserChoice. Unchecking removes the keys it wrote.</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPageAudio</name>
+    <message>
+        <source>音量与静音</source>
+        <translation>Volume and mute</translation>
+    </message>
+    <message>
+        <source>音量</source>
+        <translation>Volume</translation>
+    </message>
+    <message>
+        <source>退出时写入 [audio] volume，下次启动恢复；静音状态下拖动只改音量、不自动取消静音</source>
+        <translation>Written to [audio] volume on exit and restored on next launch; dragging while muted changes the level only and does not unmute.</translation>
+    </message>
+    <message>
+        <source>（静音）</source>
+        <translation> (muted)</translation>
+    </message>
+    <message>
+        <source>静音</source>
+        <translation>Mute</translation>
+    </message>
+    <message>
+        <source>等同于按 M；与音量一起写入 [audio] muted，下次启动恢复</source>
+        <translation>Same as pressing M; stored in [audio] muted with the volume and restored on next launch.</translation>
+    </message>
+    <message>
+        <source>音频轨道</source>
+        <translation>Audio tracks</translation>
+    </message>
+    <message>
+        <source>当前文件没有音频轨道。</source>
+        <translation>This file has no audio tracks.</translation>
+    </message>
+    <message>
+        <source>输出</source>
+        <translation>Output</translation>
+    </message>
+    <message>
+        <source>输出设备</source>
+        <translation>Output device</translation>
+    </message>
+    <message>
+        <source>默认跟随系统，即时生效；列表由 mpv 提供</source>
+        <translation>Follows the system by default; applies immediately; the list comes from mpv</translation>
+    </message>
+    <message>
+        <source>自动（系统默认）</source>
+        <translation>Auto (system default)</translation>
+    </message>
+    <message>
+        <source>声道</source>
+        <translation>Channels</translation>
+    </message>
+    <message>
+        <source>默认原样输出。耳机用「立体声」，接功放或回音壁按实际摆位选；把 5.1 压成立体声会丢环绕信息，反过来把立体声拆成 5.1 只是把声音分到更多喇叭。列表只含本机 mpv 认的布局，全景声高度声道（5.1.2 / 7.1.4）这一版不支持。</source>
+        <translation>Output as-is by default. Use Stereo on headphones and match the real speaker layout on a receiver or soundbar; downmixing 5.1 to stereo loses the surround information, and upmixing stereo to 5.1 just spreads the sound over more speakers. The list only holds layouts this mpv build accepts; Atmos height channels (5.1.2 / 7.1.4) are not supported in this version.</translation>
+    </message>
+    <message>
+        <source>自动（原样）</source>
+        <translation>Auto (as-is)</translation>
+    </message>
+    <message>
+        <source>单声道</source>
+        <translation>Mono</translation>
+    </message>
+    <message>
+        <source>立体声</source>
+        <translation>Stereo</translation>
+    </message>
+    <message>
+        <source>四方声（quad）</source>
+        <translation>Quad</translation>
+    </message>
+    <message>
+        <source>5.1（侧环绕）</source>
+        <translation>5.1 (side surround)</translation>
+    </message>
+    <message>
+        <source>7.1（宽）</source>
+        <translation>7.1 (wide)</translation>
+    </message>
+    <message>
+        <source>下混归一化</source>
+        <translation>Normalize downmix</translation>
+    </message>
+    <message>
+        <source>默认关。把 5.1 / 7.1 压成立体声耳机听时打开，mpv 会按功率归一而不是直接相加，避免人声一起就爆音；上混和原样直出不受影响。图左为处理前、右为开启后。</source>
+        <translation>Off by default. Turn it on when listening to 5.1 / 7.1 downmixed to stereo on headphones: mpv normalizes by power instead of summing, so dialogue doesn't clip. Upmixing and passthrough are unaffected. In the chart, the left half is before and the right half is after switching it on.</translation>
+    </message>
+    <message>
+        <source>音频直通（SPDIF / HDMI）</source>
+        <translation>Audio passthrough (SPDIF / HDMI)</translation>
+    </message>
+    <message>
+        <source>默认关。开给功放或回音壁上：AC3 / E-AC3 / DTS 的原码流交给它解，本机不再解码。耳机和普通音箱听不出区别，别为它们打开；切换后从下一个文件开始算。</source>
+        <translation>Off by default. Turn on for an AV receiver or soundbar: AC3 / E-AC3 / DTS bitstreams are passed through for it to decode instead of this machine. No audible difference on headphones or ordinary speakers, so leave it off for those; the change applies from the next file.</translation>
+    </message>
+    <message>
+        <source>音频延迟</source>
+        <translation>Audio delay</translation>
+    </message>
+    <message>
+        <source>默认 0.0s；音画不同步时微调，即时生效</source>
+        <translation>0.0s by default; fine-tune when audio and video drift apart; applies immediately</translation>
+    </message>
+    <message>
+        <source>音频增益</source>
+        <translation>Audio gain</translation>
+    </message>
+    <message>
+        <source>单位 dB（-20…+20），即时生效；关闭时写盘</source>
+        <translation>In dB (-20…+20); applies immediately; written to disk on close</translation>
+    </message>
+    <message>
+        <source>响度</source>
+        <translation>Loudness</translation>
+    </message>
+    <message>
+        <source>音量归一化</source>
+        <translation>Volume normalization</translation>
+    </message>
+    <message>
+        <source>默认关。把忽大忽小的响度拉到同一水平，连播和混装片源时不用来回调音量；代价是极安静处的细节会被抬起来一点。图左为片源原样、右为开启后。</source>
+        <translation>Off by default. Evens out loud and quiet passages to one level, so you do not reach for the volume between episodes or across mixed sources; the cost is that very quiet detail gets lifted a little. In the chart, the left half is the source as-is and the right half is after switching it on.</translation>
+    </message>
+    <message>
+        <source>夜间模式</source>
+        <translation>Night mode</translation>
+    </message>
+    <message>
+        <source>默认关。压缩动态范围：突发巨响被压低、对白相对抬起，夜里看片不吵人；音乐片和讲究原味动态的片源别开。与归一化同开时先归一化再压缩。图左为原始动态、右为开启后。</source>
+        <translation>Off by default. Compresses dynamic range: sudden loud hits are pushed down and dialogue comes up, so late-night viewing stays quiet; keep it off for music films and sources whose dynamics you want intact. When both are on, normalization runs first, then compression. In the chart, the left half is the original dynamics and the right half is after switching it on.</translation>
+    </message>
+    <message>
+        <source>均衡器</source>
+        <translation>Equalizer</translation>
+    </message>
+    <message>
+        <source>音色预设</source>
+        <translation>Tone preset</translation>
+    </message>
+    <message>
+        <source>默认不使用。前四条是固定曲线，一键换音色：「人声清晰」削低频抬齿音区，对白听不清时用；「低音增强」抬下潜；「影院」低频厚、高频亮；「清亮」收低频染色。选「自定义」后下面出现十段滑杆，逐段 ±12 dB，从 31 Hz 到 16 kHz</source>
+        <translation>Not used by default. The first four are fixed curves, one click per tone: Vocal clarity cuts the low end and lifts the presence range when dialogue is hard to follow; Bass boost lifts the sub-bass; Cinema gives thicker lows with brighter highs; Bright trims low-end colour. Picking Custom reveals ten band sliders below, +-12 dB each, from 31 Hz to 16 kHz</translation>
+    </message>
+    <message>
+        <source>不使用</source>
+        <translation>No preset</translation>
+    </message>
+    <message>
+        <source>人声清晰</source>
+        <translation>Vocal clarity</translation>
+    </message>
+    <message>
+        <source>低音增强</source>
+        <translation>Bass boost</translation>
+    </message>
+    <message>
+        <source>影院</source>
+        <translation>Cinema</translation>
+    </message>
+    <message>
+        <source>清亮</source>
+        <translation>Bright</translation>
+    </message>
+    <message>
+        <source>自定义</source>
+        <translation>Custom</translation>
+    </message>
+    <message>
+        <source>十段增益</source>
+        <translation>Band gain</translation>
+    </message>
+    <message>
+        <source>拖动调该段增益，步进 0.5 dB；双击某一段直接归零（其余段不动）。「全部归零」清掉十段，「存为曲线」把当前十段记下来，之后可在下面点回来；▲▼ 调整曲线的先后，× 删除。「旁通」只让试听回到原声，十段值与当前档位都不动，关掉立刻恢复</source>
+        <translation>Drag to set this band's gain in 0.5 dB steps; double-click a band to zero just that one. Reset all clears all ten bands, and Save curve remembers the current ten so you can click them back in below; use the up and down arrows to reorder curves and the cross to delete one. Bypass only makes the preview play the untouched sound: band values and the current preset stay as they are, and switching it off restores them at once</translation>
+    </message>
+    <message>
+        <source>旁通</source>
+        <translation>Bypass</translation>
+    </message>
+    <message>
+        <source>全部归零</source>
+        <translation>Reset all</translation>
+    </message>
+    <message>
+        <source>给这组十段起个名字</source>
+        <translation>Name this curve</translation>
+    </message>
+    <message>
+        <source>覆盖</source>
+        <translation>Overwrite</translation>
+    </message>
+    <message>
+        <source>存为新曲线</source>
+        <translation>Save as new curve</translation>
+    </message>
+    <message>
+        <source>曲线可以存成一份 JSON 带走：导出曲线把已存的全部写成文件，导入曲线读回来（同名覆盖，总数仍最多 16 条）。只搬名字与十段，不带本机路径，也不动其它设置</source>
+        <translation>Curves can travel as a JSON file: Export curves writes every saved curve out, Import curves reads them back (same name overwrites, and the total still stops at 16). Only names and the ten bands move: no local paths, and no other setting is touched</translation>
+    </message>
+    <message>
+        <source>导出曲线…</source>
+        <translation>Export curves…</translation>
+    </message>
+    <message>
+        <source>导入曲线…</source>
+        <translation>Import curves…</translation>
+    </message>
+    <message>
+        <source>▲</source>
+        <translation>▲</translation>
+    </message>
+    <message>
+        <source>▼</source>
+        <translation>▼</translation>
+    </message>
+    <message>
+        <source>×</source>
+        <translation>×</translation>
+    </message>
+    <message>
+        <source> kHz</source>
+        <translation> kHz</translation>
+    </message>
+    <message>
+        <source> Hz</source>
+        <translation> Hz</translation>
+    </message>
+    <message>
+        <source> dB</source>
+        <translation> dB</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPageGeneral</name>
+    <message>
+        <source>外观</source>
+        <translation>Appearance</translation>
+    </message>
+    <message>
+        <source>明暗</source>
+        <translation>Light / dark</translation>
+    </message>
+    <message>
+        <source>跟随系统＝随系统的深色/浅色自动切换。浅色只换界面配色：压在画面上的控制条、窗口三键与封面徽标保持深色底板，白底素材上也看得清</source>
+        <translation>System follows the OS light/dark setting automatically. Light only changes the UI palette: bars, window buttons and cover badges that sit over the video keep dark plates so they stay readable on bright footage</translation>
+    </message>
+    <message>
+        <source>跟随系统</source>
+        <translation>Follow system</translation>
+    </message>
+    <message>
+        <source>浅色</source>
+        <translation>Light</translation>
+    </message>
+    <message>
+        <source>深色</source>
+        <translation>Dark</translation>
+    </message>
+    <message>
+        <source>布局</source>
+        <translation>Layout</translation>
+    </message>
+    <message>
+        <source>经典</source>
+        <translation>Classic</translation>
+    </message>
+    <message>
+        <source>沉浸</source>
+        <translation>Immersive</translation>
+    </message>
+    <message>
+        <source>经典：顶部悬浮标题条 + 底部双行控制栏，无侧栏</source>
+        <translation>Classic: floating title bar at the top plus a two-row control bar at the bottom, no side panel</translation>
+    </message>
+    <message>
+        <source>沉浸：左上标题胶囊 + 底部悬浮胶囊，最少干扰</source>
+        <translation>Immersive: floating title pill at the top-left and a floating bottom pill, minimal distraction</translation>
+    </message>
+    <message>
+        <source>配色只有深色 / 浅色两套，与布局无关；布局只有经典 / 沉浸两套，不设皮肤或主题包入口。</source>
+        <translation>Two palettes, dark and light, independent of layout; there are only two layouts — Classic and Immersive — with no skin or theme package entry points.</translation>
+    </message>
+    <message>
+        <source>界面自定义</source>
+        <translation>Interface customization</translation>
+    </message>
+    <message>
+        <source>界面字号</source>
+        <translation>Interface text size</translation>
+    </message>
+    <message>
+        <source>小＝0.92 倍、大＝1.10 倍，只缩字号与配套行高，间距与控件高度不动；大档在 560 窄窗里也不换行</source>
+        <translation>Small = 0.92x, Large = 1.10x: only the text size and its line height scale, spacing and control heights stay put. The large tier still fits a 560-wide window without wrapping.</translation>
+    </message>
+    <message>
+        <source>小</source>
+        <translation>Small</translation>
+    </message>
+    <message>
+        <source>标准</source>
+        <translation>Standard</translation>
+    </message>
+    <message>
+        <source>大</source>
+        <translation>Large</translation>
+    </message>
+    <message>
+        <source>界面动效</source>
+        <translation>Interface motion</translation>
+    </message>
+    <message>
+        <source>精简＝过渡压到 55%，无动效＝状态切换零时长；骨架脉冲与进度横扫保留最慢一档，压到 0 会变成满核空转。系统里关掉动画效果时，这里按精简执行</source>
+        <translation>Reduced = transitions at 55%, No motion = zero-duration state changes. Skeleton pulses and progress sweeps keep their slowest step, because at 0 they would spin the CPU for nothing. With system animations turned off, this follows Reduced.</translation>
+    </message>
+    <message>
+        <source>完整</source>
+        <translation>Full</translation>
+    </message>
+    <message>
+        <source>精简</source>
+        <translation>Reduced</translation>
+    </message>
+    <message>
+        <source>无动效</source>
+        <translation>No motion</translation>
+    </message>
+    <message>
+        <source>强调色</source>
+        <translation>Accent color</translation>
+    </message>
+    <message>
+        <source>只选一个种子色，对比度分两档收敛：选中块、开关轨道这类大色块与底色至少 3:1，文字与图标至少 4.5:1。色块是种子，界面里的实际色是收敛后的结果，所以深色下会比色块亮一档</source>
+        <translation>Pick a single seed; contrast converges in two tiers: large blocks such as the selected chip and the switch track stay at least 3:1 against the surface, while text and icons stay at least 4.5:1. Swatches are seeds, so the accent you see is the converged result and sits a step brighter in dark mode</translation>
+    </message>
+    <message>
+        <source>控制条样式</source>
+        <translation>Control bar style</translation>
+    </message>
+    <message>
+        <source>实色＝不透明底板；着色＝单色半透明；玻璃＝半透明加顶边受光。玻璃是伪玻璃：控制条压在原生视频子窗上，拿不到视频像素，真模糊要换整条渲染路径</source>
+        <translation>Solid is an opaque plate; tinted is one translucent tint; glass is translucent with a highlight along the top edge. Glass is faux glass: the bar sits over a native video child window and cannot sample video pixels, so real blur would need a different render path</translation>
+    </message>
+    <message>
+        <source>实色</source>
+        <translation>Solid</translation>
+    </message>
+    <message>
+        <source>着色</source>
+        <translation>Tinted</translation>
+    </message>
+    <message>
+        <source>玻璃</source>
+        <translation>Glass</translation>
+    </message>
+    <message>
+        <source>控制条背景不透明度</source>
+        <translation>Control bar background opacity</translation>
+    </message>
+    <message>
+        <source>只改控制条底板的透明度，按钮、图标与文字保持实色。下限由对比度决定（深色 75%、浅色 55%）：再透下去，控制条压在白画面上就分不清字和画面，所以滑杆从下限起步。实色样式恒为 100%，这一项在实色下不可调，切到着色或玻璃才有行程</source>
+        <translation>Only the bar's plate goes translucent; buttons, icons and text stay solid. The floor comes from contrast (75% on dark, 55% on light), so the slider starts there. Solid is always 100% and this row is disabled in that style — switch to tinted or glass to adjust it</translation>
+    </message>
+    <message>
+        <source>进度条悬停预览</source>
+        <translation>Hover preview on the progress bar</translation>
+    </message>
+    <message>
+        <source>鼠标停在进度条上先浮出目标时间和落点线，按下才真正跳转。关掉后只有拖动时才出气泡</source>
+        <translation>Hovering the progress bar first floats the target time and a landing line; the jump only happens on press. Turned off, the bubble appears only while dragging.</translation>
+    </message>
+    <message>
+        <source>进度条缩略图</source>
+        <translation>Progress bar thumbnails</translation>
+    </message>
+    <message>
+        <source>鼠标停在进度条上时，气泡位置显示光标处的画面，定位不用靠时间猜画面；拖动时画面直接跟手，不再叠缩略图。由后台独立实例截帧，不动当前播放；关闭后只显示时间</source>
+        <translation>While the pointer rests on the progress bar, the bubble shows the frame under the cursor, so you locate by picture instead of guessing from time. While dragging, the picture already follows the pointer, so no thumbnail is overlaid. Frames are grabbed by a separate background instance without touching playback; turned off, only the time is shown.</translation>
+    </message>
+    <message>
+        <source>缩略图尺寸</source>
+        <translation>Thumbnail size</translation>
+    </message>
+    <message>
+        <source>小 %1 / 中 %2 / 大 %3 / 特大 %4 像素宽，高按片子长宽比定；关闭缩略图时这一项不生效</source>
+        <translation>Small %1 / Medium %2 / Large %3 / Extra large %4 pixels wide, height follows the video aspect ratio. Has no effect while thumbnails are off.</translation>
+    </message>
+    <message>
+        <source>中</source>
+        <translation>Medium</translation>
+    </message>
+    <message>
+        <source>特大</source>
+        <translation>Extra large</translation>
+    </message>
+    <message>
+        <source>播放队列宽度</source>
+        <translation>Queue width</translation>
+    </message>
+    <message>
+        <source>窄 300 / 标准 360 / 宽 420；窗口窄时仍先保画面，列宽会被 %1 与「画面至少 %2」两道夹取</source>
+        <translation>Narrow 300 / Standard 360 / Wide 420. Narrow windows still protect the picture: the column is clamped by %1 and by "at least %2 for the picture".</translation>
+    </message>
+    <message>
+        <source>窄</source>
+        <translation>Narrow</translation>
+    </message>
+    <message>
+        <source>宽</source>
+        <translation>Wide</translation>
+    </message>
+    <message>
+        <source>媒体库（可选）</source>
+        <translation>Library (optional)</translation>
+    </message>
+    <message>
+        <source>启用媒体库</source>
+        <translation>Enable media library</translation>
+    </message>
+    <message>
+        <source>关掉后不再扫描本地目录、不再连接服务器，界面里也不再出现媒体库入口；已保存的服务器与凭据保留，随时可以再打开</source>
+        <translation>When off, Palune stops scanning local folders and stops connecting to servers, and no library entry is shown anywhere. Saved servers and credentials are kept, so you can turn it back on at any time.</translation>
+    </message>
+    <message>
+        <source>媒体库已开启：入口会重新出现，服务器配置沿用之前的</source>
+        <translation>Library enabled: its entry points are back, and your saved servers carry over.</translation>
+    </message>
+    <message>
+        <source>已切回纯本地播放器，服务器配置与凭据都保留，随时可以再打开</source>
+        <translation>Switched back to local-only playback. Servers and credentials are kept, and you can turn the library on at any time.</translation>
+    </message>
+    <message>
+        <source>只想要一个本地播放器时，可以一直关着它：打开文件、拖放、最近记录、字幕与音轨都不受影响。</source>
+        <translation>If you only want a local player, you can leave it off for good: opening files, drag and drop, recent items, subtitles and audio tracks are unaffected.</translation>
+    </message>
+    <message>
+        <source>紧凑模式</source>
+        <translation>Compact mode</translation>
+    </message>
+    <message>
+        <source>当前：</source>
+        <translation>Current: </translation>
+    </message>
+    <message>
+        <source>紧凑</source>
+        <translation>Compact</translation>
+    </message>
+    <message>
+        <source>常规</source>
+        <translation>General</translation>
+    </message>
+    <message>
+        <source> · 滞回 ±</source>
+        <translation> · hysteresis ±</translation>
+    </message>
+    <message>
+        <source>px</source>
+        <translation>px</translation>
+    </message>
+    <message>
+        <source>紧凑断点</source>
+        <translation>Compact breakpoint</translation>
+    </message>
+    <message>
+        <source>窗口宽度低于该值切到紧凑布局，即时生效（360–1600）</source>
+        <translation>Switches to the compact layout below this width; applies immediately (360–1600)</translation>
+    </message>
+    <message>
+        <source>启动与系统</source>
+        <translation>Startup &amp; system</translation>
+    </message>
+    <message>
+        <source>系统媒体控制</source>
+        <translation>System media controls</translation>
+    </message>
+    <message>
+        <source>播放/暂停、上一集、下一集键，以及系统媒体面板与锁屏卡片都接管本进程；关掉即交还其它播放器</source>
+        <translation>Play/Pause, previous and next keys, plus the system media panel and lock screen, control this app; turn it off to hand them back to other players</translation>
+    </message>
+    <message>
+        <source>恢复上次会话</source>
+        <translation>Restore last session</translation>
+    </message>
+    <message>
+        <source>启动时自动打开最近播放的文件，默认关</source>
+        <translation>Opens the last played file at startup; off by default</translation>
+    </message>
+    <message>
+        <source>启动时显示媒体库</source>
+        <translation>Show media library on startup</translation>
+    </message>
+    <message>
+        <source>默认关；打开软件直接进海报墙（需已连接服务器或有目录）</source>
+        <translation>Off by default; open straight into the poster wall (needs a server or a folder)</translation>
+    </message>
+    <message>
+        <source>默认关；媒体库当前已关闭，先在「通用 → 媒体库（可选）」里启用</source>
+        <translation>Off by default; the media library is disabled right now — enable it under General → Media library (optional) first</translation>
+    </message>
+    <message>
+        <source>打开文件后自动播放</source>
+        <translation>Autoplay after opening a file</translation>
+    </message>
+    <message>
+        <source>默认开</source>
+        <translation>On by default</translation>
+    </message>
+    <message>
+        <source>贴合视频比例</source>
+        <translation>Fit window to video</translation>
+    </message>
+    <message>
+        <source>默认开；宽度不变，按视频宽高比调整窗口高度（最大化/全屏时不生效）</source>
+        <translation>On by default; keeps the width and fits the height to the video aspect ratio (ignored when maximized or fullscreen)</translation>
+    </message>
+    <message>
+        <source>启动时最大化</source>
+        <translation>Start maximized</translation>
+    </message>
+    <message>
+        <source>默认关（下次启动生效）</source>
+        <translation>Off by default (takes effect on the next start)</translation>
+    </message>
+    <message>
+        <source>关闭窗口时留在托盘</source>
+        <translation>Keep running in the tray when the window closes</translation>
+    </message>
+    <message>
+        <source>默认关；托盘菜单「退出」始终真正退出</source>
+        <translation>Off by default; Quit in the tray menu always exits</translation>
+    </message>
+    <message>
+        <source>最小化时隐藏到托盘</source>
+        <translation>Hide to tray when minimized</translation>
+    </message>
+    <message>
+        <source>最小化到托盘，默认关</source>
+        <translation>Minimizes to the tray; off by default</translation>
+    </message>
+    <message>
+        <source>退出前确认</source>
+        <translation>Confirm before exit</translation>
+    </message>
+    <message>
+        <source>退出前二次确认，默认关</source>
+        <translation>Asks for confirmation before quitting; off by default</translation>
+    </message>
+    <message>
+        <source>诊断</source>
+        <translation>Diagnostics</translation>
+    </message>
+    <message>
+        <source>日志级别</source>
+        <translation>Log level</translation>
+    </message>
+    <message>
+        <source>即时生效；debug 仅用于排查，会产生大量日志</source>
+        <translation>Applies immediately; debug is for troubleshooting only and writes a lot of log lines</translation>
+    </message>
+    <message>
+        <source>调试</source>
+        <translation>Debug</translation>
+    </message>
+    <message>
+        <source>信息</source>
+        <translation>Info</translation>
+    </message>
+    <message>
+        <source>警告</source>
+        <translation>Warning</translation>
+    </message>
+    <message>
+        <source>错误</source>
+        <translation>Error</translation>
+    </message>
+    <message>
+        <source>界面语言</source>
+        <translation>Interface language</translation>
+    </message>
+    <message>
+        <source>可选 system / zh_CN / en_US，默认跟随系统，重启后生效</source>
+        <translation>system / zh_CN / en_US; follows the system by default, takes effect after a restart</translation>
+    </message>
+    <message>
+        <source>简体中文</source>
+        <translation>Simplified Chinese</translation>
+    </message>
+    <message>
+        <source>当前生效：</source>
+        <translation>Currently active: </translation>
+    </message>
+    <message>
+        <source>跟随系统（当前界面文案）</source>
+        <translation>Follow system (current UI language)</translation>
+    </message>
+    <message>
+        <source> · 切换语言需重启 Palune</source>
+        <translation> · Restart Palune to apply</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPageLibrary</name>
+    <message>
+        <source>账户</source>
+        <translation>Account</translation>
+    </message>
+    <message>
+        <source>不需要账户也能用：播放、媒体库与设置都在本机完成，不上传任何数据。</source>
+        <translation>No account needed: playback, library and settings all run on this machine; nothing is uploaded.</translation>
+    </message>
+    <message>
+        <source>媒体服务器（Jellyfin / Emby / Plex）</source>
+        <translation>Media server (Jellyfin / Emby / Plex)</translation>
+    </message>
+    <message>
+        <source>已保存的服务器会同时连接，条目汇入同一个媒体库；密码只存在系统凭据存储，不写入配置文件。</source>
+        <translation>Saved servers connect in parallel and merge into one library; passwords live only in the system credential store, never in the config file.</translation>
+    </message>
+    <message>
+        <source>已保存的服务器</source>
+        <translation>Saved servers</translation>
+    </message>
+    <message>
+        <source>当前</source>
+        <translation>Current</translation>
+    </message>
+    <message>
+        <source>正在检查…</source>
+        <translation>Checking…</translation>
+    </message>
+    <message>
+        <source>在线</source>
+        <translation>Online</translation>
+    </message>
+    <message>
+        <source>连接失败</source>
+        <translation>Connection failed</translation>
+    </message>
+    <message>
+        <source>未连接</source>
+        <translation>Not connected</translation>
+    </message>
+    <message>
+        <source>编辑</source>
+        <translation>Edit</translation>
+    </message>
+    <message>
+        <source>删除</source>
+        <translation>Remove</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>确认删除</source>
+        <translation>Confirm removal</translation>
+    </message>
+    <message>
+        <source>%1 项</source>
+        <translation>%1 items</translation>
+    </message>
+    <message>
+        <source>最后检查 %1</source>
+        <translation>Checked %1</translation>
+    </message>
+    <message>
+        <source>收起</source>
+        <translation>Hide</translation>
+    </message>
+    <message>
+        <source>详情</source>
+        <translation>Details</translation>
+    </message>
+    <message>
+        <source>重试这台</source>
+        <translation>Retry this one</translation>
+    </message>
+    <message>
+        <source>别名</source>
+        <translation>Alias</translation>
+    </message>
+    <message>
+        <source>留空则显示地址</source>
+        <translation>Leave empty to show the address</translation>
+    </message>
+    <message>
+        <source>新建服务器</source>
+        <translation>New server</translation>
+    </message>
+    <message>
+        <source>类型</source>
+        <translation>Type</translation>
+    </message>
+    <message>
+        <source>其他 Jellyfin（极空间 / 飞牛）</source>
+        <translation>Other Jellyfin (ZSpace / FeiNiu)</translation>
+    </message>
+    <message>
+        <source>登录方式</source>
+        <translation>Sign-in method</translation>
+    </message>
+    <message>
+        <source>用户名 + 密码</source>
+        <translation>Username + password</translation>
+    </message>
+    <message>
+        <source>API Key</source>
+        <translation>API Key</translation>
+    </message>
+    <message>
+        <source>服务器地址</source>
+        <translation>Server address</translation>
+    </message>
+    <message>
+        <source>用户名</source>
+        <translation>Username</translation>
+    </message>
+    <message>
+        <source>Jellyfin 用户名</source>
+        <translation>Jellyfin username</translation>
+    </message>
+    <message>
+        <source>令牌</source>
+        <translation>Token</translation>
+    </message>
+    <message>
+        <source>密码</source>
+        <translation>Password</translation>
+    </message>
+    <message>
+        <source>可留空，改用下方「Plex 登录」授权</source>
+        <translation>Leave empty and use the Plex sign-in below instead</translation>
+    </message>
+    <message>
+        <source>控制台 → 高级 → API 密钥</source>
+        <translation>Dashboard → Advanced → API Keys</translation>
+    </message>
+    <message>
+        <source>等待授权…</source>
+        <translation>Waiting for authorization…</translation>
+    </message>
+    <message>
+        <source>Plex 登录</source>
+        <translation>Plex sign-in</translation>
+    </message>
+    <message>
+        <source>重新打开授权页</source>
+        <translation>Reopen authorization page</translation>
+    </message>
+    <message>
+        <source>（仅远程，需 Plex Pass）</source>
+        <translation> (remote only, requires Plex Pass)</translation>
+    </message>
+    <message>
+        <source>连接这台</source>
+        <translation>Connect to this one</translation>
+    </message>
+    <message>
+        <source>「仅远程」表示这台服务器只能用 Plex 中继访问，需要 Plex Pass；在 Plex 服务端打开「远程访问」后可直接连接，不再需要中继。</source>
+        <translation>Remote only means this server is reachable through the Plex Relay, which requires Plex Pass; enable Remote Access on the Plex server to connect directly without the relay.</translation>
+    </message>
+    <message>
+        <source>测试连接</source>
+        <translation>Test connection</translation>
+    </message>
+    <message>
+        <source>正在测试连接…</source>
+        <translation>Testing connection…</translation>
+    </message>
+    <message>
+        <source>保存并连接</source>
+        <translation>Save and connect</translation>
+    </message>
+    <message>
+        <source>正在保存并拉取媒体库…</source>
+        <translation>Saving and loading library…</translation>
+    </message>
+    <message>
+        <source>删除连接</source>
+        <translation>Remove connection</translation>
+    </message>
+    <message>
+        <source>将删除该服务器配置与已保存凭据，确认？</source>
+        <translation>This will remove the server configuration and saved credentials. Continue?</translation>
+    </message>
+    <message>
+        <source>媒体库</source>
+        <translation>Library</translation>
+    </message>
+    <message>
+        <source>全部库</source>
+        <translation>All libraries</translation>
+    </message>
+    <message>
+        <source>播放方式</source>
+        <translation>Playback mode</translation>
+    </message>
+    <message>
+        <source>自动（优先直连）</source>
+        <translation>Auto (prefer direct)</translation>
+    </message>
+    <message>
+        <source>强制直连</source>
+        <translation>Force direct play</translation>
+    </message>
+    <message>
+        <source>强制转码（HLS）</source>
+        <translation>Force transcode (HLS)</translation>
+    </message>
+    <message>
+        <source>Plex 仅支持直连播放（Direct Play），不会转码；播放方式对 Plex 无效。</source>
+        <translation>Plex only supports Direct Play and does not transcode; playback mode has no effect on Plex.</translation>
+    </message>
+    <message>
+        <source>状态：</source>
+        <translation>Status: </translation>
+    </message>
+    <message>
+        <source>正在连接…</source>
+        <translation>Connecting…</translation>
+    </message>
+    <message>
+        <source>条目 %1 · 根目录 %2 · 状态：%3</source>
+        <translation>Entry %1 · root %2 · status: %3</translation>
+    </message>
+    <message>
+        <source>就绪</source>
+        <translation>Ready</translation>
+    </message>
+    <message>
+        <source>缩略图 %1 / %2</source>
+        <translation>Thumbnails %1 / %2</translation>
+    </message>
+    <message>
+        <source>已发现 %1 项，正在整理…</source>
+        <translation>Found %1 items, organizing…</translation>
+    </message>
+    <message>
+        <source>取消扫描</source>
+        <translation>Cancel scan</translation>
+    </message>
+    <message>
+        <source>索引文件：</source>
+        <translation>Index file: </translation>
+    </message>
+    <message>
+        <source>添加目录…</source>
+        <translation>Add folder…</translation>
+    </message>
+    <message>
+        <source>重新扫描</source>
+        <translation>Rescan</translation>
+    </message>
+    <message>
+        <source>打开媒体库</source>
+        <translation>Open library</translation>
+    </message>
+    <message>
+        <source>打开索引目录</source>
+        <translation>Open index folder</translation>
+    </message>
+    <message>
+        <source>默认视图</source>
+        <translation>Default view</translation>
+    </message>
+    <message>
+        <source>可选 poster / list，即时生效，重启后保持</source>
+        <translation>poster / list; applies immediately and persists across restarts</translation>
+    </message>
+    <message>
+        <source>海报墙</source>
+        <translation>Poster wall</translation>
+    </message>
+    <message>
+        <source>列表</source>
+        <translation>List</translation>
+    </message>
+    <message>
+        <source>播放队列形态</source>
+        <translation>Queue panel style</translation>
+    </message>
+    <message>
+        <source>只作用于播放队列，且两档都会给队列让出右侧列（顶栏与控制条收窄）。跟随皮肤＝经典用卡片、沉浸用通高列；卡片＝浮起带圆角与描边；通高列＝贴死窗口右缘。媒体库不受这一项影响——它是覆盖式大面板。</source>
+        <translation>Applies to the play queue only. Both styles give the queue a column on the right (the top bar and the control bar get narrower). Follow theme: Classic uses a card, Immersive uses a full-height column. Card floats with rounded corners and a border; full-height column sits flush against the window edge. The library is not affected (it is a large overlay panel).</translation>
+    </message>
+    <message>
+        <source>跟随皮肤</source>
+        <translation>Follow theme</translation>
+    </message>
+    <message>
+        <source>卡片</source>
+        <translation>Card</translation>
+    </message>
+    <message>
+        <source>通高列</source>
+        <translation>Full-height column</translation>
+    </message>
+    <message>
+        <source>还没有添加视频目录。点击「添加目录…」后会扫描并生成缩略图。</source>
+        <translation>No video folders yet. Click &quot;Add folder…&quot; to scan and generate thumbnails.</translation>
+    </message>
+    <message>
+        <source>移除</source>
+        <translation>Remove</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPageMouse</name>
+    <message>
+        <source>鼠标</source>
+        <translation>Mouse</translation>
+    </message>
+    <message>
+        <source>作用在画面上（控制条与面板上的点击不受影响）。每一项都是点一下即生效，不需要确认。</source>
+        <translation>Applies to the picture area only (clicks on the control bar and panels are unaffected). Every row takes effect on a single click, with no confirmation.</translation>
+    </message>
+    <message>
+        <source>点击</source>
+        <translation>Click</translation>
+    </message>
+    <message>
+        <source>单击</source>
+        <translation>Single click</translation>
+    </message>
+    <message>
+        <source>会等满系统的双击间隔（本机约 %1 ms）再执行，这样双击不会被当成两次单击</source>
+        <translation>Runs only after the system double-click interval (about %1 ms on this machine), so a double click is not taken as two single clicks</translation>
+    </message>
+    <message>
+        <source>播放 / 暂停</source>
+        <translation>Play / pause</translation>
+    </message>
+    <message>
+        <source>不响应</source>
+        <translation>Do nothing</translation>
+    </message>
+    <message>
+        <source>双击</source>
+        <translation>Double click</translation>
+    </message>
+    <message>
+        <source>双击会撤销挂起的单击，只执行这里选的动作</source>
+        <translation>A double click cancels the pending single click and runs only the action chosen here</translation>
+    </message>
+    <message>
+        <source>全屏 / 还原</source>
+        <translation>Fullscreen / restore</translation>
+    </message>
+    <message>
+        <source>滚轮</source>
+        <translation>Wheel</translation>
+    </message>
+    <message>
+        <source>Ctrl + 滚轮始终是前后跳 10 秒，方向与步长都不受本页影响</source>
+        <translation>Ctrl + wheel always jumps 10 seconds; neither direction nor step on this page affects it</translation>
+    </message>
+    <message>
+        <source>音量</source>
+        <translation>Volume</translation>
+    </message>
+    <message>
+        <source>进度</source>
+        <translation>Position</translation>
+    </message>
+    <message>
+        <source>滚轮方向</source>
+        <translation>Wheel direction</translation>
+    </message>
+    <message>
+        <source>反向＝上滚减小、下滚增大。只改画面上的滚轮，不碰系统设置</source>
+        <translation>Inverted means scroll up to decrease, scroll down to increase. Affects only the wheel over the picture, not the system setting</translation>
+    </message>
+    <message>
+        <source>标准</source>
+        <translation>Standard</translation>
+    </message>
+    <message>
+        <source>反向</source>
+        <translation>Inverted</translation>
+    </message>
+    <message>
+        <source>滚轮音量步长</source>
+        <translation>Wheel volume step</translation>
+    </message>
+    <message>
+        <source>每一格滚轮改变的音量百分比</source>
+        <translation>Volume percentage changed by one wheel notch</translation>
+    </message>
+    <message>
+        <source>滚轮进度步长</source>
+        <translation>Wheel seek step</translation>
+    </message>
+    <message>
+        <source>每一格滚轮跳多少秒；Ctrl + 滚轮不受这一项影响，固定 10 秒</source>
+        <translation>Seconds skipped per wheel notch. Ctrl + wheel ignores this and stays at 10 seconds</translation>
+    </message>
+    <message>
+        <source>3 秒</source>
+        <translation>3 s</translation>
+    </message>
+    <message>
+        <source>5 秒</source>
+        <translation>5 s</translation>
+    </message>
+    <message>
+        <source>10 秒</source>
+        <translation>10 s</translation>
+    </message>
+    <message>
+        <source>侧键与菜单</source>
+        <translation>Side buttons and menu</translation>
+    </message>
+    <message>
+        <source>鼠标侧键</source>
+        <translation>Mouse side buttons</translation>
+    </message>
+    <message>
+        <source>后退键执行所选动作，前进键执行相反的那个（上一集 / 下一集互换）</source>
+        <translation>The back button runs the chosen action and the forward button runs the opposite one (previous / next episode swapped)</translation>
+    </message>
+    <message>
+        <source>上一集 / 下一集</source>
+        <translation>Previous / next episode</translation>
+    </message>
+    <message>
+        <source>右键打开菜单</source>
+        <translation>Right click opens the menu</translation>
+    </message>
+    <message>
+        <source>关闭后右键不弹菜单，适合把右键留给系统手势或录制工具</source>
+        <translation>When off, right click shows no menu — useful when the button belongs to system gestures or a recorder</translation>
+    </message>
+    <message>
+        <source>控制条</source>
+        <translation>Control bar</translation>
+    </message>
+    <message>
+        <source>唤出</source>
+        <translation>Reveal</translation>
+    </message>
+    <message>
+        <source>鼠标进底部热区或顶部那一条后，等这么久再点亮控制条与右上三键。调长可以避免路过时闪一下；0＝立刻</source>
+        <translation>After the pointer enters the bottom hot zone or the top strip, wait this long before lighting up the control bar and the top-right buttons. A longer delay avoids a flash when just passing through; 0 = immediately</translation>
+    </message>
+    <message>
+        <source>立刻</source>
+        <translation>Immediately</translation>
+    </message>
+    <message>
+        <source>150 ms</source>
+        <translation>150 ms</translation>
+    </message>
+    <message>
+        <source>300 ms</source>
+        <translation>300 ms</translation>
+    </message>
+    <message>
+        <source>自动隐藏</source>
+        <translation>Auto-hide</translation>
+    </message>
+    <message>
+        <source>播放中鼠标离开热区后多久收起控制条；常显＝一直留着（暂停时本来就常显）</source>
+        <translation>How soon the control bar hides after the pointer leaves the hot zone during playback. Always = keep it on screen (it already stays put while paused)</translation>
+    </message>
+    <message>
+        <source>2.5 秒</source>
+        <translation>2.5 s</translation>
+    </message>
+    <message>
+        <source>常显</source>
+        <translation>Always on</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPagePlayback</name>
+    <message>
+        <source>当前播放</source>
+        <translation>Now playing</translation>
+    </message>
+    <message>
+        <source>文件：</source>
+        <translation>File: </translation>
+    </message>
+    <message>
+        <source>未打开</source>
+        <translation>Not opened</translation>
+    </message>
+    <message>
+        <source>标题：</source>
+        <translation>Title: </translation>
+    </message>
+    <message>
+        <source>状态：</source>
+        <translation>Status: </translation>
+    </message>
+    <message>
+        <source>暂停</source>
+        <translation>Pause</translation>
+    </message>
+    <message>
+        <source>播放中</source>
+        <translation>Playing</translation>
+    </message>
+    <message>
+        <source>时长：</source>
+        <translation>Duration: </translation>
+    </message>
+    <message>
+        <source>s · 速度：</source>
+        <translation>s · speed: </translation>
+    </message>
+    <message>
+        <source>解码与渲染</source>
+        <translation>Decoding &amp; rendering</translation>
+    </message>
+    <message>
+        <source>渲染：libmpv（动态加载）· 输出：</source>
+        <translation>Rendering: libmpv (dynamic) · output: </translation>
+    </message>
+    <message>
+        <source> 原生窗口</source>
+        <translation> native window</translation>
+    </message>
+    <message>
+        <source>硬件解码</source>
+        <translation>Hardware decoding</translation>
+    </message>
+    <message>
+        <source>可选 auto / hardware / off，即时生效（切文件后重新初始化解码器）</source>
+        <translation>auto / hardware / off; applies immediately (the decoder is re-initialized on the next file)</translation>
+    </message>
+    <message>
+        <source>自动</source>
+        <translation>Auto</translation>
+    </message>
+    <message>
+        <source>强制硬解</source>
+        <translation>Force hardware decoding</translation>
+    </message>
+    <message>
+        <source>关闭（软解）</source>
+        <translation>Off (software decoding)</translation>
+    </message>
+    <message>
+        <source>缓存时长</source>
+        <translation>Cache duration</translation>
+    </message>
+    <message>
+        <source>可选 0 / 30 / 60 秒；0 表示 mpv 默认，下次打开文件生效</source>
+        <translation>0 / 30 / 60 seconds; 0 uses the mpv default, takes effect on the next file</translation>
+    </message>
+    <message>
+        <source>默认</source>
+        <translation>Default</translation>
+    </message>
+    <message>
+        <source>30 秒</source>
+        <translation>30 s</translation>
+    </message>
+    <message>
+        <source>60 秒</source>
+        <translation>60 s</translation>
+    </message>
+    <message>
+        <source>HDR 色调映射（BT.2390）</source>
+        <translation>HDR tone mapping (BT.2390)</translation>
+    </message>
+    <message>
+        <source>默认开；关闭时交给 mpv 选映射算法</source>
+        <translation>On by default; when off, mpv picks the tone-mapping algorithm</translation>
+    </message>
+    <message>
+        <source>映射目标峰值</source>
+        <translation>Mapping target peak</translation>
+    </message>
+    <message>
+        <source>默认 1000 nits，即时生效；开了下面的「自动计算峰值」时本行不参与</source>
+        <translation>1000 nits by default; applies immediately. Ignored while "Compute peak automatically" below is on</translation>
+    </message>
+    <message>
+        <source>HDR 直通</source>
+        <translation>HDR passthrough</translation>
+    </message>
+    <message>
+        <source>开启后把 HDR 原始信号交给显示链，不做色调映射；显示器不支持 HDR 时不生效，画面仍按上面的映射参数处理</source>
+        <translation>Sends the HDR signal straight to the display chain instead of tone mapping. On an SDR display this has no effect and the mapping settings above still apply</translation>
+    </message>
+    <message>
+        <source>自动计算峰值</source>
+        <translation>Compute peak automatically</translation>
+    </message>
+    <message>
+        <source>按画面实时亮度算峰值，比固定值准、多耗一点显卡；关闭时用上面的「映射目标峰值」</source>
+        <translation>Derives peak from the actual frame brightness: more accurate than a fixed value and costs a little GPU. When off, the mapping target peak above is used</translation>
+    </message>
+    <message>
+        <source>去隔行</source>
+        <translation>Deinterlace</translation>
+    </message>
+    <message>
+        <source>可选 auto / on / off，即时生效</source>
+        <translation>auto / on / off; applies immediately</translation>
+    </message>
+    <message>
+        <source>开启</source>
+        <translation>On</translation>
+    </message>
+    <message>
+        <source>关闭</source>
+        <translation>Close</translation>
+    </message>
+    <message>
+        <source>缩放算法</source>
+        <translation>Scaling algorithm</translation>
+    </message>
+    <message>
+        <source>可选 auto / bilinear / spline36 / lanczos / ewa_lanczos，即时生效</source>
+        <translation>auto / bilinear / spline36 / lanczos / ewa_lanczos; applies immediately</translation>
+    </message>
+    <message>
+        <source>Bilinear</source>
+        <translation>Bilinear</translation>
+    </message>
+    <message>
+        <source>Spline36</source>
+        <translation>Spline36</translation>
+    </message>
+    <message>
+        <source>Lanczos</source>
+        <translation>Lanczos</translation>
+    </message>
+    <message>
+        <source>EWA Lanczos</source>
+        <translation>EWA Lanczos</translation>
+    </message>
+    <message>
+        <source>画面比例</source>
+        <translation>Aspect ratio</translation>
+    </message>
+    <message>
+        <source>「填充」会同时开启 panscan，即时生效</source>
+        <translation>Fill also enables panscan; applies immediately</translation>
+    </message>
+    <message>
+        <source>填充</source>
+        <translation>Fill</translation>
+    </message>
+    <message>
+        <source>画面</source>
+        <translation>Picture</translation>
+    </message>
+    <message>
+        <source>裁切上边</source>
+        <translation>Crop top</translation>
+    </message>
+    <message>
+        <source>按画面高度的百分比裁掉上边（0–40%），删黑边用；四边全 0 即不裁，换片自动沿用。</source>
+        <translation>Crop the top by a percentage of the picture height (0-40%), for removing the black bar. All four sides at 0 means no cropping, and the setting carries over to the next file.</translation>
+    </message>
+    <message>
+        <source>裁切下边</source>
+        <translation>Crop bottom</translation>
+    </message>
+    <message>
+        <source>按画面高度的百分比裁掉下边；字幕在黑边里的片源别裁太多，字幕会一起没。</source>
+        <translation>Crop the bottom by a percentage of the picture height. If the subtitles sit in the black bar, don't crop too much or they go away with it.</translation>
+    </message>
+    <message>
+        <source>裁切左边</source>
+        <translation>Crop left</translation>
+    </message>
+    <message>
+        <source>按画面宽度的百分比裁掉左边，处理老片两侧毛边。</source>
+        <translation>Crop the left by a percentage of the picture width, for the ragged edges of older transfers.</translation>
+    </message>
+    <message>
+        <source>裁切右边</source>
+        <translation>Crop right</translation>
+    </message>
+    <message>
+        <source>按画面宽度的百分比裁掉右边；裁切不改变窗口比例，只重划画面内容。</source>
+        <translation>Crop the right by a percentage of the picture width. Cropping reframes the picture only; the window ratio stays as it is.</translation>
+    </message>
+    <message>
+        <source>去色带</source>
+        <translation>Deband</translation>
+    </message>
+    <message>
+        <source>默认关。渐变天空、暗场里出现一圈圈色阶时开；强度越高去得越狠，代价是细节略糊、耗一点显卡。</source>
+        <translation>Off by default. Turn it on when gradients or dark scenes show visible bands; higher strength removes more, at the cost of some fine detail and a little GPU time.</translation>
+    </message>
+    <message>
+        <source>轻</source>
+        <translation>Light</translation>
+    </message>
+    <message>
+        <source>中</source>
+        <translation>Medium</translation>
+    </message>
+    <message>
+        <source>强</source>
+        <translation>Strong</translation>
+    </message>
+    <message>
+        <source>亮度</source>
+        <translation>Brightness</translation>
+    </message>
+    <message>
+        <source>默认 0（原样），每格 5，范围 -100…100；播放中即时预览，调到看着不对就先归 0。</source>
+        <translation>0 means untouched, 5 per step, range -100 to 100; previews live during playback, so put it back to 0 if it looks wrong.</translation>
+    </message>
+    <message>
+        <source>对比度</source>
+        <translation>Contrast</translation>
+    </message>
+    <message>
+        <source>默认 0（原样），每格 5；和亮度一起调，单拉对比度容易把暗部压死。</source>
+        <translation>0 means untouched, 5 per step. Adjust it together with brightness; contrast alone tends to crush the shadows.</translation>
+    </message>
+    <message>
+        <source>饱和度</source>
+        <translation>Saturation</translation>
+    </message>
+    <message>
+        <source>默认 0（原样），每格 5；拉到 -100 是黑白。只影响画面，不影响字幕颜色。</source>
+        <translation>0 means untouched, 5 per step; -100 is black and white. Affects the picture only, not the subtitle color.</translation>
+    </message>
+    <message>
+        <source>伽马</source>
+        <translation>Gamma</translation>
+    </message>
+    <message>
+        <source>默认 0（原样），每格 5；只抬中间调，黑位和高光比「亮度」稳，暗场发灰时先动它。</source>
+        <translation>0 means untouched, 5 per step. It lifts midtones only and holds blacks and highlights better than brightness, so try it first when darks look washed out.</translation>
+    </message>
+    <message>
+        <source>目标色域</source>
+        <translation>Target gamut</translation>
+    </message>
+    <message>
+        <source>默认自动（按显示器和片源判断）。广色域屏上觉得红色过艳/偏橙时才手动指定，选错会整体偏色。</source>
+        <translation>Auto by default (judged from the display and the source). Only set it by hand when reds look oversaturated or orange on a wide-gamut screen; a wrong pick tints the whole picture.</translation>
+    </message>
+    <message>
+        <source>BT.709</source>
+        <translation>BT.709</translation>
+    </message>
+    <message>
+        <source>BT.2020</source>
+        <translation>BT.2020</translation>
+    </message>
+    <message>
+        <source>DCI-P3</source>
+        <translation>DCI-P3</translation>
+    </message>
+    <message>
+        <source>Display-P3</source>
+        <translation>Display-P3</translation>
+    </message>
+    <message>
+        <source>传输曲线</source>
+        <translation>Transfer curve</translation>
+    </message>
+    <message>
+        <source>默认自动。显示器做 HDR 但画面发灰时试 PQ / HLG，也只在这几种屏上才有意义。</source>
+        <translation>Auto by default. Try PQ / HLG when an HDR-capable display shows a washed-out picture; these only mean anything on such screens.</translation>
+    </message>
+    <message>
+        <source>BT.1886</source>
+        <translation>BT.1886</translation>
+    </message>
+    <message>
+        <source>sRGB</source>
+        <translation>sRGB</translation>
+    </message>
+    <message>
+        <source>PQ (HDR10)</source>
+        <translation>PQ (HDR10)</translation>
+    </message>
+    <message>
+        <source>HLG</source>
+        <translation>HLG</translation>
+    </message>
+    <message>
+        <source>锐化</source>
+        <translation>Sharpening</translation>
+    </message>
+    <message>
+        <source>默认关。低码率片、上采样到 4K 时开一档找回边缘；强档在白字边缘会有白边，字幕多的片源别用。</source>
+        <translation>Off by default. Raise it one step for low-bitrate sources or when upscaling to 4K to bring edges back; the strong step halos around white text, so avoid it on subtitle-heavy content.</translation>
+    </message>
+    <message>
+        <source>读取显示器配置</source>
+        <translation>Read display profile</translation>
+    </message>
+    <message>
+        <source>默认开：mpv 读系统里给当前显示器关联的 ICC 配置，广色域屏上颜色才准。手动指定了配置文件时以文件为准。</source>
+        <translation>On by default: mpv reads the ICC profile the system associates with the current display, which keeps colors correct on wide-gamut screens. When a profile file is chosen manually, that file wins.</translation>
+    </message>
+    <message>
+        <source>ICC 配置文件</source>
+        <translation>ICC profile</translation>
+    </message>
+    <message>
+        <source>当前：%1。选错文件会整体偏色，改回「未指定」即恢复默认。</source>
+        <translation>Current: %1. Picking the wrong file tints the whole picture; press Clear to go back to the default.</translation>
+    </message>
+    <message>
+        <source>默认未指定，交给系统和显示器自己决定。校过色的屏、或想让画面按某个色彩空间解释时，指定自己那份 .icc/.icm。</source>
+        <translation>Not set by default — the system and display decide. Choose your own .icc/.icm when the screen is calibrated, or when the picture should be interpreted in a specific color space.</translation>
+    </message>
+    <message>
+        <source>选择…</source>
+        <translation>Choose…</translation>
+    </message>
+    <message>
+        <source>清除</source>
+        <translation>Clear</translation>
+    </message>
+    <message>
+        <source>播放行为</source>
+        <translation>Playback behavior</translation>
+    </message>
+    <message>
+        <source>断点续播</source>
+        <translation>Resume playback</translation>
+    </message>
+    <message>
+        <source>默认开；关闭后不再自动跳回上次位置</source>
+        <translation>On by default; when off, playback no longer resumes at the last position</translation>
+    </message>
+    <message>
+        <source>自动播放下一集</source>
+        <translation>Autoplay next episode</translation>
+    </message>
+    <message>
+        <source>默认关；播完当前文件后顺序播放下一个同目录文件</source>
+        <translation>Off by default; after the current file ends, plays the next file in the same folder</translation>
+    </message>
+    <message>
+        <source>拖入文件时</source>
+        <translation>When files are dropped</translation>
+    </message>
+    <message>
+        <source>播放＝立刻播放拖进来的这批（队列换成它们）；只入队＝不打断正在看的。拖动时按住 Shift 取相反的一档。列表文件（m3u/m3u8）一律按条目展开</source>
+        <translation>Play = start the dropped files right away (they replace the queue); Queue only = keep what is playing. Hold Shift while dropping to get the other one. Playlist files (m3u/m3u8) always expand into their entries</translation>
+    </message>
+    <message>
+        <source>播放</source>
+        <translation>Play</translation>
+    </message>
+    <message>
+        <source>只入队</source>
+        <translation>Queue only</translation>
+    </message>
+    <message>
+        <source>循环播放</source>
+        <translation>Loop</translation>
+    </message>
+    <message>
+        <source>关 / 单个文件 / 整个队列；整个队列在只有一项时等同单文件循环。快捷键 L</source>
+        <translation>Off / single file / whole queue; whole queue with one item behaves like single file. Shortcut: L</translation>
+    </message>
+    <message>
+        <source>关</source>
+        <translation>Off</translation>
+    </message>
+    <message>
+        <source>单个文件</source>
+        <translation>Single file</translation>
+    </message>
+    <message>
+        <source>整个队列</source>
+        <translation>Whole queue</translation>
+    </message>
+    <message>
+        <source>跳过片头秒数</source>
+        <translation>Intro skip (seconds)</translation>
+    </message>
+    <message>
+        <source>0 = 不跳；按 I 或右键菜单「跳过片头」跳到这个位置，最长 600 秒</source>
+        <translation>0 = off; press I or use Skip intro in the context menu, up to 600 seconds</translation>
+    </message>
+    <message>
+        <source> 秒</source>
+        <translation> s</translation>
+    </message>
+    <message>
+        <source>跳片尾秒数</source>
+        <translation>Credits skip (seconds)</translation>
+    </message>
+    <message>
+        <source>0 = 不跳；按 Shift+I 跳到「总时长 − 这个秒数」，用于跳过片尾字幕</source>
+        <translation>0 = off; press Shift+I to jump to duration minus this many seconds</translation>
+    </message>
+    <message>
+        <source>播放速度在退出时写入 [playback] speed，下次启动恢复。</source>
+        <translation>Playback speed is written to [playback] speed on exit and restored on next launch.</translation>
+    </message>
+    <message>
+        <source>播放队列</source>
+        <translation>Play queue</translation>
+    </message>
+    <message>
+        <source>监控播放文件夹</source>
+        <translation>Watch playback folders</translation>
+    </message>
+    <message>
+        <source>开启后每分钟对齐一次：目录里新增的文件自动入队，已删除的文件自动出队</source>
+        <translation>When on, Palune re-syncs every minute: new files join the queue, deleted files leave it</translation>
+    </message>
+    <message>
+        <source>还没有监控目录。加一个之后，这个目录下的新片会自动进播放队列。</source>
+        <translation>No watched folder yet. Add one and new files in it will join the play queue automatically.</translation>
+    </message>
+    <message>
+        <source>移除</source>
+        <translation>Remove</translation>
+    </message>
+    <message>
+        <source>添加文件夹…</source>
+        <translation>Add folder…</translation>
+    </message>
+    <message>
+        <source>立即同步</source>
+        <translation>Sync now</translation>
+    </message>
+    <message>
+        <source>调整提示</source>
+        <translation>Adjustment overlay</translation>
+    </message>
+    <message>
+        <source>显示调整提示</source>
+        <translation>Show adjustment overlay</translation>
+    </message>
+    <message>
+        <source>音量和倍速变化时在画面上浮出一行读数（图标 + 轨道 + 数值）；关闭后这些操作不再有任何浮层提示</source>
+        <translation>Shows a single readout line (icon + rail + value) over the picture when volume or speed changes; when off, those actions show no overlay at all</translation>
+    </message>
+    <message>
+        <source>出现位置</source>
+        <translation>Position</translation>
+    </message>
+    <message>
+        <source>默认顶部居中——中心位置最容易压在画面主体上；底部档贴控制条上缘</source>
+        <translation>Top centre by default — the centre spot is the most likely to cover the subject; the bottom slot sits right above the control bar</translation>
+    </message>
+    <message>
+        <source>顶部居中</source>
+        <translation>Top centre</translation>
+    </message>
+    <message>
+        <source>正中</source>
+        <translation>Centre</translation>
+    </message>
+    <message>
+        <source>底部居中</source>
+        <translation>Bottom centre</translation>
+    </message>
+    <message>
+        <source>宽度</source>
+        <translation>Width</translation>
+    </message>
+    <message>
+        <source>小 / 标准 / 大；只影响读数型（带轨道的那种），动作型按文字自适应</source>
+        <translation>Small / standard / large; affects readout overlays only (the ones with a rail), action overlays fit their text</translation>
+    </message>
+    <message>
+        <source>小</source>
+        <translation>Small</translation>
+    </message>
+    <message>
+        <source>标准</source>
+        <translation>Standard</translation>
+    </message>
+    <message>
+        <source>大</source>
+        <translation>Large</translation>
+    </message>
+    <message>
+        <source>边距</source>
+        <translation>Margin</translation>
+    </message>
+    <message>
+        <source>顶部档离窗口上缘、底部档离下缘的距离；贴边最省画面，宽松不压字幕。正中档垂直居中，不受这一项影响</source>
+        <translation>Distance from the window's top edge (top preset) or bottom edge (bottom preset). Tight saves the most picture; loose keeps clear of subtitles. The center preset is vertically centred and ignores this</translation>
+    </message>
+    <message>
+        <source>贴边</source>
+        <translation>Tight</translation>
+    </message>
+    <message>
+        <source>宽松</source>
+        <translation>Loose</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPageShortcuts</name>
+    <message>
+        <source>键位已被手工改动，不再等于任何一个预设</source>
+        <translation>The keys were edited by hand and no longer match any preset</translation>
+    </message>
+    <message>
+        <source>快捷键（共 </source>
+        <translation>Shortcuts (</translation>
+    </message>
+    <message>
+        <source> 项）</source>
+        <translation> items)</translation>
+    </message>
+    <message>
+        <source>点击「改键」后直接按下新组合键；「解绑」置为空；「默认」删除自定义项。写入 [keys] &lt;动作ID&gt;，即时生效并重启保持。</source>
+        <translation>Click &quot;Rebind&quot; and press the new combination; &quot;Unbind&quot; clears it; &quot;Default&quot; removes the custom entry. Writes [keys] &lt;action ID&gt;; applies immediately and persists across restarts.</translation>
+    </message>
+    <message>
+        <source>键位预设</source>
+        <translation>Key preset</translation>
+    </message>
+    <message>
+        <source>点开选一套即整套切换，不需要确认；选「Palune」等于清掉所有自定义。当前：</source>
+        <translation>Pick a set to switch the whole keymap at once, no confirmation; choosing “Palune” clears all custom bindings. Current: </translation>
+    </message>
+    <message>
+        <source>Palune</source>
+        <translation>Palune</translation>
+    </message>
+    <message>
+        <source>mpv</source>
+        <translation>mpv</translation>
+    </message>
+    <message>
+        <source>VLC</source>
+        <translation>VLC</translation>
+    </message>
+    <message>
+        <source>经典</source>
+        <translation>Classic</translation>
+    </message>
+    <message>
+        <source>媒体键</source>
+        <translation>Media keys</translation>
+    </message>
+    <message>
+        <source>JKL 键</source>
+        <translation>JKL keys</translation>
+    </message>
+    <message>
+        <source>手工键位</source>
+        <translation>Custom keys</translation>
+    </message>
+    <message>
+        <source>共改 </source>
+        <translation>Changed </translation>
+    </message>
+    <message>
+        <source> 项 · 另外 </source>
+        <translation> actions, </translation>
+    </message>
+    <message>
+        <source> 项与出厂一致</source>
+        <translation> keep factory keys</translation>
+    </message>
+    <message>
+        <source>这次切换覆盖了你手工改过的 </source>
+        <translation>This switch overwrote </translation>
+    </message>
+    <message>
+        <source> 项键位：</source>
+        <translation> keys you had edited by hand: </translation>
+    </message>
+    <message>
+        <source>撤销上次应用（回到手工键位）</source>
+        <translation>Undo last preset (back to hand-picked keys)</translation>
+    </message>
+    <message>
+        <source>撤销上次应用（回到「</source>
+        <translation>Undo last preset (back to “</translation>
+    </message>
+    <message>
+        <source>」）</source>
+        <translation>”)</translation>
+    </message>
+    <message>
+        <source>全部恢复默认</source>
+        <translation>Restore all defaults</translation>
+    </message>
+    <message>
+        <source>筛选动作名或键位，例如「字幕」「ctrl shift」（Ctrl+F 定位）</source>
+        <translation>Filter by action or keys, e.g. “subtitles” or “ctrl shift” (Ctrl+F to focus)</translation>
+    </message>
+    <message>
+        <source>没有匹配的动作。清掉筛选框可以看全部。</source>
+        <translation>No matching action. Clear the filter to see them all.</translation>
+    </message>
+    <message>
+        <source>正在等待新快捷键…按 Esc 取消</source>
+        <translation>Waiting for a new shortcut… press Esc to cancel</translation>
+    </message>
+    <message>
+        <source>取消改键</source>
+        <translation>Cancel rebinding</translation>
+    </message>
+    <message>
+        <source>检测到 </source>
+        <translation>Detected </translation>
+    </message>
+    <message>
+        <source> 处键位冲突（同作用域内相同组合键）</source>
+        <translation> shortcut conflicts (same combo in the same scope)</translation>
+    </message>
+    <message>
+        <source>（</source>
+        <translation>(</translation>
+    </message>
+    <message>
+        <source>）：</source>
+        <translation>): </translation>
+    </message>
+    <message>
+        <source> / </source>
+        <translation> / </translation>
+    </message>
+    <message>
+        <source>（未绑定）</source>
+        <translation> (unbound)</translation>
+    </message>
+    <message>
+        <source>按键中…</source>
+        <translation>Press keys…</translation>
+    </message>
+    <message>
+        <source>改键</source>
+        <translation>Rebind</translation>
+    </message>
+    <message>
+        <source>解绑</source>
+        <translation>Unbind</translation>
+    </message>
+    <message>
+        <source>默认</source>
+        <translation>Default</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPageStorage</name>
+    <message>
+        <source>缩略图</source>
+        <translation>Thumbnails</translation>
+    </message>
+    <message>
+        <source>播放封面</source>
+        <translation>Covers</translation>
+    </message>
+    <message>
+        <source>索引</source>
+        <translation>Index</translation>
+    </message>
+    <message>
+        <source>日志</source>
+        <translation>Logs</translation>
+    </message>
+    <message>
+        <source>配置</source>
+        <translation>Config</translation>
+    </message>
+    <message>
+        <source>上限余量</source>
+        <translation>Headroom</translation>
+    </message>
+    <message>
+        <source>缓存与索引占用</source>
+        <translation>Cache and index usage</translation>
+    </message>
+    <message>
+        <source>合计 %1 · 上限合计 %2</source>
+        <translation>Total %1 · Budget %2</translation>
+    </message>
+    <message>
+        <source>配置目录：</source>
+        <translation>Config folder: </translation>
+    </message>
+    <message>
+        <source>缩略图缓存上限</source>
+        <translation>Thumbnail cache limit</translation>
+    </message>
+    <message>
+        <source>默认 2000 MB；下次扫描结束时按最旧优先淘汰</source>
+        <translation>2000 MB by default; the oldest thumbnails are evicted when the next scan finishes</translation>
+    </message>
+    <message>
+        <source>播放封面缓存</source>
+        <translation>Playback covers</translation>
+    </message>
+    <message>
+        <source>上限 200 MB；超出按最旧优先淘汰，清掉后条目回落类型图标</source>
+        <translation>Limit 200 MB; the oldest are dropped first, and cleared entries fall back to type icons</translation>
+    </message>
+    <message>
+        <source>清理</source>
+        <translation>Clear</translation>
+    </message>
+    <message>
+        <source>已清理 %1 张封面</source>
+        <translation>Cleared %1 covers</translation>
+    </message>
+    <message>
+        <source>没有可清理的封面</source>
+        <translation>No covers to clear</translation>
+    </message>
+    <message>
+        <source>日志保留天数</source>
+        <translation>Log retention days</translation>
+    </message>
+    <message>
+        <source>默认 14 天；修改后立即清理一次，启动时再清理</source>
+        <translation>14 days by default; cleans up once after the change and again at startup</translation>
+    </message>
+    <message>
+        <source>天</source>
+        <translation>days</translation>
+    </message>
+    <message>
+        <source>清理缩略图缓存</source>
+        <translation>Clean thumbnail cache</translation>
+    </message>
+    <message>
+        <source>按上限立即清理</source>
+        <translation>Clean up to the limit now</translation>
+    </message>
+    <message>
+        <source>重建媒体库索引</source>
+        <translation>Rebuild library index</translation>
+    </message>
+    <message>
+        <source>播放历史</source>
+        <translation>Playback history</translation>
+    </message>
+    <message>
+        <source>保存播放历史</source>
+        <translation>Save playback history</translation>
+    </message>
+    <message>
+        <source>记下最近打开、看到哪儿、是否看完；关掉后不再新增记录，已有记录保留</source>
+        <translation>Remember what you opened, where you stopped and whether you finished; turning this off stops new records and keeps the existing ones</translation>
+    </message>
+    <message>
+        <source>排除的文件夹</source>
+        <translation>Excluded folders</translation>
+    </message>
+    <message>
+        <source>这些文件夹（含子文件夹）里的文件即使开着保存也不记录，也不生成封面</source>
+        <translation>Files inside these folders (subfolders included) are never recorded or thumbnailed, even with history on</translation>
+    </message>
+    <message>
+        <source>添加文件夹…</source>
+        <translation>Add folder…</translation>
+    </message>
+    <message>
+        <source>不再排除</source>
+        <translation>Stop excluding</translation>
+    </message>
+    <message>
+        <source>清除播放历史</source>
+        <translation>Clear playback history</translation>
+    </message>
+    <message>
+        <source>清空最近播放、观看记录与续播位置</source>
+        <translation>Clears recent playback, watch records and resume positions</translation>
+    </message>
+    <message>
+        <source>清除</source>
+        <translation>Clear</translation>
+    </message>
+    <message>
+        <source>已清除 %1 条</source>
+        <translation>Cleared %1 records</translation>
+    </message>
+    <message>
+        <source>没有可清除的记录</source>
+        <translation>Nothing to clear</translation>
+    </message>
+    <message>
+        <source>配置文件</source>
+        <translation>Configuration files</translation>
+    </message>
+    <message>
+        <source>导出配置…</source>
+        <translation>Export settings…</translation>
+    </message>
+    <message>
+        <source>导入配置（重启生效）…</source>
+        <translation>Import settings (restart required)…</translation>
+    </message>
+    <message>
+        <source>打开配置目录</source>
+        <translation>Open config folder</translation>
+    </message>
+    <message>
+        <source>媒体库：</source>
+        <translation>Library: </translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPageSubtitle</name>
+    <message>
+        <source>字幕轨道</source>
+        <translation>Subtitle tracks</translation>
+    </message>
+    <message>
+        <source>当前文件没有内嵌字幕轨道。</source>
+        <translation>This file has no embedded subtitle tracks.</translation>
+    </message>
+    <message>
+        <source>关闭字幕</source>
+        <translation>Subtitles off</translation>
+    </message>
+    <message>
+        <source>字幕样式</source>
+        <translation>Subtitle style</translation>
+    </message>
+    <message>
+        <source>字号</source>
+        <translation>Font size</translation>
+    </message>
+    <message>
+        <source>默认 15，即时生效</source>
+        <translation>15 by default; applies immediately</translation>
+    </message>
+    <message>
+        <source>颜色</source>
+        <translation>Color</translation>
+    </message>
+    <message>
+        <source>默认白，即时生效</source>
+        <translation>White by default; applies immediately</translation>
+    </message>
+    <message>
+        <source>白色</source>
+        <translation>White</translation>
+    </message>
+    <message>
+        <source>黄色</source>
+        <translation>Yellow</translation>
+    </message>
+    <message>
+        <source>青色</source>
+        <translation>Cyan</translation>
+    </message>
+    <message>
+        <source>绿色</source>
+        <translation>Green</translation>
+    </message>
+    <message>
+        <source>字体</source>
+        <translation>Font</translation>
+    </message>
+    <message>
+        <source>默认跟随系统；纯文本字幕生效，ASS 看下一条</source>
+        <translation>System default; applies to plain-text subtitles — see the next row for ASS</translation>
+    </message>
+    <message>
+        <source>默认</source>
+        <translation>Default</translation>
+    </message>
+    <message>
+        <source>微软雅黑</source>
+        <translation>Microsoft YaHei</translation>
+    </message>
+    <message>
+        <source>宋体</source>
+        <translation>SimSun</translation>
+    </message>
+    <message>
+        <source>楷体</source>
+        <translation>KaiTi</translation>
+    </message>
+    <message>
+        <source>Arial</source>
+        <translation>Arial</translation>
+    </message>
+    <message>
+        <source>Segoe UI</source>
+        <translation>Segoe UI</translation>
+    </message>
+    <message>
+        <source>ASS 样式</source>
+        <translation>ASS styling</translation>
+    </message>
+    <message>
+        <source>默认跟随文件（字幕组的排版与特效原样保留）；「统一我的样式」用上面的字号/颜色/描边盖掉文件样式表，但位置仍按文件；「只要文字」连位置一并丢</source>
+        <translation>Default “Follow file” keeps the fansub layout and effects; “Unify to mine” overrides the file&apos;s style table with the size/colour/outline above but keeps its positioning; “Text only” drops positioning too</translation>
+    </message>
+    <message>
+        <source>跟随文件</source>
+        <translation>Follow file</translation>
+    </message>
+    <message>
+        <source>统一我的样式</source>
+        <translation>Unify to mine</translation>
+    </message>
+    <message>
+        <source>只要文字</source>
+        <translation>Text only</translation>
+    </message>
+    <message>
+        <source>ASS 颜色换算</source>
+        <translation>ASS colour conversion</translation>
+    </message>
+    <message>
+        <source>默认 1080p（按 1080p 矩阵换算）；ASS 的 \c 颜色与画面明显不符时试「完整」，仍偏色可关掉</source>
+        <translation>Default 1080p (recalculated with the 1080p matrix); if ASS \c colours clearly do not match the picture, try Full — or turn it off if they still drift</translation>
+    </message>
+    <message>
+        <source>不做换算</source>
+        <translation>No conversion</translation>
+    </message>
+    <message>
+        <source>1080p</source>
+        <translation>1080p</translation>
+    </message>
+    <message>
+        <source>完整</source>
+        <translation>Full</translation>
+    </message>
+    <message>
+        <source>强制 601</source>
+        <translation>Force 601</translation>
+    </message>
+    <message>
+        <source>字重</source>
+        <translation>Font weight</translation>
+    </message>
+    <message>
+        <source>默认常规</source>
+        <translation>Regular by default</translation>
+    </message>
+    <message>
+        <source>常规</source>
+        <translation>General</translation>
+    </message>
+    <message>
+        <source>粗体</source>
+        <translation>Bold</translation>
+    </message>
+    <message>
+        <source>背景</source>
+        <translation>Background</translation>
+    </message>
+    <message>
+        <source>默认透明</source>
+        <translation>Transparent by default</translation>
+    </message>
+    <message>
+        <source>透明</source>
+        <translation>Transparent</translation>
+    </message>
+    <message>
+        <source>半透明黑</source>
+        <translation>Semi-transparent black</translation>
+    </message>
+    <message>
+        <source>不透明黑</source>
+        <translation>Opaque black</translation>
+    </message>
+    <message>
+        <source>阴影</source>
+        <translation>Shadow</translation>
+    </message>
+    <message>
+        <source>默认 0</source>
+        <translation>0 by default</translation>
+    </message>
+    <message>
+        <source>行距</source>
+        <translation>Line spacing</translation>
+    </message>
+    <message>
+        <source>默认 0.5，即时生效</source>
+        <translation>0.5 by default; applies immediately</translation>
+    </message>
+    <message>
+        <source>描边</source>
+        <translation>Outline</translation>
+    </message>
+    <message>
+        <source>默认 1.0，即时生效；画面上的实际描边按 ×2 绘制</source>
+        <translation>Default 1.0, applied immediately; the outline drawn on screen is twice this value</translation>
+    </message>
+    <message>
+        <source>延迟</source>
+        <translation>Delay</translation>
+    </message>
+    <message>
+        <source>默认 0.0s，即时生效；正值为字幕推迟</source>
+        <translation>0.0s by default; applies immediately; positive values delay the subtitles</translation>
+    </message>
+    <message>
+        <source>底部位置</source>
+        <translation>Bottom position</translation>
+    </message>
+    <message>
+        <source>默认贴底 8%，即时生效</source>
+        <translation>8% from the bottom by default; applies immediately</translation>
+    </message>
+    <message>
+        <source>第二字幕位置</source>
+        <translation>Secondary subtitle position</translation>
+    </message>
+    <message>
+        <source>默认 18%；第二字幕挂在字幕菜单里，这里只调高度</source>
+        <translation>Default 18%; pick the secondary track in the subtitle menu — this only sets its height</translation>
+    </message>
+    <message>
+        <source>第二字幕延迟</source>
+        <translation>Secondary subtitle delay</translation>
+    </message>
+    <message>
+        <source>默认 0.0s；第二条轨（通常是另一套译文或听障轨）与主字幕不同步时单独校时，不动主字幕</source>
+        <translation>Default 0.0s; use it when the second track (usually another translation or an SDH track) is out of sync — the main subtitle delay stays untouched</translation>
+    </message>
+    <message>
+        <source>自动加载外挂字幕</source>
+        <translation>Load external subtitles automatically</translation>
+    </message>
+    <message>
+        <source>默认开（模糊匹配同名字幕）</source>
+        <translation>On by default (fuzzy-matches subtitles with the same name)</translation>
+    </message>
+    <message>
+        <source>字幕编码</source>
+        <translation>Subtitle encoding</translation>
+    </message>
+    <message>
+        <source>默认自动检测；乱码时手动指定</source>
+        <translation>Auto-detected by default; pick the encoding manually when the text is garbled</translation>
+    </message>
+    <message>
+        <source>自动</source>
+        <translation>Auto</translation>
+    </message>
+    <message>
+        <source>加载外挂字幕…</source>
+        <translation>Load external subtitles…</translation>
+    </message>
+    <message>
+        <source>在线字幕源</source>
+        <translation>Online subtitle source</translation>
+    </message>
+    <message>
+        <source>OpenSubtitles API Key（留空则只用本地字幕）</source>
+        <translation>OpenSubtitles API key (leave empty to use local subtitles only)</translation>
+    </message>
+    <message>
+        <source>保存</source>
+        <translation>Save</translation>
+    </message>
+    <message>
+        <source>已配置 Key：字幕弹层里可以直接搜在线字幕</source>
+        <translation>Key configured — the subtitle popup can search online right away</translation>
+    </message>
+    <message>
+        <source>还没有配 Key：现在只能搜本地字幕。Key 在 opensubtitles.com 免费注册</source>
+        <translation>No key yet: only local subtitles can be searched. Keys are free at opensubtitles.com</translation>
+    </message>
+    <message>
+        <source>Key 明文保存在设置文件的 [sub] openSubtitlesApiKey 里；这里与字幕弹层填的是同一个值</source>
+        <translation>The key is stored in plain text as [sub] openSubtitlesApiKey — the same value the subtitle popup writes</translation>
+    </message>
+    <message>
+        <source>字幕预览：字号、颜色、描边、位置按左侧设置实时变化</source>
+        <translation>Subtitle preview: font size, color, outline, and position follow the settings on the left in real time</translation>
+    </message>
+</context>
 </TS>

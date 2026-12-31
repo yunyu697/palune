@@ -30,7 +30,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 QML = ROOT / "qml"
 TOKENS_QML = QML / "tokens" / "Tokens.qml"
-SETTINGS_QML = QML / "SettingsPanel.qml"
+# T-122：设置页拆到 qml/settings/，通用页的滑杆在 SettingsPageGeneral.qml。
+SETTINGS_FILES = [QML / "SettingsPanel.qml"] + sorted((QML / "settings").glob("*.qml"))
 BAR_FILES = {
     "A": (QML / "layouts" / "LayoutA" / "LayoutA.qml", "bottomBar"),
     "C": (QML / "layouts" / "LayoutC" / "LayoutC.qml", "capsule"),
@@ -93,7 +94,7 @@ def main() -> int:
     # D2：全仓扫一遍，chromeOpacity 只许出现在 Tokens.qml 与 SettingsPanel 的设置行
     offenders: list[str] = []
     for path in QML.rglob("*.qml"):
-        if path == TOKENS_QML or path == SETTINGS_QML:
+        if path == TOKENS_QML or path in SETTINGS_FILES:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         for idx, line in enumerate(text.splitlines(), start=1):
@@ -118,7 +119,8 @@ def main() -> int:
             problems.append(f"D3 {theme} 布局控制条（{bar_id}）直接用了 chromeOpacity（控件会整条变淡）")
 
     # D4 / D5：设置项端点
-    settings = SETTINGS_QML.read_text(encoding="utf-8", errors="replace")
+    settings = "\n".join(p.read_text(encoding="utf-8", errors="replace")
+                         for p in SETTINGS_FILES if p.is_file())
     row = block(settings, r'label:\s*qsTr\("控制条背景不透明度"\)')
     if not row:
         problems.append("D4 找不到「控制条背景不透明度」设置行")

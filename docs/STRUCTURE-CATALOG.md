@@ -50,7 +50,7 @@
 | **贴边形状 SurfaceShape** | ⚠️ 双份：Win32 `SetWindowRgn`（`WindowController.cpp`）+ QML 各表面 `radius` 自写 | 多份 | 视频窗 / 队列卡 | **搬迁 T-38** |
 | 队列面板 QueuePanel | `qml/QueuePanel.qml`（585 行） | ✅ 单点 | Main 内一处 Loader | Play |
 | 媒体库面板 LibraryPanel | `qml/LibraryPanel.qml`（1480 行） | ✅ 单点 | Main 内一处 | Find |
-| 设置面板 SettingsPanel | `qml/SettingsPanel.qml`（5543 行） | ⚠️ 单点但过大，页内结构无子组件 | 10 页共用一套行组件 | Tune |
+| 设置面板 SettingsPanel | `qml/SettingsPanel.qml`（1,786 行）+ `qml/settings/SettingsPage*.qml`（10 页按页懒加载） | ✅ 10 页已有独立子组件 | 10 页共用一套行组件 | Tune |
 | 轨道菜单 TrackMenu / 倍速 SpeedMenu / 画幅 AspectPopup | `qml/TrackMenu.qml` 等 | ✅ | 4 / 4 / 3 | Tune |
 | 状态提示带 StatusChips | `qml/components/StatusChips.qml` | ✅ 单点（4.5.0） | A/C 各 1 处，数据只来自 `playerState.chipKeys` | Tune |
 | OSD（音量/亮度浮条） | `qml/components/AdjustOsd.qml` | ⚠️ 已存在但 **0 引用**（实际 OSD 在各布局内自绘） | 无 | **待收编** |
@@ -142,7 +142,7 @@
 
 **壳层缺口（本表之外，正是因为它们还不是组件）**：顶栏、控制条、让位带、贴边形状。见 §2 的结构表与 T-43 / T-38 / T-39。
 
-## 8. 文件级归属（58 个文件全量，2026-12-31）
+## 8. 文件级归属（70 个文件全量，2027-01-01）
 
 口径：`qml/` 下每个 `.qml` / `.js` 必须在本表出现**一次**，没有"结构外"这个免检口。C6 判据按全量文件核对，缺一个就红——所以新增文件的正确顺序是**先在本表加一行、再写代码**。
 
@@ -204,7 +204,17 @@
 | `qml/LibraryPanel.qml` | L3 | 媒体库覆盖面板 | 三皮肤同形（形态按皮肤参数） | ✅ |
 | `qml/Main.qml` | shell | 视频承载 + 布局槽位 + 覆盖层 | 无 | ✅ |
 | `qml/QueuePanel.qml` | L3 | 播放队列列 | 卡片 / 通高列两档材料 | ✅ |
-| `qml/SettingsPanel.qml` | L3 | 设置面板（6 页） | 无 | ⚠️ 单文件 5,773 行，页内无子组件；拆分结论见 §9 |
+| `qml/SettingsPanel.qml` | L3 | 设置面板壳层（页签 / 搜索 / 10 个按页懒加载 Loader） | 无 | ✅ 1,786 行；10 页已拆到 `qml/settings/SettingsPage*.qml` |
+| `qml/settings/SettingsPageGeneral.qml` | L3 | 设置页：通用 | 无 | ✅ 2027-01-01 T-122 独立懒加载页 |
+| `qml/settings/SettingsPageAssociations.qml` | L3 | 设置页：文件关联 | 无 | ✅ 2027-01-01 T-122 独立懒加载页 |
+| `qml/settings/SettingsPagePlayback.qml` | L3 | 设置页：播放 | 无 | ✅ 2027-01-01 T-122 独立懒加载页 |
+| `qml/settings/SettingsPageMouse.qml` | L3 | 设置页：鼠标 | 无 | ✅ 2027-01-01 T-122 独立懒加载页 |
+| `qml/settings/SettingsPageSubtitle.qml` | L3 | 设置页：字幕 | 无 | ✅ 2027-01-01 T-122 独立懒加载页 |
+| `qml/settings/SettingsPageAudio.qml` | L3 | 设置页：音频 | 无 | ✅ 2027-01-01 T-122 独立懒加载页 |
+| `qml/settings/SettingsPageShortcuts.qml` | L3 | 设置页：快捷键 | 无 | ✅ 2027-01-01 T-122 独立懒加载页 |
+| `qml/settings/SettingsPageLibrary.qml` | L3 | 设置页：媒体库 | 无 | ✅ 2027-01-01 T-122 独立懒加载页 |
+| `qml/settings/SettingsPageStorage.qml` | L3 | 设置页：存储 | 无 | ✅ 2027-01-01 T-122 独立懒加载页 |
+| `qml/settings/SettingsPageAbout.qml` | L3 | 设置页：关于 | 无 | ✅ 2027-01-01 T-122 独立懒加载页 |
 | `qml/SettingsWindow.qml` | L3 | 设置独立顶层窗 | 无 | ✅ |
 | `qml/SubtitleSearch.qml` | L3 | 字幕在线搜索弹层 | 无 | ✅ |
 | `qml/TrackMenu.qml` | L3 | 音轨 / 字幕 / 章节菜单 | 无 | ✅ |
@@ -212,7 +222,7 @@
 | `qml/shell/VideoHost.qml` | shell | 视频承载占位（原生窗） | 无 | ✅ 仅 shell 持有，布局树禁止出现 |
 | `qml/tokens/Tokens.qml` | L0 | 设计令牌单例 | 无 | ✅ 单源（§4） |
 
-**仍待收口的件**（不在"归位"范围，属于结构改造）：顶栏 / 控制条 / 贴边形状各自还没有唯一实现点（T-43 已判据纠错关闭，T-39 已完成）；`SettingsPanel` 页内结构未拆，单文件 5,773 行，拆分结论见 §9。**2026-12-26 纠正**：此前把 `AdjustOsd`、`StackBar` 记为「零引用」，实测两者各被引用 1 次（`Main.qml` OSD 层、`SettingsPanel.qml` 存储页），误记的原因是只按组件目录内的互相引用计数、没跨目录查调用点。
+**仍待收口的件**（不在"归位"范围，属于结构改造）：顶栏 / 控制条 / 贴边形状各自还没有唯一实现点（T-43 已判据纠错关闭，T-39 已完成）；`SettingsPanel` 已于 T-122（2027-01-01）拆为壳层 + `qml/settings/SettingsPage*.qml` 10 个按页懒加载页，解决了单文件过大与全量编译开销。**2026-12-26 纠正**：此前把 `AdjustOsd`、`StackBar` 记为「零引用」，实测两者各被引用 1 次（`Main.qml` OSD 层、`SettingsPanel.qml` 存储页），误记的原因是只按组件目录内的互相引用计数、没跨目录查调用点。
 
 ## 9. 设计稿归属（5 份，2026-12-26 首次登记）
 

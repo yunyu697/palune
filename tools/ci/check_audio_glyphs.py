@@ -27,7 +27,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LAYOUTS_FILE = ROOT / "qml" / "components" / "ChannelLayouts.js"
-PANEL_FILE = ROOT / "qml" / "SettingsPanel.qml"
+# T-122：音频页已从 SettingsPanel.qml 拆到独立页文件（按页懒加载）。
+PANEL_FILE = ROOT / "qml" / "settings" / "SettingsPageAudio.qml"
 FIELD_FILE = ROOT / "qml" / "components" / "ChannelField.qml"
 TOKENS_FILE = ROOT / "qml" / "tokens" / "Tokens.qml"
 

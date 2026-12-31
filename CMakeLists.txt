@@ -78,8 +78,32 @@ add_custom_command(
         "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen/gen_mpv_props.py"
     COMMENT "生成 MpvProps.inc（来自 specs/mpv-props.tsv）"
     VERBATIM)
+# 设置页设置行 → 搜索/命令面板索引（唯一声明源仍是 qml/SettingsPanel.qml 的 SettingRow）。
+# 4.9.0 T-122：设置页按页懒加载后不再实例化全部页面递归收集，改由构建期从同一份 QML 抽取。
+set(PALUNE_SETTINGS_INDEX_INC "${PALUNE_GENERATED_DIR}/SettingsSearchIndex.inc")
+set(PALUNE_SETTINGS_PAGE_FILES
+    "${CMAKE_CURRENT_SOURCE_DIR}/qml/settings/SettingsPageGeneral.qml"
+    "${CMAKE_CURRENT_SOURCE_DIR}/qml/settings/SettingsPageAssociations.qml"
+    "${CMAKE_CURRENT_SOURCE_DIR}/qml/settings/SettingsPagePlayback.qml"
+    "${CMAKE_CURRENT_SOURCE_DIR}/qml/settings/SettingsPageMouse.qml"
+    "${CMAKE_CURRENT_SOURCE_DIR}/qml/settings/SettingsPageSubtitle.qml"
+    "${CMAKE_CURRENT_SOURCE_DIR}/qml/settings/SettingsPageAudio.qml"
+    "${CMAKE_CURRENT_SOURCE_DIR}/qml/settings/SettingsPageShortcuts.qml"
+    "${CMAKE_CURRENT_SOURCE_DIR}/qml/settings/SettingsPageLibrary.qml"
+    "${CMAKE_CURRENT_SOURCE_DIR}/qml/settings/SettingsPageStorage.qml"
+    "${CMAKE_CURRENT_SOURCE_DIR}/qml/settings/SettingsPageAbout.qml")
+add_custom_command(
+    OUTPUT "${PALUNE_SETTINGS_INDEX_INC}"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen/gen_settings_index.py"
+            --pages-dir "${CMAKE_CURRENT_SOURCE_DIR}/qml/settings"
+            --out "${PALUNE_SETTINGS_INDEX_INC}"
+    DEPENDS
+        ${PALUNE_SETTINGS_PAGE_FILES}
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen/gen_settings_index.py"
+    COMMENT "生成 SettingsSearchIndex.inc（来自 qml/settings 的 SettingRow）"
+    VERBATIM)
 add_custom_target(palune_generated DEPENDS "${PALUNE_ACTION_INC}" "${PALUNE_RADIUS_INC}"
-                                         "${PALUNE_MPV_INC}")
+                                         "${PALUNE_MPV_INC}" "${PALUNE_SETTINGS_INDEX_INC}")
 
 add_library(palune_core STATIC
     src/core/AppPaths.cpp
@@ -284,6 +308,16 @@ qt_add_resources(Palune "app_resources"
         qml/Main.qml
         qml/SettingsPanel.qml
         qml/SettingsWindow.qml
+        qml/settings/SettingsPageGeneral.qml
+        qml/settings/SettingsPageAssociations.qml
+        qml/settings/SettingsPagePlayback.qml
+        qml/settings/SettingsPageMouse.qml
+        qml/settings/SettingsPageSubtitle.qml
+        qml/settings/SettingsPageAudio.qml
+        qml/settings/SettingsPageShortcuts.qml
+        qml/settings/SettingsPageLibrary.qml
+        qml/settings/SettingsPageStorage.qml
+        qml/settings/SettingsPageAbout.qml
         qml/UpdateSection.qml
         qml/LibraryPanel.qml
         qml/QueuePanel.qml
@@ -406,7 +440,7 @@ add_custom_target(app_resources_fresh
         -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/fresh_app_resources.cmake
     COMMENT "检查 QML/资源是否需要重跑 rcc"
     VERBATIM)
-add_dependencies(Palune app_resources_fresh)
+add_dependencies(Palune app_resources_fresh palune_generated)
 
 if(WIN32)
     set_target_properties(Palune PROPERTIES WIN32_EXECUTABLE TRUE)

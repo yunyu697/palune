@@ -57,6 +57,9 @@ public:
     // 这里只做转发——设置行文案不许在 C++ 或声明表里再存一份。
     QVariantList settingEntries() const;
     bool activateSetting(const QString &key);
+    // 4.9.0 T-122：设置页按页懒加载后，搜索索引由构建期从同一份 SettingRow 生成，
+    // 这里把生成的源文案表交给 QML（QML 侧再按 SettingsPanel 上下文过 qsTr）。
+    Q_INVOKABLE QVariantList settingsSearchIndex() const;
     // 无边框设置窗没有系统标题栏，拖动必须由标题区域主动发起系统移动循环。
     Q_INVOKABLE void startMove() { startSystemMove(); }
 

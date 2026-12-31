@@ -361,9 +361,10 @@ def d21_failures(root: Path) -> list[str]:
     人工走查都极容易放过——只能靠结构断言守：条还在不在、兜底还在不在、轨是不是又变成可拖。
     """
     failures: list[str] = []
-    panel = root / "qml/SettingsPanel.qml"
+    # T-122：存储页从 SettingsPanel.qml 拆到 qml/settings/SettingsPageStorage.qml。
+    panel = root / "qml/settings/SettingsPageStorage.qml"
     if not panel.is_file():
-        return ["D21 找不到 qml/SettingsPanel.qml"]
+        return ["D21 找不到 qml/settings/SettingsPageStorage.qml"]
     text = panel.read_text(encoding="utf-8")
     if "缩略图 %1 · 播放封面 %2" in text:
         failures.append("D21 存储页占用又退回一行六项文字（应保留 StackBar + 图例）")

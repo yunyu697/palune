@@ -15,6 +15,8 @@
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QShowEvent>
+#include <QVariantMap>
+#include <iterator>
 
 #include "mpv/MpvClient.h"
 #include "settings/Preferences.h"
@@ -279,8 +281,14 @@ void SettingsWindow::closeSelf()
 
 void SettingsWindow::setPage(int page)
 {
-    if (QQuickItem *item = rootObject())
-        item->setProperty("page", qBound(0, page, 8));
+    if (QQuickItem *item = rootObject()) {
+        // T-122：页数以 QML pageKeys 为唯一事实源；以前硬编码 qBound(..., 8)，
+        // 新增鼠标页后「关于」变成第 10 页，会被钳回存储页。
+        const QVariant keys = item->property("pageKeys");
+        const QVariantList keyList = keys.toList();
+        const int maxPage = keyList.isEmpty() ? page : qMax(0, keyList.size() - 1);
+        item->setProperty("page", qBound(0, page, maxPage));
+    }
 }
 
 void SettingsWindow::scrollContentTo(double y)
@@ -289,6 +297,37 @@ void SettingsWindow::scrollContentTo(double y)
     // 用来复现「长页滚到底再切到短页，新页首标题被裁」——换页是否回顶有图可查。
     if (QQuickItem *item = rootObject())
         item->setProperty("contentScrollY", qMax(0.0, y));
+}
+
+namespace {
+
+struct SettingsSearchIndexEntry
+{
+    QString pageKey;
+    QString label;
+    QString tech;
+    QString hint;
+};
+
+const SettingsSearchIndexEntry kSettingsSearchIndexEntries[] = {
+#include "generated/SettingsSearchIndex.inc"
+};
+
+} // namespace
+
+QVariantList SettingsWindow::settingsSearchIndex() const
+{
+    QVariantList out;
+    out.reserve(static_cast<qsizetype>(std::size(kSettingsSearchIndexEntries)));
+    for (const SettingsSearchIndexEntry &entry : kSettingsSearchIndexEntries) {
+        QVariantMap row;
+        row.insert(QStringLiteral("pageKey"), entry.pageKey);
+        row.insert(QStringLiteral("label"), entry.label);
+        row.insert(QStringLiteral("tech"), entry.tech);
+        row.insert(QStringLiteral("hint"), entry.hint);
+        out.append(row);
+    }
+    return out;
 }
 
 QVariantList SettingsWindow::settingEntries() const

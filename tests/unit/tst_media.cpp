@@ -150,6 +150,67 @@ private slots:
         AppPaths::setConfigDirOverride(QString());
     }
 
+    // T-118：从库移除只隐藏条目不删文件；items/localItems 同步消失，重开与重扫仍保持隐藏。
+    void hiddenItemStaysHiddenAcrossReloadAndRescan()
+    {
+        QTemporaryDir config;
+        QTemporaryDir media;
+        QVERIFY(config.isValid() && media.isValid());
+        AppPaths::setConfigDirOverride(config.path());
+
+        auto touch = [](const QString &path) {
+            QFile file(path);
+            QVERIFY(file.open(QIODevice::WriteOnly));
+            file.write("x");
+        };
+        const QString pathA = QDir(media.path()).filePath(QStringLiteral("hide-a.mp4"));
+        const QString pathB = QDir(media.path()).filePath(QStringLiteral("keep-b.mkv"));
+        touch(pathA);
+        touch(pathB);
+
+        Settings settings(config.path() + "/settings.toml");
+        settings.setValue(QStringLiteral("library.roots"), QStringList{media.path()});
+        QVERIFY(settings.save());
+        MediaLibraryService service;
+        service.setSettings(&settings);
+        service.load();
+        QTRY_VERIFY_WITH_TIMEOUT(service.itemCount() == 2 && !service.scanning(), 30000);
+
+        QString storedA;
+        for (const QVariant &entry : service.localItems()) {
+            const QVariantMap item = entry.toMap();
+            if (item.value(QStringLiteral("path")).toString().endsWith(QStringLiteral("hide-a.mp4"))) {
+                storedA = item.value(QStringLiteral("path")).toString();
+                break;
+            }
+        }
+        QVERIFY(!storedA.isEmpty());
+        QCOMPARE(service.items().size(), 2);
+        QCOMPARE(service.localItems().size(), 2);
+
+        service.hideItems(QVariantList{storedA});
+        QCOMPARE(service.itemCount(), 1);
+        QCOMPARE(service.items().size(), 1);
+        QCOMPARE(service.localItems().size(), 1);
+        QVERIFY(QFile::exists(pathA));
+        QCOMPARE(settings.value(QStringLiteral("library.hiddenPaths")).toStringList().size(), 1);
+
+        MediaLibraryService reloaded;
+        reloaded.setSettings(&settings);
+        reloaded.load();
+        QTRY_VERIFY_WITH_TIMEOUT(!reloaded.scanning(), 30000);
+        QCOMPARE(reloaded.itemCount(), 1);
+        QCOMPARE(reloaded.localItems().size(), 1);
+        QVERIFY(reloaded.items().first().toMap().value(QStringLiteral("path"))
+                    .toString().endsWith(QStringLiteral("keep-b.mkv")));
+
+        reloaded.rescan();
+        QTRY_VERIFY_WITH_TIMEOUT(!reloaded.scanning() && reloaded.itemCount() == 1, 30000);
+        QCOMPARE(reloaded.localItems().size(), 1);
+
+        AppPaths::setConfigDirOverride(QString());
+    }
+
     // 拖放/粘贴目录入口（addRootPath）：只接目录，重复目录不重复加，无效路径不落盘。
     void addRootPathAcceptsOnlyDirectories()
     {

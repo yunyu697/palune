@@ -109,6 +109,109 @@ Item {
         const seriesKey = seriesId !== "" ? seriesId : String(item.seriesName || "")
         return serverId + "|" + seriesKey
     }
+    // 单击条目与右键「播放」共用同一入口：普通条目直接起播，剧集组进入剧集列表。
+    // 单双击语义不变：没有「先选中再双击」这一步。
+    function activateItem(item) {
+        if (!item)
+            return
+        if (item.isGroup === true) {
+            seriesFilter = String(item.groupKey || "")
+            seriesTitle = String(item.title || "")
+            seasonFilter = -1
+            return
+        }
+        if (String(item.path || "") !== "")
+            libraryPanel.fileSelected(item.path)
+    }
+    // 一部剧当前可见的全部集，按季 + 集排序；加入队列与「从库移除」都按整组处理。
+    function groupEpisodeItems(groupKey) {
+        let eps = []
+        if (typeof library === "undefined" || groupKey === "")
+            return eps
+        const items = library.serverItems
+        for (let i = 0; i < items.length; ++i) {
+            const item = items[i]
+            if (String(item.contentType || "") !== "episode"
+                    || String(item.seriesName || "") === ""
+                    || seriesGroupKey(item) !== groupKey
+                    || String(item.path || "") === "")
+                continue
+            eps.push(item)
+        }
+        eps.sort(function (a, b) {
+            const sa = Number(a.season || 0)
+            const sb = Number(b.season || 0)
+            if (sa !== sb)
+                return sa - sb
+            const ea = Number(a.episode || 0)
+            const eb = Number(b.episode || 0)
+            if (ea !== eb)
+                return ea - eb
+            return String(a.path) < String(b.path) ? -1 : 1
+        })
+        return eps
+    }
+    function groupEpisodePaths(groupKey) {
+        const eps = groupEpisodeItems(groupKey)
+        const out = []
+        for (let i = 0; i < eps.length; ++i)
+            out.push(String(eps[i].path || ""))
+        return out
+    }
+    function queueItem(item) {
+        if (!item || typeof queue === "undefined")
+            return
+        if (item.isGroup === true) {
+            const paths = groupEpisodePaths(String(item.groupKey || ""))
+            if (paths.length > 0)
+                queue.append(paths)
+            return
+        }
+        const path = String(item.path || "")
+        if (path !== "")
+            queue.appendPath(path)
+    }
+    function removeLibraryItem(item) {
+        if (!item)
+            return
+        const key = String(item.key || "")
+        if (key.indexOf("recent:") === 0) {
+            win.removeRecentFile(String(item.path || ""))
+            return
+        }
+        if (typeof library === "undefined")
+            return
+        if (item.isGroup === true)
+            library.hideItems(groupEpisodePaths(String(item.groupKey || "")))
+        else
+            library.hideItems([String(item.path || "")])
+    }
+    function openItemMenu(item, sceneX, sceneY) {
+        if (!item)
+            return
+        const recent = String(item.key || "").indexOf("recent:") === 0
+        const group = item.isGroup === true
+        const path = String(item.path || "")
+        const localPath = item.remote !== true && path !== ""
+        const groupPaths = group ? groupEpisodePaths(String(item.groupKey || "")) : []
+        const entries = [
+            { label: group ? qsTr("打开剧集") : qsTr("播放"),
+              run: function () { libraryPanel.activateItem(item) } },
+            { label: qsTr("加入队列"),
+              enabled: group ? groupPaths.length > 0 : path !== "",
+              run: function () { libraryPanel.queueItem(item) } },
+            { label: qsTr("打开所在文件夹"),
+              visible: localPath,
+              run: function () { if (typeof library !== "undefined") library.revealInExplorer(path) } },
+            { kind: "sep" },
+            { label: recent ? qsTr("从最近移除") : qsTr("从库移除"),
+              danger: true,
+              enabled: recent ? path !== "" : (group ? groupPaths.length > 0 : path !== ""),
+              run: function () { libraryPanel.removeLibraryItem(item) } }
+        ]
+        itemMenu.entries = entries
+        itemMenu.openAt(sceneX, sceneY)
+    }
     function clockText(seconds) {
         // 换算规则收在 components/TimeText.js：队列时长列与播放内菜单用同一份。
         return TimeText.clock(seconds)
@@ -822,8 +925,9 @@ Item {
             color: tokens.border
         }
 
-        // 卡片自身的点击不关闭面板（只处理边距区域的点击）。
-        MouseArea { anchors.fill: parent }
+        // 卡片自身吞掉全部鼠标操作（左/右/中/侧键、双击、滚轮）：空白边距、非控件文字、
+        // 面板内滚轮都不能穿透到下层视频层；子控件都在本层之后声明，仍优先收到事件。
+        PanelInputShield { anchors.fill: parent }
 
         ColumnLayout {
             anchors.fill: parent
@@ -1529,46 +1633,6 @@ Item {
                                 }
                             }
 
-                            // 最近条目：悬停显示 ×，单条从最近列表移除（不删播放进度）。
-                            Rectangle {
-                                readonly property bool isRecent: String(modelData.key || "").indexOf("recent:") === 0
-                                visible: isRecent && hoverArea.containsMouse
-                                anchors.top: parent.top
-                                anchors.left: parent.left
-                                anchors.margins: tokens.spaceS
-                                width: 20
-                                height: 20
-                                radius: width / 2
-                                color: tokens.badgeBg
-                                z: 5
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "×"
-                                    color: tokens.floatOn
-                                    font.pixelSize: tokens.fontS
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: win.removeRecentFile(modelData.path)
-                                }
-                            }
-
-                            MouseArea {
-                                id: hoverArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (modelData.isGroup === true) {
-                                        libraryPanel.seriesFilter = modelData.groupKey
-                                        libraryPanel.seriesTitle = String(modelData.title || "")
-                                        libraryPanel.seasonFilter = -1
-                                    } else {
-                                        libraryPanel.fileSelected(modelData.path)
-                                    }
-                                }
-                            }
                         }
 
                         Text {
@@ -1581,7 +1645,7 @@ Item {
                             height: tokens.lineBody
                             verticalAlignment: Text.AlignVCenter
                             text: modelData.title !== undefined ? modelData.title : ""
-                            color: tokens.text
+                            color: hoverArea.containsMouse ? tokens.accent : tokens.text
                             font.pixelSize: tokens.fontS
                             elide: Text.ElideRight
                             maximumLineCount: 1
@@ -1603,6 +1667,51 @@ Item {
                                              && libraryPanel.actorText(modelData) !== ""
                             ToolTip.text: libraryPanel.actorText(modelData)
                             ToolTip.delay: 500
+                        }
+
+                        // 整张卡片热区：封面、标题、副行都在同一块里，悬停/左键/右键不再只认封面。
+                        MouseArea {
+                            id: hoverArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: function (mouse) {
+                                if (mouse.button === Qt.RightButton) {
+                                    const at = hoverArea.mapToItem(null, mouse.x, mouse.y)
+                                    libraryPanel.openItemMenu(modelData, at.x, at.y)
+                                    return
+                                }
+                                libraryPanel.activateItem(modelData)
+                            }
+
+                            // 最近条目：悬停整张卡片才显示 ×；点在按钮上只移除最近记录，不触发播放。
+                            // 作为热区子项声明：父层 containsMouse 在指针移到 × 上时仍为真，不会闪没。
+                            Rectangle {
+                                readonly property bool isRecent: String(modelData.key || "").indexOf("recent:") === 0
+                                visible: isRecent && hoverArea.containsMouse
+                                x: posterGrid.tileMargin + tokens.spaceS
+                                y: posterGrid.tileMargin + tokens.spaceS
+                                width: 20
+                                height: 20
+                                radius: width / 2
+                                color: tokens.badgeBg
+                                z: 5
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "×"
+                                    color: tokens.floatOn
+                                    font.pixelSize: tokens.fontS
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: function (mouse) {
+                                        mouse.accepted = true
+                                        win.removeRecentFile(modelData.path)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1697,7 +1806,7 @@ Item {
                         delegate: Rectangle {
                             width: ListView.view.width
                             height: 56
-                            color: rowHover.containsMouse ? tokens.stateRest : (index % 2 === 0 ? "transparent" : tokens.stateZebra)
+                            color: rowHover.containsMouse ? tokens.stateHover : (index % 2 === 0 ? "transparent" : tokens.stateZebra)
                             radius: tokens.radiusXS
 
                             Row {
@@ -1739,7 +1848,7 @@ Item {
                                     Text {
                                         width: parent.width
                                         text: modelData.title !== undefined ? modelData.title : ""
-                                        color: tokens.text
+                                        color: rowHover.containsMouse ? tokens.accent : tokens.text
                                         font.pixelSize: tokens.fontM
                                         elide: Text.ElideRight
                                     }
@@ -1801,45 +1910,60 @@ Item {
                                 id: rowHover
                                 anchors.fill: parent
                                 hoverEnabled: true
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: {
-                                    if (modelData.isGroup === true) {
-                                        libraryPanel.seriesFilter = modelData.groupKey
-                                        libraryPanel.seriesTitle = String(modelData.title || "")
-                                        libraryPanel.seasonFilter = -1
-                                    } else {
-                                        libraryPanel.fileSelected(modelData.path)
+                                onClicked: function (mouse) {
+                                    if (mouse.button === Qt.RightButton) {
+                                        const at = rowHover.mapToItem(null, mouse.x, mouse.y)
+                                        libraryPanel.openItemMenu(modelData, at.x, at.y)
+                                        return
                                     }
+                                    libraryPanel.activateItem(modelData)
                                 }
-                            }
 
-                            Rectangle {
-                                readonly property bool isRecent: String(modelData.key || "").indexOf("recent:") === 0
-                                visible: isRecent && rowHover.containsMouse
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.rightMargin: tokens.spaceS
-                                width: 20
-                                height: 20
-                                radius: width / 2
-                                color: tokens.badgeBg
-                                z: 5
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "×"
-                                    color: tokens.floatOn
-                                    font.pixelSize: tokens.fontS
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: win.removeRecentFile(modelData.path)
+                                // 最近条目：悬停整行才显示 ×；点 × 只移除最近记录，不触发播放。
+                                Rectangle {
+                                    readonly property bool isRecent: String(modelData.key || "").indexOf("recent:") === 0
+                                    visible: isRecent && rowHover.containsMouse
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.rightMargin: tokens.spaceS
+                                    width: 20
+                                    height: 20
+                                    radius: width / 2
+                                    color: tokens.badgeBg
+                                    z: 5
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "×"
+                                        color: tokens.floatOn
+                                        font.pixelSize: tokens.fontS
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: function (mouse) {
+                                            mouse.accepted = true
+                                            win.removeRecentFile(modelData.path)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+
+    // 行级右键菜单：条目本身不保存状态，所有动作都从当前点击的 modelData 现场构造。
+    ContextMenu {
+        id: itemMenu
+        tokens: tokens
+        iconBase: "qrc:/resources/icons/"
+        onActivated: function (entry) {
+            if (entry && entry.run)
+                entry.run()
         }
     }
 }

@@ -1,9 +1,9 @@
 #pragma once
 
 #include <QCoreApplication>
-#include <QHash>
 #include <QList>
 #include <QObject>
+#include <QSet>
 #include <QStringList>
 #include <QTimer>
 #include <QUrl>
@@ -92,8 +92,8 @@ public:
     int adapterCount() const { return static_cast<int>(m_adapters.size()); }
 
     QVariantList items() const { return m_items; }
-    QVariantList localItems() const { return m_localItems; }
-    QVariantList serverItems() const { return m_remoteItems; }
+    QVariantList localItems() const { return m_visibleLocalItems; }
+    QVariantList serverItems() const { return m_visibleRemoteItems; }
     int itemCount() const { return static_cast<int>(m_items.size()); }
     bool scanning() const { return m_scanning; }
     bool enabled() const { return m_enabled; }
@@ -208,6 +208,11 @@ public:
     // 返回 0 = 已添加，1 = 已存在，2 = 路径无效。
     Q_INVOKABLE int addRootPath(const QString &path);
     Q_INVOKABLE void removeRoot(const QString &path);
+    // 从媒体库移除指定条目（只隐藏，不删除本机文件；重扫/重启后仍保持隐藏）。
+    // 接受本地路径或服务器条目路径，供媒体库右键菜单与批量移除剧集复用。
+    Q_INVOKABLE void hideItems(const QVariantList &paths);
+    // 在系统文件管理器中定位本机文件；服务器地址、缺失文件返回 false。
+    Q_INVOKABLE bool revealInExplorer(const QString &path);
     Q_INVOKABLE void rescan();
     // 取消在跑的扫描：已建索引保留，不再补缩略图。没有扫描在跑时是空操作。
     Q_INVOKABLE void cancelScan();
@@ -308,6 +313,11 @@ private:
     WatchHistory m_watch;
     QVariantList m_localItems;
     QVariantList m_remoteItems;
+    // 去掉隐藏条目后的对外视图：items/localItems/serverItems 三处同源。
+    QVariantList m_visibleLocalItems;
+    QVariantList m_visibleRemoteItems;
+    QSet<QString> m_hiddenPaths;
+    static QString hiddenItemKey(const QString &path);
     QList<MediaItem> m_serverItems; // 所有服务器条目的并集（续播/进度回写用）
     QHash<QString, QString> m_playSessions;
     QList<ServerSession> m_sessions;

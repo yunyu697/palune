@@ -40,6 +40,7 @@
 | 设置行 SettingRow | `qml/components/SettingRow.qml` | ✅ | 109 处 | 设置 |
 | 设置分组头 / 分段 / 步进 / 开关 / 下拉 | `qml/components/Setting*.qml` | ✅ | 3 / 39 / 26 / 27 / 11 | 设置 |
 | 窗控三键 WindowButtons | `qml/components/WindowButtons.qml` | ⚠️ 组件在，几何在各布局 | 4 处引用 | 可见 |
+| 面板整面输入拦截 PanelInputShield | `qml/components/PanelInputShield.qml` | ✅ 单点（T-118） | 媒体库卡片 / 播放队列 / 覆盖层阻挡 3 处 | 全站 |
 | 进度条 SeekBar | `qml/components/SeekBar.qml` | ✅ | 4 处 | Play |
 | 音量条 VolumeBar / 传输容量 TransportCapacity | `qml/components/*.qml` | ✅ | 4 / 4 | Play |
 | 空态 EmptyState | `qml/components/EmptyState.qml` | ✅ | 2 处 | Find |
@@ -166,6 +167,7 @@
 | `qml/components/ListColumns.js` | L1 | 媒体库列表列预算 | 无 | 🧩 单源（表头与行共用） |
 | `qml/components/NameText.js` | L1 | 文件名显示口径 | 无 | 🧩 单源 |
 | `qml/components/OutlinedText.qml` | L1 | 可调描边文字 | 无 | ✅ |
+| `qml/components/PanelInputShield.qml` | L1 | 面板整面输入拦截（全部按键/双击/滚轮，唯一实现） | 无 | ✅ 3（媒体库卡片 / 播放队列 / 覆盖层阻挡） |
 | `qml/components/PillButton.qml` | L1 | 胶囊按钮 | 无 | ✅ |
 | `qml/components/PosterGrid.js` | L1 | 海报墙列预算 | 无 | 🧩 单源 |
 | `qml/components/RangeRail.qml` | L1 | 只读刻度轨 | 无 | ✅ |

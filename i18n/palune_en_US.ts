@@ -809,6 +809,30 @@
         <source>最近观看</source>
         <translation>Recently watched</translation>
     </message>
+    <message>
+        <source>打开剧集</source>
+        <translation>Open series</translation>
+    </message>
+    <message>
+        <source>播放</source>
+        <translation>Play</translation>
+    </message>
+    <message>
+        <source>加入队列</source>
+        <translation>Add to queue</translation>
+    </message>
+    <message>
+        <source>打开所在文件夹</source>
+        <translation>Open containing folder</translation>
+    </message>
+    <message>
+        <source>从最近移除</source>
+        <translation>Remove from recent</translation>
+    </message>
+    <message>
+        <source>从库移除</source>
+        <translation>Remove from library</translation>
+    </message>
 </context>
 <context>
     <name>Main</name>

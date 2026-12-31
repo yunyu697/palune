@@ -414,8 +414,9 @@ Item {
             color: tokens.layerPopover
         }
 
-        // 卡片自身吃掉点击：不吃的话单击会落到下层视频层，变成"点队列却暂停了播放"。
-        MouseArea { anchors.fill: parent }
+        // 卡片自身吃掉全部鼠标操作（左/右/中/侧键、双击、滚轮）：不吃的话会落到下层视频层，
+        // 变成"点队列却暂停了播放"或"在面板上滚轮调了音量"。
+        PanelInputShield { anchors.fill: parent }
 
         // 面板本体悬停（4.9.0 T-105）：开关开着时，指针离开这一块矩形就按队列延迟收起。
         // 这里只上报事实，不收不收由 QueueDock.shouldShow 判——面板自己决定「我该不该关」

@@ -1559,10 +1559,8 @@ Item {
         objectName: "overlayBlocker"
         anchors.fill: parent
         visible: root.overlayPanel !== ""
-        MouseArea {
+        PanelInputShield {
             anchors.fill: parent
-            acceptedButtons: Qt.AllButtons
-            onWheel: function (wheel) { wheel.accepted = true }
         }
     }
 

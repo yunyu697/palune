@@ -320,6 +320,7 @@ qt_add_resources(Palune "app_resources"
         qml/components/WindowButtons.qml
         qml/components/FocusRing.qml
         qml/components/ContextMenu.qml
+        qml/components/PanelInputShield.qml
         qml/components/AdjustOsd.qml
         qml/components/SettingRow.qml
     qml/components/SettingGroupHead.qml

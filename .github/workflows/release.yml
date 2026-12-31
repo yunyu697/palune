@@ -133,6 +133,10 @@ jobs:
         run: python tools/ci/check_queue_rows.py
       - name: 右键菜单口径（唯一实现 / 结构完整 / 动作已登记）
         run: python tools/ci/check_context_menu.py
+      - name: 面板整面输入拦截（全部按键/双击/滚轮不穿透视频层）
+        run: python tools/ci/check_panel_input_shield.py
+      - name: 媒体库鼠标交互判据（整卡热区 / 悬停联动 / 最近项 × / 行级菜单 / 隐藏落盘）
+        run: python tools/ci/check_library_interaction.py
 
       - name: 同心圆角（贴窗缘 chrome 与主窗口同心）
         shell: pwsh

@@ -22,6 +22,7 @@
 #include <QJsonObject>
 #include <QMetaObject>
 #include <QPointer>
+#include <QProcess>
 #include <QRunnable>
 #include <QSaveFile>
 #include <QThread>
@@ -330,6 +331,21 @@ void MediaLibraryService::setSettings(Settings *settings)
     m_settings = settings;
 }
 
+QString MediaLibraryService::hiddenItemKey(const QString &path)
+{
+    QString key = path.trimmed();
+    if (key.isEmpty())
+        return QString();
+    if (key.contains(QStringLiteral("://")))
+        return key;
+    key = QDir::fromNativeSeparators(QDir::cleanPath(key));
+#if defined(Q_OS_WIN)
+    // Windows 路径不区分大小写：大小写不同不能算两条。
+    key = key.toLower();
+#endif
+    return key;
+}
+
 void MediaLibraryService::load()
 {
     if (m_settings) {
@@ -347,6 +363,14 @@ void MediaLibraryService::load()
             m_enabled = hasRoots || hasServer;
         }
         m_roots = m_settings->value(QStringLiteral("library.roots")).toStringList();
+        m_hiddenPaths.clear();
+        const QStringList hidden =
+            m_settings->value(QStringLiteral("library.hiddenPaths")).toStringList();
+        for (const QString &raw : hidden) {
+            const QString key = hiddenItemKey(raw);
+            if (!key.isEmpty())
+                m_hiddenPaths.insert(key);
+        }
         const QString mode = m_settings->value(QStringLiteral("library.viewMode")).toString();
         if (mode == QLatin1String("list") || mode == QLatin1String("poster"))
             m_viewMode = mode;
@@ -534,9 +558,25 @@ void MediaLibraryService::setEnabled(bool enabled)
 
 void MediaLibraryService::rebuildItems()
 {
-    QVariantList merged = m_localItems;
-    merged.append(m_remoteItems);
-    m_items = merged;
+    // 隐藏集合在 rebuildItems 这一处统一过滤：items / localItems / serverItems 三个属性
+    // 必须同时生效，只过滤其中一个会让「本地」或「服务器」页签继续露出已移除条目。
+    const auto visibleOf = [this](const QVariantList &source) {
+        if (m_hiddenPaths.isEmpty())
+            return source;
+        QVariantList out;
+        out.reserve(source.size());
+        for (const QVariant &entry : source) {
+            const QString path = entry.toMap().value(QStringLiteral("path")).toString();
+            if (!path.isEmpty() && m_hiddenPaths.contains(hiddenItemKey(path)))
+                continue;
+            out.append(entry);
+        }
+        return out;
+    };
+    m_visibleLocalItems = visibleOf(m_localItems);
+    m_visibleRemoteItems = visibleOf(m_remoteItems);
+    m_items = m_visibleLocalItems;
+    m_items.append(m_visibleRemoteItems);
     emit itemsChanged();
 }
 
@@ -1939,6 +1979,48 @@ void MediaLibraryService::removeRoot(const QString &path)
         m_settings->save();
     }
     scanInBackground();
+}
+
+void MediaLibraryService::hideItems(const QVariantList &paths)
+{
+    bool changed = false;
+    for (const QVariant &entry : paths) {
+        const QString key = hiddenItemKey(entry.toString());
+        if (key.isEmpty() || m_hiddenPaths.contains(key))
+            continue;
+        m_hiddenPaths.insert(key);
+        changed = true;
+    }
+    if (!changed)
+        return;
+    if (m_settings) {
+        QStringList stored = m_hiddenPaths.values();
+        stored.sort();
+        m_settings->setValue(QStringLiteral("library.hiddenPaths"), stored);
+        m_settings->save();
+    }
+    rebuildItems();
+    Log::info(QStringLiteral("媒体库已隐藏 %1 条条目（文件未删除）").arg(m_hiddenPaths.size()));
+}
+
+bool MediaLibraryService::revealInExplorer(const QString &path)
+{
+    const QString trimmed = path.trimmed();
+    if (trimmed.isEmpty() || trimmed.contains(QStringLiteral("://")))
+        return false;
+    const QFileInfo info(trimmed);
+    if (!info.exists())
+        return false;
+    const QString native = QDir::toNativeSeparators(info.absoluteFilePath());
+#if defined(Q_OS_WIN)
+    return QProcess::startDetached(QStringLiteral("explorer.exe"),
+                                   QStringList{QStringLiteral("/select,"), native});
+#elif defined(Q_OS_MACOS)
+    return QProcess::startDetached(QStringLiteral("open"),
+                                   QStringList{QStringLiteral("-R"), native});
+#else
+    return QDesktopServices::openUrl(QUrl::fromLocalFile(info.absolutePath()));
+#endif
 }
 
 void MediaLibraryService::rescan()

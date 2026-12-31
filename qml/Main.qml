@@ -8,6 +8,7 @@ import "components/NameText.js" as NameText
 import "components/Dock.js" as Dock
 import "components/LayoutMetrics.js" as Metrics
 import "components/QueueDock.js" as QueueDock
+import "components/ShowModel.js" as ShowModel
 import "components/WheelAction.js" as WheelAction
 
 // shell：视频承载 + 布局槽位 + 覆盖层。
@@ -31,10 +32,18 @@ Item {
         return false
     }
 
+    // 唯一的面板状态位（T-120）："" / "library" / "settings" / "queue"。
+    // 队列不再单独养一个 queueDockOpen：它是同一枚举里的一个值，queueDockOpen 降为
+    // 派生只读属性（C++ 探针仍按这个名字读）。uiState.overlayName 在 onOverlayPanelChanged
+    // 里同步，布局照旧读 uiState，但两边不可能再各写各的。
     property string overlayPanel: ""
-    // 播放队列在 A/C 里是右侧停靠侧栏（挤压画面），不是覆盖面板：
-    // 用独立状态位，避免把 overlayPanel 的那套语义（遮罩、吃掉整窗鼠标、钉住 chrome）带进来。
-    property bool queueDockOpen: false
+    readonly property string panelName: ShowModel.normalizePanel(root.overlayPanel)
+    onOverlayPanelChanged: {
+        const p = ShowModel.normalizePanel(root.overlayPanel)
+        if (typeof uiState !== "undefined" && uiState.overlayName !== p)
+            uiState.overlayName = p
+    }
+    readonly property bool queueDockOpen: root.panelName === "queue"
     property string toastText: ""
     // 截图基线用静态背景；正常运行时为空，画面由 VideoHost 下方的原生窗口提供。
     property url backdrop: ""
@@ -80,10 +89,10 @@ Item {
     // 「哪个面板能成列」只由 Dock.js 判一次：队列能，媒体库是 9/10 覆盖面板不让位。
     readonly property string queueMode: Dock.queueMode(typeof prefs !== "undefined" ? prefs.panelDock : "auto",
                                                        root.themeId)
-    readonly property int dockColumnWidth: Dock.panelColumn(tokens, root.overlayPanel, width, root.compactUi)
+    readonly property int dockColumnWidth: Dock.panelColumn(tokens, root.panelName, width, root.compactUi)
     readonly property bool dockColumnOpen: Dock.squeezePanel(root.themeId,
                                                              root.queueMode,
-                                                             root.overlayPanel,
+                                                             root.panelName,
                                                              root.queueDockOpen) !== ""
     readonly property bool dockSqueezing: root.dockColumnOpen
     // 视频让位宽度：两档都让位。卡片还要把自己的右侧外边距（spaceM）算进去，
@@ -98,7 +107,7 @@ Item {
     // （见上面 `queueDockOpen` 的注释），所以门还是由 `dockSqueezing` 把。
     readonly property int dockInsetRight: root.dockSqueezing
                                           ? Metrics.videoInsetRight(tokens, width, root.compactUi,
-                                                                    root.overlayPanel, root.queueMode)
+                                                                    root.panelName, root.queueMode)
                                           : 0
     // 让位带的不透明底：原生视频窗在覆盖窗**下方**，覆盖窗没被不透明元素盖住的像素会直接
     // 露出桌面。卡片四周的外边距、列左边的缝都属于这种像素，于是「面板边距变透明」。
@@ -197,18 +206,29 @@ Item {
         }
     }
 
+    // 队列的瞬时输入态清零：停留窗、保护窗、面板悬停。
+    // 面板不可见时 HoverHandler 收不到 hoveredChanged，不主动清零的话下一次唤出会被
+    // 上一轮残留的「指针在面板上」当成还在看。
+    function clearQueueHeldState() {
+        root.queueStickyUntil = 0
+        root.queueRevealedAt = 0
+        if (typeof uiState !== "undefined")
+            uiState.queuePanelHovered = false
+    }
+
     // 只把面板打开，不设停留窗——右缘唤出走这里（指针就在旁边，窗口反而多余）。
     function openQueueDrawer() {
-        if (!root.queueDockOpen) {
+        if (root.panelName !== "queue") {
             if (root.panelTimingName === "") {
                 root.panelTimingName = "queue"
                 root.panelTimingStart = Date.now()
             }
-            root.overlayPanel = ""
-            root.queueDockOpen = true
-            // 队列也算「一个面板开着」：B 的检查器靠 overlayAny 让位，
-            // 这样浮窗和检查器不会叠在一起（1.0.0 之后否掉的就是叠层）。
-            uiState.overlayName = "queue"
+            // 从覆盖面板切到队列：覆盖面板的 Loader 随 want=false 退出，焦点收回壳层。
+            const hadOverlay = ShowModel.isOverlayPanel(root.panelName)
+            root.clearQueueHeldState()
+            root.overlayPanel = "queue"
+            if (hadOverlay)
+                root.forceActiveFocus()
         }
         root.queueRevealedAt = Date.now()
     }
@@ -222,17 +242,13 @@ Item {
     }
 
     function closeQueueDrawer() {
-        root.queueDockOpen = false
-        root.queueStickyUntil = 0
-        if (typeof uiState !== "undefined") {
-            if (uiState.overlayName === "queue")
-                uiState.overlayName = ""
-            // 面板不可见时 HoverHandler 收不到 hoveredChanged，这里主动清零，
-            // 否则下一次唤出会被上一轮残留的「指针在面板上」当成还在看。
-            uiState.queuePanelHovered = false
-        }
+        if (root.panelName === "queue")
+            root.overlayPanel = ""
+        root.clearQueueHeldState()
     }
 
+    // 探针/内部直调用的纯粹开关翻转（--queue-dock-probe 按这个路径走）。
+    // 用户入口（openPanel("queue")）走 ShowModel.queueButtonIntent，两者区别见那里。
     function toggleQueuePanel() {
         const next = QueueDock.toggled(root.queuePinned)
         if (typeof prefs !== "undefined")
@@ -296,28 +312,35 @@ Item {
     }
 
     function openPanel(name) {
-        // 队列侧栏（4.9.0 T-105）：入口一律是「开关」——按钮/右键菜单/快捷键都翻同一个开关位，
-        // 开着就收、关着就开。以前这一段是「点一次开、点一次关」直接用 queueDockOpen 当开关，
-        // 面板被自动收起后按钮还亮着，点一下变成「再开一次」，用户读不出它在表达什么。
-        if (name === "queue") {
-            // 三个皮肤同一层：都是右侧 P1 浮窗（UI-02）。B 不再把队列塞进检查器页签。
-            root.toggleQueuePanel()
+        // 队列侧栏：用户入口按「当前看起来是什么」决定动作（T-120）：
+        //   面板在屏幕上 → 收起并关掉自动显示；面板不在（开关开着也算）→ 显示并开自动显示。
+        // 旧实现在开关开着、面板被自动收起时点一下只会把开关翻关，面板一动不动（要再点一次），
+        // 用户读成「点了没反应」。开关位本身的持久语义仍由 prefs.queuePinned 承担。
+        const want = ShowModel.normalizePanel(name)
+        if (want === "queue") {
+            const intent = ShowModel.queueButtonIntent(root.panelName, root.queuePinned)
+            if (typeof prefs !== "undefined")
+                prefs.queuePinned = intent.pinned
+            if (intent.open)
+                root.showQueuePanel()
+            else
+                root.closeQueueDrawer()
             return
         }
-        if (name !== "" && root.panelTimingName === "") {
-            root.panelTimingName = name
+        if (want !== "" && root.panelTimingName === "") {
+            root.panelTimingName = want
             root.panelTimingStart = Date.now()
         }
-        // 设置/媒体库仍是覆盖式面板，与队列侧栏互斥。
-        root.queueDockOpen = false
-        root.overlayPanel = name
-        uiState.overlayName = name
+        // 覆盖面板与队列侧栏互斥：切走时把队列的停留窗/悬停残留一并清掉。
+        if (root.panelName === "queue")
+            root.clearQueueHeldState()
+        root.overlayPanel = want
     }
 
     function closePanel() {
-        root.queueDockOpen = false
+        if (root.panelName === "queue")
+            root.clearQueueHeldState()
         root.overlayPanel = ""
-        uiState.overlayName = ""
         // 面板收起后把键盘焦点收回壳层。Loader 只是不可见（active 仍为真），
         // 焦点若留在面板里，快捷键全打在看不见的控件上——--library-gate-probe 抓到的就是这个。
         root.forceActiveFocus()
@@ -390,7 +413,7 @@ Item {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.BackButton | Qt.ForwardButton
-        enabled: root.overlayPanel === ""
+        enabled: !ShowModel.isOverlayPanel(root.panelName)
         onPressed: function (mouse) {
             if (mouse.button === Qt.BackButton || mouse.button === Qt.ForwardButton) {
                 const side = typeof prefs !== "undefined" ? prefs.sideButtonAction : "prevEpisode"
@@ -421,7 +444,7 @@ Item {
                 return
             // 面板打开时画面上的双击不做任何事：这一下本来是想点面板/关面板，
             // 顺手退出全屏是最容易被骂的那种「连锁反应」。
-            if (root.overlayPanel !== "" || root.queueDockOpen)
+            if (root.panelName !== "")
                 return
             const doubleAction = typeof prefs !== "undefined" ? prefs.doubleClickAction : "fullscreen"
             root.fireMouseAction(doubleAction === "fullscreen" ? "toggleFullscreen" : doubleAction)
@@ -829,8 +852,8 @@ Item {
         // 档位在令牌层（tokens.chromeHideDelay）：0 = 用户选了「常显」，计时器根本不跑。
         interval: tokens.chromeHideDelay
         repeat: false
-        running: tokens.chromeHideDelay > 0 && root.hasFile && !player.paused && uiState.chromeTopVisible
-                 && !topZone.hovered && root.overlayPanel === ""
+        running: ShowModel.chromeAutoHide(root.hasFile, player.paused, root.panelName, tokens.chromeHideDelay)
+                 && uiState.chromeTopVisible && !topZone.hovered
         // 4.2.0：到点先做一次几何复核，光标还在顶带里就不隐藏（重新计时）。
         // 4.1.2~4.1.5 只信 hover 判定，四处 hover 逻辑互相抢独占，只要有一处在
         // 某个子控件上判成「不在」，就会 2.5s 一闪：条隐藏 → 光标落回热区 → 又亮。
@@ -847,9 +870,9 @@ Item {
         id: chromeHideTimerBottom
         interval: tokens.chromeHideDelay
         repeat: false
-        running: tokens.chromeHideDelay > 0 && root.hasFile && !player.paused
+        running: ShowModel.chromeAutoHide(root.hasFile, player.paused, root.panelName, tokens.chromeHideDelay)
                  && uiState.chromeBottomVisible
-                 && !controlZone.hovered && !root.chromeBarHovered && root.overlayPanel === ""
+                 && !controlZone.hovered && !root.chromeBarHovered
         onTriggered: {
             if (typeof win !== "undefined" && win.cursorInBottomBand(root.chromeBottomBand)) {
                 restart()
@@ -1558,7 +1581,7 @@ Item {
     Item {
         objectName: "overlayBlocker"
         anchors.fill: parent
-        visible: root.overlayPanel !== ""
+        visible: ShowModel.isOverlayPanel(root.panelName)
         PanelInputShield {
             anchors.fill: parent
         }
@@ -1572,7 +1595,7 @@ Item {
         anchors.fill: parent
         // 整页覆盖：进 dur-5（淡入 + 上浮 10px），出 dur-4（淡出 + 下沉 6px）。
         // 位移只给 10px——整页滑动幅度一大，边缘抖动比"有过渡"本身更抢眼。
-        readonly property bool want: root.overlayPanel === "settings"
+        readonly property bool want: root.panelName === "settings"
         // 4.4.0（T-47）：不要写成 `property real reveal: want ? 1 : 0` 这种 binding。
         // binding 每次重算都会把 reveal 重新赋成目标值，Behavior 于是从「当前动画值」
         // 再起跑，目标恒不可达——实测队列面板入场 20s 后仍差 3.7px，三次读数
@@ -1591,7 +1614,7 @@ Item {
                 easing.bezierCurve: settingsLoader.want ? tokens.easingEnterCurve : tokens.easingExitCurve
             }
         }
-        active: root.overlayPanel === "settings" || status === Loader.Ready
+        active: root.panelName === "settings" || status === Loader.Ready
         asynchronous: false
         source: "SettingsPanel.qml"
         onLoaded: {
@@ -1613,7 +1636,7 @@ Item {
         // 4.3.0：媒体库与设置面板分家——媒体库在 A 是「从右侧滑出的 9/10 通高面板」，
         // 所以 A 走横向位移（面板自己按 sheetProgress 滑），不再叠一层整页淡入；
         // B（居中浮层）/ C（抽屉）维持原来的整页淡入 + 10/6px 纵向位移。
-        readonly property bool want: root.overlayPanel === "library"
+        readonly property bool want: root.panelName === "library"
         readonly property bool slideFromRight: root.themeId === "A"
         // 同上（T-47）：只赋一次值，别用 binding 驱动 Behavior。
         property real reveal: 0
@@ -1629,7 +1652,7 @@ Item {
                 easing.bezierCurve: libraryLoader.want ? tokens.easingEnterCurve : tokens.easingExitCurve
             }
         }
-        active: root.overlayPanel === "library" || status === Loader.Ready
+        active: root.panelName === "library" || status === Loader.Ready
         asynchronous: false
         source: "LibraryPanel.qml"
         onLoaded: {
@@ -1716,12 +1739,14 @@ Item {
         // 只等鼠标进来的话用户看到的是「窗口回来了但控制条一直不出现」。
         // 这里主动亮一次 chrome，与「窗口刚出现」这个事实对齐；之后的自动隐藏照常走计时器。
         function onRestoredFromMinimize() {
-            uiState.chromeVisible = true
+            // T-120：两条带各写自己的可见位，不再借聚合属性整窗翻（聚合已是派生，只读语义）。
+            uiState.chromeTopVisible = true
+            uiState.chromeBottomVisible = true
             if (root.hasFile)
                 root.requestChromeReveal()
         }
         function onMiniModeChanged() {
-            if (win.miniMode && (root.queueDockOpen || root.overlayPanel !== ""))
+            if (win.miniMode && root.panelName !== "")
                 root.closePanel()
             // 刚进迷你给一次短亮相：小窗里第一时间就能看到在放哪一集（1.6.1 信息带）。
             if (win.miniMode)
@@ -1741,9 +1766,9 @@ Item {
             // 队列侧栏不再走 overlayPanel，Esc 必须显式认它，否则会直接跳去退全屏。
             // 队列这一档连开关一起关（见 dismissQueuePanel）：只收面板的话，鼠标蹭回右缘
             // 它又出来，用户读作「Esc 关不掉」。
-            if (root.queueDockOpen)
+            if (root.panelName === "queue")
                 root.dismissQueuePanel()
-            else if (root.overlayPanel !== "")
+            else if (root.panelName !== "")
                 root.closePanel()
             else if (win.fullscreen)
                 win.action("toggleFullscreen")
@@ -1763,7 +1788,7 @@ Item {
                 root.openPanel("library")
             } else if (name === "closeLibrary") {
                 // 媒体库被关闭时收回面板：留一个关掉的面板比不给入口更糟。
-                if (root.overlayPanel === "library")
+                if (root.panelName === "library")
                     root.closePanel()
             } else if (name === "openSeries") {
                 // 截图用：进媒体库并钻到第一部剧，拍续播按钮。
@@ -1860,8 +1885,11 @@ Item {
             }
         }
         function onFullscreenChanged() {
-            if (win.fullscreen)
-                uiState.chromeVisible = false
+            if (win.fullscreen) {
+                // T-120：全屏时两条带各自收起，写分带位而不是聚合位。
+                uiState.chromeTopVisible = false
+                uiState.chromeBottomVisible = false
+            }
         }
     }
 

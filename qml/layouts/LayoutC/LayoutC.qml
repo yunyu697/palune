@@ -4,6 +4,7 @@ import "../../tokens"
 import "../../components"
 import "../../components/Dock.js" as Dock
 import "../../components/LayoutMetrics.js" as Metrics
+import "../../components/ShowModel.js" as ShowModel
 
 // 布局 C：紧凑影院（设计稿 3.C）。
 // 窗口圆角 20（由壳层控制）；顶部细进度仅全屏显示；底部悬浮胶囊 62px 单行，
@@ -17,7 +18,6 @@ Item {
     readonly property bool shortLayout: layoutC.height < tokens.bpShort
     readonly property bool denseChrome: layoutC.compact || layoutC.shortLayout
     readonly property bool hasFile: player.filePath !== ""
-    readonly property bool overlayAny: typeof uiState !== "undefined" && uiState.overlayOpen
     // C 的控制条只有一行：进度条有最小宽度，窗口一窄就必须按优先级收按钮，
     // 否则整行溢出、图标被窗口边缘裁掉（2026-12-18 实测 660 宽时章节图标被切）。
     // 优先级：播放/±10/追剧三键/进度/静音/设置/全屏 常驻 → 音量条 → 倍速 → 轨道 → 媒体库/队列；
@@ -26,11 +26,17 @@ Item {
     readonly property bool showSpeed: capacity.showSpeed
     readonly property bool showTracks: capacity.showTracks
     readonly property bool showPanelEntries: capacity.showPanels
+    readonly property bool showLibraryEntry: capacity.showLibrary
+    readonly property bool showQueueEntry: capacity.showQueue
     // 胶囊自身宽度：封顶 980（紧凑 720）。判断容量必须用胶囊宽度，不是窗口宽度——
     // 1400 宽窗口里胶囊只有 980，按窗口宽度算会把按钮放进一个塞不下的盒子。
     // 挤压档下胶囊只能在画面里居中：宽度扣掉列宽，中心左移半个列宽，
     // 否则胶囊右半截会钻到面板底下（A/B 的对应处理分别是收控制条、收顶栏与走带行）。
-    readonly property string overlayName: typeof uiState !== "undefined" ? uiState.overlayName : ""
+    // 面板状态唯一来源（T-120）：与 A 一样只读 Main 同步下来的 overlayName。
+    readonly property string overlayName: typeof uiState !== "undefined"
+                                          ? ShowModel.normalizePanel(uiState.overlayName) : ""
+    readonly property bool queueButtonLit: ShowModel.queueButtonActive(layoutC.overlayName,
+                                                                        typeof prefs !== "undefined" && prefs.queuePinned)
     // 4.3.0：队列两档都让位（C 出厂走通高列），媒体库是覆盖面板不让位。
     readonly property string queueMode: Dock.queueMode(typeof prefs !== "undefined" ? prefs.panelDock : "auto",
                                                        "C")
@@ -56,14 +62,15 @@ Item {
         compact: layoutC.compact
         // 状态带没内容就不计票（4.6.0）：胶囊只有 980 宽，白扣 104px 会挤掉媒体库入口。
         chipsActive: playerState.chipKeys.length > 0
+        libraryAvailable: win.libraryEnabled
         freeWidth: Math.max(0, layoutC.capsuleW - tokens.spaceM - tokens.spaceL
                                - (tokens.seekLabelW * 2 + tokens.spaceM * 2 + tokens.seekTrackMin)
                                - capacity.permanentCost)
     }
 
     EmptyState {
-        // 面板打开时不画空态卡：布局槽位 z 高于面板，否则卡片会盖在抽屉上。
-        visible: !layoutC.hasFile && !layoutC.overlayAny
+        // 覆盖式面板才挡住空态卡；队列是侧栏，不遮空态卡（T-120）。
+        visible: ShowModel.emptyCardPresent(layoutC.hasFile, layoutC.overlayName)
         anchors.centerIn: parent
         onOpenRequested: win.action("openFile")
     }
@@ -71,14 +78,15 @@ Item {
     // 全屏时才显示 2px 顶部进度条（设计稿 3.C）
     Item {
         id: topProgress
-        // T-106：贴在窗顶，属顶带。
-        visible: win.fullscreen && uiState.chromeTopReveal > 0.004
-        // 2px 细条只淡不位移：位移在这么薄的东西上会读成"抖动"而不是"进出"。
+        // T-106：贴在窗顶，属顶带。T-120：覆盖面板打开时随顶带一起退出。
+        visible: win.fullscreen && ShowModel.chromeTopPresent(layoutC.hasFile, layoutC.overlayName)
+                 && uiState.chromeTopReveal > 0.004
         opacity: uiState.chromeTopReveal
         height: 2
         anchors { top: parent.top; left: parent.left; right: parent.right }
         Rectangle {
-            anchors.fill: parent
+            // T-120：只删 anchors.fill（它会接管 width，让播放比例宽度失效），四边各给一份。
+            anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
             color: tokens.accent
             width: parent.width * (player.duration > 0 ? player.position / player.duration : 0)
         }
@@ -88,9 +96,10 @@ Item {
     // 媒体库覆盖面板打开时收起：面板宽 = 窗口 × 0.9，左缘落在画面里，而胶囊最宽 392，
     // 任何实用窗宽下都会与抽屉标题撞在一起（660 窄窗实测「媒体库」被胶囊压住一半）。
     // 抽屉盖住画面时，画面上的信息胶囊本来也就没有价值，让位比叠着更好读。
-    readonly property bool drawerCovering: typeof uiState !== "undefined" && uiState.overlayName === "library"
+    readonly property bool drawerCovering: ShowModel.chromeSuppressed(layoutC.overlayName)
     Rectangle {
-        visible: layoutC.hasFile && !layoutC.drawerCovering && uiState.chromeTopReveal > 0.004
+        visible: ShowModel.chromeTopPresent(layoutC.hasFile, layoutC.overlayName)
+                 && uiState.chromeTopReveal > 0.004
         opacity: uiState.chromeTopReveal
         transform: Translate { y: (1 - uiState.chromeTopReveal) * -6 }
         anchors { top: parent.top; left: parent.left; margins: tokens.spaceXL }
@@ -120,14 +129,15 @@ Item {
     // 一直浮着三个钮压在抽屉标题行上方——靠换色掩盖重叠，不是真解决。抽屉自己有「关闭」，
     // Esc 与露出的 1/10 也都能收，关窗退到「先收面板」这一步与 A/B 一致。
     WindowButtons {
-        visible: uiState.chromeTopReveal > 0.004 && !layoutC.drawerCovering
+        visible: ShowModel.windowButtonsPresent(layoutC.hasFile, layoutC.overlayName)
+                 && uiState.chromeTopReveal > 0.004
         opacity: uiState.chromeTopReveal
         transform: Translate { y: (1 - uiState.chromeTopReveal) * -6 }
         // 有画面才压在画面上；空态时舞台是界面底色，三个键要跟着变浅。
         // 媒体库覆盖面板宽 = 窗口 × 0.9，盖住右上角，三键此时压在面板上，
         // 必须跟抽屉一起走界面色（否则浅色下是三个深灰圆钮压在白抽屉上）。
         // 挤压列不算：下面 rightMargin 已经把三键让进画面里。
-        overVideo: layoutC.hasFile && !layoutC.drawerCovering
+        overVideo: ShowModel.chromeTopPresent(layoutC.hasFile, layoutC.overlayName)
         anchors { top: parent.top; right: parent.right
                   // 4.9.0-beta14（T-100）：三皮肤顶部统一一条窗顶线（原先这里是 spaceXL 16，
                   // A 34、B 2），切皮肤时三键不再上下跳。
@@ -141,7 +151,8 @@ Item {
         id: capsule
         objectName: "chromeBottomC"
         // T-106：底带只看 chromeBottomReveal，指针进窗顶时这枚胶囊不该跟着亮。
-        visible: layoutC.hasFile && !layoutC.drawerCovering && uiState.chromeBottomReveal > 0.004
+        visible: ShowModel.chromeBottomPresent(layoutC.hasFile, layoutC.overlayName)
+                 && uiState.chromeBottomReveal > 0.004
         opacity: uiState.chromeBottomReveal
         transform: Translate { y: (1 - uiState.chromeBottomReveal) * 6 }
         anchors.horizontalCenter: parent.horizontalCenter
@@ -225,8 +236,8 @@ Item {
             IconButton {
                 label: qsTr("跳过片头")
                 icon: layoutC.iconBase + "skip-intro.svg"
-                // 判据是设置里的片头秒数（skipIntro 走 introSkipSeconds 定点跳转）。
-                opacity: (typeof prefs !== "undefined" && prefs.introSkipSeconds > 0) ? 1 : 0.55
+                // 判据是设置里的片头秒数（skipIntro 走 introSkipSeconds 定点跳转）；没配走统一禁用态。
+                enabled: typeof prefs !== "undefined" && prefs.introSkipSeconds > 0
                 actionId: "skipIntro"
                 onClicked: win.action("skipIntro")
             }
@@ -291,21 +302,21 @@ Item {
             }
             // 章节入口搬进溢出菜单（4.6.0 / T-53），A7 的「常显不藏」由菜单一行延续。
             IconButton {
-                visible: win.libraryEnabled && layoutC.showPanelEntries
+                visible: layoutC.showLibraryEntry
                 label: qsTr("媒体库")
                 icon: layoutC.iconBase + "library.svg"
                 actionId: "openLibrary"
                 onClicked: win.action("openLibrary")
             }
             IconButton {
-                visible: layoutC.showPanelEntries
-                // 4.9.0 T-105：与 A 同一个开关位（prefs.queuePinned），点亮 = 自动显示开着。
-                label: (typeof prefs !== "undefined" && prefs.queuePinned)
+                visible: layoutC.showQueueEntry
+                // 4.9.0 T-105 / T-120：点亮 = 面板在屏幕上或自动显示开着；文案按「点了会怎样」写。
+                label: layoutC.overlayName === "queue"
                        ? qsTr("播放队列（自动显示已开，点此隐藏）")
                        : qsTr("播放队列（点此显示）")
                 icon: layoutC.iconBase + "queue.svg"
                 actionId: "openQueue"
-                active: typeof prefs !== "undefined" && prefs.queuePinned
+                active: layoutC.queueButtonLit
                 onClicked: win.action("openQueue")
             }
             IconButton {

@@ -57,11 +57,6 @@ Item {
     //   C（岛）  ：通高、上/右/下贴窗，浮岛常驻、内容按胶囊带收底。
     readonly property bool sheetMode: libraryPanel.mode === "A"
     readonly property bool drawerMode: libraryPanel.mode === "C"
-    // 浮起式（B）：压暗层之上铺 9/10。几何与 A 同为贴窗（无窗缘缝、无描边），
-    // 这里只决定压暗与竖线——「留一道窗缘 + 描边」的原设尚未落地，4.9.0-beta11 挂 T-96。
-    readonly property bool bMode: libraryPanel.mode === "B"
-    // railMode 只剩「挤压列」一种含义；媒体库不成列，恒为 false。
-    readonly property bool railMode: false
     // 覆盖式面板宽度：9/10 窗宽（留 1/10 露主界面，点它就收起）。
     readonly property int coverWidth: Math.round(parent.width * 0.9)
         // 来源页签：全部 / 本地 / 服务器 / 最近。前三组由 C++ 分好，最近来自 win.recentFiles。
@@ -825,7 +820,7 @@ Item {
     // C 是覆盖式抽屉，压暗背景。
     Rectangle {
         anchors.fill: parent
-        color: libraryPanel.bMode || libraryPanel.drawerMode ? tokens.scrim : "transparent"
+        color: libraryPanel.drawerMode ? tokens.scrim : "transparent"
         MouseArea {
             anchors.fill: parent
             onClicked: libraryPanel.closeRequested()
@@ -918,7 +913,7 @@ Item {
 
         // 滑出面板与画面之间只留一条竖线（4.2.0 起 B 的整窗唯一竖线口径）。
         Rectangle {
-            visible: libraryPanel.sheetMode || libraryPanel.bMode
+            visible: libraryPanel.sheetMode
             anchors.left: parent.left
             width: tokens.stroke
             height: parent.height
@@ -945,7 +940,7 @@ Item {
                 Text {
                     text: qsTr("媒体库")
                     color: tokens.text
-                    font.pixelSize: libraryPanel.railMode ? tokens.fontTitle : tokens.fontL
+                    font.pixelSize: tokens.fontL
                     font.weight: Font.DemiBold
                 }
                 Text {
@@ -1109,7 +1104,7 @@ Item {
                     color: tokens.text
                     font.pixelSize: tokens.fontBody
                     elide: Text.ElideRight
-                    Layout.maximumWidth: libraryPanel.railMode ? 120 : 260
+                    Layout.maximumWidth: 260
                 }
                 // 季不再摊成一排标签：A 布局 352px 侧栏里那排会折成两三行（见 SeasonMenu 注释）。
                 SeasonMenu {
@@ -1349,7 +1344,7 @@ Item {
                             color: tokens.textMuted
                             font.pixelSize: tokens.fontS
                             elide: Text.ElideMiddle
-                            width: Math.min(implicitWidth, libraryPanel.railMode ? 200 : 300)
+                            width: Math.min(implicitWidth, 300)
                         }
                         Text {
                             anchors.right: parent.right
@@ -1482,7 +1477,7 @@ Item {
                     cellWidth: {
                         // 列预算走 PosterGrid.columns：窄抽屉补列，宽窗读数不变。
                         // 见 components/PosterGrid.js 的注释与 tst_docklayout 的钉子。
-                        const columns = PosterGrid.columns(width, libraryPanel.railMode)
+                        const columns = PosterGrid.columns(width, false)
                         return width / columns
                     }
                     cellHeight: tileHeight + tileMargin * 2 + tileTextBand
@@ -1734,7 +1729,7 @@ Item {
                             anchors.rightMargin: tokens.spaceM
                             spacing: tokens.spaceM
                             // 列集合由 components/ListColumns.js 按可用宽度算（表头与行同源）。
-                            readonly property var cols: ListColumns.plan(width, libraryPanel.railMode)
+                            readonly property var cols: ListColumns.plan(width, false)
                             Text {
                                 width: headerRow.cols.preview
                                 text: qsTr("预览")
@@ -1815,7 +1810,7 @@ Item {
                                 anchors.leftMargin: tokens.spaceM
                                 anchors.rightMargin: tokens.spaceM
                                 spacing: tokens.spaceM
-                                readonly property var cols: ListColumns.plan(width, libraryPanel.railMode)
+                                readonly property var cols: ListColumns.plan(width, false)
 
                                 Rectangle {
                                     width: delegateRow.cols.preview

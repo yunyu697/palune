@@ -71,19 +71,17 @@ def main() -> int:
     if re.search(r"y:\s*libraryPanel\.", lib):
         failures.append("D3 面板 y 仍按库内属性偏移：应贴死窗缘（y: 0）")
 
-    # D4 面板打开时 chrome 让位：A 的顶栏/底栏都要排除媒体库（4.9.0-beta21：B 移除）
-    for name, text, flag in (("LayoutA", layout_a, "!layoutA.librarySheetOpen"),):
-        # 已经用 overlayAny 做过整体让位的行（检查器列等）不必再单独带媒体库旗标。
-        # 4.9.0 T-106：可见条件从单一 chromeReveal 拆成按带的 chromeTopReveal /
-        # chromeBottomReveal，三条都算「chrome 可见行」——只认旧名会让这条判据空转通过。
-        rows = [line for line in text.splitlines()
-                if re.search(r"visible: .*uiState\.chrome(?:Top|Bottom)?Reveal", line)
-                and "overlayAny" not in line]
-        if len(rows) < 2:
-            failures.append(f"D4 {name} 的 chrome 可见行没找全（应至少 2 条：顶栏与底栏）")
-        for line in rows:
-            if flag not in line:
-                failures.append(f"D4 {name} 有 chrome 可见行没有排除媒体库覆盖面板")
+    # D4 面板打开时 chrome 让位（T-120）：可见条件必须走 ShowModel（覆盖面板单一判据），
+    # 不允许再各写 `!librarySheetOpen` 或裸 uiState.overlayName。
+    for name, text, flag in (("LayoutA", layout_a, "ShowModel.chrome"),):
+        # T-120 起可见条件拆成两行（ShowModel 判据 + 该带 reveal），按两个函数名分别核。
+        for fn_name in ("ShowModel.chromeTopPresent", "ShowModel.chromeBottomPresent"):
+            if fn_name not in text:
+                failures.append(f"D4 {name} 缺 {fn_name}：该带会让位判据没有走 ShowModel")
+        if flag not in text:
+            failures.append(f"D4 {name} 的 chrome 可见行没有走 ShowModel 让位判据")
+        if "ShowModel.chromeSuppressed" not in text:
+            failures.append(f"D4 {name} 缺 librarySheetOpen 的 ShowModel 判据")
 
     # D5 让位只服务队列
     squeeze = re.search(r"function squeezePanel\([^)]*\)\s*\{(?P<body>.*?)\n\}", dock, re.S)
@@ -100,15 +98,14 @@ def main() -> int:
     if not re.search(r"tileAspect:", lib):
         failures.append("D6 缺 tileAspect（封面比例应跟数据类型走）")
 
-    # D7 C 的控制条胶囊在媒体库打开时隐藏，且面板底不再为它收底
+    # D7 C 的控制条胶囊随覆盖面板隐藏（T-120 起走 ShowModel，不再看 drawerCovering 字面量）
     layout_c = read(LAYOUT_C)
     capsule_rows = [line for line in layout_c.splitlines()
-                    if re.search(r"visible: layoutC\.hasFile", line)]
+                    if re.search(r"visible: ShowModel\.chromeBottomPresent", line)]
     if not capsule_rows:
-        failures.append("D7 LayoutC 找不到胶囊可见行")
-    for line in capsule_rows:
-        if "drawerCovering" not in line:
-            failures.append("D7 C 的胶囊没有在媒体库打开时隐藏：面板底会留一条没有内容的空带")
+        failures.append("D7 LayoutC 找不到胶囊可见行（应为 ShowModel.chromeBottomPresent）")
+    if "ShowModel.chromeSuppressed" not in layout_c:
+        failures.append("D7 LayoutC 缺 drawerCovering 的 ShowModel 判据")
     if "capsuleReserve" in lib:
         failures.append("D7 LibraryPanel 仍在为胶囊收底（capsuleReserve）：胶囊已不再与面板共存")
 

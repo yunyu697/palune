@@ -37,6 +37,8 @@ QtObject {
     // 状态带这一刻有没有内容（playerState.chipKeys 非空）。
     // 没有内容就不该计票：4.5.0 对普通片源也白扣 104px，等于凭空少一枚按钮。
     property bool chipsActive: true
+    // 媒体库入口是否真的存在（T-120 账本按实际按钮计费）：关掉媒体库能力时不该再扣这一枚。
+    property bool libraryAvailable: true
 
     readonly property int iconCost: tokens.ctrlH + tokens.spaceM
 
@@ -70,9 +72,13 @@ QtObject {
     // 第二枚状态胶囊：付得起就多显示一枚，付不起就只留最要紧的那一枚。
     readonly property bool showStatusTwo: showStatus && afterStatus >= statusMoreCost
     readonly property real afterStatusTwo: afterStatus - (showStatusTwo ? statusMoreCost : 0)
-    // 面板入口（媒体库/队列）先于音轨/字幕：前者是产品主入口，后者右键菜单与快捷键都能到。
-    readonly property bool showPanels: !compact && afterStatusTwo >= panelCost
-    readonly property real afterPanels: afterStatusTwo - (showPanels ? panelCost : 0)
+    // 面板入口（媒体库/队列）逐枚计费（T-120）：媒体库关闭时把这一枚的钱还给后面的轨道/音量；
+    // 队列无权关闭，始终计费。showPanels 保留为「至少一枚在」的聚合名。
+    readonly property bool showLibrary: !compact && libraryAvailable && afterStatusTwo >= iconCost
+    readonly property real afterLibrary: afterStatusTwo - (showLibrary ? iconCost : 0)
+    readonly property bool showQueue: !compact && afterLibrary >= iconCost
+    readonly property bool showPanels: showLibrary || showQueue
+    readonly property real afterPanels: afterLibrary - (showQueue ? iconCost : 0)
     readonly property bool showTracks: !compact && afterPanels >= trackCost
     readonly property real afterTracks: afterPanels - (showTracks ? trackCost : 0)
     readonly property bool showVolume: !compact && afterTracks >= volumeCost

@@ -304,6 +304,7 @@ qt_add_resources(Palune "app_resources"
         qml/components/WheelAction.js
         qml/components/SeekScrub.js
         qml/components/QueueDock.js
+        qml/components/ShowModel.js
         qml/components/IconButton.qml
             qml/components/TintedIcon.qml
         qml/components/SpeedMenu.qml
@@ -906,6 +907,11 @@ add_executable(tst_queuedock tests/unit/tst_queuedock.cpp)
 target_link_libraries(tst_queuedock PRIVATE palune_core Qt6::Test Qt6::Qml)
 add_test(NAME queuedock COMMAND tst_queuedock)
 
+# 「表面该不该在」（ShowModel.js）：面板状态、空态卡、两条带、窗控三键与自动隐藏前提。
+add_executable(tst_showmodel tests/unit/tst_showmodel.cpp)
+target_link_libraries(tst_showmodel PRIVATE palune_core Qt6::Test Qt6::Qml)
+add_test(NAME showmodel COMMAND tst_showmodel)
+
 # 所有测试程序一律获得与 Palune 同等的部署：Qt DLL、platforms 插件、Qt6Test.dll、
 # CRT、qt.conf、运行时库。它们和 Palune.exe 同目录，同样会被直接双击。
 foreach(_tst_target tst_version tst_manifest tst_settings tst_theme tst_media tst_core
@@ -913,7 +919,7 @@ foreach(_tst_target tst_version tst_manifest tst_settings tst_theme tst_media ts
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
                      tst_droppaths tst_subtitlesearch tst_subtitlememory tst_seriesresume tst_watchhistory
                      tst_live_detection tst_playback_polish tst_docklayout tst_surface tst_seekscrub
-                     tst_queuedock)
+                     tst_queuedock tst_showmodel)
     palune_deploy_dependencies(${_tst_target})
 endforeach()
 
@@ -932,7 +938,7 @@ if(WIN32 AND Python3_Interpreter_FOUND)
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
                      tst_droppaths tst_subtitlesearch tst_subtitlememory tst_seriesresume tst_watchhistory
                      tst_live_detection tst_playback_polish tst_docklayout tst_surface tst_seekscrub
-                     tst_queuedock)
+                     tst_queuedock tst_showmodel)
 endif()
 
 # QML 启动自检：逐个加载 qrc 里的 QML，任何“属性名写错/类型缺失”都会让

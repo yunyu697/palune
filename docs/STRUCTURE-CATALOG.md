@@ -142,7 +142,7 @@
 
 **壳层缺口（本表之外，正是因为它们还不是组件）**：顶栏、控制条、让位带、贴边形状。见 §2 的结构表与 T-43 / T-38 / T-39。
 
-## 8. 文件级归属（57 个文件全量，2026-12-29）
+## 8. 文件级归属（58 个文件全量，2026-12-31）
 
 口径：`qml/` 下每个 `.qml` / `.js` 必须在本表出现**一次**，没有"结构外"这个免检口。C6 判据按全量文件核对，缺一个就红——所以新增文件的正确顺序是**先在本表加一行、再写代码**。
 
@@ -187,6 +187,7 @@
 | `src/player/PlayerState.*` | L0 | 播放状态唯一出口（chipKeys 判据单点） | 无 | ✅ 主窗 `playerState` |
 | `qml/components/SeekScrub.js` | L1 | 进度条「松手之后显示哪里」的唯一判据（落点保持 / 落定 / 超时兜底） | 无 | 🧩 单源（`tst_seekscrub`） |
 | `qml/components/QueueDock.js` | L1 | 播放列表「此刻该不该在」的唯一判据（开关位 × 面板悬停 × 右缘热区 × 焦点 × 保护窗，右缘热区几何排除上下 chrome 带） | 无 | 🧩 单源（`tst_queuedock`、`--queue-dock-probe`） |
+| `qml/components/ShowModel.js` | L1 | 表面显隐唯一判据（面板位 × 有无片 × 暂停 → 空态卡 / 两条带 / 窗控三键 / 自动隐藏 / 队列按钮点亮与意图） | 无 | 🧩 单源（`tst_showmodel`） |
 | `qml/components/TimeText.js` | L1 | 秒 → 时长文本 | 无 | 🧩 单源 |
 | `qml/components/TintedIcon.qml` | L1 | 单色图标（描边着色） | 无 | ✅ |
 | `qml/components/TransportCapacity.qml` | L1 | 传输区容量账本（含常驻成本 `permanentCost` 单点） | 无 | ✅ |

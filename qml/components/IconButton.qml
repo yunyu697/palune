@@ -17,6 +17,8 @@ Item {
     property string actionId: ""
     property bool active: false        // 常驻/已选中的状态（例如「已固定」）
     property bool danger: false
+    // 不可用语义（T-120）：统一的禁用态——不接鼠标/键盘、图标压到 0.4、不出现悬停底与提示。
+    property bool enabled: true
     // 悬停提示默认开；迷你窗这类 420×236 的小壳里 tooltip 会直接盖住画面，
     // 且那两枚图标是通用语义（上一集/下一集），没有歧义可解释。
     property bool showToolTip: true
@@ -56,7 +58,7 @@ Item {
         radius: width / 2
         color: btn.active
                ? tokens.accentSoft
-               : (hoverArea.containsMouse || focusRing.shown ? tokens.stateHover : "transparent")
+               : ((btn.enabled && (hoverArea.containsMouse || focusRing.shown)) ? tokens.stateHover : "transparent")
         // 悬停/点亮的底色走 dur-2：120ms 是"跟上手"与"看得出过渡"的分界，
         // 再慢就会读成按钮反应迟钝。透明 ↔ 有色的插值是 rgba 逐通道，不会闪黑。
         Behavior on color {
@@ -80,7 +82,7 @@ Item {
         size: btn.iconSize
         source: btn.icon
         color: tokens.text
-        iconOpacity: btn.active ? 1.0 : (hoverArea.containsMouse ? 1.0 : 0.78)
+        iconOpacity: !btn.enabled ? 0.4 : (btn.active ? 1.0 : (hoverArea.containsMouse ? 1.0 : 0.78))
         Behavior on iconOpacity {
             NumberAnimation { duration: tokens.motionDur2; easing.type: tokens.easingStandard; easing.bezierCurve: tokens.easingStandardCurve }
         }
@@ -91,15 +93,16 @@ Item {
         id: hoverArea
         anchors.fill: parent
         anchors.margins: -Math.max(0, (tokens.ctrlH - btn.buttonSize) / 2)
+        enabled: btn.enabled
         hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
+        cursorShape: btn.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: {
             btn.forceActiveFocus()
             btn.clicked()
         }
     }
 
-    ToolTip.visible: hoverArea.containsMouse && btn.label !== "" && btn.showToolTip
+    ToolTip.visible: btn.enabled && hoverArea.containsMouse && btn.label !== "" && btn.showToolTip
     ToolTip.delay: 500
     ToolTip.text: btn.label
 
@@ -118,6 +121,9 @@ Item {
     }
 
     Keys.onPressed: function (event) {
+        if (!btn.enabled)
+            return
+
         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter
                 || event.key === Qt.Key_Space) {
             btn.clicked()

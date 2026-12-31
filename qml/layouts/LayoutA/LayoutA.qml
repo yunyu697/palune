@@ -4,6 +4,7 @@ import "../../tokens"
 import "../../components"
 import "../../components/Dock.js" as Dock
 import "../../components/LayoutMetrics.js" as Metrics
+import "../../components/ShowModel.js" as ShowModel
 
 // 布局 A：经典播放器（设计稿 3.A）。
 // 顶部悬浮标题条 84px（品牌 / 居中标题 / 窗口按钮），底部双行控制栏 86px。
@@ -20,15 +21,18 @@ Item {
     readonly property bool denseChrome: layoutA.compact || layoutA.shortLayout
     // 控制条容量按「控制条自身可用宽度」判断，不按窗口宽度：
     // 挤压方式下侧栏把控制条缩短，用窗口宽度判断会把按钮挤到被裁掉（体验走查 EX-01）。
-    readonly property bool libraryOpen: typeof uiState !== "undefined" && uiState.overlayName === "library"
+    // 面板状态唯一来源（T-120）：uiState.overlayName 由 Main.overlayPanel 同步写入，
+    // 布局只读它；「哪个面板会让 chrome 退出」统一问 ShowModel，不再各写一套布尔。
+    readonly property string overlayName: typeof uiState !== "undefined"
+                                          ? ShowModel.normalizePanel(uiState.overlayName) : ""
+    readonly property bool libraryOpen: layoutA.overlayName === "library"
     // 4.3.0：媒体库是 9/10 宽的滑出面板，打开时 chrome 全部退出（用户口径：
     // 「媒体库面板显示的时候不显示标题栏和控制条，因为这个时候没有必要显示」）。
     // 退出方式只有两个：面板上的关闭按钮，或点左侧露出的 1/10 画面。
-    readonly property bool librarySheetOpen: layoutA.libraryOpen
-    readonly property bool queueOpen: typeof uiState !== "undefined" && uiState.overlayName === "queue"
+    readonly property bool librarySheetOpen: ShowModel.chromeSuppressed(layoutA.overlayName)
+    readonly property bool queueOpen: layoutA.overlayName === "queue"
     // 4.3.0：队列两档都让位（卡片 / 通高列只是材料不同），媒体库是覆盖面板不让位。
     // 判定统一走 components/Dock.js，布局里不再各算一套。
-    readonly property string overlayName: typeof uiState !== "undefined" ? uiState.overlayName : ""
     readonly property string queueMode: Dock.queueMode(typeof prefs !== "undefined" ? prefs.panelDock : "auto",
                                                        "A")
     readonly property int columnWidth: Dock.panelColumn(tokens, layoutA.overlayName, layoutA.width, layoutA.compact)
@@ -38,7 +42,6 @@ Item {
                                                               layoutA.queueOpen) !== ""
     readonly property int dockReserve: Dock.chromeReserve(tokens, layoutA.width, layoutA.compact,
                                                           layoutA.overlayName, layoutA.queueMode)
-    readonly property bool overlayAny: typeof uiState !== "undefined" && uiState.overlayOpen
     // 4.4.0（T-38）：条宽与右缝不再在本文件里算，统一读 components/LayoutMetrics.js。
     // 4.3.5 的读数是「让位时右缝 = 左缝 = spaceM」；口径写在该文件里，这里只留派生值。
     readonly property real barRightReserve: Metrics.chromeRightGap(tokens, layoutA.dockReserve,
@@ -51,12 +54,12 @@ Item {
     // 这里不重复预扣——两处都扣等于双重收费，别的皮肤会凭空少两个按钮。
     // 常驻动作的成本（4.6.0 / T-53）：公式搬进 TransportCapacity.permanentCost，
     // 三皮肤共用一份，加常驻键只改那里。
-    // 4.5.0：状态提示带的宽度只在容量账本里扣一次（capacity.statusCost，从余额里花），
-    // 这里不重复预扣——两处都扣等于双重收费，别的皮肤会凭空少两个按钮。
     readonly property real permanentWidth: capacity.permanentCost
     // 设计稿 §1.5：A 的空态隐藏标题条与控制条，只留空态卡。
     readonly property bool hasFile: player.filePath !== ""
-
+    // 控制条队列按钮的点亮位：面板在屏幕上，或自动显示开关开着（T-120 统一口径）。
+    readonly property bool queueButtonLit: ShowModel.queueButtonActive(layoutA.overlayName,
+                                                                        typeof prefs !== "undefined" && prefs.queuePinned)
     // 控制条：图标按钮 + 悬停提示（文字只做动态提示，不再常驻占位）。
     readonly property string iconBase: "qrc:/resources/icons/"
 
@@ -68,13 +71,14 @@ Item {
         compact: layoutA.compact
         // 状态带没内容就不计票（4.6.0）：否则普通片源也要白扣 104px。
         chipsActive: playerState.chipKeys.length > 0
+        libraryAvailable: win.libraryEnabled
         freeWidth: Math.max(0, layoutA.barWidth - tokens.spaceXXL * 2
                                - layoutA.permanentWidth - tokens.spaceM * 2)
     }
 
     EmptyState {
-        // 覆盖面板打开时不再画空态卡，否则它会浮在面板之上（布局槽位 z 高于面板）。
-        visible: !layoutA.hasFile && !layoutA.overlayAny
+        // 只在无片且没有被覆盖式面板挡住时显示；队列是侧栏，不遮空态卡（T-120）。
+        visible: ShowModel.emptyCardPresent(layoutA.hasFile, layoutA.overlayName)
         anchors.centerIn: parent
         onOpenRequested: win.action("openFile")
     }
@@ -84,7 +88,8 @@ Item {
     WindowButtons {
         // T-106：三键属顶带，只跟 chromeTopReveal。读聚合 chromeReveal 的话，
         // 鼠标扫过窗底亮起控制栏时，这三个钮会在空态窗口右上角一起冒出来。
-        visible: !layoutA.hasFile && uiState.chromeTopReveal > 0.004 && !layoutA.librarySheetOpen
+        visible: !layoutA.hasFile && ShowModel.windowButtonsPresent(layoutA.hasFile, layoutA.overlayName)
+                 && uiState.chromeTopReveal > 0.004
         opacity: uiState.chromeTopReveal
         transform: Translate { y: (1 - uiState.chromeTopReveal) * -6 }
         overVideo: false
@@ -113,7 +118,8 @@ Item {
         // 顶带只看 chromeTopReveal（T-106 拆带后）：这里不能用 chromeTopVisible——
         // 它一翻 false 就把 visible 关掉，淡出动画连第一帧都画不出来。
         // 也不能再读聚合 chromeReveal：底条一亮，顶栏会跟着淡进来。
-        visible: layoutA.hasFile && uiState.chromeTopReveal > 0.004 && !layoutA.librarySheetOpen
+        visible: ShowModel.chromeTopPresent(layoutA.hasFile, layoutA.overlayName)
+                 && uiState.chromeTopReveal > 0.004
         opacity: uiState.chromeTopReveal
         // 顶栏从上方收，底栏从下方收：各用自己那条带的 reveal，靠符号表达"从哪来"。
         transform: Translate { y: (1 - uiState.chromeTopReveal) * -6 }
@@ -188,7 +194,8 @@ Item {
         objectName: "chromeBottomA"
         // 媒体库滑出面板打开时整条 chrome 退出：面板占 9/10，底条只会在面板下缘露出一截。
         // T-106：底带只看 chromeBottomReveal——指针进窗顶时这条不该跟着亮。
-        visible: layoutA.hasFile && uiState.chromeBottomReveal > 0.004 && !layoutA.librarySheetOpen
+        visible: ShowModel.chromeBottomPresent(layoutA.hasFile, layoutA.overlayName)
+                 && uiState.chromeBottomReveal > 0.004
         opacity: uiState.chromeBottomReveal
         transform: Translate { y: (1 - uiState.chromeBottomReveal) * 6 }
         // 4.9.0-beta20（T-109）：控制条四周留 spaceM 缝，回到「浮在画面上的卡片」。
@@ -322,11 +329,11 @@ Item {
                 }
                 // 跳片头：真正的判据是「设置 → 播放 里的片头秒数」，不是有没有章节——
                 // skipIntro 走的是 introSkipSeconds 定点跳转（WindowController::skipTo）。
-                // 没配秒数就压暗，点了仍有回执说明「设置里还没填片头秒数」，不藏。
+                // 没配秒数就按统一禁用态呈现（不接点击、图标 0.4），不再用 opacity 0.55 假装禁用却仍可点。
                 IconButton {
                     label: qsTr("跳过片头")
                     icon: layoutA.iconBase + "skip-intro.svg"
-                    opacity: (typeof prefs !== "undefined" && prefs.introSkipSeconds > 0) ? 1 : 0.55
+                    enabled: typeof prefs !== "undefined" && prefs.introSkipSeconds > 0
                     actionId: "skipIntro"
                     onClicked: win.action("skipIntro")
                 }
@@ -382,22 +389,21 @@ Item {
                 // 章节入口搬进溢出菜单（4.6.0 / T-53）：A7 的「常显不藏」原则由菜单延续——
                 // 菜单里「章节：N 个 / 无」一行常显，点开仍是同一个 showChapterMenu。
                 IconButton {
-                    visible: win.libraryEnabled && capacity.showPanels
+                    visible: capacity.showLibrary
                     label: qsTr("媒体库")
                     icon: layoutA.iconBase + "library.svg"
                     actionId: "openLibrary"
                     onClicked: win.action("openLibrary")
                 }
                 IconButton {
-                    visible: capacity.showPanels
-                    // 4.9.0 T-105：这是「显示/隐藏」开关，不是「打开面板」按钮。
-                    // 点亮 = 开关在「显示」：面板会随鼠标贴右缘自己出来、指针离开自己收。
-                    label: (typeof prefs !== "undefined" && prefs.queuePinned)
+                    visible: capacity.showQueue
+                    // 4.9.0 T-105 / T-120：点亮 = 面板在屏幕上或自动显示开着；文案按「点了会怎样」写。
+                    label: layoutA.queueOpen
                            ? qsTr("播放队列（自动显示已开，点此隐藏）")
                            : qsTr("播放队列（点此显示）")
                     icon: layoutA.iconBase + "queue.svg"
                     actionId: "openQueue"
-                    active: typeof prefs !== "undefined" && prefs.queuePinned
+                    active: layoutA.queueButtonLit
                     onClicked: win.action("openQueue")
                 }
                 IconButton {

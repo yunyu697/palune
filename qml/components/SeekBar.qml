@@ -3,7 +3,8 @@ import QtQuick.Layouts
 import "../tokens"
 import "SeekScrub.js" as SeekScrub
 
-// L1：进度条。位置与时长只读，拖动结束后发 seekRequested。
+// L1：进度条。位置与时长只读；真正拖动（位移 > 2px）时发 scrub* 把画面带到指针位置，
+// 松手发 seekRequested 精确落点。
 // 设计稿 8.2：轨道 2px、滑块 9px；时间标签左右对齐，整行固定 24px，
 // 不再依赖 Controls Slider 的隐式高度（旧版在 ColumnLayout 里高度为 0，滑块压到按钮上）。
 Item {
@@ -19,10 +20,14 @@ Item {
     property real abB: -1
     // <0 表示当前不在拖动；>=0 时显示拖动中的预览位置。
     property real dragRatio: -1
-    // 松手之后的落点（0..1，<0 表示没有）。拖动只改预览、松手才发 seek，播放器的
-    // `position` 要等解码到位才变；这段时间滑块必须停在落点，否则会先弹回旧位置
-    // 再跳到新位置——那一下就是用户说的「拖完卡一下」。判据在 SeekScrub.js。
+    // 松手之后的落点（0..1，<0 表示没有）。播放器的 `position` 要等解码到位才变；
+    // 这段时间滑块必须停在落点，否则会先弹回旧位置再跳到新位置——那一下就是用户说的
+    //「拖完卡一下」。判据在 SeekScrub.js。
     property real pendingRatio: -1
+    // 拖动预览（T-111）：按下后位移超过 2px 才进入，松手/取消退出。进入期间逐点发 scrubMoved
+    // 把画面带到指针位置（win.action("seekScrubTo") → 播放器暂停态精确 seek），
+    // 松手仍只发 seekRequested，由定位动作决定要不要再 seek 一次。
+    property bool scrubActive: false
     // 落点设定的时刻（Date.now()）。与 pendingRatio 一起交给 SeekScrub 判超时。
     property real pendingAt: 0
     // 落点期间的时钟：绑定不会因为「时间流逝」自己重算，靠它推动超时判定。
@@ -34,6 +39,10 @@ Item {
     // 截图/取证用：不按下鼠标也能强制显示预览气泡。
     property bool forcePreview: false
     signal seekRequested(real value)
+    // 拖动预览三连（T-111）：进入 / 指针新位置（秒）/ 退出（取消或改跳章节时用；正常松手由 seekRequested 收尾）。
+    signal scrubStarted()
+    signal scrubMoved(real value)
+    signal scrubEnded()
 
     implicitHeight: tokens.seekH
     Layout.preferredHeight: tokens.seekH
@@ -230,7 +239,7 @@ Item {
             x: Math.round(trackBg.width * seek.previewRatio)
         }
 
-        // 命中区域比轨道高，方便点击；拖动时只更新预览，松手才 seek。
+        // 命中区域比轨道高，方便点击；拖动时改预览并把画面带过去（scrubMoved），松手精确落点。
         // 章节刻度同样可点：按在刻度附近且没拖动时直接跳章，否则仍按普通定位处理。
         MouseArea {
             id: trackMouse
@@ -269,32 +278,53 @@ Item {
             onPressed: function (mouse) {
                 pressChapter = chapterAt(mouse.x)
                 pressX = mouse.x
+                seek.scrubActive = false
                 seek.dragRatio = ratioAt(mouse.x)
             }
             onPositionChanged: function (mouse) {
                 seek.hoverRatio = ratioAt(mouse.x)
-                if (pressed)
-                    seek.dragRatio = ratioAt(mouse.x)
+                if (!pressed)
+                    return
+                const ratio = ratioAt(mouse.x)
+                seek.dragRatio = ratio
+                // 点一下不挪（位移 ≤ 2px）不算拖动：不进预览，那一下松手本来就是一次精确 seek。
+                if (!seek.scrubActive && Math.abs(mouse.x - pressX) > 2) {
+                    seek.scrubActive = true
+                    seek.scrubStarted()
+                }
+                if (seek.scrubActive)
+                    seek.scrubMoved(ratio * seek.duration)
             }
             onReleased: function (mouse) {
                 const chapter = pressChapter
+                const wasScrub = seek.scrubActive
                 pressChapter = -1
+                seek.scrubActive = false
                 const value = seek.dragRatio * seek.duration
                 seek.dragRatio = -1
                 seek.hoverRatio = ratioAt(mouse.x)
                 if (chapter >= 0 && Math.abs(mouse.x - pressX) <= 5) {
+                    // 拖动预览按住的内核要在跳章前放开，否则播放停在按下那一刻。
+                    if (wasScrub)
+                        seek.scrubEnded()
                     // 章节跳转同样要等播放器到位，否则滑块会先弹回旧位置。
                     seek.setPending(Number(seek.chapters[chapter].time || 0), seek.duration)
                     if (typeof win !== "undefined")
                         win.action("setChapter", chapter)
                     return
                 }
+                // 正在拖动预览时的松手：seekRequested → seekTo 动作会拿锚点判方向并负责结束预览
+                // （预览已经落在目标上时它不再重解一次）。所以这里不先发 scrubEnded。
                 seek.setPending(value, seek.duration)
                 seek.seekRequested(value)
             }
             onCanceled: {
                 pressChapter = -1
                 seek.dragRatio = -1
+                if (seek.scrubActive) {
+                    seek.scrubActive = false
+                    seek.scrubEnded()
+                }
             }
         }
     }

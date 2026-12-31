@@ -86,6 +86,9 @@ seekTo	internal	param	global		跳到指定秒	Seek to	0
 seekBy	internal	param	global		相对跳转	Seek by	0
 seekForward	internal	param	global		快进（带秒数）	Seek forward by	0
 seekBack	internal	param	global		后退（带秒数）	Seek back by	0
+seekScrubBegin	internal	param	global		进度条拖动预览开始	Begin seek scrub	0
+seekScrubTo	internal	param	global		进度条拖动预览到指定秒	Scrub seek to	0
+seekScrubEnd	internal	param	global		进度条拖动预览结束	End seek scrub	0
 volumeSet	internal	param	global		设置音量	Set volume	0
 volumeBy	internal	param	global		音量相对调整	Volume by	0
 speedSet	internal	param	global		设置倍速	Set speed	0

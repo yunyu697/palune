@@ -204,6 +204,15 @@ public:
     // QML 不填默认参数，按参数个数区分两个重载。
     Q_INVOKABLE void action(const QString &name);
     Q_INVOKABLE void action(const QString &name, const QVariant &value);
+    // 调节进度的 OSD 图标（T-112）：往更早的时间走用 seek-back.svg，其余（往右 / 原地）用 seek-forward.svg。
+    // 判的是「从哪儿到哪儿」而不是动作名：拖进度条松手时目标可能比原位置小，一律画前进箭头就错了。
+    // 纯函数，单测直接钉；写在这里是因为 WindowController.cpp 只编进 Palune 可执行文件，不进 palune_core，单测链不到。
+    static QString seekOsdIcon(double from, double to)
+    {
+        // 0.2s 死区：拖回原处 ±0.2s 内不算「往回」，免得手指一抖图标来回换。
+        return to < from - 0.2 ? QStringLiteral("seek-back.svg")
+                               : QStringLiteral("seek-forward.svg");
+    }
     // 取证/自动化入口（4.9.0 T-80）：按动作 ID 确定性取焦点，并让焦点环按「键盘态」画出来。
     // PALUNE_SHOT_FOCUS 走这条——锁屏会话里没有真键盘事件，只能从写入端造这一帧。
     void focusAction(const QString &actionId);

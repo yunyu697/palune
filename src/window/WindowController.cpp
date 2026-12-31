@@ -1962,6 +1962,11 @@ void WindowController::tryCaptureThumbnail()
         return;
     if (m_player->position() < 5.0)
         return;
+    // 拖动预览期间不抓：screenshot-to-file 是同步内核命令，实测能把 GUI 线程按住 294–645ms
+    // （日志「mpv 轮询阻塞」），正在拖的预览会跟着一顿。刚 seek 完的落点帧同理，等它稳下来再抓；
+    // 这里不置 m_thumbTriedKey，下一次 positionChanged 还会再来问。
+    if (m_player->scrubbing() || m_player->msSinceLastSeek() < 1200)
+        return;
     // 一次播放只试一次：失败了就保持无图（QML 回落色块），不重试、不打断播放。
     m_thumbTriedKey = normalized;
 
@@ -2871,6 +2876,8 @@ void WindowController::showSeekOsd(const QString &icon, double targetPosition)
     const double position = duration > 0.0 ? qBound(0.0, raw, duration) : raw;
     const QString unit = duration > 0.0 ? QStringLiteral("/ ") + osdClockText(duration)
                                         : QString();
+    // 方向图标落选的凭据：没有这一行，走查只能靠肉眼看那 900ms 的 OSD。
+    Log::info(QStringLiteral("seek OSD：%1 @ %2").arg(icon, osdClockText(position)));
     showOsd(QStringLiteral("readout"), icon, osdClockText(position), unit,
             duration > 0.0 ? position / duration : 0.0);
 }
@@ -2892,6 +2899,8 @@ void WindowController::action(const QString &name, const QVariant &value)
     // 只有纯 UI 动作（设置、媒体库、提示）交给 QML shell。
     static const QStringList kLegacyIds = {
         QStringLiteral("seekTo"), QStringLiteral("seekBy"), QStringLiteral("seekForward"),
+        // 拖动预览（T-111）：进度条按下拖动时逐点发的内部入口，只有 SeekBar 派发。
+        QStringLiteral("seekScrubBegin"), QStringLiteral("seekScrubTo"), QStringLiteral("seekScrubEnd"),
         QStringLiteral("seekBack"), QStringLiteral("volumeSet"), QStringLiteral("volumeBy"),
         QStringLiteral("speedSet"), QStringLiteral("speedCycle"), QStringLiteral("audioSet"),
         QStringLiteral("subtitleSet"), QStringLiteral("setTheme"),
@@ -2935,10 +2944,26 @@ void WindowController::action(const QString &name, const QVariant &value)
             m_player->stop();
     } else if (name == QLatin1String("seekTo")) {
         if (m_player) {
+            // 拖动预览期间 m_player->position() 已经跟着指针走了，判方向要拿按下前那一刻（锚点）。
+            const bool scrubbing = m_player->scrubbing();
+            const double anchor = scrubbing ? m_player->scrubAnchor() : m_player->position();
             const double target = qMax(0.0, qMin(value.toDouble(), m_player->duration()));
-            m_player->seek(target);
-            showSeekOsd(QStringLiteral("seek-forward.svg"), target);
+            // 预览已经精确落到（或正在落到）松手这一刻的位置时，不再重解一遍：
+            // 再发一次 exact seek 等于从关键帧重解到同一帧，那一下停顿就是「松手卡一下」。
+            if (!scrubbing || qAbs(m_player->scrubLandedTarget() - target) > 0.05)
+                m_player->seek(target);
+            m_player->endScrub();
+            showSeekOsd(seekOsdIcon(anchor, target), target);
         }
+    } else if (name == QLatin1String("seekScrubBegin")) {
+        if (m_player)
+            m_player->beginScrub();
+    } else if (name == QLatin1String("seekScrubTo")) {
+        if (m_player)
+            m_player->scrubTo(value.toDouble());
+    } else if (name == QLatin1String("seekScrubEnd")) {
+        if (m_player)
+            m_player->endScrub();
     } else if (name == QLatin1String("seekBy") || name == QLatin1String("seekForward")
                || name == QLatin1String("seekBack")) {
         if (m_player) {
@@ -3227,8 +3252,11 @@ void WindowController::action(const QString &name, const QVariant &value)
         if (allowed.contains(mode))
             setAspectAndNotify(mode);
     } else if (name == QLatin1String("setChapter")) {
-        if (m_player)
+        if (m_player) {
+            // 进度条按到章节刻度那一刻可能已经进过拖动预览（按住不放）：先放开内核再跳章。
+            m_player->endScrub();
             m_player->setChapter(value.toInt());
+        }
     } else if (name == QLatin1String("screenshot")) {
         captureUserScreenshot(0);
     } else if (name == QLatin1String("burstShot")) {

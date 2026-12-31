@@ -3,6 +3,7 @@
 #include "mpv/LoopMode.h"
 #include "mpv/MpvClient.h"
 #include "mpv/SkipWindow.h"
+#include "window/WindowController.h"
 
 using namespace palune;
 
@@ -152,6 +153,21 @@ private slots:
     {
         // 30px 宽再左右各裁 40%：只剩 6px，低于 16px 下限，宁可不裁也不给一个 6px 的画面。
         QCOMPARE(MpvClient::videoCropSpec(30, 30, 40, 0, 40, 0), QString());
+    }
+
+    // ---- 调节进度的 OSD 图标方向（T-112）----
+
+    void seekOsdIconFollowsDirection()
+    {
+        // 往更早的时间走是后退箭头，往右是前进箭头；拖进度条松手两个方向都会出现。
+        QCOMPARE(WindowController::seekOsdIcon(30.0, 10.0), QStringLiteral("seek-back.svg"));
+        QCOMPARE(WindowController::seekOsdIcon(10.0, 30.0), QStringLiteral("seek-forward.svg"));
+        // 0.2s 死区：拖回原处、或手指抖一下的 ±0.2s 不算往回，图标不能在两个之间来回跳。
+        QCOMPARE(WindowController::seekOsdIcon(30.0, 29.9), QStringLiteral("seek-forward.svg"));
+        QCOMPARE(WindowController::seekOsdIcon(30.0, 30.0), QStringLiteral("seek-forward.svg"));
+        QCOMPARE(WindowController::seekOsdIcon(30.0, 29.7), QStringLiteral("seek-back.svg"));
+        // 跳到片头（目标被夹到 0）从任何非零位置出发都是后退。
+        QCOMPARE(WindowController::seekOsdIcon(0.5, 0.0), QStringLiteral("seek-back.svg"));
     }
 };
 

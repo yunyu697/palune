@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QElapsedTimer>
 #include <QLibrary>
 #include <QObject>
 #include <QTimer>
@@ -104,6 +105,22 @@ public:
     Q_INVOKABLE void togglePause();
     Q_INVOKABLE void setPaused(bool paused);
     Q_INVOKABLE void seek(double seconds);
+    // 进度条拖动预览（4.9.0-beta22 / T-111）：拖动期间把画面带到指针所在的那一刻，松手仍由 seek() 落点。
+    //   beginScrub() 记下按下前的位置，并把内核临时按住（不在每个预览点吐一截声音）；
+    //   scrubTo()    发一次精确 seek，等 PLAYBACK_RESTART 回来再发下一个，同一时刻只排一个
+    //                （连发会把上一个打回去重解，快拖时反而一帧都不出）；
+    //   endScrub()   放掉临时按住，恢复按下前的播放态。
+    // m_paused 只表达用户意图：拖动期的临时按住走 pause 属性但不写 m_paused，界面暂停键不跟着闪。
+    Q_INVOKABLE void beginScrub();
+    Q_INVOKABLE void scrubTo(double seconds);
+    Q_INVOKABLE void endScrub();
+    bool scrubbing() const { return m_scrubActive; }
+    // 按下前的那一刻（OSD 图标判方向、松手 skip 重复 seek 用）。
+    double scrubAnchor() const { return m_scrubAnchor; }
+    // 拖动预览最近一次精确落到/正在落的目标（没发过返回 -1）。
+    double scrubLandedTarget() const { return m_scrubLastExactTarget; }
+    // 距上一次 seek（含拖动预览）过去多少毫秒；从没 seek 过返回一个极大值。
+    qint64 msSinceLastSeek() const;
     // 暂停态下强制重绘当前帧（同位置 seek），用于失焦/最小化恢复时清除合成残留。
     Q_INVOKABLE void refreshFrame();
     Q_INVOKABLE void setVolume(double volume);
@@ -355,6 +372,10 @@ private:
     // （实测 tracksChanged 一次 1.1s）。这类信号先记下来，等安静窗口过了再统一发一次。
     void scheduleUiSignal(bool tracks);
     void updateProperties();
+    // 拖动预览（T-111）：发一次精确 seek 并把看门狗挂上；PLAYBACK_RESTART 回来（onScrubSeekSettled）
+    // 再发最近一个待预览目标，同一时刻只让一个 seek 在飞。
+    void issueScrubSeek();
+    void onScrubSeekSettled();
     // 直播状态由「源是不是网络地址」「seekable」「duration」三者共同决定，任何一项变了都要重算。
     void updateLiveState();
     // 解码器 / 帧率 / 码率 / HDR 等信息不是每 5ms 都需要，按低频采样。
@@ -486,6 +507,20 @@ private:
     QString m_audioEqBands;     // 十段增益（custom 用），"0,0,..." 形如 10 个数
     QString m_afWritten;
     QTimer *m_uiEmitTimer = nullptr;
+    // ── 进度条拖动预览（T-111）──────────────────────────────────────────────
+    // 状态分三层：m_scrubActive 会话开关；m_scrubSeeking 一次预览 seek 在飞；m_scrubPendingTarget
+    // 指针最新位置（在飞期间只记不发）。看门狗是兜底：PLAYBACK_RESTART 没来（片尾/出错）也要能收场。
+    QTimer *m_scrubWatchdog = nullptr;
+    bool m_scrubActive = false;
+    bool m_scrubSeeking = false;
+    // 拖动开始那一刻由我们把 pause 写成了 1（否则原本就暂停着，不用动）。
+    bool m_scrubPausedByUs = false;
+    // 自己写 pause=1 产生的属性回执数：ObsPause 见到它要吞掉，不能改写 m_paused。
+    int m_scrubPauseEcho = 0;
+    double m_scrubAnchor = 0.0;
+    double m_scrubPendingTarget = -1.0;
+    double m_scrubLastExactTarget = -1.0;
+    QElapsedTimer m_lastSeekTimer;
 };
 
 } // namespace palune

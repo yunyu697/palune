@@ -248,6 +248,9 @@ Item {
                 abB: player.abLoopB
                 previewEnabled: typeof prefs !== "undefined" ? prefs.seekPreview : true
                 onSeekRequested: function (value) { win.action("seekTo", value) }
+                onScrubStarted: win.action("seekScrubBegin")
+                onScrubMoved: function (value) { win.action("seekScrubTo", value) }
+                onScrubEnded: win.action("seekScrubEnd")
             }
 
             // 4.5.0（T-30）：非默认状态直接摆在胶囊里。

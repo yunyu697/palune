@@ -1150,6 +1150,9 @@ Item {
                     live: player.live
                     previewEnabled: typeof prefs !== "undefined" ? prefs.seekPreview : true
                     onSeekRequested: function (value) { win.action("seekTo", value) }
+                    onScrubStarted: win.action("seekScrubBegin")
+                    onScrubMoved: function (value) { win.action("seekScrubTo", value) }
+                    onScrubEnded: win.action("seekScrubEnd")
                 }
 
                 IconButton {

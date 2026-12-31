@@ -180,6 +180,15 @@ MpvClient::MpvClient(QObject *parent)
 {
     m_timer.setInterval(5);
     connect(&m_timer, &QTimer::timeout, this, &MpvClient::poll);
+    // 拖动预览看门狗：正常情况下 PLAYBACK_RESTART 会把在飞标记清掉，
+    // 没等到（片尾/出错/内核不再回事件）就靠它收场，别让拖动预览永久停在半路。
+    m_scrubWatchdog = new QTimer(this);
+    m_scrubWatchdog->setSingleShot(true);
+    m_scrubWatchdog->setInterval(400);
+    connect(m_scrubWatchdog, &QTimer::timeout, this, [this]() {
+        if (m_scrubActive && m_scrubSeeking)
+            onScrubSeekSettled();
+    });
 }
 
 MpvClient::~MpvClient()
@@ -476,10 +485,108 @@ void MpvClient::seek(double seconds)
 {
     if (!m_initialized)
         return;
+    // 精确落点优先：拖动预览排队中的目标一律作废，别让旧预览在落点之后再补一刀。
+    m_scrubPendingTarget = -1.0;
+    if (m_scrubWatchdog)
+        m_scrubWatchdog->stop();
+    m_scrubSeeking = false;
     const QByteArray value = QByteArray::number(seconds, 'f', 3);
     const char *args[] = {"seek", value.constData(), "absolute+exact", nullptr};
     if (m_api->command(m_mpv, args) < 0)
         Log::warn(QStringLiteral("seek 失败：%1").arg(seconds));
+    m_lastSeekTimer.restart();
+    m_scrubLastExactTarget = seconds;
+}
+
+qint64 MpvClient::msSinceLastSeek() const
+{
+    if (!m_lastSeekTimer.isValid())
+        return 1000000;
+    return m_lastSeekTimer.elapsed();
+}
+
+void MpvClient::beginScrub()
+{
+    if (!m_initialized || m_live || m_scrubActive)
+        return;
+    m_scrubActive = true;
+    m_scrubSeeking = false;
+    m_scrubAnchor = qMax(0.0, m_position);
+    m_scrubPendingTarget = -1.0;
+    m_scrubLastExactTarget = -1.0;
+    m_scrubPausedByUs = false;
+    // 拖动期间把内核按住：不按的话每个预览点都会从新位置起播一小截声音，拖起来就是「哒哒哒」。
+    // 有意不走 setPaused()：m_paused 是用户意图（界面暂停键看它），拖动只是内核层的临时按住。
+    if (!m_paused) {
+        int flag = 1;
+        if (m_api->setProperty(m_mpv, "pause", MPV_FORMAT_FLAG, &flag) >= 0) {
+            m_scrubPausedByUs = true;
+            ++m_scrubPauseEcho;
+        }
+    }
+}
+
+void MpvClient::scrubTo(double seconds)
+{
+    if (!m_scrubActive || !m_initialized)
+        return;
+    const double target = m_duration > 0.0 ? qBound(0.0, seconds, m_duration) : qMax(0.0, seconds);
+    m_scrubPendingTarget = target;
+    // 同一时刻只让一个 seek 在飞：在飞期间只更新「最近要去的点」，等 PLAYBACK_RESTART 回来再发。
+    // 反过来每来一次鼠标移动就发一条，内核会不停把上一条打回去重解，快拖时反而一帧都不出。
+    if (!m_scrubSeeking)
+        issueScrubSeek();
+}
+
+void MpvClient::issueScrubSeek()
+{
+    if (!m_scrubActive || !m_initialized || m_scrubPendingTarget < 0.0)
+        return;
+    const double target = m_scrubPendingTarget;
+    m_scrubPendingTarget = -1.0;
+    m_scrubSeeking = true;
+    m_scrubLastExactTarget = target;
+    const QByteArray value = QByteArray::number(target, 'f', 3);
+    const char *args[] = {"seek", value.constData(), "absolute+exact", nullptr};
+    if (m_api->command(m_mpv, args) < 0) {
+        Log::warn(QStringLiteral("拖动预览 seek 失败：%1").arg(target));
+        m_scrubSeeking = false;
+        return;
+    }
+    m_lastSeekTimer.restart();
+    if (m_scrubWatchdog)
+        m_scrubWatchdog->start();
+}
+
+void MpvClient::onScrubSeekSettled()
+{
+    if (m_scrubWatchdog)
+        m_scrubWatchdog->stop();
+    if (!m_scrubSeeking)
+        return;
+    m_scrubSeeking = false;
+    // 停手前指针走到的最新位置在这里补上；没有新位置就到此为止（画面已停在目标帧）。
+    if (m_scrubActive && m_scrubPendingTarget >= 0.0)
+        issueScrubSeek();
+}
+
+void MpvClient::endScrub()
+{
+    if (m_scrubWatchdog)
+        m_scrubWatchdog->stop();
+    m_scrubPendingTarget = -1.0;
+    m_scrubSeeking = false;
+    if (!m_scrubActive)
+        return;
+    m_scrubActive = false;
+    if (!m_scrubPausedByUs)
+        return;
+    m_scrubPausedByUs = false;
+    // 只有用户意图仍是「在播」才放开：拖动期间按过暂停键的话 m_paused 已经是 true，保持暂停。
+    if (m_initialized && !m_paused) {
+        int flag = 0;
+        m_api->setProperty(m_mpv, "pause", MPV_FORMAT_FLAG, &flag);
+    }
 }
 
 void MpvClient::refreshFrame()
@@ -1770,6 +1877,22 @@ void MpvClient::handleEvents()
             m_noSubtitleRetries = 0;
             m_trackRefreshUntilMs = 0;
             m_pendingFile = true;
+            // 换片会打断拖动预览：停看门狗、清会话，别让上一部片的预览目标落到新片上。
+            // 若拖动期把内核按住了（pause 是直写属性、不随文件重置），先放开再清账。
+            if (m_scrubActive || m_scrubSeeking || m_scrubPausedByUs || m_scrubPauseEcho > 0) {
+                if (m_scrubWatchdog)
+                    m_scrubWatchdog->stop();
+                if (m_scrubPausedByUs && !m_paused && m_api) {
+                    int flag = 0;
+                    m_api->setProperty(m_mpv, "pause", MPV_FORMAT_FLAG, &flag);
+                }
+                m_scrubActive = false;
+                m_scrubSeeking = false;
+                m_scrubPausedByUs = false;
+                m_scrubPauseEcho = 0;
+                m_scrubPendingTarget = -1.0;
+                m_scrubLastExactTarget = -1.0;
+            }
             // 打开文件到首帧这段时间 GUI 不要去碰 QML：mpv 正在建视频输出，一次界面刷新
             // 实测能被顶成 1.1s（见 scheduleUiSignal 注释）。
             m_uiQuietUntilMs = QDateTime::currentMSecsSinceEpoch() + 2500;
@@ -1896,6 +2019,10 @@ void MpvClient::handleEvents()
             }
             break;
         }
+        case MPV_EVENT_PLAYBACK_RESTART:
+            // 拖动预览的单飞闸：这一次 seek 的帧出来了（暂停态也会发这条），再放行下一个预览目标。
+            onScrubSeekSettled();
+            break;
         case MPV_EVENT_VIDEO_RECONFIG:
             ++m_videoReconfigCount;
             // 解码器/输出重建后技术信息才会变；延迟 120ms 读一次，避开 mpv 正在重建窗口那一刻。
@@ -2052,6 +2179,12 @@ void MpvClient::handlePropertyChange(uint64_t id, mpv_event_property *prop)
         if (prop->format != MPV_FORMAT_FLAG)
             break;
         const bool value = *static_cast<int *>(prop->data) != 0;
+        // 拖动预览自己写 pause=1 的回执（见 beginScrub）：那是内核层的临时按住，不是用户意图，
+        // 吞掉它，m_paused 与界面暂停键都不跟着变（松手后 endScrub 会把 pause 放回 0）。
+        if (value && m_scrubPauseEcho > 0 && !m_paused) {
+            --m_scrubPauseEcho;
+            break;
+        }
         if (value != m_paused) {
             m_paused = value;
             emit pausedChanged();
@@ -2146,7 +2279,8 @@ void MpvClient::updateProperties()
     // 这里只剩本地计算：属性值由观察事件推送，不再在 GUI 线程上做同步 mpv_get_property。
     // A-B 循环兜底：mpv 自己的 ab-loop 只在「自然跨过 B」时跳回，把 B 设成当前播放位置
     // 那一刻不会立刻进循环（实测写入成功、播放继续越过 B 到 20s）。轮询 5ms 按位置自己判。
-    if (m_abLoopA >= 0.0 && m_abLoopB > m_abLoopA && !m_paused
+    // 拖动预览期间不判：预览把位置带到 B 以外是用户的手指，不是播放越界，否则一拖就弹回 A。
+    if (m_abLoopA >= 0.0 && m_abLoopB > m_abLoopA && !m_paused && !m_scrubActive
         && m_position >= m_abLoopB - 0.01) {
         seek(m_abLoopA);
     }

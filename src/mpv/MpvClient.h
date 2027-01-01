@@ -395,9 +395,7 @@ private:
     // ── 影子内核（T-130 / 方案 1：双解码器预解码）──────────────────────────
     // 只在 Windows D3D11 零拷贝管线下启用；失败时静默回落单内核，不影响原有播放路径。
     bool shadowAvailable() const { return m_shadowMpv != nullptr && m_shadowRender != nullptr; }
-#if defined(Q_OS_WIN)
     bool createShadowCoreD3D11(void *device);
-#endif
     void destroyShadowCore();
     void loadFileOnShadow(const QString &absolute);
     void syncShadowSettings();

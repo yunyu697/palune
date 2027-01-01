@@ -91,8 +91,8 @@ ColumnLayout {
     Text { text: qsTr("更新"); color: hostPanel.textColor; font.pixelSize: tokens.fontSubtitle; font.weight: Font.DemiBold }
     SettingRow {
         label: qsTr("更新通道")
-        hint: qsTr("可选 stable / beta；beta 通道需仓库先发布测试清单后才有内容")
-        tech: "[update] channel, latest-beta.json"
+        hint: qsTr("可选 stable / beta；beta 通道读取预发布指针 update-rc 的清单")
+        tech: "[update] channel, update-rc/latest.json"
         SettingSegments {
             current: prefs.updateChannel
             options: [

@@ -93,7 +93,8 @@ public:
 
     void setFeedUrl(const QUrl &url) { m_feedUrl = url; }
     void setDownloadDirOverride(const QString &dir) { m_downloadDirOverride = dir; }
-    // 更新通道：stable → latest.json，beta → latest-beta.json（同一发行仓库）。
+    // 更新通道：stable → releases/latest/download/latest.json，
+    // beta → 固定指针 release update-rc 的 latest.json（预发布不接管 releases/latest）。
     // 只改写默认 GitHub 地址；测试/自定义 feed URL 不受影响。
     void setChannel(const QString &channel);
     QString channel() const { return m_channel; }

@@ -106,7 +106,15 @@ jobs:
           PY
 
       - name: 上传清单
-        run: gh release upload "$TAG" dist/latest.json dist/SHA256SUMS --repo "$RELEASE_REPO" --clobber
+        run: |
+          gh release upload "$TAG" dist/latest.json dist/SHA256SUMS --repo "$RELEASE_REPO" --clobber
+          # 重算的是预发布 tag 时同步刷新固定指针，避免测试通道仍指向旧版清单。
+          case "$TAG" in
+            *-alpha[0-9]*|*-beta[0-9]*|*-RC[0-9]*|*-rc[0-9]*)
+              gh release upload update-rc dist/latest.json --repo "$RELEASE_REPO" --clobber
+              echo "已刷新预发布指针 update-rc/latest.json -> $TAG"
+              ;;
+          esac
 
       - name: 匿名断言
         run: |

@@ -97,6 +97,39 @@ private slots:
         QVERIFY(UpdateCrypto::parsePublicKeys(QStringLiteral("not-a-key\n# 只有注释"), nullptr).isEmpty());
     }
 
+    // 更新通道必须指向真正存在的清单：beta 走固定指针 update-rc，
+    // 不能拼一个 releases/latest 下必然 404 的 latest-beta.json。
+    void channelSwitchesBetweenStableAndBetaFeeds()
+    {
+        UpdateService service;
+        QCOMPARE(service.channel(), QStringLiteral("stable"));
+        QCOMPARE(service.feedUrl().toString(),
+                 QStringLiteral("https://github.com/yunyu697/palune/releases/latest/download/latest.json"));
+
+        service.setChannel(QStringLiteral("beta"));
+        QCOMPARE(service.channel(), QStringLiteral("beta"));
+        QCOMPARE(service.feedUrl().toString(),
+                 QStringLiteral("https://github.com/yunyu697/palune/releases/download/update-rc/latest.json"));
+
+        service.setChannel(QStringLiteral("stable"));
+        QCOMPARE(service.channel(), QStringLiteral("stable"));
+        QCOMPARE(service.feedUrl().toString(),
+                 QStringLiteral("https://github.com/yunyu697/palune/releases/latest/download/latest.json"));
+    }
+
+    void customFeedIgnoresChannelRewrite()
+    {
+        UpdateService service;
+        const QUrl custom(QStringLiteral("http://127.0.0.1:9/latest.json"));
+        service.setFeedUrl(custom);
+        service.setChannel(QStringLiteral("beta"));
+        QCOMPARE(service.channel(), QStringLiteral("beta"));
+        QCOMPARE(service.feedUrl(), custom);
+        service.setChannel(QStringLiteral("stable"));
+        QCOMPARE(service.channel(), QStringLiteral("stable"));
+        QCOMPARE(service.feedUrl(), custom);
+    }
+
     // 多公钥校验：签名由「第二把」签发也必须能过；都不匹配时报出尝试次数。
     void anyKeyVerifiesRotatedSignature()
     {

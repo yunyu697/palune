@@ -28,6 +28,8 @@ jobs:
           python-version: "3.12"
       - name: 校验 VERSION 规则（不合规直接失败）
         run: python tools/version/check_version.py
+      - name: 更新通道门禁（beta 指向 update-rc，发布工作流刷新指针）
+        run: python tools/ci/check_update_channels.py
       - name: 取出版本号与通道
         id: v
         run: |
@@ -393,6 +395,16 @@ jobs:
               --notes "$NOTES"
           fi
           gh release view "$TAG" --repo "$RELEASE_REPO" --json assets --jq '.assets[].name'
+          # 预发布必须同步刷新固定指针 release update-rc：客户端测试通道与正式通道的预发布回退
+          # 都读 update-rc/latest.json；只挂在本次 tag 下的话新版本不会被任何已装客户端发现。
+          if [ "$PRERELEASE" = "true" ]; then
+            echo "刷新预发布指针 update-rc/latest.json -> $VERSION"
+            if ! gh release view update-rc --repo "$RELEASE_REPO" >/dev/null 2>&1; then
+              gh release create update-rc --repo "$RELEASE_REPO" --prerelease \
+                --title "预发布更新指针" --notes "客户端预发布更新指针，请勿删除。"
+            fi
+            gh release upload update-rc dist/latest.json --repo "$RELEASE_REPO" --clobber
+          fi
 
   assert-public-feed:
     name: 匿名可访问断言
@@ -406,7 +418,7 @@ jobs:
     steps:
       - name: 不带任何凭据 GET latest.json 与安装包
         run: |
-          set -uo pipefail
+          set -euo pipefail
           # 源码仓即发布仓。预发布不接管 releases/latest，因此断言走 tag 定点 URL；
           # 只有正式版才断言 latest 主链。
           if [ "$PRERELEASE" = "false" ]; then
@@ -454,3 +466,23 @@ jobs:
                   sys.exit(1)
           print("[OK] 清单与安装包均可匿名访问")
           PY
+          # 预发布再断言一次固定指针：update-rc/latest.json 必须已经指向本次版本。
+          if [ "$PRERELEASE" = "true" ]; then
+            POINTER="https://github.com/${RELEASE_REPO}/releases/download/update-rc/latest.json"
+            PCODE="000"; PVER=""
+            for i in $(seq 1 12); do
+              PCODE="$(curl -sSL -H 'Cache-Control: no-cache' -o pointer.json -w '%{http_code}' \
+                --retry 3 --retry-delay 3 --retry-all-errors "$POINTER" || true)"
+              PVER="$(python -c 'import json;print(json.load(open("pointer.json"))["payload"]["version"])' 2>/dev/null || true)"
+              if [ "$PCODE" = "200" ] && [ "$PVER" = "$VERSION" ]; then
+                break
+              fi
+              echo "等待预发布指针生效（第 $i 次）：HTTP $PCODE version=${PVER:-?}"
+              sleep 10
+            done
+            if [ "$PCODE" != "200" ] || [ "$PVER" != "$VERSION" ]; then
+              echo "::error::预发布指针未指向 $VERSION：HTTP $PCODE version=${PVER:-?} $POINTER"
+              exit 1
+            fi
+            echo "[OK] 预发布指针 update-rc/latest.json version=$PVER"
+          fi

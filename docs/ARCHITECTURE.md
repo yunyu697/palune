@@ -295,7 +295,7 @@ tests/
 | 项 | 设计冻结值 | 实际实现（2026-11-08 起） |
 |---|---|---|
 | stable | `https://updates.palune.app/stable/latest.json` | `https://github.com/yunyu697/palune/releases/latest/download/latest.json` |
-| beta | `https://updates.palune.app/beta/latest.json` | `https://github.com/yunyu697/palune/releases/latest/download/latest-beta.json` |
+| beta | `https://updates.palune.app/beta/latest.json` | `https://github.com/yunyu697/palune/releases/download/update-rc/latest.json`（固定指针 release；预发布不接管 `releases/latest`，不能挂 `latest-beta.json`） |
 | 产物 | `https://updates.palune.app/<channel>/<version>/<安装包文件名>`，版本目录只增不改 | `https://github.com/yunyu697/palune/releases/download/<tag>/<安装包文件名>`；Release 只增不改 |
 | 清单字段 | `version`、`minOs`、`arch`、`url`、`sha256`、`signature`、`notesUrl`、`publishedAt` | 信封 `payload` + `signature`；payload 含 `schemaVersion`、`channel`、`version`、`publishedAt`、`notes`、`artifacts[]`（`platform`/`arch`/`url`/`size`/`sha256`/`installer`/`minOsVersion`/`signature`），非主格式在 `extraArtifacts` |
 | 预发布 | — | alpha / beta / RC 一律 GitHub `prerelease`，不接管 `releases/latest`；只用 tag 定点清单 |

@@ -1,6 +1,6 @@
 # Palune 待办（唯一清单）
 
-**待办 128 · 进行中 0 · 待验收 23 · 已完成 89 · 挂账 15 · 待开工 2**
+**待办 129 · 进行中 0 · 待验收 23 · 已完成 90 · 挂账 15 · 待开工 2**
 
 主线（2026-12-26 四次校准）：产品目标是「原生感标杆的上手体验 + 高控制粒度播放器的可控性 + 媒体库连接，整体体验超过两者」，**不是**复刻 mpv 配置生态。执行顺序改为**先有全局设计，再谈功能**：
 
@@ -79,7 +79,9 @@
 | T-128 | Windows 播放输出仍是 OpenGL 上传 + `d3d11va-copy` 拷贝式硬解，4K 松手仍顿 | Windows 单窗改 Qt Quick Direct3D11 RHI + libmpv D3D11 render API 零拷贝；运行日志证实 `d3d11va` / `d3d11[nv12]`；门禁 S8 守回归 | 已完成（4.9.0-beta38）：日志确认 D3D11 零拷贝管线就绪；本机无活动显示 present 被节流致正常探针 FAIL，离屏回读同一管线探针 PASS（单击松手→续播最大 163.2ms、拖动 300.1ms、播放中 273ms、暂停 275ms，含 30–40ms 读回）；S8 注入回红 1 条、还原 SHA-256 一致；正常 4K 显示实机体验待确认 |
 | T-129 | 定位验收口径未量「首帧真正上屏」与「音频恢复断口」，探针仍按 `time-pos` 越过目标判续播 | 探针记录松手后首帧 present 事件与音频恢复时间；样片带 AAC 音轨；出口判据改「松手→首帧上屏→音频恢复」 | 待开工 |
 | T-130 | **松手后仍要顿一下才续播**：单内核精确 seek 必须从关键帧顺序解到目标帧，悬停/按下期间没有可用帧，松手才起算 | 双解码器影子内核在悬停/按下/拖动时后台精确预解码，松手直接切内核续播；单内核路径作兜底；门禁 S1–S9 与 `--seek-latency-probe` 悬停组守回归 | 已完成（4.9.0-beta39）：Windows D3D11 共享设备双 libmpv（active/shadow），双写设置/轨道/字幕；悬停 70ms 防抖预热、按下/拖动预热、松手就绪即切、未就绪等就绪、出错/超时回落单内核；探针日志悬停就绪后松手约 8ms 接管，预热就绪 206–531ms；门禁 S1–S9 PASS、qml-check 59/59 |
-| T-131 | beta39 后松手仍顿一下：影子内核预热等约 200ms 超时、切后 64×64 离屏纹理触发重编着色器约 160ms、松手才起音频输出 | 影子帧同尺寸离屏取走不再等超时；按住就绪即静音预滚，松手按实时位置交接立刻有声；200ms 上限；S9 与探针守回归 | 已完成（4.9.0-beta40）：720p 探针 PASS 悬停松手 1.0–16.3ms、直点最大 222.7ms、预热 88–235ms；4K HEVC 悬停最大 84.1ms、直点 251.6ms、拖动 239.8ms、预热 30–218ms、峰值 RSS 420.5MB；S9 注入回红 exit 1、还原一致；4K 正常探针仍因 present 节流 playing 833ms 一处 FAIL |\n| T-11 | B 的 `barGap` 12 是否收到 ≤8 | 定论入 DESIGN-SYSTEM | 已完成（保 12；B 圆角 8 边线内收 2.34px，1.7px 旧读数作废） |
+| T-131 | beta39 后松手仍顿一下：影子内核预热等约 200ms 超时、切后 64×64 离屏纹理触发重编着色器约 160ms、松手才起音频输出 | 影子帧同尺寸离屏取走不再等超时；按住就绪即静音预滚，松手按实时位置交接立刻有声；200ms 上限；S9 与探针守回归 | 已完成（4.9.0-beta40）：720p 探针 PASS 悬停松手 1.0–16.3ms、直点最大 222.7ms、预热 88–235ms；4K HEVC 悬停最大 84.1ms、直点 251.6ms、拖动 239.8ms、预热 30–218ms、峰值 RSS 420.5MB；S9 注入回红 exit 1、还原一致；4K 正常探针仍因 present 节流 playing 833ms 一处 FAIL |
+| T-132 | 设置里切测试通道后检查不到更新：beta 清单地址指向 `releases/latest/download/latest-beta.json` 固定 404；发布流水线从不刷新固定指针 `update-rc/latest.json`（停在 beta38）；补发与清单修复工作流也不同步指针 | beta 通道直读 `update-rc/latest.json`，正式/测试切换只改写官方 feed、自定义 feed 不动；发布/补发/清单修复三条工作流自动刷新指针；发布匿名断言轮询校验指针 `version`；新增 `check_update_channels.py` 接入 CI 与 Release，单测守通道切换 | 已完成（4.9.0-beta41）：服务端已热修 `update-rc/latest.json`=4.9.0-beta40（匿名 GET 读回 version/channel/artifacts 齐全）；旧版二进制探针直连指针与旧 `latest-beta.json` 回退链均 `state=uptodate`、`availableVersion=4.9.0-beta40`；新增 `channelSwitchesBetweenStableAndBetaFeeds`、`customFeedIgnoresChannelRewrite`；`check_update_channels.py` 通过并变异回红；`check_i18n` 通过；`cmake --build build-693 --config Release` 通过 |
+| T-11 | B 的 `barGap` 12 是否收到 ≤8 | 定论入 DESIGN-SYSTEM | 已完成（保 12；B 圆角 8 边线内收 2.34px，1.7px 旧读数作废） |
 | T-12 | 卡片档四周 8px 露视频底是否接受 | 定论入 DESIGN-SYSTEM | 已完成（外缝 8 保，缝里即画面） |
 | T-13 | C 面板打开时窗控三键是否隐藏 | 定论 + 三皮肤一致 | 已完成（`drawerCovering` 藏三键，C 抽屉机侧图证） |
 | T-14 | 队列只读来源出口是否够显眼 | 机侧截图 + 判定 | 已完成（改胶囊「改为我的顺序」，机侧图证） |

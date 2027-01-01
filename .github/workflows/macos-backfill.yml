@@ -208,6 +208,13 @@ jobs:
           # 补发完成后把发布页说明改回干净口径：不再写「本版暂缺 macOS」。
           gh release edit "$TAG" --repo "$RELEASE_REPO" \
             --notes "Palune $VERSION 发行产物。更新清单见 latest.json，校验值见 SHA256SUMS。"
+          # 预发布补发 dmg 后同样刷新固定指针，否则测试通道的清单会丢掉 macOS 产物。
+          case "$VERSION" in
+            *-alpha*|*-beta*|*-RC*|*-rc*)
+              gh release upload update-rc dist/latest.json --repo "$RELEASE_REPO" --clobber
+              echo "已刷新预发布指针 update-rc/latest.json -> $VERSION"
+              ;;
+          esac
           gh release view "$TAG" --repo "$RELEASE_REPO" --json assets --jq '.assets[].name'
 
       - name: 断言 dmg 匿名可下载

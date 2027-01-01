@@ -4951,11 +4951,11 @@ void AppController::runPreferencesProbe(const QString &path)
                         m_player->propertyString(QStringLiteral("audio-device")));
     }
 
-    // beta 通道：settle 后更新器请求的 feed 应变为 latest-beta.json。
+    // beta 通道：settle 后更新器请求的 feed 应指向预发布指针 update-rc 的 latest.json。
     prefs->setUpdateChannel(QStringLiteral("beta"));
     behavior.insert(QStringLiteral("betaFeedUrl"), m_updater->feedUrl().toString());
     behavior.insert(QStringLiteral("betaFeedIsBeta"),
-                    m_updater->feedUrl().toString().contains(QStringLiteral("latest-beta.json")));
+                    m_updater->feedUrl().toString().contains(QStringLiteral("/releases/download/update-rc/latest.json")));
 
     // 代理：指向一个必然拒绝连接的本地端口，触发真实更新请求并等待失败。
     {

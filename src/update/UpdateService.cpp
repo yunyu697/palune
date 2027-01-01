@@ -69,10 +69,13 @@ bool isGithubFeed(const QUrl &url)
     return url.host().compare(QLatin1String("github.com"), Qt::CaseInsensitive) == 0;
 }
 
-// GitHub 的 /releases/latest 只指向“最新正式版”，预发布（alpha / beta / RC）期间这个
-// 地址固定 404，客户端在 RC 期就永远检查不到新版本——只能靠手动下载安装包。
+// 正式通道：GitHub 的 /releases/latest 只指向“最新正式版”，预发布期间这个地址
+// 不提供 beta 清单，所以测试通道不能把 beta 清单挂在 latest 下面。
+const char kStableFeedUrl[] =
+    "https://github.com/yunyu697/palune/releases/latest/download/latest.json";
 // 预发布改走固定 tag 的指针 release（`update-rc`）：发版时把签名清单挂到该 tag 的
 // 资产上，客户端在正式通道拿不到清单时自动落这里，签名与版本比较的规则完全不变。
+// 测试通道（beta）直接把它当主源，不再先请求 latest 下并不存在的 beta 清单。
 const char kPrereleaseFeedUrl[] =
     "https://github.com/yunyu697/palune/releases/download/update-rc/latest.json";
 
@@ -131,7 +134,7 @@ UpdateService::UpdateService(const QUrl &feedUrl, const QString &downloadDirOver
         const QString env = qEnvironmentVariable("PALUNE_UPDATE_URL");
         // 源码仓即发布仓且已公开，客户端匿名读取，不内嵌任何凭据。
         m_feedUrl = env.isEmpty()
-            ? QUrl(QStringLiteral("https://github.com/yunyu697/palune/releases/latest/download/latest.json"))
+            ? QUrl(QString::fromLatin1(kStableFeedUrl))
             : QUrl(env);
     }
     m_timeoutTimer = new QTimer(this);
@@ -165,13 +168,14 @@ void UpdateService::setChannel(const QString &channel)
 {
     m_channel = channel == QLatin1String("beta") ? QStringLiteral("beta")
                                                   : QStringLiteral("stable");
-    const QString base = QStringLiteral("https://github.com/yunyu697/palune/releases/latest/download/");
     const QString current = m_feedUrl.toString();
-    if (!current.startsWith(base))
+    const bool managedFeed = current == QLatin1String(kStableFeedUrl)
+        || current == QLatin1String(kPrereleaseFeedUrl);
+    if (!managedFeed)
         return; // 测试或自定义 feed 不按通道改写
-    const QString file = m_channel == QLatin1String("beta") ? QStringLiteral("latest-beta.json")
-                                                            : QStringLiteral("latest.json");
-    m_feedUrl = QUrl(base + file);
+    m_feedUrl = QUrl(m_channel == QLatin1String("beta")
+                         ? QString::fromLatin1(kPrereleaseFeedUrl)
+                         : QString::fromLatin1(kStableFeedUrl));
 }
 
 QString UpdateService::state() const

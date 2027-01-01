@@ -427,14 +427,14 @@ stable 之前的轮转步骤（未开始）：
 
 #### 12.4.1 清单（多源）
 
-1. **直连**：`https://github.com/yunyu697/palune/releases/latest/download/latest.json`（beta 为 `latest-beta.json`）。
-2. **预发布指针**：`https://github.com/yunyu697/palune/releases/download/update-rc/latest.json`（仅在 feed 仍是官方 `releases/latest/download/` 地址时追加）。GitHub 的 `releases/latest` 只指向最新正式版，RC 期间必然 404，所以预发布另设固定 tag `update-rc` 的指针 release：**该 release 必须始终 `prerelease=true`**，否则会顶掉 `releases/latest`；资产只有一个 `latest.json`，内容是当前最新预发布的签名清单。
+1. **正式通道**：`https://github.com/yunyu697/palune/releases/latest/download/latest.json`（只指向最新正式版）。
+2. **测试通道 / 预发布指针**：`https://github.com/yunyu697/palune/releases/download/update-rc/latest.json`。tag `update-rc` 的指针 release（须 `prerelease=true`，否则顶掉 `releases/latest`）只挂一个 `latest.json`，内容为最新预发布签名清单。beta 直接读它，正式通道在官方源 404 时回退到它；`release.yml`、`macos-backfill.yml`、`repair-manifest.yml` 在预发布发布/补发/重写清单后自动刷新。
 3. **内置镜像**：`https://ghfast.top/` + 原始清单 URL（仅 GitHub 主链启用）。候选来自 2026-11-08 实测：ghfast.top 返回 200 且清单验签通过；ghproxy.net / gh-proxy.com 在该出口仍 504，gh-proxy.net 返回 JS 挑战页，其余候选 404/429/525/证书过期/不可达，均未纳入。
 4. **配置镜像**：环境变量 `PALUNE_UPDATE_MANIFEST_MIRRORS`，完整清单 URL，分号或逗号分隔；设置后**替代**内置镜像，供测试与自建源使用。
 
 - **404 不等于没有清单**：单个来源 404 只表示这条通道没有清单，客户端继续试下一条；全部 404 才落 `NoManifest`（界面报「该通道暂无清单」）。
-- **RC 清单的通道字段**：`channel` 必须写 `stable`。客户端判定规则是「版本号带 `-alpha` 才算预发布」，`-RCn` 配 `alpha`/`beta` 会被判成「通道与版本不一致」而丢掉整份清单（`UPD-003`）。
-- **发新预发布的操作顺序**：出包 → `gen_manifest.py --channel stable --base-url https://github.com/yunyu697/palune/releases/download/<tag>/` → `gh release create <tag> --prerelease` 并把 `latest.json` 一起挂上 → `gh release upload update-rc latest.json --clobber` 覆盖指针。资产覆盖上传后 GitHub CDN 约需数分钟生效，期间客户端可能仍拿到旧字节。
+- **预发布清单的通道字段**：beta 与 RC 写 `stable`（alpha 写 `alpha`）；旧客户端仅认 `-alpha` 为预发布，写 `beta` 会触发 `UPD-003` 丢清单。
+- **发新预发布**：流水线自动完成：出包 → `gen_manifest.py --channel stable --base-url https://github.com/yunyu697/palune/releases/download/<tag>/` → `--prerelease` 发布 → 自动 `gh release upload update-rc dist/latest.json --clobber` → 匿名断言校验指针版本。手工补发同序；覆盖上传后 CDN 约数分钟生效，期间客户端可能拿到旧字节。
 
 - **超时**：单源 15 s（ghfast 冷启动实测约 13 s），整轮 45 s；单源超时即换下一个。
 - **逐源验签**：每个来源都必须用内置 `resources/trust/update.pub` 对 payload 做 Ed25519 验签；验签失败立即丢弃该来源并换下一个，全部失败才报 `UPD-004`。解析失败 `UPD-003`，HTTP 非 200 `UPD-002`，网络错误/超时 `UPD-001`。

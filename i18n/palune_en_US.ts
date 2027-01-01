@@ -2356,8 +2356,8 @@ Log: </translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="2658"/>
-        <source>可选 stable / beta；beta 通道需仓库先发布测试清单后才有内容</source>
-        <translation>stable / beta; the beta channel only has content after the repository publishes a test manifest</translation>
+        <source>可选 stable / beta；beta 通道读取预发布指针 update-rc 的清单</source>
+        <translation>stable / beta; the beta channel follows the update-rc prerelease pointer manifest</translation>
     </message>
     <message>
         <location filename="../qml/SettingsPanel.qml" line="812"/>
@@ -5219,8 +5219,8 @@ Crash: </translation>
         <translation>Update channel</translation>
     </message>
     <message>
-        <source>可选 stable / beta；beta 通道需仓库先发布测试清单后才有内容</source>
-        <translation>stable / beta; the beta channel only has content after the repository publishes a test manifest</translation>
+        <source>可选 stable / beta；beta 通道读取预发布指针 update-rc 的清单</source>
+        <translation>stable / beta; the beta channel follows the update-rc prerelease pointer manifest</translation>
     </message>
     <message>
         <source>正式版</source>

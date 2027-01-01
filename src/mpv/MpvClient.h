@@ -403,7 +403,7 @@ private:
     void handleShadowEvents();
     void handleShadowEvent(mpv_event *event);
     void handleShadowPropertyChange(mpv_event *event);
-    void requestShadowPrewarm(double target, bool forceRetarget);
+    void requestShadowPrewarm(double target, bool forceRetarget, bool autoPlay = false);
     void issueShadowPrewarm();
     void onShadowPrewarmReady();
     void onShadowPrewarmFailed(const QString &reason);
@@ -620,6 +620,10 @@ private:
     double m_shadowPrewarmTarget = -1.0;
     double m_shadowReadyTarget = -1.0;
     double m_shadowWantedTarget = -1.0;
+    // 按下/拖动期的预定位：影子一边精确解到目标，一边静音起播（audio/AO 与渲染先热起来），
+    // 松手切过去只做交接，不再从「暂停态」冷启动。悬停预定位仍停在目标帧等按下。
+    bool m_shadowPrewarmAuto = false;
+    bool m_shadowWantedAutoPlay = false;
     bool m_shadowSwitchPending = false;
     double m_shadowSwitchTarget = -1.0;
     bool m_shadowSwitchPlay = false;

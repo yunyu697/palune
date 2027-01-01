@@ -177,16 +177,19 @@ def main() -> int:
         failures.append("S7 main.cpp 缺 --seek-latency-probe 参数：机侧定位耗时无从复测")
     probe_fn = block(app, "void AppController::runSeekLatencyProbe()")
     if probe_fn:
-        if '"clickSummary"' not in probe_fn or '"hoverSummary"' not in probe_fn \
+        if '"clickSummary"' not in probe_fn or '"clickLongSummary"' not in probe_fn \
+                or '"hoverSummary"' not in probe_fn \
                 or '"dragSummary"' not in probe_fn or '"pausedSummary"' not in probe_fn \
                 or '"playingSummary"' not in probe_fn:
-            failures.append("S7 定位探针未覆盖 playing/click/drag/paused 四路")
+            failures.append("S7 定位探针未覆盖 playing/click/clickLong/drag/paused 五路")
         if "single-exact-direct-resume" not in probe_fn:
             failures.append("S7 探针 flags 未标明单段精确直续播")
         if "0.05" not in probe_fn or "800.0" not in probe_fn:
             failures.append("S7 探针缺「续播前进 ≥0.05s」或 800ms 出口阈值")
         if "seekPress" not in probe_fn:
             failures.append("S7 click 探针没有模拟按住期 seekPress：测不到真实单击路径")
+        if "长按点击定位" not in probe_fn or "pump(280)" not in probe_fn:
+            failures.append("S7 探针缺长按（280ms）单击档：覆盖不到静音预滚超 200ms 上限后的再预定位路径")
     else:
         failures.append("S7 找不到 runSeekLatencyProbe 实现")
 
@@ -216,7 +219,7 @@ def main() -> int:
 
     # S9 影子内核预解码（T-130）：悬停预热、按下预热、松手交接、失败兜底与门禁登记
     for fn in ("bool MpvClient::createShadowCoreD3D11(void *device)",
-               "void MpvClient::requestShadowPrewarm(double target, bool forceRetarget)",
+               "void MpvClient::requestShadowPrewarm(double target, bool forceRetarget, bool autoPlay)",
                "void MpvClient::startShadowPreroll(double target)",
                "void MpvClient::stopShadowPreroll()",
                "void MpvClient::switchToShadowAndResume()"):
@@ -229,10 +232,23 @@ def main() -> int:
     if 'win.action("seekPrewarm"' not in seek:
         failures.append("S9 SeekBar 悬停没有触发 seekPrewarm：影子内核来不及在松手前解好目标帧")
     press_fn = block(mpv, "void MpvClient::pressSeek(double seconds)")
-    if press_fn and "requestShadowPrewarm(target, true)" not in press_fn:
-        failures.append("S9 pressSeek 没走影子内核预热：按住期间仍只在主内核上回扫")
+    if press_fn and "requestShadowPrewarm(target, true, !m_paused)" not in press_fn:
+        failures.append("S9 pressSeek 没走影子内核静音自动起播预热：按住期间仍只在主内核上回扫或等松手冷启动")
     if press_fn and "startShadowPreroll(target)" not in press_fn:
         failures.append("S9 pressSeek 没在就绪时启动静音预滚：松手切换后还要等音频输出启动")
+    issue_fn = block(mpv, "void MpvClient::issueShadowPrewarm()")
+    if issue_fn and ("if (autoPlay)" not in issue_fn or "int pause = 0;" not in issue_fn
+                     or "m_shadowPrewarmAuto = autoPlay" not in issue_fn):
+        failures.append("S9 按下预定位没让影子边精确解边静音起播：松手切换仍需冷启音频/渲染")
+    ready_fn = block(mpv, "void MpvClient::onShadowPrewarmReady()")
+    if ready_fn and ("m_scrubActive" not in ready_fn
+                     or "scrubMatch" not in ready_fn):
+        failures.append("S9 onShadowPrewarmReady 没接拖动期预滚：拖动松手仍要等冷启动")
+    if 'autoPlayed' not in mpv or 'm_shadowPrewarmAuto = false;' not in mpv:
+        failures.append("S9 预热就绪没识别自动起播态：切换点仍按暂停态处理")
+    timeout_fn = mpv[mpv.find("m_shadowPrerollTimer, &QTimer::timeout"):] if "m_shadowPrerollTimer, &QTimer::timeout" in mpv else ""
+    if 'requestShadowPrewarm(target, true, !m_paused)' not in timeout_fn:
+        failures.append("S9 预滚超 200ms 后的再预定位没保持静音自动起播：长按后松手会变慢")
     switch_fn = block(mpv, "void MpvClient::switchToShadowAndResume()")
     if switch_fn and ("m_shadowPrerolling" not in switch_fn
                       or 'getProperty(m_shadowMpv, "time-pos"' not in switch_fn):

@@ -2630,6 +2630,49 @@ void AppController::runSeekLatencyProbe()
         pump(120);
     }
 
+    // 长按一档（280ms）：覆盖按住超过静音预滚 200ms 上限后的再预定位路径，
+    // 避免「预定位已就绪→预滚超限→松手等冷启动」把单击耗时拉长。
+    QJsonArray clickLongRows;
+    for (double target : targets) {
+        const double from = m_player->position();
+        const int completedBefore = m_player->seekCompletedCount();
+        QElapsedTimer timer;
+        timer.start();
+        m_windows->action(QStringLiteral("seekPress"), target);
+        pump(280);
+        const double releaseMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6;
+        m_windows->action(QStringLiteral("seekTo"), target);
+        double completedMs = -1.0;
+        while (timer.elapsed() < 6000) {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+            if (m_player->seekCompletedCount() > completedBefore) {
+                completedMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6;
+                break;
+            }
+            QThread::msleep(1);
+        }
+        const double positionAfter = m_player->position();
+        const double releaseToPlayMs = completedMs >= 0.0 ? completedMs - releaseMs : -1.0;
+        pump(160);
+        const double advanceSec = m_player->position() - positionAfter;
+        QJsonObject row;
+        row.insert(QStringLiteral("from"), from);
+        row.insert(QStringLiteral("target"), target);
+        row.insert(QStringLiteral("releaseMs"), releaseMs);
+        row.insert(QStringLiteral("releaseToPlayMs"), releaseToPlayMs);
+        row.insert(QStringLiteral("exactMs"), static_cast<double>(m_player->lastSeekExactMs()));
+        row.insert(QStringLiteral("positionAfter"), positionAfter);
+        row.insert(QStringLiteral("advanceSec"), advanceSec);
+        row.insert(QStringLiteral("ok"), releaseToPlayMs >= 0.0 && advanceSec >= 0.05
+                                              && qAbs(positionAfter - target) <= 0.5);
+        clickLongRows.append(row);
+        Log::info(QStringLiteral("长按点击定位：%1 → %2s | 松手=%3ms 松手→起播=%4ms 续播前进=%5s 落点=%6")
+                      .arg(from, 0, 'f', 2).arg(target, 0, 'f', 2)
+                      .arg(releaseMs, 0, 'f', 1).arg(releaseToPlayMs, 0, 'f', 1)
+                      .arg(advanceSec, 0, 'f', 2).arg(positionAfter, 0, 'f', 2));
+        pump(120);
+    }
+
     // 悬停预热路径（T-130）：悬停先让影子内核把目标帧解码好，再按下/松手——
     // 松手应当立刻切内核续播，而不是到松手才开始回扫 GOP。
     QJsonArray hoverRows;
@@ -2746,6 +2789,7 @@ void AppController::runSeekLatencyProbe()
     m_player->setPaused(false);
     report.insert(QStringLiteral("playing"), playingRows);
     report.insert(QStringLiteral("click"), clickRows);
+    report.insert(QStringLiteral("clickLong"), clickLongRows);
     report.insert(QStringLiteral("hover"), hoverRows);
     report.insert(QStringLiteral("drag"), dragRows);
     report.insert(QStringLiteral("paused"), pausedRows);
@@ -2769,15 +2813,19 @@ void AppController::runSeekLatencyProbe()
     const QJsonObject playingSummary = summarize(playingRows);
     const QJsonObject pausedSummary = summarize(pausedRows);
     QJsonObject clickSummary;
+    QJsonObject clickLongSummary;
     QJsonObject hoverSummary;
     QJsonObject dragSummary;
     double maxReleaseToPlay = 0.0;
+    double maxClickLongReleaseToPlay = 0.0;
     double maxHoverReleaseToPlay = 0.0;
     double maxDragReleaseToPlay = 0.0;
     double minClickAdvance = 1000000.0;
+    double minClickLongAdvance = 1000000.0;
     double minHoverAdvance = 1000000.0;
     double minDragAdvance = 1000000.0;
     bool clickAllOk = true;
+    bool clickLongAllOk = true;
     bool hoverAllOk = true;
     bool dragAllOk = true;
     for (const QJsonValue &value : clickRows) {
@@ -2785,6 +2833,13 @@ void AppController::runSeekLatencyProbe()
         clickAllOk = clickAllOk && row.value(QStringLiteral("ok")).toBool();
         maxReleaseToPlay = qMax(maxReleaseToPlay, row.value(QStringLiteral("releaseToPlayMs")).toDouble());
         minClickAdvance = qMin(minClickAdvance, row.value(QStringLiteral("advanceSec")).toDouble());
+    }
+    for (const QJsonValue &value : clickLongRows) {
+        const QJsonObject row = value.toObject();
+        clickLongAllOk = clickLongAllOk && row.value(QStringLiteral("ok")).toBool();
+        maxClickLongReleaseToPlay = qMax(maxClickLongReleaseToPlay,
+                                         row.value(QStringLiteral("releaseToPlayMs")).toDouble());
+        minClickLongAdvance = qMin(minClickLongAdvance, row.value(QStringLiteral("advanceSec")).toDouble());
     }
     for (const QJsonValue &value : hoverRows) {
         const QJsonObject row = value.toObject();
@@ -2801,6 +2856,9 @@ void AppController::runSeekLatencyProbe()
     clickSummary.insert(QStringLiteral("allOk"), clickAllOk);
     clickSummary.insert(QStringLiteral("maxReleaseToPlayMs"), maxReleaseToPlay);
     clickSummary.insert(QStringLiteral("minAdvanceSec"), minClickAdvance);
+    clickLongSummary.insert(QStringLiteral("allOk"), clickLongAllOk);
+    clickLongSummary.insert(QStringLiteral("maxReleaseToPlayMs"), maxClickLongReleaseToPlay);
+    clickLongSummary.insert(QStringLiteral("minAdvanceSec"), minClickLongAdvance);
     hoverSummary.insert(QStringLiteral("allOk"), hoverAllOk);
     hoverSummary.insert(QStringLiteral("maxReleaseToPlayMs"), maxHoverReleaseToPlay);
     hoverSummary.insert(QStringLiteral("minAdvanceSec"), minHoverAdvance);
@@ -2810,6 +2868,7 @@ void AppController::runSeekLatencyProbe()
     report.insert(QStringLiteral("playingSummary"), playingSummary);
     report.insert(QStringLiteral("pausedSummary"), pausedSummary);
     report.insert(QStringLiteral("clickSummary"), clickSummary);
+    report.insert(QStringLiteral("clickLongSummary"), clickLongSummary);
     report.insert(QStringLiteral("hoverSummary"), hoverSummary);
     report.insert(QStringLiteral("dragSummary"), dragSummary);
     // 出口判据：直接播放定位、单击松手、拖动后松手都必须在 800ms 内真正重新起播并连续前进；
@@ -2817,6 +2876,7 @@ void AppController::runSeekLatencyProbe()
     // 阈值按 4K HEVC 2s GOP + 本机硬解拷贝路径实测余量设。
     const bool playingAdvancing = playingSummary.value(QStringLiteral("minAdvanceSec")).toDouble() >= 0.05;
     const bool clickAdvancing = minClickAdvance >= 0.05;
+    const bool clickLongAdvancing = minClickLongAdvance >= 0.05;
     const bool hoverAdvancing = minHoverAdvance >= 0.05;
     const bool dragAdvancing = minDragAdvance >= 0.05;
     const bool pass = playingSummary.value(QStringLiteral("allOk")).toBool()
@@ -2824,6 +2884,7 @@ void AppController::runSeekLatencyProbe()
         && playingSummary.value(QStringLiteral("maxExactMs")).toDouble() <= 800.0
         && pausedSummary.value(QStringLiteral("allOk")).toBool()
         && clickAllOk && clickAdvancing && maxReleaseToPlay <= 800.0
+        && clickLongAllOk && clickLongAdvancing && maxClickLongReleaseToPlay <= 800.0
         && hoverAllOk && hoverAdvancing && maxHoverReleaseToPlay <= 250.0
         && dragAllOk && dragAdvancing && maxDragReleaseToPlay <= 800.0;
     report.insert(QStringLiteral("verdict"), pass ? QStringLiteral("PASS") : QStringLiteral("FAIL"));

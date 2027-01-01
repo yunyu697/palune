@@ -398,8 +398,10 @@ void MpvClient::loadFileOnShadow(const QString &absolute)
     m_shadowReady = false;
     m_shadowReadyTarget = -1.0;
     m_shadowPrewarmActive = false;
+    m_shadowPrewarmAuto = false;
     m_shadowPrewarmTarget = -1.0;
     m_shadowWantedTarget = -1.0;
+    m_shadowWantedAutoPlay = false;
     m_shadowEof = false;
     if (m_shadowWatchdog)
         m_shadowWatchdog->stop();
@@ -481,8 +483,10 @@ void MpvClient::cancelShadowState()
     if (m_shadowWatchdog)
         m_shadowWatchdog->stop();
     m_shadowPrewarmActive = false;
+    m_shadowPrewarmAuto = false;
     m_shadowPrewarmTarget = -1.0;
     m_shadowWantedTarget = -1.0;
+    m_shadowWantedAutoPlay = false;
     m_shadowReady = false;
     m_shadowReadyTarget = -1.0;
     m_shadowSwitchPending = false;
@@ -490,21 +494,42 @@ void MpvClient::cancelShadowState()
     m_shadowSwitchPlay = false;
 }
 
-void MpvClient::requestShadowPrewarm(double target, bool forceRetarget)
+void MpvClient::requestShadowPrewarm(double target, bool forceRetarget, bool autoPlay)
 {
     if (!m_initialized || m_live || m_filePath.isEmpty() || !shadowAvailable())
         return;
     const double t = m_duration > 0.0 ? qBound(0.0, target, m_duration) : qMax(0.0, target);
+    // 预滚中目标换了（拖动中最常见）：先把旧目标的预滚停掉，否则旧位置会先跑出去。
+    if (m_shadowPrerolling && qAbs(m_shadowPrerollTarget - t) > 0.05) {
+        stopShadowPreroll();
+        m_shadowPrerollBlocked = false;
+    }
     if (!m_shadowLoaded) {
         m_shadowWantedTarget = t;
+        m_shadowWantedAutoPlay = autoPlay;
         return;
     }
-    if (m_shadowReady && qAbs(m_shadowReadyTarget - t) <= 0.05)
+    if (m_shadowReady && qAbs(m_shadowReadyTarget - t) <= 0.05) {
+        if (autoPlay && !m_shadowPrerolling && !m_paused)
+            startShadowPreroll(t);
         return;
+    }
     if (m_shadowPrewarmActive) {
-        if (qAbs(m_shadowPrewarmTarget - t) <= 0.05)
+        if (qAbs(m_shadowPrewarmTarget - t) <= 0.05) {
+            if (autoPlay && !m_shadowPrewarmAuto) {
+                // 悬停预热还在飞时按下：不再等解完才起播，立刻让影子在解完后静音续上。
+                m_shadowPrewarmAuto = true;
+                if (m_shadowMpv && m_api) {
+                    int mute = 1;
+                    m_api->setProperty(m_shadowMpv, "mute", MPV_FORMAT_FLAG, &mute);
+                    int pause = 0;
+                    m_api->setProperty(m_shadowMpv, "pause", MPV_FORMAT_FLAG, &pause);
+                }
+            }
             return;
+        }
         m_shadowWantedTarget = t;
+        m_shadowWantedAutoPlay = autoPlay;
         if (!forceRetarget)
             return;
         m_shadowPrewarmActive = false;
@@ -512,6 +537,7 @@ void MpvClient::requestShadowPrewarm(double target, bool forceRetarget)
             m_shadowWatchdog->stop();
     }
     m_shadowWantedTarget = t;
+    m_shadowWantedAutoPlay = autoPlay;
     issueShadowPrewarm();
 }
 
@@ -519,10 +545,22 @@ void MpvClient::issueShadowPrewarm()
 {
     if (!m_shadowMpv || !m_api || !m_shadowLoaded || m_shadowWantedTarget < 0.0)
         return;
+    // 换目标重发时旧的预滚还在跑：先停住旧位置，否则新目标就绪前影子还在旧位置前进。
+    if (m_shadowPrerolling)
+        stopShadowPreroll();
     const double target = m_shadowWantedTarget;
+    const bool autoPlay = m_shadowWantedAutoPlay;
     m_shadowWantedTarget = -1.0;
-    int flag = 1;
-    m_api->setProperty(m_shadowMpv, "pause", MPV_FORMAT_FLAG, &flag);
+    m_shadowWantedAutoPlay = false;
+    if (autoPlay) {
+        int mute = 1;
+        m_api->setProperty(m_shadowMpv, "mute", MPV_FORMAT_FLAG, &mute);
+        int pause = 0;
+        m_api->setProperty(m_shadowMpv, "pause", MPV_FORMAT_FLAG, &pause);
+    } else {
+        int flag = 1;
+        m_api->setProperty(m_shadowMpv, "pause", MPV_FORMAT_FLAG, &flag);
+    }
     const QByteArray value = QByteArray::number(target, 'f', 3);
     const char *args[] = {"seek", value.constData(), "absolute+exact", nullptr};
     const int rc = m_api->commandAsync ? m_api->commandAsync(m_shadowMpv, 0, args)
@@ -534,6 +572,7 @@ void MpvClient::issueShadowPrewarm()
         return;
     }
     m_shadowPrewarmActive = true;
+    m_shadowPrewarmAuto = autoPlay;
     m_shadowPrewarmTarget = target;
     m_shadowReady = false;
     m_shadowReadyTarget = -1.0;
@@ -547,7 +586,7 @@ void MpvClient::prewarmSeek(double seconds)
     if (!m_initialized || m_live || m_filePath.isEmpty())
         return;
     // 悬停目标随时变化：新目标立刻抢占在飞的旧目标，别等过期目标准备完。
-    requestShadowPrewarm(seconds, true);
+    requestShadowPrewarm(seconds, true, false);
 }
 
 bool MpvClient::shadowReadyAt(double target) const
@@ -560,7 +599,7 @@ void MpvClient::startShadowPreroll(double target)
 {
     if (!shadowAvailable() || !m_shadowMpv || !m_api || !m_shadowLoaded)
         return;
-    if (m_shadowPrerolling || m_paused || m_scrubActive || m_shadowPrerollBlocked
+    if (m_shadowPrerolling || m_paused || m_shadowPrerollBlocked
             || !shadowReadyAt(target))
         return;
     int mute = 1;
@@ -654,15 +693,35 @@ void MpvClient::handleShadowEvent(mpv_event *event)
                 m_shadowPos = pos;
             const double target = m_shadowPrewarmTarget;
             const bool atEnd = m_shadowDuration > 0.0 && qAbs(target - m_shadowDuration) <= 0.05;
-            if (qAbs(m_shadowPos - target) <= 0.15 || atEnd) {
+            // 自动起播态的事件若被 GUI 卡顿拖后，位置会从目标继续往前走：放大判定窗，
+            // 免得错过这次 PLAYBACK_RESTART 后一直等 5s 看门狗。
+            const double readyTolerance = m_shadowPrewarmAuto ? 0.35 : 0.15;
+            if (qAbs(m_shadowPos - target) <= readyTolerance || atEnd) {
                 m_shadowPrewarmActive = false;
                 m_shadowReady = true;
                 m_shadowReadyTarget = target;
+                const bool autoPlayed = m_shadowPrewarmAuto;
+                m_shadowPrewarmAuto = false;
                 if (m_shadowWatchdog)
                     m_shadowWatchdog->stop();
                 Log::info(QStringLiteral("影子内核预热就绪：目标 %1s 位置 %2s 耗时 %3ms")
                               .arg(target, 0, 'f', 3).arg(m_shadowPos, 0, 'f', 3)
                               .arg(m_shadowPrewarmTimer.elapsed()));
+                // 按下/拖动期发起的预定位（pause=0 + 静音）在精确 seek 收尾时已经自己从目标
+                // 续播起来；这里只登记预滚态与 200ms 落点上限，交接时就不必从暂停态冷启动。
+                if (autoPlayed && !m_paused && !m_shadowPrerolling) {
+                    m_shadowPrerolling = true;
+                    m_shadowPrerollTarget = target;
+                    if (m_shadowPrerollTimer) {
+                        m_shadowPrerollTimer->setInterval(200);
+                        m_shadowPrerollTimer->start();
+                    }
+                    Log::info(QStringLiteral("影子内核静音预滚：目标 %1s").arg(target, 0, 'f', 3));
+                } else if (autoPlayed) {
+                    // 预热期间用户按了暂停：影子不能继续静音往前跑，停在当前落点等交接。
+                    int pauseFlag = 1;
+                    m_api->setProperty(m_shadowMpv, "pause", MPV_FORMAT_FLAG, &pauseFlag);
+                }
                 onShadowPrewarmReady();
             }
         }
@@ -723,10 +782,14 @@ void MpvClient::onShadowPrewarmReady()
         fallbackSeekOnActive(want);
         return;
     }
-    if (m_pressSeekActive && !m_paused && !m_scrubActive && !m_shadowPrerollBlocked
-            && qAbs(target - m_pressSeekTarget) <= 0.05) {
+    const double scrubTarget = m_scrubPendingTarget >= 0.0 ? m_scrubPendingTarget
+                                                           : m_scrubLastExactTarget;
+    const bool pressMatch = m_pressSeekActive && !m_scrubActive
+        && qAbs(target - m_pressSeekTarget) <= 0.05;
+    const bool scrubMatch = m_scrubActive && scrubTarget >= 0.0
+        && qAbs(target - scrubTarget) <= 0.05;
+    if ((pressMatch || scrubMatch) && !m_paused && !m_shadowPrerollBlocked)
         startShadowPreroll(target);
-    }
     if (m_shadowWantedTarget >= 0.0) {
         if (qAbs(m_shadowWantedTarget - target) <= 0.05)
             m_shadowWantedTarget = -1.0;
@@ -743,8 +806,10 @@ void MpvClient::onShadowPrewarmFailed(const QString &reason)
     const bool hadPending = m_shadowSwitchPending;
     const double target = m_shadowSwitchTarget;
     m_shadowPrewarmActive = false;
+    m_shadowPrewarmAuto = false;
     m_shadowPrewarmTarget = -1.0;
     m_shadowWantedTarget = -1.0;
+    m_shadowWantedAutoPlay = false;
     m_shadowReady = false;
     m_shadowReadyTarget = -1.0;
     m_shadowSwitchPending = false;
@@ -810,8 +875,10 @@ void MpvClient::switchToShadowAndResume()
     m_shadowPos = m_position;
     m_shadowDuration = m_duration;
     m_shadowPrewarmActive = false;
+    m_shadowPrewarmAuto = false;
     m_shadowPrewarmTarget = -1.0;
     m_shadowWantedTarget = -1.0;
+    m_shadowWantedAutoPlay = false;
     m_shadowReady = false;
     m_shadowReadyTarget = -1.0;
     m_shadowEof = false;
@@ -950,13 +1017,20 @@ MpvClient::MpvClient(QObject *parent)
     m_shadowPrerollTimer = new QTimer(this);
     m_shadowPrerollTimer->setSingleShot(true);
     connect(m_shadowPrerollTimer, &QTimer::timeout, this, [this]() {
-        if (!m_shadowPrerolling || !m_pressSeekActive || m_scrubActive)
+        if (!m_shadowPrerolling)
             return;
-        const double target = m_pressSeekTarget;
+        double target = -1.0;
+        if (m_pressSeekActive)
+            target = m_pressSeekTarget;
+        else if (m_scrubActive)
+            target = m_scrubPendingTarget >= 0.0 ? m_scrubPendingTarget : m_scrubLastExactTarget;
+        else
+            return;
         m_shadowPrerollBlocked = true;
         stopShadowPreroll();
+        // 重新朝原目标精确预定位，但保持静音自动起播：松手时仍能按已热管线交接。
         if (target >= 0.0)
-            requestShadowPrewarm(target, true);
+            requestShadowPrewarm(target, true, !m_paused);
     });
 }
 
@@ -1386,7 +1460,7 @@ void MpvClient::pressSeek(double seconds)
         m_seekWatchdog->start();
     }
     if (m_pressSeekOnShadow) {
-        requestShadowPrewarm(target, true);
+        requestShadowPrewarm(target, true, !m_paused);
         if (!m_paused && shadowReadyAt(target))
             startShadowPreroll(target);
     } else {
@@ -1539,12 +1613,14 @@ void MpvClient::scrubTo(double seconds)
         return;
     const double target = m_duration > 0.0 ? qBound(0.0, seconds, m_duration) : qMax(0.0, seconds);
     m_scrubPendingTarget = target;
+    m_shadowPrerollBlocked = false;
     // 同一时刻只让一个 seek 在飞：在飞期间只更新「最近要去的点」，等 PLAYBACK_RESTART 回来再发。
     // 反过来每来一次鼠标移动就发一条，内核会不停把上一条打回去重解，快拖时反而一帧都不出。
     if (!m_scrubSeeking)
         issueScrubSeek();
     // 影子内核在后台跟随拖动落点做精确预解码；拖快时只保留最新落点，避免两头互相拖慢。
-    requestShadowPrewarm(target, false);
+    // 非暂停态让影子在解完后静音续上，松手切过去即可直接出声。
+    requestShadowPrewarm(target, false, !m_paused);
 }
 
 void MpvClient::issueScrubSeek()

@@ -106,6 +106,9 @@ public:
     Q_INVOKABLE void togglePause();
     Q_INVOKABLE void setPaused(bool paused);
     Q_INVOKABLE void seek(double seconds);
+    // 单击进度条「按住期」解码（T-127）：按下就朝落点发一次 absolute+exact，同时把内核临时按住
+    // 不漏声；松手 seek() 若落点相同只负责放声，不再重发一条精确 seek。拖动会取消它转预览。
+    Q_INVOKABLE void pressSeek(double seconds);
     // 进度条拖动预览（4.9.0-beta22 / T-111）：拖动期间把画面带到指针所在的那一刻，松手仍由 seek() 落点。
     //   beginScrub() 记下按下前的位置，并把内核临时按住（不在每个预览点吐一截声音）；
     //   scrubTo()    发一次精确 seek，等 PLAYBACK_RESTART 回来再发下一个，同一时刻只排一个
@@ -127,7 +130,7 @@ public:
     qint64 lastPlaybackRestartMs() const { return m_lastPlaybackRestartMs; }
     int playbackRestartCount() const { return m_playbackRestartCount; }
     quint64 renderedFrameCount() const { return m_renderedFrameCount.load(); }
-    // 两段式定位（T-124）：同一回点击从命令发出到关键帧预览帧、到最终精确帧的耗时。
+    // 定位耗时（T-124 / T-127）：保留预览关键帧字段供旧报告兼容，实际完成看 lastSeekExactMs。
     qint64 lastSeekKeyframeMs() const { return m_lastSeekKeyframeMs; }
     qint64 lastSeekExactMs() const { return m_lastSeekExactMs; }
     int seekCompletedCount() const { return m_seekCompletedCount; }
@@ -541,20 +544,20 @@ private:
     qint64 m_lastPlaybackRestartMs = -1;
     int m_playbackRestartCount = 0;
     std::atomic<quint64> m_renderedFrameCount{0};
-    // ── 两段式定位（T-124）──────────────────────────────────────────────────
-    // 单击/快捷键/系统定位都先发 absolute+keyframes：长 GOP 4K 片源从关键帧起播只要几十毫秒，
-    // 画面立刻有反馈；PLAYBACK_RESTART 回来后紧接着发 absolute+exact 收束到落点帧。
-    // 期间由本状态机暂时按住内核，精确帧到位才恢复播放，避免关键帧位置先漏出一截声音。
+    // ── 单击/松手定位（T-124 / T-127）────────────────────────────────────────
+    // 落点只发一次 absolute+exact，并在发完后立刻把拖动期间的临时暂停交还给 mpv，
+    // 不做「关键帧先亮一下、按住等精确帧」的两段式。播放在位由 time-pos 越过目标判定。
     QTimer *m_seekWatchdog = nullptr;
     bool m_seekActive = false;
-    bool m_seekExactPhase = false;
-    bool m_seekOwnsPause = false;
+    bool m_seekSawTarget = false;
+    bool m_pressSeekActive = false;
+    double m_pressSeekTarget = -1.0;
     double m_seekTarget = -1.0;
     QElapsedTimer m_seekSequenceTimer;
     qint64 m_lastSeekKeyframeMs = -1;
     qint64 m_lastSeekExactMs = -1;
     int m_seekCompletedCount = 0;
-    // 内部步骤：取消/接管拖动预览、发起两段式定位与收尾、内核事件回调。
+    // 内部步骤：取消/接管拖动预览、收束单次精确定位、内核事件回调。
     void cancelFinalSeekForScrub();
     void finishFinalSeek();
     void onFinalSeekRestart();

@@ -434,15 +434,11 @@ Item {
                 pressX = mouse.x
                 const ratio = ratioAt(mouse.x)
                 seek.dragRatio = ratio
-                // T-124：按下就发关键帧预览，画面不等松手才动；松手后由 seekTo 的精确段收束。
-                // 按在章节刻度上不抢先预览：那一下是跳章，松手走 setChapter。
-                if (pressChapter < 0 && seek.duration > 0) {
-                    seek.scrubActive = true
-                    seek.scrubStarted()
-                    seek.scrubMoved(ratio * seek.duration)
-                } else {
-                    seek.scrubActive = false
-                }
+                // 单击只记落点：按住期间就朝落点发一次精确解码（不放声），松手立刻续播；
+                // 真的拖动才取消它转关键帧预览。按在章节刻度上不预定位：那一下松手走 setChapter。
+                seek.scrubActive = false
+                if (pressChapter < 0 && seek.duration > 0 && typeof win !== "undefined")
+                    win.action("seekPress", ratio * seek.duration)
             }
             onPositionChanged: function (mouse) {
                 seek.hoverRatio = ratioAt(mouse.x)

@@ -2447,10 +2447,9 @@ void AppController::runSeekScrubProbe()
     finishWithCode(pass ? 0 : 3);
 }
 
-// T-124：定位耗时基线。真实主窗 + 单窗渲染管线，从 WindowController 的 seekTo 动作
-// 进入（与点进度条松手后的路径一致），量三段：命令发出 → 内核回 PLAYBACK_RESTART、
-// 时间戳追到落点、画面出现新一帧。播放态与暂停态各测一组，长 GOP 4K 片源能读出
-// 「精确 seek 从关键帧解码到落点」的耗时，而不是只量 QML 滑块位置。
+// T-124 / T-127：定位耗时基线。真实主窗 + 单窗渲染管线，从 WindowController 的 seekTo / seekPress
+// 进入（与点进度条按下→松手后的路径一致），量「离手→真正续播并正向前进」以及落点精度。
+// 播放态、单击、拖动松手、暂停态各测一组，长 GOP 4K 片源能读出精确 seek 的耗时与是否真的在播。
 void AppController::runSeekLatencyProbe()
 {
     QString video = m_options.videoPath;
@@ -2506,7 +2505,7 @@ void AppController::runSeekLatencyProbe()
     report.insert(QStringLiteral("mode"), QStringLiteral("seek-latency"));
     report.insert(QStringLiteral("version"), QStringLiteral(PALUNE_VERSION));
     report.insert(QStringLiteral("video"), video);
-    report.insert(QStringLiteral("flags"), QStringLiteral("keyframes->exact"));
+    report.insert(QStringLiteral("flags"), QStringLiteral("single-exact-direct-resume"));
     report.insert(QStringLiteral("codec"), m_player->videoCodec());
     report.insert(QStringLiteral("hwdec"), m_player->hwdec());
     report.insert(QStringLiteral("durationSec"), duration);
@@ -2542,21 +2541,23 @@ void AppController::runSeekLatencyProbe()
             QThread::msleep(1);
         }
         const double positionAfter = m_player->position();
-        const double firstFrameMs = static_cast<double>(m_player->lastSeekKeyframeMs());
         const double exactMs = static_cast<double>(m_player->lastSeekExactMs());
-        row.insert(QStringLiteral("firstFrameMs"), firstFrameMs);
+        // 精确定位只能把画面送到目标帧；「到位后真的在播」还要看随后一段时间里 time-pos 是否连续前进。
+        pump(160);
+        const double advanceSec = m_player->position() - positionAfter;
         row.insert(QStringLiteral("exactMs"), exactMs);
         row.insert(QStringLiteral("completedMs"), completedMs);
         row.insert(QStringLiteral("positionAfter"), positionAfter);
+        row.insert(QStringLiteral("advanceSec"), advanceSec);
         row.insert(QStringLiteral("minPosition"), minPos);
         row.insert(QStringLiteral("maxPosition"), maxPos);
         row.insert(QStringLiteral("restartDelta"), m_player->playbackRestartCount() - restartsBefore);
         row.insert(QStringLiteral("ok"), completedMs >= 0.0 && exactMs >= 0.0
                                               && qAbs(positionAfter - target) <= 0.5);
-        Log::info(QStringLiteral("定位耗时：%1 → %2s | 首帧(关键帧)=%3ms 精确=%4ms 落点=%5")
+        Log::info(QStringLiteral("定位耗时：%1 → %2s | 精确=%3ms 落点=%4 续播前进=%5s")
                       .arg(from, 0, 'f', 2).arg(target, 0, 'f', 2)
-                      .arg(firstFrameMs, 0, 'f', 1).arg(exactMs, 0, 'f', 1)
-                      .arg(positionAfter, 0, 'f', 2));
+                      .arg(exactMs, 0, 'f', 1).arg(positionAfter, 0, 'f', 2)
+                      .arg(advanceSec, 0, 'f', 2));
         return row;
     };
 
@@ -2572,28 +2573,23 @@ void AppController::runSeekLatencyProbe()
         return rows;
     };
 
+    // 先做一次不计分的定位，让解码器/渲染面池进入稳定态；否则冷启动第一枪会混进测量，
+    // 同一份构建在不同机器负载下可能多出 0.5s 以上，读数不可比。
+    m_windows->action(QStringLiteral("seekTo"),
+                      qBound(1.0, duration * 0.5, qMax(1.0, duration - 2.0)));
+    pump(700);
+
     const QJsonArray playingRows = runGroup(false);
 
-    // 真实点击路径：按下即发关键帧预览（scrubBegin/scrubTo），按住 100ms 后松手
-    // （seekTo 接着精确收束）。首帧从按下的那一刻起算，精确帧从同一时刻到 complete。
+    // 单击路径：按下即朝落点发精确预定位（按住期解码），100ms 后松手只放声不重发 seek。
     QJsonArray clickRows;
     for (double target : targets) {
         const double from = m_player->position();
-        const int restartsBefore = m_player->playbackRestartCount();
         const int completedBefore = m_player->seekCompletedCount();
         QElapsedTimer timer;
         timer.start();
-        m_windows->action(QStringLiteral("seekScrubBegin"));
-        m_windows->action(QStringLiteral("seekScrubTo"), target);
-        double firstFrameMs = -1.0;
-        while (timer.elapsed() < 100) {
-            QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
-            if (firstFrameMs < 0.0 && m_player->playbackRestartCount() > restartsBefore)
-                firstFrameMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6;
-            QThread::msleep(1);
-        }
-        if (firstFrameMs < 0.0 && m_player->playbackRestartCount() > restartsBefore)
-            firstFrameMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6;
+        m_windows->action(QStringLiteral("seekPress"), target);
+        pump(100);
         const double releaseMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6;
         m_windows->action(QStringLiteral("seekTo"), target);
         double completedMs = -1.0;
@@ -2604,8 +2600,6 @@ void AppController::runSeekLatencyProbe()
             const double livePos = m_player->position();
             minPos = qMin(minPos, livePos);
             maxPos = qMax(maxPos, livePos);
-            if (firstFrameMs < 0.0 && m_player->playbackRestartCount() > restartsBefore)
-                firstFrameMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6;
             if (m_player->seekCompletedCount() > completedBefore) {
                 completedMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6;
                 break;
@@ -2613,60 +2607,153 @@ void AppController::runSeekLatencyProbe()
             QThread::msleep(1);
         }
         const double positionAfter = m_player->position();
+        const double releaseToPlayMs = completedMs >= 0.0 ? completedMs - releaseMs : -1.0;
+        pump(160);
+        const double advanceSec = m_player->position() - positionAfter;
         QJsonObject row;
         row.insert(QStringLiteral("from"), from);
         row.insert(QStringLiteral("target"), target);
-        row.insert(QStringLiteral("firstFrameMs"), firstFrameMs);
         row.insert(QStringLiteral("releaseMs"), releaseMs);
-        row.insert(QStringLiteral("exactMs"), completedMs);
+        row.insert(QStringLiteral("releaseToPlayMs"), releaseToPlayMs);
+        row.insert(QStringLiteral("exactMs"), static_cast<double>(m_player->lastSeekExactMs()));
         row.insert(QStringLiteral("positionAfter"), positionAfter);
+        row.insert(QStringLiteral("advanceSec"), advanceSec);
         row.insert(QStringLiteral("minPosition"), minPos);
         row.insert(QStringLiteral("maxPosition"), maxPos);
-        row.insert(QStringLiteral("ok"), firstFrameMs >= 0.0 && completedMs >= 0.0
+        row.insert(QStringLiteral("ok"), releaseToPlayMs >= 0.0 && advanceSec >= 0.05
                                               && qAbs(positionAfter - target) <= 0.5);
         clickRows.append(row);
-        Log::info(QStringLiteral("点击定位：%1 → %2s | 按下→首帧=%3ms 松手=%4ms 精确=%5ms 落点=%6")
+        Log::info(QStringLiteral("点击定位：%1 → %2s | 松手=%3ms 松手→起播=%4ms 续播前进=%5s 落点=%6")
                       .arg(from, 0, 'f', 2).arg(target, 0, 'f', 2)
-                      .arg(firstFrameMs, 0, 'f', 1).arg(releaseMs, 0, 'f', 1)
-                      .arg(completedMs, 0, 'f', 1).arg(positionAfter, 0, 'f', 2));
-        pump(260);
+                      .arg(releaseMs, 0, 'f', 1).arg(releaseToPlayMs, 0, 'f', 1)
+                      .arg(advanceSec, 0, 'f', 2).arg(positionAfter, 0, 'f', 2));
+        pump(120);
+    }
+
+    // 拖动后松手路径：按下即关键帧预览，按住 100ms 后松手 seekTo 精确落点并立刻放开暂停。
+    QJsonArray dragRows;
+    for (double target : targets) {
+        const double from = m_player->position();
+        const int restartsBefore = m_player->playbackRestartCount();
+        QElapsedTimer timer;
+        timer.start();
+        m_windows->action(QStringLiteral("seekScrubBegin"));
+        m_windows->action(QStringLiteral("seekScrubTo"), target);
+        double previewMs = -1.0;
+        while (timer.elapsed() < 100) {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+            if (previewMs < 0.0 && m_player->playbackRestartCount() > restartsBefore)
+                previewMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6;
+            QThread::msleep(1);
+        }
+        const double releaseMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6;
+        const int completedBefore = m_player->seekCompletedCount();
+        m_windows->action(QStringLiteral("seekTo"), target);
+        double completedMs = -1.0;
+        double minPos = m_player->position();
+        double maxPos = minPos;
+        while (timer.elapsed() < 6000) {
+            QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+            const double livePos = m_player->position();
+            minPos = qMin(minPos, livePos);
+            maxPos = qMax(maxPos, livePos);
+            if (m_player->seekCompletedCount() > completedBefore) {
+                completedMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6;
+                break;
+            }
+            QThread::msleep(1);
+        }
+        const double positionAfter = m_player->position();
+        const double releaseToPlayMs = completedMs >= 0.0 ? completedMs - releaseMs : -1.0;
+        pump(160);
+        const double advanceSec = m_player->position() - positionAfter;
+        QJsonObject row;
+        row.insert(QStringLiteral("from"), from);
+        row.insert(QStringLiteral("target"), target);
+        row.insert(QStringLiteral("previewMs"), previewMs);
+        row.insert(QStringLiteral("releaseMs"), releaseMs);
+        row.insert(QStringLiteral("releaseToPlayMs"), releaseToPlayMs);
+        row.insert(QStringLiteral("exactMs"), static_cast<double>(m_player->lastSeekExactMs()));
+        row.insert(QStringLiteral("positionAfter"), positionAfter);
+        row.insert(QStringLiteral("advanceSec"), advanceSec);
+        row.insert(QStringLiteral("minPosition"), minPos);
+        row.insert(QStringLiteral("maxPosition"), maxPos);
+        row.insert(QStringLiteral("ok"), releaseToPlayMs >= 0.0 && advanceSec >= 0.05
+                                              && qAbs(positionAfter - target) <= 0.5);
+        dragRows.append(row);
+        Log::info(QStringLiteral("拖动定位：%1 → %2s | 松手=%3ms 松手→起播=%4ms 续播前进=%5s 落点=%6")
+                      .arg(from, 0, 'f', 2).arg(target, 0, 'f', 2)
+                      .arg(releaseMs, 0, 'f', 1).arg(releaseToPlayMs, 0, 'f', 1)
+                      .arg(advanceSec, 0, 'f', 2).arg(positionAfter, 0, 'f', 2));
+        pump(120);
     }
 
     const QJsonArray pausedRows = runGroup(true);
     m_player->setPaused(false);
     report.insert(QStringLiteral("playing"), playingRows);
     report.insert(QStringLiteral("click"), clickRows);
+    report.insert(QStringLiteral("drag"), dragRows);
     report.insert(QStringLiteral("paused"), pausedRows);
 
     auto summarize = [](const QJsonArray &rows) {
-        double maxFirstFrame = 0.0;
         double maxExact = 0.0;
+        double minAdvance = 1000000.0;
         bool allOk = true;
         for (const QJsonValue &value : rows) {
             const QJsonObject row = value.toObject();
             allOk = allOk && row.value(QStringLiteral("ok")).toBool();
-            maxFirstFrame = qMax(maxFirstFrame, row.value(QStringLiteral("firstFrameMs")).toDouble());
             maxExact = qMax(maxExact, row.value(QStringLiteral("exactMs")).toDouble());
+            minAdvance = qMin(minAdvance, row.value(QStringLiteral("advanceSec")).toDouble());
         }
         QJsonObject summary;
         summary.insert(QStringLiteral("allOk"), allOk);
-        summary.insert(QStringLiteral("maxFirstFrameMs"), maxFirstFrame);
         summary.insert(QStringLiteral("maxExactMs"), maxExact);
+        summary.insert(QStringLiteral("minAdvanceSec"), minAdvance);
         return summary;
     };
     const QJsonObject playingSummary = summarize(playingRows);
     const QJsonObject pausedSummary = summarize(pausedRows);
-    const QJsonObject clickSummary = summarize(clickRows);
+    QJsonObject clickSummary;
+    QJsonObject dragSummary;
+    double maxReleaseToPlay = 0.0;
+    double maxDragReleaseToPlay = 0.0;
+    double minClickAdvance = 1000000.0;
+    double minDragAdvance = 1000000.0;
+    bool clickAllOk = true;
+    bool dragAllOk = true;
+    for (const QJsonValue &value : clickRows) {
+        const QJsonObject row = value.toObject();
+        clickAllOk = clickAllOk && row.value(QStringLiteral("ok")).toBool();
+        maxReleaseToPlay = qMax(maxReleaseToPlay, row.value(QStringLiteral("releaseToPlayMs")).toDouble());
+        minClickAdvance = qMin(minClickAdvance, row.value(QStringLiteral("advanceSec")).toDouble());
+    }
+    for (const QJsonValue &value : dragRows) {
+        const QJsonObject row = value.toObject();
+        dragAllOk = dragAllOk && row.value(QStringLiteral("ok")).toBool();
+        maxDragReleaseToPlay = qMax(maxDragReleaseToPlay, row.value(QStringLiteral("releaseToPlayMs")).toDouble());
+        minDragAdvance = qMin(minDragAdvance, row.value(QStringLiteral("advanceSec")).toDouble());
+    }
+    clickSummary.insert(QStringLiteral("allOk"), clickAllOk);
+    clickSummary.insert(QStringLiteral("maxReleaseToPlayMs"), maxReleaseToPlay);
+    clickSummary.insert(QStringLiteral("minAdvanceSec"), minClickAdvance);
+    dragSummary.insert(QStringLiteral("allOk"), dragAllOk);
+    dragSummary.insert(QStringLiteral("maxReleaseToPlayMs"), maxDragReleaseToPlay);
+    dragSummary.insert(QStringLiteral("minAdvanceSec"), minDragAdvance);
     report.insert(QStringLiteral("playingSummary"), playingSummary);
     report.insert(QStringLiteral("pausedSummary"), pausedSummary);
     report.insert(QStringLiteral("clickSummary"), clickSummary);
-    // T-124 出口判据：4K 长 GOP 点击落点，按下到首帧（关键帧预览）≤250ms，精确帧按片源 GOP 另记读数。
+    report.insert(QStringLiteral("dragSummary"), dragSummary);
+    // 出口判据：直接播放定位、单击松手、拖动后松手都必须在 800ms 内真正重新起播并连续前进；
+    // 暂停态精确定位落在目标帧即可。阈值按 4K HEVC 2s GOP + 本机硬解拷贝路径实测余量设。
+    const bool playingAdvancing = playingSummary.value(QStringLiteral("minAdvanceSec")).toDouble() >= 0.05;
+    const bool clickAdvancing = minClickAdvance >= 0.05;
+    const bool dragAdvancing = minDragAdvance >= 0.05;
     const bool pass = playingSummary.value(QStringLiteral("allOk")).toBool()
-        && playingSummary.value(QStringLiteral("maxFirstFrameMs")).toDouble() <= 250.0
+        && playingAdvancing
+        && playingSummary.value(QStringLiteral("maxExactMs")).toDouble() <= 800.0
         && pausedSummary.value(QStringLiteral("allOk")).toBool()
-        && pausedSummary.value(QStringLiteral("maxFirstFrameMs")).toDouble() <= 250.0
-        && clickSummary.value(QStringLiteral("allOk")).toBool()
-        && clickSummary.value(QStringLiteral("maxFirstFrameMs")).toDouble() <= 250.0;
+        && clickAllOk && clickAdvancing && maxReleaseToPlay <= 800.0
+        && dragAllOk && dragAdvancing && maxDragReleaseToPlay <= 800.0;
     report.insert(QStringLiteral("verdict"), pass ? QStringLiteral("PASS") : QStringLiteral("FAIL"));
     writeJsonReport(report, m_options.seekLatencyProbe);
     finishWithCode(pass ? 0 : 3);

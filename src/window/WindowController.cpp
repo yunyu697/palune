@@ -2934,6 +2934,7 @@ void WindowController::action(const QString &name, const QVariant &value)
         QStringLiteral("seekTo"), QStringLiteral("seekBy"), QStringLiteral("seekForward"),
         // 拖动预览（T-111）：进度条按下拖动时逐点发的内部入口，只有 SeekBar 派发。
         QStringLiteral("seekScrubBegin"), QStringLiteral("seekScrubTo"), QStringLiteral("seekScrubEnd"),
+        QStringLiteral("seekPress"),
         QStringLiteral("seekBack"), QStringLiteral("volumeSet"), QStringLiteral("volumeBy"),
         QStringLiteral("speedSet"), QStringLiteral("speedCycle"), QStringLiteral("audioSet"),
         QStringLiteral("subtitleSet"), QStringLiteral("setTheme"),
@@ -2981,12 +2982,15 @@ void WindowController::action(const QString &name, const QVariant &value)
             const bool scrubbing = m_player->scrubbing();
             const double anchor = scrubbing ? m_player->scrubAnchor() : m_player->position();
             const double target = qMax(0.0, qMin(value.toDouble(), m_player->duration()));
-            // T-124：拖动预览只落关键帧（跟手），松手必须由 seek() 走「关键帧→精确」两段式收束；
-            // 少了精确段，画面会停在离落点最近的关键帧上。
+            // 松手必须精确落点：拖动预览只落关键帧（跟手），seek() 随即发一条 absolute+exact
+            // 并放开拖动期临时暂停，精确帧解出来就续播；不能把关键帧当落点。
             m_player->seek(target);
             m_player->endScrub();
             showSeekOsd(seekOsdIcon(anchor, target), target);
         }
+    } else if (name == QLatin1String("seekPress")) {
+        if (m_player)
+            m_player->pressSeek(value.toDouble());
     } else if (name == QLatin1String("seekScrubBegin")) {
         if (m_player)
             m_player->beginScrub();

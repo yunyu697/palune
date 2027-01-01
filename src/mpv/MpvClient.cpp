@@ -202,18 +202,12 @@ MpvClient::MpvClient(QObject *parent)
         if (m_scrubActive && m_scrubSeeking)
             onScrubSeekSettled();
     });
-    // 两段式定位看门狗：关键帧段 800ms 没回 PLAYBACK_RESTART 就直接进精确段；
-    // 精确段给 4s 兜底，超时也恢复播放，不能把内核永久按住。
+    // 定位看门狗：单次精确 seek 的兜底，4s 没等到位置真正越过目标就收束，避免永远停在定位态。
     m_seekWatchdog = new QTimer(this);
     m_seekWatchdog->setSingleShot(true);
     connect(m_seekWatchdog, &QTimer::timeout, this, [this]() {
-        if (!m_seekActive)
-            return;
-        if (!m_seekExactPhase) {
-            onFinalSeekRestart();
-        } else {
+        if (m_seekActive)
             finishFinalSeek();
-        }
     });
 }
 
@@ -518,15 +512,11 @@ void MpvClient::cancelFinalSeekForScrub()
 {
     if (m_seekWatchdog)
         m_seekWatchdog->stop();
-    if (!m_seekActive && !m_seekOwnsPause)
+    if (!m_seekActive)
         return;
-    // 暂停权从定位序列转交给拖动会话：内核此时仍按着，谁也不用再写一次 pause。
-    if (m_seekOwnsPause) {
-        m_scrubPausedByUs = true;
-        m_seekOwnsPause = false;
-    }
+    // 上一轮定位还在等进度，用户又按下了进度条：直接让拖动预览接管状态。
     m_seekActive = false;
-    m_seekExactPhase = false;
+    m_seekSawTarget = false;
     m_seekTarget = -1.0;
 }
 
@@ -535,43 +525,57 @@ void MpvClient::finishFinalSeek()
     if (m_seekWatchdog)
         m_seekWatchdog->stop();
     m_seekActive = false;
-    m_seekExactPhase = false;
+    m_seekSawTarget = false;
     m_lastSeekTimer.restart();
     ++m_seekCompletedCount;
-    if (!m_seekOwnsPause)
-        return;
-    m_seekOwnsPause = false;
-    // 只有用户意图仍是「在播」才放开；定位期间用户按过暂停键就保持暂停。
-    if (m_initialized && !m_paused) {
-        int flag = 0;
-        m_api->setProperty(m_mpv, "pause", MPV_FORMAT_FLAG, &flag);
-    }
 }
 
 void MpvClient::onFinalSeekRestart()
 {
     if (!m_seekActive)
         return;
-    if (!m_seekExactPhase) {
-        // 关键帧预览帧已到：画面先落到最近的关键帧，立刻接着收束到精确落点。
-        m_lastSeekKeyframeMs = m_seekSequenceTimer.isValid()
-            ? m_seekSequenceTimer.elapsed() : -1;
-        m_seekExactPhase = true;
-        if (m_seekWatchdog) {
-            m_seekWatchdog->setInterval(4000);
-            m_seekWatchdog->start();
-        }
-        const QByteArray value = QByteArray::number(m_seekTarget, 'f', 3);
-        const char *args[] = {"seek", value.constData(), "absolute+exact", nullptr};
-        if (m_api->command(m_mpv, args) < 0) {
-            Log::warn(QStringLiteral("精确定位 seek 失败：%1").arg(m_seekTarget));
-            finishFinalSeek();
-        }
+    // 播放中不在 PLAYBACK_RESTART 上收工：松手瞬间若拖动预览的关键帧 seek 刚好收尾，
+    // 它也会回这条事件（落点还是关键帧）；真正的「松手后直接续播」以位置真的越过目标为准，
+    // 见 handlePropertyChange(ObsTimePos) 里的前进判定。暂停态没有「续播前进」，按落点位置收束。
+    if (!m_paused)
         return;
+    if (m_seekTarget >= 0.0 && qAbs(m_position - m_seekTarget) <= 0.10) {
+        m_lastSeekExactMs = m_seekSequenceTimer.isValid()
+            ? m_seekSequenceTimer.elapsed() : -1;
+        finishFinalSeek();
     }
-    m_lastSeekExactMs = m_seekSequenceTimer.isValid()
-        ? m_seekSequenceTimer.elapsed() : -1;
-    finishFinalSeek();
+}
+
+void MpvClient::pressSeek(double seconds)
+{
+    if (!m_initialized || m_live || m_scrubActive)
+        return;
+    const double target = m_duration > 0.0 ? qBound(0.0, seconds, m_duration) : qMax(0.0, seconds);
+    cancelFinalSeekForScrub();
+    // 按住期间把内核临时按住，不把精确帧提前放出声；临时暂停不走 m_paused，界面暂停键不闪。
+    if (!m_paused && !m_scrubPausedByUs) {
+        int flag = 1;
+        if (m_api->setProperty(m_mpv, "pause", MPV_FORMAT_FLAG, &flag) >= 0) {
+            m_scrubPausedByUs = true;
+            ++m_scrubPauseEcho;
+        }
+    }
+    m_pressSeekActive = true;
+    m_pressSeekTarget = target;
+    m_seekActive = true;
+    m_seekSawTarget = qAbs(m_position - target) <= 0.10;
+    m_seekTarget = target;
+    m_seekSequenceTimer.restart();
+    m_lastSeekExactMs = -1;
+    if (m_seekWatchdog) {
+        m_seekWatchdog->setInterval(4000);
+        m_seekWatchdog->start();
+    }
+    const QByteArray value = QByteArray::number(target, 'f', 3);
+    const char *args[] = {"seek", value.constData(), "absolute+exact", nullptr};
+    if (m_api->command(m_mpv, args) < 0)
+        Log::warn(QStringLiteral("按住预定位 seek 失败：%1").arg(target));
+    m_lastSeekTimer.restart();
 }
 
 void MpvClient::seek(double seconds)
@@ -579,49 +583,67 @@ void MpvClient::seek(double seconds)
     if (!m_initialized)
         return;
     const double target = m_duration > 0.0 ? qBound(0.0, seconds, m_duration) : qMax(0.0, seconds);
-    // 两段式定位优先：拖动预览排队中的目标一律作废；若拖动中带着临时暂停，转给定位序列。
-    // 若松手前预览已经落在同一目标（关键帧帧已显示）或还在飞，就不再重复发一遍关键帧段：
-    // 等它回来 / 直接进精确段，少绕一次 seek。预览还没落点时仍按标准两段式走。
-    const bool previewInFlight = m_scrubActive && m_scrubSeeking;
-    const bool previewLanded = m_scrubActive && !m_scrubSeeking && m_scrubLastExactTarget >= 0.0
-        && qAbs(m_scrubLastExactTarget - target) <= 0.15;
+    // 单击松手：按下时已朝同一落点发过 exact 并在解码（可能已经解完），这里只交还临时暂停，
+    // 不重发第二条 seek；播放是否接上由 time-pos 越过目标继续判定。
+    if (m_pressSeekActive && qAbs(target - m_pressSeekTarget) <= 0.02) {
+        m_pressSeekActive = false;
+        m_pressSeekTarget = -1.0;
+        if (m_scrubPausedByUs) {
+            m_scrubPausedByUs = false;
+            if (!m_paused) {
+                int flag = 0;
+                m_api->setProperty(m_mpv, "pause", MPV_FORMAT_FLAG, &flag);
+            }
+        }
+        if (!m_seekActive) {
+            // 按住超过看门狗兜底时间才会走到这里：重新发一次精确 seek 收束。
+            m_seekActive = true;
+            m_seekSawTarget = qAbs(m_position - target) <= 0.10;
+            m_seekTarget = target;
+            m_seekSequenceTimer.restart();
+            if (m_seekWatchdog) {
+                m_seekWatchdog->setInterval(4000);
+                m_seekWatchdog->start();
+            }
+            const QByteArray value = QByteArray::number(target, 'f', 3);
+            const char *args[] = {"seek", value.constData(), "absolute+exact", nullptr};
+            if (m_api->command(m_mpv, args) < 0)
+                Log::warn(QStringLiteral("精确定位 seek 失败：%1").arg(target));
+        }
+        m_lastSeekTimer.restart();
+        return;
+    }
+    m_pressSeekActive = false;
+    m_pressSeekTarget = -1.0;
+    // 松手/点击只发一次精确 seek，绝不再拆「关键帧预览→等重启→精确→放开播放」两段：
+    // 前一轮拖动/定位的临时暂停立刻交还，mpv 在播状态下把落点帧解出来就直接续播。
+    // 画面会停在上一帧直到精确帧解码完成，而不是先展示关键帧再冻在关键帧上等第二轮。
     if (m_scrubWatchdog)
         m_scrubWatchdog->stop();
-    const bool scrubOwnedPause = m_scrubPausedByUs;
+    const bool ownedPause = m_scrubPausedByUs;
     m_scrubActive = false;
     m_scrubSeeking = false;
     m_scrubPendingTarget = -1.0;
     m_scrubPausedByUs = false;
     m_scrubLastExactTarget = -1.0;
-
     m_seekActive = true;
-    m_seekExactPhase = previewLanded;
+    m_seekSawTarget = qAbs(m_position - target) <= 0.10;
     m_seekTarget = target;
-    m_seekOwnsPause = m_seekOwnsPause || scrubOwnedPause;
-    if (!m_paused && !m_seekOwnsPause) {
-        int flag = 1;
-        if (m_api->setProperty(m_mpv, "pause", MPV_FORMAT_FLAG, &flag) >= 0) {
-            m_seekOwnsPause = true;
-            ++m_scrubPauseEcho;
-        }
-    }
     m_seekSequenceTimer.restart();
     m_lastSeekKeyframeMs = -1;
     m_lastSeekExactMs = -1;
     if (m_seekWatchdog) {
-        m_seekWatchdog->setInterval(previewLanded ? 4000 : 800);
+        m_seekWatchdog->setInterval(4000);
         m_seekWatchdog->start();
     }
     const QByteArray value = QByteArray::number(target, 'f', 3);
-    if (previewLanded) {
-        const char *args[] = {"seek", value.constData(), "absolute+exact", nullptr};
-        if (m_api->command(m_mpv, args) < 0)
-            Log::warn(QStringLiteral("精确定位 seek 失败：%1").arg(target));
-    } else if (!previewInFlight) {
-        // 第一段：关键帧定位。长 GOP 4K 片源上它比精确 seek 快一个量级，先把画面带过去。
-        const char *args[] = {"seek", value.constData(), "absolute+keyframes", nullptr};
-        if (m_api->command(m_mpv, args) < 0)
-            Log::warn(QStringLiteral("关键帧 seek 失败：%1").arg(target));
+    const char *args[] = {"seek", value.constData(), "absolute+exact", nullptr};
+    if (m_api->command(m_mpv, args) < 0)
+        Log::warn(QStringLiteral("精确定位 seek 失败：%1").arg(target));
+    // 先排 seek 再放开暂停：两条命令同拍进内核，解码启动即处于播放态，不空跑关键帧画面。
+    if (ownedPause && !m_paused) {
+        int flag = 0;
+        m_api->setProperty(m_mpv, "pause", MPV_FORMAT_FLAG, &flag);
     }
     m_lastSeekTimer.restart();
 }
@@ -639,8 +661,11 @@ void MpvClient::beginScrub()
         return;
     if (m_scrubActive)
         return;
-    // 上一回点击的两段式定位可能还在收束：转成拖动会话的临时暂停，不重新写 pause。
+    // 上一回点击/松手发起的定位可能还在收束：让拖动会话接手状态，不重新写 pause。
     cancelFinalSeekForScrub();
+    // 按下点一旦真的开始拖动，按住期那次精确预定位让位给关键帧预览。
+    m_pressSeekActive = false;
+    m_pressSeekTarget = -1.0;
     m_scrubActive = true;
     m_scrubSeeking = false;
     m_scrubAnchor = qMax(0.0, m_position);
@@ -711,7 +736,7 @@ void MpvClient::endScrub()
     if (!m_scrubActive)
         return;
     m_scrubActive = false;
-    // 松手先走 seek() 的话，临时暂停已经转给两段式定位序列，等精确帧到位再恢复。
+    // 松手先走 seek() 的话，临时暂停已经由 seek() 交还内核，这里不用再放一次。
     if (m_seekActive || !m_scrubPausedByUs)
         return;
     m_scrubPausedByUs = false;
@@ -726,7 +751,7 @@ void MpvClient::refreshFrame()
 {
     if (!m_initialized || m_filePath.isEmpty())
         return;
-    // 两段式定位收束期间别插一条同位置 exact：会把正在跑的精确段打回去重解。
+    // 定位收束期间别插一条同位置 exact：会把正在跑的精确 seek 打回去重解。
     if (m_seekActive)
         return;
     // 暂停态不产生新帧：窗口被其它窗口遮挡后切回焦点，DWM 会保留遮挡期间的合成结果，
@@ -2068,7 +2093,7 @@ void MpvClient::handleEvents()
                 m_scrubWatchdog->stop();
             if (m_seekWatchdog)
                 m_seekWatchdog->stop();
-            if ((m_scrubPausedByUs || m_seekOwnsPause) && !m_paused && m_api) {
+            if ((m_scrubPausedByUs) && !m_paused && m_api) {
                 int flag = 0;
                 m_api->setProperty(m_mpv, "pause", MPV_FORMAT_FLAG, &flag);
             }
@@ -2079,8 +2104,7 @@ void MpvClient::handleEvents()
             m_scrubPendingTarget = -1.0;
             m_scrubLastExactTarget = -1.0;
             m_seekActive = false;
-            m_seekExactPhase = false;
-            m_seekOwnsPause = false;
+            m_seekSawTarget = false;
             m_seekTarget = -1.0;
             // 打开文件到首帧这段时间 GUI 不要去碰 QML：mpv 正在建视频输出，一次界面刷新
             // 实测能被顶成 1.1s（见 scheduleUiSignal 注释）。
@@ -2197,7 +2221,7 @@ void MpvClient::handleEvents()
             m_pendingFile = false;
             if (m_seekWatchdog)
                 m_seekWatchdog->stop();
-            if ((m_scrubPausedByUs || m_seekOwnsPause) && !m_paused && m_api) {
+            if ((m_scrubPausedByUs) && !m_paused && m_api) {
                 int flag = 0;
                 m_api->setProperty(m_mpv, "pause", MPV_FORMAT_FLAG, &flag);
             }
@@ -2205,8 +2229,7 @@ void MpvClient::handleEvents()
             m_scrubActive = false;
             m_scrubSeeking = false;
             m_seekActive = false;
-            m_seekExactPhase = false;
-            m_seekOwnsPause = false;
+            m_seekSawTarget = false;
             m_seekTarget = -1.0;
             m_trackRefreshUntilMs = 0;
             // 直播结束/断开后不再显示「直播中」，否则进度区会一直停在直播态。
@@ -2352,6 +2375,18 @@ void MpvClient::handlePropertyChange(uint64_t id, mpv_event_property *prop)
         if (!qFuzzyCompare(value + 1.0, m_position + 1.0)) {
             m_position = value;
             emit positionChanged();
+        }
+        // 播放中的精确 seek 以「时间真的越过落点」为完成：预览关键帧收尾的 PLAYBACK_RESTART
+        // 可能比精确段早到（甚至落点在关键帧上时位置恰好等于目标），只有续播前进能证明已接上。
+        if (m_seekActive && m_seekTarget >= 0.0) {
+            if (qAbs(m_position - m_seekTarget) <= 0.10) {
+                m_seekSawTarget = true;
+            } else if (!m_paused && m_seekSawTarget && m_position > m_seekTarget + 0.005
+                       && m_position < m_seekTarget + 1.0) {
+                m_lastSeekExactMs = m_seekSequenceTimer.isValid()
+                    ? m_seekSequenceTimer.elapsed() : -1;
+                finishFinalSeek();
+            }
         }
         break;
     }

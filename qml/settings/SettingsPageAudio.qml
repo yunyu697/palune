@@ -134,6 +134,7 @@ ColumnLayout {
     // 控件列只有 320 宽，声场要读角度，塞进控件槽里会和下拉抢地方；
     // 跨整行又会被标签列截断，所以挂在行下、右对齐，视觉上仍属于这一行。
     Item {
+        Layout.fillWidth: true
         Layout.preferredHeight: tokens.audioFieldH
         // 收紧一档：图属于上面那一行，不该按「两个独立行」的间距摆开。
         Layout.topMargin: -tokens.spaceXS
@@ -154,6 +155,7 @@ ColumnLayout {
         }
     }
     Item {
+        Layout.fillWidth: true
         Layout.preferredHeight: tokens.audioDynH
         Layout.topMargin: -tokens.spaceXS
         DynamicsPreview {
@@ -174,6 +176,7 @@ ColumnLayout {
         }
     }
     Item {
+        Layout.fillWidth: true
         Layout.preferredHeight: tokens.audioChainH
         Layout.topMargin: -tokens.spaceXS
         BypassChain {
@@ -225,6 +228,7 @@ ColumnLayout {
         }
     }
     Item {
+        Layout.fillWidth: true
         Layout.preferredHeight: tokens.audioDynLoudH
         Layout.topMargin: -tokens.spaceXS
         DynamicsPreview {
@@ -245,6 +249,7 @@ ColumnLayout {
         }
     }
     Item {
+        Layout.fillWidth: true
         Layout.preferredHeight: tokens.audioDynLoudH
         Layout.topMargin: -tokens.spaceXS
         DynamicsPreview {

@@ -38,6 +38,7 @@
 #include "window/SettingsWindow.h"
 #include "window/SystemChrome.h"
 #include "window/MpvRenderItem.h"
+#include "window/MpvD3D11Item.h"
 #include "window/SurfaceShape.h"
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -986,7 +987,12 @@ bool WindowController::start(int width, int height)
         if (QQuickItem *root = m_overlay->rootObject())
             host = root->findChild<QQuickItem *>(QStringLiteral("videoHost"));
         if (host) {
-            auto *item = new MpvRenderItem();
+            auto *item = 
+#if defined(Q_OS_WIN)
+                new MpvD3D11Item();
+#else
+                new MpvRenderItem();
+#endif
             item->setPlayerObject(m_player);
             item->setParentItem(host);
             item->setSize(host->size());

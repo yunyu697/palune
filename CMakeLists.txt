@@ -208,11 +208,15 @@ target_compile_definitions(palune_core PUBLIC
     PALUNE_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
 )
 if(WIN32)
+    # Qt 6 的 QRhi 公开头在版本目录下；Qt6::Gui 的 include 路径只到 include/QtGui 与 include，
+    # 直接 <rhi/qrhi.h> 找不到，这里补版本目录（MpvD3D11Item 用 QRhi 包原生 D3D11 纹理）。
+    target_include_directories(palune_core PRIVATE
+        "${Qt6_DIR}/../../../include/QtGui/${Qt6_VERSION}/QtGui")
     # ole32：ThumbnailProvider 用 IShellItemImageFactory（SHCreateItemFromParsingName）。
     # advapi32：CredentialStore 用 CredWriteW / CredReadW / CredDeleteW。
     # WindowsApp：SystemMediaControls 用 C++/WinRT（RoGetActivationFactory、
     # ISystemMediaTransportControlsInterop、GlobalSystemMediaTransportControlsSessionManager）。
-    target_link_libraries(palune_core PUBLIC user32 dwmapi shell32 psapi ole32 advapi32 WindowsApp)
+    target_link_libraries(palune_core PUBLIC user32 dwmapi shell32 psapi ole32 advapi32 WindowsApp d3d11)
 endif()
 
 # 系统媒体控制：三平台各一份后端 TU（facade 在 SystemMediaControls.cpp）。
@@ -289,6 +293,8 @@ qt_add_executable(Palune
     src/window/VideoWindow.h
     src/window/MpvRenderItem.cpp
     src/window/MpvRenderItem.h
+    src/window/MpvD3D11Item.cpp
+    src/window/MpvD3D11Item.h
     src/window/OverlayWindow.cpp
     src/window/OverlayWindow.h
     src/window/PipSnap.h
@@ -301,6 +307,13 @@ qt_add_executable(Palune
     src/m0/SelfTest.cpp
     src/m0/SelfTest.h
 )
+
+if(WIN32)
+    # Qt 6 的 QRhi 公开头在版本目录下；Qt6::Gui 的 include 路径只到 include/QtGui 与 include，
+    # 直接 <rhi/qrhi.h> 找不到，这里补版本目录（MpvD3D11Item 用 QRhi 包原生 D3D11 纹理）。
+    target_include_directories(Palune PRIVATE
+        "${Qt6_DIR}/../../../include/QtGui/${Qt6_VERSION}/QtGui")
+endif()
 
 qt_add_resources(Palune "app_resources"
     PREFIX "/"

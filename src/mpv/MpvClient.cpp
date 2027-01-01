@@ -19,6 +19,9 @@ extern "C" {
 #include <mpv/client.h>
 #include <mpv/render.h>
 #include <mpv/render_gl.h>
+#if defined(Q_OS_WIN)
+#include <mpv/render_d3d11.h>
+#endif
 }
 
 namespace palune {
@@ -79,6 +82,39 @@ void MpvClient::renderUpdateThunk(void *ctx)
                               Qt::QueuedConnection);
 }
 
+bool MpvClient::ensureRenderApiLoaded(QString *error)
+{
+    if (m_renderApi)
+        return true;
+    m_renderApi = new RenderApi;
+    const char *names[] = {"mpv_render_context_create", "mpv_render_context_free",
+                           "mpv_render_context_render", "mpv_render_context_set_update_callback",
+                           "mpv_render_context_set_parameter"};
+    // QLibrary::resolve 返回的是 QFunctionPointer（函数指针），不能落到 void* 里：
+    // MSVC 允许这条隐式转换，GCC 直接报 invalid conversion（CI 的 Linux 覆盖率构建就死在这）。
+    // 中间统一用 QFunctionPointer 收，再 reinterpret_cast 到各自函数指针类型，两端通吃。
+    QFunctionPointer fns[5] = {nullptr, nullptr, nullptr, nullptr, nullptr};
+    for (int i = 0; i < 5; ++i) {
+        fns[i] = m_library->resolve(names[i]);
+        if (!fns[i]) {
+            const QString missing = QString::fromLatin1(names[i]);
+            if (error)
+                *error = QCoreApplication::translate("Palune", "libmpv 缺少导出符号：%1").arg(missing);
+            Log::error(QStringLiteral("libmpv 缺少渲染导出符号：%1").arg(missing));
+            delete m_renderApi;
+            m_renderApi = nullptr;
+            return false;
+        }
+    }
+    m_renderApi->create = reinterpret_cast<decltype(m_renderApi->create)>(fns[0]);
+    m_renderApi->free = reinterpret_cast<decltype(m_renderApi->free)>(fns[1]);
+    m_renderApi->render = reinterpret_cast<decltype(m_renderApi->render)>(fns[2]);
+    m_renderApi->setUpdateCallback =
+        reinterpret_cast<decltype(m_renderApi->setUpdateCallback)>(fns[3]);
+    m_renderApi->setParameter = reinterpret_cast<decltype(m_renderApi->setParameter)>(fns[4]);
+    return true;
+}
+
 bool MpvClient::ensureRenderContext(void *(*getProcAddress)(void *, const char *), QString *error)
 {
     if (m_render)
@@ -93,32 +129,8 @@ bool MpvClient::ensureRenderContext(void *(*getProcAddress)(void *, const char *
             *error = QCoreApplication::translate("Palune", "缺少 GL 过程地址回调");
         return false;
     }
-    if (!m_renderApi) {
-        m_renderApi = new RenderApi;
-        const char *names[] = {"mpv_render_context_create", "mpv_render_context_free",
-                               "mpv_render_context_render", "mpv_render_context_set_update_callback",
-                               "mpv_render_context_set_parameter"};
-        // QLibrary::resolve 返回的是 QFunctionPointer（函数指针），不能落到 void* 里：
-        // MSVC 允许这条隐式转换，GCC 直接报 invalid conversion（CI 的 Linux 覆盖率构建就死在这）。
-        // 中间统一用 QFunctionPointer 收，再 reinterpret_cast 到各自函数指针类型，两端通吃。
-        QFunctionPointer fns[5] = {nullptr, nullptr, nullptr, nullptr, nullptr};
-        for (int i = 0; i < 5; ++i) {
-            fns[i] = m_library->resolve(names[i]);
-            if (!fns[i]) {
-                const QString missing = QString::fromLatin1(names[i]);
-                if (error)
-                    *error = QCoreApplication::translate("Palune", "libmpv 缺少导出符号：%1").arg(missing);
-                Log::error(QStringLiteral("libmpv 缺少渲染导出符号：%1").arg(missing));
-                return false;
-            }
-        }
-        m_renderApi->create = reinterpret_cast<decltype(m_renderApi->create)>(fns[0]);
-        m_renderApi->free = reinterpret_cast<decltype(m_renderApi->free)>(fns[1]);
-        m_renderApi->render = reinterpret_cast<decltype(m_renderApi->render)>(fns[2]);
-        m_renderApi->setUpdateCallback =
-            reinterpret_cast<decltype(m_renderApi->setUpdateCallback)>(fns[3]);
-        m_renderApi->setParameter = reinterpret_cast<decltype(m_renderApi->setParameter)>(fns[4]);
-    }
+    if (!ensureRenderApiLoaded(error))
+        return false;
 
     mpv_opengl_init_params gl{};
     gl.get_proc_address = getProcAddress;
@@ -146,6 +158,63 @@ bool MpvClient::ensureRenderContext(void *(*getProcAddress)(void *, const char *
     Log::info(QStringLiteral("mpv 渲染上下文已创建（OPENGL，单窗管线）"));
     return true;
 }
+
+#if defined(Q_OS_WIN)
+bool MpvClient::ensureD3D11RenderContext(void *device, QString *error)
+{
+    if (m_render)
+        return true;
+    if (!m_available || !m_mpv || !m_library) {
+        if (error)
+            *error = QCoreApplication::translate("Palune", "mpv 尚未初始化，无法建渲染上下文");
+        return false;
+    }
+    if (!device) {
+        if (error)
+            *error = QCoreApplication::translate("Palune", "缺少 D3D11 设备");
+        return false;
+    }
+    if (!ensureRenderApiLoaded(error))
+        return false;
+    mpv_d3d11_init_params d3d{};
+    d3d.device = device;
+    // advanced control 关掉，理由同 GL 路径：只要「有新帧就重画」。
+    int advanced = 0;
+    mpv_render_param params[] = {
+        {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_D3D11)},
+        {MPV_RENDER_PARAM_D3D11_INIT_PARAMS, &d3d},
+        {MPV_RENDER_PARAM_ADVANCED_CONTROL, &advanced},
+        {MPV_RENDER_PARAM_INVALID, nullptr},
+    };
+    mpv_render_context *ctx = nullptr;
+    const int rc = m_renderApi->create(&ctx, m_mpv, params);
+    if (rc < 0 || !ctx) {
+        const QString detail = QString::fromUtf8(m_api->errorString(rc));
+        if (error)
+            *error = QCoreApplication::translate("Palune", "mpv_render_context_create(D3D11) 失败：%1").arg(detail);
+        Log::error(QStringLiteral("mpv_render_context_create(D3D11) 失败：rc=%1 %2").arg(rc).arg(detail));
+        return false;
+    }
+    m_render = ctx;
+    m_renderApi->setUpdateCallback(m_render, &MpvClient::renderUpdateThunk, this);
+    Log::info(QStringLiteral("mpv 渲染上下文已创建（D3D11，单窗零拷贝管线）"));
+    return true;
+}
+
+void MpvClient::renderD3D11Frame(void *texture, int width, int height)
+{
+    if (!m_render || !m_renderApi || !m_renderApi->render || !texture || width <= 0 || height <= 0)
+        return;
+    mpv_d3d11_fbo target{};
+    target.tex = texture;
+    mpv_render_param params[] = {
+        {MPV_RENDER_PARAM_D3D11_FBO, &target},
+        {MPV_RENDER_PARAM_INVALID, nullptr},
+    };
+    m_renderApi->render(m_render, params);
+    m_renderedFrameCount.fetch_add(1, std::memory_order_relaxed);
+}
+#endif
 
 void MpvClient::setStageBackground(const QString &color)
 {
@@ -369,13 +438,12 @@ void MpvClient::applyOptions(qintptr wid)
         const QByteArray ctxEnv = qEnvironmentVariable("PALUNE_MPV_GPU_CONTEXT").toUtf8();
         opt("gpu-context", ctxEnv.isEmpty() ? "d3d11" : ctxEnv.constData());
     }
-    // 渲染管线下 mpv 用的是调用方交进来的那个 GL 上下文：gpu-api 必须是 opengl，
-    // hwdec 只能选能跨到 GL 的种类（d3d11va 只有 ANGLE 路线可用，WGL 下会整体回落软解）。
-    // auto-safe 让 mpv 自己挑一个真能用的，挑到什么由 hwdec 属性读回来记账。
+    // Windows 单窗零拷贝：mpv 用调用方交进来的 D3D11 设备建渲染上下文，
+    // gpu-api 必须是 d3d11，hwdec 直接走 d3d11va（与 Qt RHI 同一个设备，不回落拷贝）。
     const QByteArray hwdecEnv = qEnvironmentVariable("PALUNE_MPV_HWDEC").toUtf8();
     if (renderApi) {
-        opt("gpu-api", "opengl");
-        opt("hwdec", hwdecEnv.isEmpty() ? "auto-safe" : hwdecEnv.constData());
+        opt("gpu-api", "d3d11");
+        opt("hwdec", hwdecEnv.isEmpty() ? "d3d11va" : hwdecEnv.constData());
     } else {
         opt("hwdec", hwdecEnv.isEmpty() ? "d3d11va" : hwdecEnv.constData());
     }
@@ -1657,10 +1725,8 @@ void MpvClient::setHwdecMode(const QString &mode)
 {
     QByteArray value = "auto-safe";
 #if defined(Q_OS_WIN)
-    // 自动：老路（窗口式 VO）Windows 上仍是 d3d11va；显式 off 关闭硬解。
-    // T-74 单窗渲染管线下走的是 WGL 桌面 GL：d3d11va 建不出设备（mpv 日志 "Could not create device"），
-    // 硬写只会整体回落软解，所以这里换 auto-safe —— 让 mpv 挑真能用的（NVIDIA 上 cuda 可用）。
-    value = m_singleWindowPipeline ? "auto-safe" : "d3d11va";
+    // D3D11 渲染路径（单窗零拷贝与窗口式 VO）都直接走 d3d11va；显式 off 才关硬解。
+    value = "d3d11va";
 #elif defined(Q_OS_MACOS)
     value = "videotoolbox";
 #endif
@@ -1668,7 +1734,7 @@ void MpvClient::setHwdecMode(const QString &mode)
         value = "no";
     else if (mode == QLatin1String("hardware")) {
 #if defined(Q_OS_WIN)
-        value = m_singleWindowPipeline ? "auto-safe" : "d3d11va";
+        value = "d3d11va";
 #elif defined(Q_OS_MACOS)
         value = "videotoolbox";
 #else

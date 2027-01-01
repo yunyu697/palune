@@ -261,11 +261,14 @@ void startupMessageHandler(QtMsgType type, const QMessageLogContext &, const QSt
 
 int main(int argc, char *argv[])
 {
-    // T-74 单窗渲染管线：视频画面由 mpv 的 OpenGL 渲染上下文画进场景图里的 FBO，
-    // 所以渲染后端必须固定成 OpenGL。默认的 D3D11 后端下 QQuickFramebufferObject
-    // 拿不到可用的 GL 上下文，mpv 的 OPENGL 渲染 API 也就无处落脚。
+    // Windows 单窗零拷贝（T-128）：Qt Quick 走 D3D11 RHI，mpv 用同一个 ID3D11Device
+    // 建 D3D11 渲染上下文直接画进场景图纹理（d3d11va 零拷贝）；macOS/Linux 仍走 OpenGL FBO。
     // 这一行必须在任何 QQuickWindow 之前跑（QML 里的视频项依赖它）。
+#if defined(Q_OS_WIN)
+    QQuickWindow::setGraphicsApi(QSGRendererInterface::Direct3D11);
+#else
     QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
+#endif
     StartupClock::mark();
     if (hasArg(argc, argv, "--version")) {
         const QString version = QStringLiteral(PALUNE_VERSION);

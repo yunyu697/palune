@@ -17,7 +17,10 @@ S3 拖动预览 issueScrubSeek 只发 absolute+keyframes；
 S4 松手 seekTo 一律调用 m_player->seek(target)，不得按 scrubLandedTarget 跳过；
 S5 SeekBar 按下走 seekPress（不立刻 scrubMoved），只有位移 >2px 才 scrubStarted；
 S6 按住预定位 pressSeek 存在且用 absolute+exact，看门狗与完成计数保留；
-S7 机侧探针保留 --seek-latency-probe，覆盖 playing/click/drag/paused 且出口含「续播前进 ≥0.05s」。
+S7 机侧探针保留 --seek-latency-probe，覆盖 playing/click/drag/paused 且出口含「续播前进 ≥0.05s」；
+S8 Windows 单窗走 Qt Quick Direct3D11 RHI + libmpv D3D11 render API 零拷贝：主程序强制 Direct3D11、
+   mpv 设 gpu-api=d3d11 / hwdec=d3d11va、渲染项用 D3D11 render context 直接画进 RHI 纹理、
+   窗口在 Windows 下创建 MpvD3D11Item，且不留临时调试环境变量开关。
 """
 
 from __future__ import annotations
@@ -33,6 +36,8 @@ WINDOW = ROOT / "src" / "window" / "WindowController.cpp"
 SEEK = ROOT / "qml" / "components" / "SeekBar.qml"
 MAIN = ROOT / "src" / "app" / "main.cpp"
 APP = ROOT / "src" / "app" / "AppController.cpp"
+D3D_ITEM = ROOT / "src" / "window" / "MpvD3D11Item.cpp"
+CMAKE = ROOT / "CMakeLists.txt"
 
 failures: list[str] = []
 
@@ -72,6 +77,8 @@ def main() -> int:
     seek = read(SEEK)
     main_cpp = read(MAIN)
     app = read(APP)
+    d3d_item = read(D3D_ITEM)
+    cmake = read(CMAKE)
 
     # S1 seek() 单次精确 + 命令后立刻放声 + 按住预定位复用
     seek_fn = block(mpv, "void MpvClient::seek(double seconds)")
@@ -171,11 +178,35 @@ def main() -> int:
     else:
         failures.append("S7 找不到 runSeekLatencyProbe 实现")
 
+    # S8 Windows D3D11 零拷贝单窗管线
+    win_api = re.search(r"#if defined\(Q_OS_WIN\)(.*?)#else(.*?)#endif", main_cpp, re.S)
+    if not win_api or "QSGRendererInterface::Direct3D11" not in win_api.group(1):
+        failures.append("S8 main.cpp Windows 分支没有强制 Qt Quick Direct3D11：会退回 OpenGL/copy 路径")
+    if "QSGRendererInterface::OpenGL" not in (win_api.group(2) if win_api else ""):
+        failures.append("S8 main.cpp 非 Windows 分支没有保留 OpenGL FBO 回退")
+    if 'opt("gpu-api", "d3d11")' not in mpv or '"d3d11va"' not in mpv:
+        failures.append("S8 MpvClient Windows 渲染没有设 gpu-api=d3d11 / hwdec=d3d11va：零拷贝不成立")
+    if "MPV_RENDER_API_TYPE_D3D11" not in mpv or "MPV_RENDER_API_TYPE_OPENGL" in block(mpv, "bool MpvClient::ensureD3D11RenderContext(void *device, QString *error)"):
+        failures.append("S8 MpvClient 的 D3D11 渲染上下文没有走 D3D11 render API")
+    if "ensureD3D11RenderContext" not in d3d_item or "renderD3D11Frame" not in d3d_item \
+            or "createFrom(" not in d3d_item or "createTextureFromRhiTexture" not in d3d_item:
+        failures.append("S8 MpvD3D11Item 没有把 D3D11 原生纹理包成 QRhi/QSG 纹理并逐帧渲染")
+    if "new MpvD3D11Item()" not in window or "new MpvRenderItem()" not in window:
+        failures.append("S8 WindowController 缺 Windows D3D11 项或非 Windows OpenGL 项分支")
+    if "src/window/MpvD3D11Item.cpp" not in cmake or "d3d11" not in cmake:
+        failures.append("S8 CMakeLists 未编译 MpvD3D11Item 或未链接 d3d11")
+    for path_name, source in (("main.cpp", main_cpp), ("MpvClient.cpp", mpv),
+                              ("MpvD3D11Item.cpp", d3d_item), ("WindowController.cpp", window),
+                              ("AppController.cpp", app)):
+        for marker in ("PALUNE_D3D11_TRACE", "PALUNE_PROBE_PUMP", "PALUNE_D3D11_NO_VSYNC", "PALUNE_QSG_PACE_TRACE", "PALUNE_PROBE_GRAB"):
+            if marker in source:
+                failures.append(f"S8 {path_name} 残留临时调试开关 {marker}")
+
     if failures:
         for item in failures:
             print(f"[FAIL] {item}")
         return 1
-    print("[PASS] 定位响应门禁：按住预定位→松手立刻放声→越过目标续播（S1–S7）")
+    print("[PASS] 定位响应门禁：按住预定位→松手立刻放声→越过目标续播 + D3D11 零拷贝管线（S1–S8）")
     return 0
 
 

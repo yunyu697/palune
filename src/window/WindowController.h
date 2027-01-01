@@ -9,6 +9,7 @@
 #include <QUrl>
 
 class QTimer;
+class QQuickItem;
 
 #include "window/OverlayWindow.h"
 
@@ -503,7 +504,7 @@ private:
 
     OverlayWindow *m_overlay = nullptr;
     // 单窗渲染管线的视频渲染项（挂在 QML 的 videoHost 宿主上，所有权交给场景图）。
-    MpvRenderItem *m_renderItem = nullptr;
+    QQuickItem *m_renderItem = nullptr;
     SettingsWindow *m_settingsWindow = nullptr;
     bool m_ready = false;
     // 首帧只打点一次（frameSwapped 每帧都会来）。

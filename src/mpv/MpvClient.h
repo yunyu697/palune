@@ -90,6 +90,12 @@ public:
     bool initialized() const { return m_initialized; }
     // 把当前帧画进调用方**已经绑定**的那个帧缓冲：fbo 传它的 id，w/h 是物理像素。
     void renderFrame(int fbo, int width, int height);
+#if defined(Q_OS_WIN)
+    // Windows 单窗零拷贝：mpv 用调用方（Qt RHI）的 ID3D11Device 建 D3D11 渲染上下文，
+    // 每帧直接把画面渲染进调用方提供的 ID3D11Texture2D（d3d11va 零拷贝，不经过 CPU）。
+    bool ensureD3D11RenderContext(void *device, QString *error);
+    void renderD3D11Frame(void *texture, int width, int height);
+#endif
     // 无片时的舞台底色：渲染管线下没有「视频窗调色板」可刷，改成 mpv 的背景色。
     void setStageBackground(const QString &color);
 
@@ -411,6 +417,7 @@ private:
 
     struct Api;
     struct RenderApi;
+    bool ensureRenderApiLoaded(QString *error);
     // mpv 渲染上下文的更新回调（在 mpv 的渲染线程上跑，必须转投 GUI 线程）。
     static void renderUpdateThunk(void *ctx);
     static void wakeupThunk(void *ctx);

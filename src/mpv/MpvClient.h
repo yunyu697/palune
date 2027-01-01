@@ -408,6 +408,8 @@ private:
     void onShadowPrewarmReady();
     void onShadowPrewarmFailed(const QString &reason);
     bool shadowReadyAt(double target) const;
+    void startShadowPreroll(double target);
+    void stopShadowPreroll();
     void switchToShadowAndResume();
     void fallbackSeekOnActive(double target);
     void cancelShadowState();
@@ -445,6 +447,7 @@ private:
     bool ensureRenderApiLoaded(QString *error);
     // mpv 渲染上下文的更新回调（在 mpv 的渲染线程上跑，必须转投 GUI 线程）。
     static void renderUpdateThunk(void *ctx);
+    static void shadowRenderUpdateThunk(void *ctx);
     static void wakeupThunk(void *ctx);
     Api *m_api = nullptr;
     RenderApi *m_renderApi = nullptr;
@@ -599,6 +602,14 @@ private:
     std::mutex m_renderMutex;
     mpv_handle *m_shadowMpv = nullptr;
     mpv_render_context *m_shadowRender = nullptr;
+    // 影子内核的渲染更新必须由我们自己驱动，否则 vo=libmpv 会卡在
+    // 「等待首帧被取走」直到 200ms 超时才完成 seek。用一张 64x64 离屏纹理
+    // 把影子帧取走，不显示到界面。
+    std::atomic<bool> m_shadowFramePending{false};
+    void *m_shadowDummyTexture = nullptr;
+    void *m_shadowDevice = nullptr;
+    int m_shadowDummyWidth = 0;
+    int m_shadowDummyHeight = 0;
     std::atomic<bool> m_shadowInitScheduled{false};
     bool m_shadowLoaded = false;
     double m_shadowPos = 0.0;
@@ -612,6 +623,11 @@ private:
     bool m_shadowSwitchPending = false;
     double m_shadowSwitchTarget = -1.0;
     bool m_shadowSwitchPlay = false;
+    // 按下后影子已就绪：静音预滚一小段，让音频输出与渲染先跑起来，松手切过去即动。
+    bool m_shadowPrerolling = false;
+    bool m_shadowPrerollBlocked = false;
+    double m_shadowPrerollTarget = -1.0;
+    QTimer *m_shadowPrerollTimer = nullptr;
     QElapsedTimer m_shadowPrewarmTimer;
     QTimer *m_shadowWatchdog = nullptr;
     // 用户显式添加的外挂字幕：影子内核加载文件后按同顺序重放，轨道号才对得上。

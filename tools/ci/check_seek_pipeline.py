@@ -217,6 +217,8 @@ def main() -> int:
     # S9 影子内核预解码（T-130）：悬停预热、按下预热、松手交接、失败兜底与门禁登记
     for fn in ("bool MpvClient::createShadowCoreD3D11(void *device)",
                "void MpvClient::requestShadowPrewarm(double target, bool forceRetarget)",
+               "void MpvClient::startShadowPreroll(double target)",
+               "void MpvClient::stopShadowPreroll()",
                "void MpvClient::switchToShadowAndResume()"):
         if not block(mpv, fn):
             failures.append(f"S9 缺影子内核实现：{fn}")
@@ -229,6 +231,18 @@ def main() -> int:
     press_fn = block(mpv, "void MpvClient::pressSeek(double seconds)")
     if press_fn and "requestShadowPrewarm(target, true)" not in press_fn:
         failures.append("S9 pressSeek 没走影子内核预热：按住期间仍只在主内核上回扫")
+    if press_fn and "startShadowPreroll(target)" not in press_fn:
+        failures.append("S9 pressSeek 没在就绪时启动静音预滚：松手切换后还要等音频输出启动")
+    switch_fn = block(mpv, "void MpvClient::switchToShadowAndResume()")
+    if switch_fn and ("m_shadowPrerolling" not in switch_fn
+                      or 'getProperty(m_shadowMpv, "time-pos"' not in switch_fn):
+        failures.append("S9 switchToShadowAndResume 没处理预滚中的实时位置与静音恢复")
+    if 'm_shadowPrerollTimer->setInterval(200)' not in mpv:
+        failures.append("S9 缺静音预滚上限：长按进度条后松手位置会提前一截")
+    if ('m_shadowFramePending.exchange(false)' not in mpv
+            or 'm_shadowDummyTexture' not in mpv
+            or 'shadowRenderUpdateThunk' not in mpv):
+        failures.append("S9 影子离屏帧没被取走：vo=libmpv 会等 200ms 超时才完成预热")
 
     if failures:
         for item in failures:

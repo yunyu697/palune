@@ -115,7 +115,7 @@ Item {
 
     readonly property Tokens tokens: Tokens
 
-    // 悬停停稳 70ms 后通知后台预热目标落点（影子内核提前精确解码），松手即可直接续播。
+    // 悬停停稳 30ms 后通知后台预热目标落点（影子内核提前精确解码），松手即可直接续播。
     function scheduleHoverPrewarm() {
         if (hoverPrewarmTimer.targetMs < 0 && seek.hoverRatio < 0)
             return
@@ -127,7 +127,7 @@ Item {
     Timer {
         id: hoverPrewarmTimer
         property real targetMs: -1
-        interval: 70
+        interval: 30
         repeat: false
         onTriggered: {
             if (hoverPrewarmTimer.targetMs >= 0 && seek.hoverRatio >= 0

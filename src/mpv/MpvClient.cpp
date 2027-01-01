@@ -16,6 +16,10 @@
 #include <clocale>
 #endif
 
+#if defined(Q_OS_WIN)
+#include <d3d11.h>
+#endif
+
 extern "C" {
 #include <mpv/client.h>
 #include <mpv/render.h>
@@ -79,6 +83,18 @@ void MpvClient::renderUpdateThunk(void *ctx)
     auto *self = static_cast<MpvClient *>(ctx);
     if (!self)
         return;
+    QMetaObject::invokeMethod(self, [self]() { emit self->renderFrameReady(); },
+                              Qt::QueuedConnection);
+}
+
+void MpvClient::shadowRenderUpdateThunk(void *ctx)
+{
+    // 影子内核有新帧可取：置位后交给渲染线程在绘制 active 时顺带取走，
+    // 同线程串行调用 mpv_render，避免与 Qt RHI 的 D3D11 立即上下文冲突。
+    auto *self = static_cast<MpvClient *>(ctx);
+    if (!self)
+        return;
+    self->m_shadowFramePending.store(true);
     QMetaObject::invokeMethod(self, [self]() { emit self->renderFrameReady(); },
                               Qt::QueuedConnection);
 }
@@ -225,6 +241,45 @@ void MpvClient::renderD3D11Frame(void *texture, int width, int height)
     };
     m_renderApi->render(m_render, params);
     m_renderedFrameCount.fetch_add(1, std::memory_order_relaxed);
+    // 影子内核的待取帧顺手在这里取走：同一线程、同一设备、同一把锁。
+    // 离屏纹理必须与真实输出同尺寸：尺寸不同会让 mpv 在切内核后重建输出/重编着色器，
+    // 松手后白等一百多毫秒。
+    if (m_shadowFramePending.exchange(false) && m_shadowRender) {
+        if (!m_shadowDummyTexture || m_shadowDummyWidth != width || m_shadowDummyHeight != height) {
+            if (m_shadowDummyTexture) {
+                static_cast<ID3D11Texture2D *>(m_shadowDummyTexture)->Release();
+                m_shadowDummyTexture = nullptr;
+            }
+            if (m_shadowDevice) {
+                ID3D11Device *dev = static_cast<ID3D11Device *>(m_shadowDevice);
+                D3D11_TEXTURE2D_DESC desc{};
+                desc.Width = UINT(width);
+                desc.Height = UINT(height);
+                desc.MipLevels = 1;
+                desc.ArraySize = 1;
+                desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+                desc.SampleDesc.Count = 1;
+                desc.Usage = D3D11_USAGE_DEFAULT;
+                desc.BindFlags = D3D11_BIND_RENDER_TARGET;
+                ID3D11Texture2D *dummy = nullptr;
+                const HRESULT hr = dev->CreateTexture2D(&desc, nullptr, &dummy);
+                if (SUCCEEDED(hr) && dummy) {
+                    m_shadowDummyTexture = dummy;
+                    m_shadowDummyWidth = width;
+                    m_shadowDummyHeight = height;
+                }
+            }
+        }
+        if (m_shadowDummyTexture) {
+            mpv_d3d11_fbo shadowTarget{};
+            shadowTarget.tex = m_shadowDummyTexture;
+            mpv_render_param shadowParams[] = {
+                {MPV_RENDER_PARAM_D3D11_FBO, &shadowTarget},
+                {MPV_RENDER_PARAM_INVALID, nullptr},
+            };
+            m_renderApi->render(m_shadowRender, shadowParams);
+        }
+    }
 }
 #endif
 
@@ -270,7 +325,8 @@ bool MpvClient::createShadowCoreD3D11(void *device)
     }
     m_shadowMpv = h;
     m_shadowRender = ctx;
-    m_renderApi->setUpdateCallback(ctx, &MpvClient::renderUpdateThunk, this);
+    m_renderApi->setUpdateCallback(ctx, &MpvClient::shadowRenderUpdateThunk, this);
+    m_shadowDevice = device;
     cancelShadowState();
     syncShadowSettings();
     if (!m_filePath.isEmpty())
@@ -293,6 +349,7 @@ void MpvClient::destroyShadowCore()
         return;
     }
     cancelShadowState();
+    m_shadowFramePending.store(false);
     if (m_shadowRender && m_renderApi) {
         if (m_renderApi->setUpdateCallback)
             m_renderApi->setUpdateCallback(m_shadowRender, nullptr, nullptr);
@@ -300,6 +357,18 @@ void MpvClient::destroyShadowCore()
             m_renderApi->free(m_shadowRender);
     }
     m_shadowRender = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(m_renderMutex);
+#if defined(Q_OS_WIN)
+        if (m_shadowDummyTexture) {
+            static_cast<ID3D11Texture2D *>(m_shadowDummyTexture)->Release();
+        }
+#endif
+        m_shadowDummyTexture = nullptr;
+        m_shadowDummyWidth = 0;
+        m_shadowDummyHeight = 0;
+        m_shadowDevice = nullptr;
+    }
     if (m_shadowMpv) {
         m_api->terminateDestroy(m_shadowMpv);
         m_shadowMpv = nullptr;
@@ -315,8 +384,11 @@ void MpvClient::loadFileOnShadow(const QString &absolute)
 {
     if (!m_shadowMpv || !m_api)
         return;
-    int flag = 1;
-    m_api->setProperty(m_shadowMpv, "pause", MPV_FORMAT_FLAG, &flag);
+    stopShadowPreroll();
+    int muteFlag = 1;
+    m_api->setProperty(m_shadowMpv, "mute", MPV_FORMAT_FLAG, &muteFlag);
+    int pauseFlag = 0;
+    m_api->setProperty(m_shadowMpv, "pause", MPV_FORMAT_FLAG, &pauseFlag);
     const QByteArray fileUtf8 = absolute.toUtf8();
     const char *args[] = {"loadfile", fileUtf8.constData(), "replace", nullptr};
     const int rc = m_api->command(m_shadowMpv, args);
@@ -361,6 +433,7 @@ void MpvClient::syncShadowSettings()
         m_api->freeString(raw);
     }
     int flag = 1;
+    m_api->setProperty(m_shadowMpv, "mute", MPV_FORMAT_FLAG, &flag);
     m_api->setProperty(m_shadowMpv, "pause", MPV_FORMAT_FLAG, &flag);
 }
 
@@ -403,6 +476,8 @@ void MpvClient::syncShadowTrackState()
 
 void MpvClient::cancelShadowState()
 {
+    if (m_shadowPrerolling)
+        stopShadowPreroll();
     if (m_shadowWatchdog)
         m_shadowWatchdog->stop();
     m_shadowPrewarmActive = false;
@@ -471,13 +546,54 @@ void MpvClient::prewarmSeek(double seconds)
 {
     if (!m_initialized || m_live || m_filePath.isEmpty())
         return;
-    requestShadowPrewarm(seconds, false);
+    // 悬停目标随时变化：新目标立刻抢占在飞的旧目标，别等过期目标准备完。
+    requestShadowPrewarm(seconds, true);
 }
 
 bool MpvClient::shadowReadyAt(double target) const
 {
     return shadowAvailable() && m_shadowLoaded && m_shadowReady
            && qAbs(m_shadowReadyTarget - target) <= 0.05;
+}
+
+void MpvClient::startShadowPreroll(double target)
+{
+    if (!shadowAvailable() || !m_shadowMpv || !m_api || !m_shadowLoaded)
+        return;
+    if (m_shadowPrerolling || m_paused || m_scrubActive || m_shadowPrerollBlocked
+            || !shadowReadyAt(target))
+        return;
+    int mute = 1;
+    if (m_api->setProperty(m_shadowMpv, "mute", MPV_FORMAT_FLAG, &mute) < 0)
+        return;
+    int pause = 0;
+    if (m_api->setProperty(m_shadowMpv, "pause", MPV_FORMAT_FLAG, &pause) < 0)
+        return;
+    m_shadowPrerolling = true;
+    m_shadowPrerollTarget = target;
+    if (m_shadowPrerollTimer) {
+        m_shadowPrerollTimer->setInterval(200);
+        m_shadowPrerollTimer->start();
+    }
+    Log::info(QStringLiteral("影子内核静音预滚：目标 %1s").arg(target, 0, 'f', 3));
+}
+
+void MpvClient::stopShadowPreroll()
+{
+    if (!m_shadowPrerolling)
+        return;
+    if (m_shadowPrerollTimer)
+        m_shadowPrerollTimer->stop();
+    m_shadowPrerolling = false;
+    m_shadowPrerollTarget = -1.0;
+    if (m_shadowMpv && m_api) {
+        int pause = 1;
+        m_api->setProperty(m_shadowMpv, "pause", MPV_FORMAT_FLAG, &pause);
+        int mute = 1;
+        m_api->setProperty(m_shadowMpv, "mute", MPV_FORMAT_FLAG, &mute);
+    }
+    m_shadowReady = false;
+    m_shadowReadyTarget = -1.0;
 }
 
 void MpvClient::handleShadowEvents()
@@ -507,9 +623,13 @@ void MpvClient::handleShadowEvent(mpv_event *event)
         m_shadowPrewarmActive = false;
         break;
     case MPV_EVENT_FILE_LOADED: {
+        // 加载期不暂停是为了把音频输出（AO）一并初始化；文件一就绪立刻停住等预热。
+        int pauseFlag = 1;
+        m_api->setProperty(m_shadowMpv, "pause", MPV_FORMAT_FLAG, &pauseFlag);
         m_shadowLoaded = true;
         m_shadowReady = false;
         m_shadowReadyTarget = -1.0;
+        m_shadowPos = 0.0;
         m_shadowEof = false;
         double d = -1.0;
         if (m_api->getProperty(m_shadowMpv, "duration", MPV_FORMAT_DOUBLE, &d) >= 0 && d > 0.0)
@@ -603,6 +723,10 @@ void MpvClient::onShadowPrewarmReady()
         fallbackSeekOnActive(want);
         return;
     }
+    if (m_pressSeekActive && !m_paused && !m_scrubActive && !m_shadowPrerollBlocked
+            && qAbs(target - m_pressSeekTarget) <= 0.05) {
+        startShadowPreroll(target);
+    }
     if (m_shadowWantedTarget >= 0.0) {
         if (qAbs(m_shadowWantedTarget - target) <= 0.05)
             m_shadowWantedTarget = -1.0;
@@ -639,6 +763,23 @@ void MpvClient::switchToShadowAndResume()
     if (!shadowAvailable() || !m_shadowReady || !m_mpv || !m_shadowMpv)
         return;
     const double target = m_shadowReadyTarget;
+    const bool wasPrerolling = m_shadowPrerolling;
+    if (m_shadowPrerollTimer)
+        m_shadowPrerollTimer->stop();
+    m_shadowPrerolling = false;
+    m_shadowPrerollBlocked = false;
+    m_shadowPrerollTarget = -1.0;
+    // 影子内核一直静音待命，接管时恢复用户的静音态；预滚中还要按实时位置交接。
+    {
+        int muteFlag = m_muted ? 1 : 0;
+        m_api->setProperty(m_shadowMpv, "mute", MPV_FORMAT_FLAG, &muteFlag);
+    }
+    if (wasPrerolling) {
+        double livePos = -1.0;
+        if (m_api->getProperty(m_shadowMpv, "time-pos", MPV_FORMAT_DOUBLE, &livePos) >= 0
+                && livePos > -1e8)
+            m_shadowPos = livePos;
+    }
     const double incomingPos = m_shadowPos > 0.0 ? m_shadowPos : target;
     const double incomingDuration = m_shadowDuration > 0.0 ? m_shadowDuration : m_duration;
     const bool play = !m_paused;
@@ -651,6 +792,17 @@ void MpvClient::switchToShadowAndResume()
     {
         std::lock_guard<std::mutex> lock(m_renderMutex);
         std::swap(m_render, m_shadowRender);
+    }
+    // 渲染上下文随内核换了角色：更新回调也要跟着换回来，影子待取帧标记清掉。
+    m_shadowFramePending.store(false);
+    m_renderApi->setUpdateCallback(m_render, &MpvClient::renderUpdateThunk, this);
+    m_renderApi->setUpdateCallback(m_shadowRender, &MpvClient::shadowRenderUpdateThunk, this);
+    // 退下来的旧 active 变成影子，保持暂停且静音待命。
+    {
+        int shadowPause = 1;
+        int shadowMute = 1;
+        m_api->setProperty(m_shadowMpv, "pause", MPV_FORMAT_FLAG, &shadowPause);
+        m_api->setProperty(m_shadowMpv, "mute", MPV_FORMAT_FLAG, &shadowMute);
     }
 
     // 旧 active 退为影子：记录其状态，清掉一切待切换标记。
@@ -685,7 +837,10 @@ void MpvClient::switchToShadowAndResume()
     m_shadowSwitchPlay = false;
     if (m_scrubWatchdog)
         m_scrubWatchdog->stop();
-    m_seekSawTarget = qAbs(m_position - m_seekTarget) <= 0.15 || qAbs(m_position - target) <= 0.15;
+    // 预滚已经静音播过目标一截（可能 >0.15s），只要落在目标之后的一小段内
+    // 都算「已越过目标」；否则 m_seekSawTarget 永远不置位，要等 4s 看门狗。
+    m_seekSawTarget = qAbs(m_position - m_seekTarget) <= 0.15 || qAbs(m_position - target) <= 0.15
+                      || (m_position >= target - 0.10 && m_position <= target + 1.0);
 
     int newPause = play ? 0 : 1;
     m_api->setProperty(m_mpv, "pause", MPV_FORMAT_FLAG, &newPause);
@@ -703,6 +858,11 @@ void MpvClient::switchToShadowAndResume()
     emit renderFrameReady();
 
     if (m_seekActive && !play) {
+        if (m_seekSequenceTimer.isValid())
+            m_lastSeekExactMs = m_seekSequenceTimer.elapsed();
+        finishFinalSeek();
+    } else if (m_seekActive && play && m_seekSawTarget && m_position > target + 0.005) {
+        // 切过来时影子已经越过目标在播：定位就在切换这一刻完成。
         if (m_seekSequenceTimer.isValid())
             m_lastSeekExactMs = m_seekSequenceTimer.elapsed();
         finishFinalSeek();
@@ -784,6 +944,19 @@ MpvClient::MpvClient(QObject *parent)
     connect(m_shadowWatchdog, &QTimer::timeout, this, [this]() {
         if (m_shadowPrewarmActive || m_shadowSwitchPending)
             onShadowPrewarmFailed(QStringLiteral("等待影子内核预热超时"));
+    });
+    // 静音预滚只在按下的一小段时间里赚启动延迟；按住超过 200ms 就退回目标帧停住，
+    // 否则松手时位置会比点击位置提前一截。
+    m_shadowPrerollTimer = new QTimer(this);
+    m_shadowPrerollTimer->setSingleShot(true);
+    connect(m_shadowPrerollTimer, &QTimer::timeout, this, [this]() {
+        if (!m_shadowPrerolling || !m_pressSeekActive || m_scrubActive)
+            return;
+        const double target = m_pressSeekTarget;
+        m_shadowPrerollBlocked = true;
+        stopShadowPreroll();
+        if (target >= 0.0)
+            requestShadowPrewarm(target, true);
     });
 }
 
@@ -983,9 +1156,10 @@ void MpvClient::applyCoreOptions(mpv_handle *mpv, qintptr wid, bool shadow)
     opt("screenshot-high-bit-depth", "yes");
     // 无片时 mpv 用背景色填输出面（单窗渲染管线下这就是舞台底色，见 setStageBackground）。
     opt("background-color", "#0b0c10");
-    // 影子内核永远停在暂停态等预热；松手切换时再解除暂停。
+    // 影子内核未接管时永远静音；加载阶段先不暂停，让 mpv 把音频输出一起初始化，
+    // FILE_LOADED 后立刻暂停回等待态——否则每次预热 seek 都要临时建 AO，白白多 200ms。
     if (shadow)
-        opt("pause", "yes");
+        opt("mute", "yes");
 
     if (wid != 0 && !qEnvironmentVariableIsSet("PALUNE_MPV_NO_WID") && !renderApi) {
         int64_t handle = static_cast<int64_t>(wid);
@@ -1103,6 +1277,9 @@ void MpvClient::setPaused(bool paused)
 
 void MpvClient::cancelFinalSeekForScrub()
 {
+    if (m_shadowPrerolling)
+        stopShadowPreroll();
+    m_shadowPrerollBlocked = false;
     if (m_seekWatchdog)
         m_seekWatchdog->stop();
     m_shadowSwitchPending = false;
@@ -1198,6 +1375,7 @@ void MpvClient::pressSeek(double seconds)
     m_pressSeekActive = true;
     m_pressSeekOnShadow = shadowAvailable() && !m_live && !m_filePath.isEmpty();
     m_pressSeekTarget = target;
+    m_shadowPrerollBlocked = false;
     m_seekActive = true;
     m_seekSawTarget = qAbs(m_position - target) <= 0.10;
     m_seekTarget = target;
@@ -1209,6 +1387,8 @@ void MpvClient::pressSeek(double seconds)
     }
     if (m_pressSeekOnShadow) {
         requestShadowPrewarm(target, true);
+        if (!m_paused && shadowReadyAt(target))
+            startShadowPreroll(target);
     } else {
         const QByteArray value = QByteArray::number(target, 'f', 3);
         const char *args[] = {"seek", value.constData(), "absolute+exact", nullptr};
@@ -1481,8 +1661,10 @@ void MpvClient::toggleMute()
         return;
     int flag = m_muted ? 0 : 1;
     if (m_api->setProperty(m_mpv, "mute", MPV_FORMAT_FLAG, &flag) >= 0) {
-        if (m_shadowMpv)
-            m_api->setProperty(m_shadowMpv, "mute", MPV_FORMAT_FLAG, &flag);
+        if (m_shadowMpv) {
+            int shadowFlag = 1;
+            m_api->setProperty(m_shadowMpv, "mute", MPV_FORMAT_FLAG, &shadowFlag);
+        }
         m_muted = flag != 0;
         emit mutedChanged();
     }

@@ -2941,6 +2941,7 @@ void WindowController::action(const QString &name, const QVariant &value)
         // 拖动预览（T-111）：进度条按下拖动时逐点发的内部入口，只有 SeekBar 派发。
         QStringLiteral("seekScrubBegin"), QStringLiteral("seekScrubTo"), QStringLiteral("seekScrubEnd"),
         QStringLiteral("seekPress"),
+        QStringLiteral("seekPrewarm"),
         QStringLiteral("seekBack"), QStringLiteral("volumeSet"), QStringLiteral("volumeBy"),
         QStringLiteral("speedSet"), QStringLiteral("speedCycle"), QStringLiteral("audioSet"),
         QStringLiteral("subtitleSet"), QStringLiteral("setTheme"),
@@ -2997,6 +2998,9 @@ void WindowController::action(const QString &name, const QVariant &value)
     } else if (name == QLatin1String("seekPress")) {
         if (m_player)
             m_player->pressSeek(value.toDouble());
+    } else if (name == QLatin1String("seekPrewarm")) {
+        if (m_player)
+            m_player->prewarmSeek(value.toDouble());
     } else if (name == QLatin1String("seekScrubBegin")) {
         if (m_player)
             m_player->beginScrub();

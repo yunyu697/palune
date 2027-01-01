@@ -80,19 +80,30 @@ def main() -> int:
     d3d_item = read(D3D_ITEM)
     cmake = read(CMAKE)
 
-    # S1 seek() 单次精确 + 命令后立刻放声 + 按住预定位复用
+    # S1 seek() 单次精确 + 命令后立刻放声 + 按住预定位复用（T-130 起主路径走影子内核交接，
+    # 单内核兜底收进 fallbackSeekOnActive，两处一起验）
     seek_fn = block(mpv, "void MpvClient::seek(double seconds)")
+    fallback_fn = block(mpv, "void MpvClient::fallbackSeekOnActive(double target)")
     if seek_fn:
-        if '"absolute+exact"' not in seek_fn:
-            failures.append("S1 MpvClient::seek 缺 absolute+exact：松手不会落到精确帧")
+        if '"absolute+exact"' not in seek_fn and "fallbackSeekOnActive(target)" not in seek_fn:
+            failures.append("S1 MpvClient::seek 缺 absolute+exact 或影子/兜底交接：松手不会落到精确帧")
         if '"absolute+keyframes"' in seek_fn:
             failures.append("S1 MpvClient::seek 又出现 absolute+keyframes：回退成两段式，画面会冻在关键帧")
-        exact_at = seek_fn.rfind('const char *args[] = {"seek", value.constData(), "absolute+exact", nullptr};')
-        tail = seek_fn[exact_at:] if exact_at >= 0 else ""
-        if exact_at < 0 or '"pause"' not in tail or "ownedPause" not in tail:
-            failures.append("S1 seek() 在主 exact 命令之后没有立刻放开暂停：会先起播再定位或根本没放声")
+        if "switchToShadowAndResume()" not in seek_fn or "shadowReadyAt(target)" not in seek_fn:
+            failures.append("S1 seek() 松手没走影子内核就绪交接：预解码好的帧不会被直接接管")
         if "m_pressSeekActive" not in seek_fn or "m_pressSeekTarget" not in seek_fn:
             failures.append("S1 seek() 不识别按住预定位同落点：松手会把刚解完的精确 seek 再重发一遍")
+    if not fallback_fn:
+        failures.append("S1 找不到 fallbackSeekOnActive：影子失败时没有单内核精确兜底")
+    else:
+        if '"absolute+exact"' not in fallback_fn:
+            failures.append("S1 fallbackSeekOnActive 缺 absolute+exact：单内核兜底不精确")
+        if '"absolute+keyframes"' in fallback_fn:
+            failures.append("S1 fallbackSeekOnActive 出现 absolute+keyframes：兜底回退成两段式")
+        exact_at = fallback_fn.rfind('const char *args[] = {"seek", value.constData(), "absolute+exact", nullptr};')
+        tail = fallback_fn[exact_at:] if exact_at >= 0 else ""
+        if exact_at < 0 or '"pause"' not in tail or "ownedPause" not in tail:
+            failures.append("S1 fallbackSeekOnActive 在主 exact 命令之后没有立刻放开暂停：会先起播再定位或根本没放声")
 
     # S2 重启事件不再续发 seek；播放态以位置越过目标判定
     restart_fn = block(mpv, "void MpvClient::onFinalSeekRestart()")
@@ -166,8 +177,9 @@ def main() -> int:
         failures.append("S7 main.cpp 缺 --seek-latency-probe 参数：机侧定位耗时无从复测")
     probe_fn = block(app, "void AppController::runSeekLatencyProbe()")
     if probe_fn:
-        if '"clickSummary"' not in probe_fn or '"dragSummary"' not in probe_fn \
-                or '"pausedSummary"' not in probe_fn or '"playingSummary"' not in probe_fn:
+        if '"clickSummary"' not in probe_fn or '"hoverSummary"' not in probe_fn \
+                or '"dragSummary"' not in probe_fn or '"pausedSummary"' not in probe_fn \
+                or '"playingSummary"' not in probe_fn:
             failures.append("S7 定位探针未覆盖 playing/click/drag/paused 四路")
         if "single-exact-direct-resume" not in probe_fn:
             failures.append("S7 探针 flags 未标明单段精确直续播")
@@ -202,11 +214,27 @@ def main() -> int:
             if marker in source:
                 failures.append(f"S8 {path_name} 残留临时调试开关 {marker}")
 
+    # S9 影子内核预解码（T-130）：悬停预热、按下预热、松手交接、失败兜底与门禁登记
+    for fn in ("bool MpvClient::createShadowCoreD3D11(void *device)",
+               "void MpvClient::requestShadowPrewarm(double target, bool forceRetarget)",
+               "void MpvClient::switchToShadowAndResume()"):
+        if not block(mpv, fn):
+            failures.append(f"S9 缺影子内核实现：{fn}")
+    if "prewarmSeek" not in mpv_h or "shadowReadyAt" not in mpv_h:
+        failures.append("S9 MpvClient.h 缺影子预热接口声明")
+    if 'name == QLatin1String("seekPrewarm")' not in window or "prewarmSeek" not in window:
+        failures.append("S9 WindowController 缺 seekPrewarm 入口：进度条悬停预热到不了内核")
+    if 'win.action("seekPrewarm"' not in seek:
+        failures.append("S9 SeekBar 悬停没有触发 seekPrewarm：影子内核来不及在松手前解好目标帧")
+    press_fn = block(mpv, "void MpvClient::pressSeek(double seconds)")
+    if press_fn and "requestShadowPrewarm(target, true)" not in press_fn:
+        failures.append("S9 pressSeek 没走影子内核预热：按住期间仍只在主内核上回扫")
+
     if failures:
         for item in failures:
             print(f"[FAIL] {item}")
         return 1
-    print("[PASS] 定位响应门禁：按住预定位→松手立刻放声→越过目标续播 + D3D11 零拷贝管线（S1–S8）")
+    print("[PASS] 定位响应门禁：按住预定位→松手立刻放声→越过目标续播 + 影子内核预解码 + D3D11 零拷贝管线（S1–S9）")
     return 0
 
 

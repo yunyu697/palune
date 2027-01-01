@@ -84,6 +84,7 @@ secondarySubtitleSet	internal	param	global		选择次字幕	Set secondary subtit
 subtitleSet	internal	param	global		选择字幕	Set subtitle	0
 seekTo	internal	param	global		跳到指定秒	Seek to	0
 seekPress	internal	param	global		进度条按住预定位	Pre-seek while pressed	0
+seekPrewarm	internal	param	global		进度条悬停预热定位	Prewarm seek target on hover	0
 seekBy	internal	param	global		相对跳转	Seek by	0
 seekForward	internal	param	global		快进（带秒数）	Seek forward by	0
 seekBack	internal	param	global		后退（带秒数）	Seek back by	0

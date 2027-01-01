@@ -6,6 +6,7 @@
 #include <QTimer>
 #include <atomic>
 #include <cstdint>
+#include <mutex>
 
 struct mpv_handle;
 struct mpv_render_context;
@@ -112,6 +113,9 @@ public:
     Q_INVOKABLE void togglePause();
     Q_INVOKABLE void setPaused(bool paused);
     Q_INVOKABLE void seek(double seconds);
+    // 悬停/拖动预热（T-130）：影子内核在后台精确 seek 到目标帧，不改当前播放；
+    // 松手时若目标已就绪就切到影子内核继续播。
+    Q_INVOKABLE void prewarmSeek(double seconds);
     // 单击进度条「按住期」解码（T-127）：按下就朝落点发一次 absolute+exact，同时把内核临时按住
     // 不漏声；松手 seek() 若落点相同只负责放声，不再重发一条精确 seek。拖动会取消它转预览。
     Q_INVOKABLE void pressSeek(double seconds);
@@ -359,6 +363,7 @@ private:
     bool loadLibrary();
     bool resolveSymbols();
     void applyOptions(qintptr wid);
+    void applyCoreOptions(mpv_handle *mpv, qintptr wid, bool shadow);
     void handleEvents();
     void updatePollInterval();
     // mpv 属性一律走 observe 事件推送：核心锁被解码/视频输出占住时，GUI 线程上的
@@ -385,7 +390,29 @@ private:
         PALUNE_MPV_SIMPLE_IDS
     };
     void setupPropertyObservers();
+    void setupPropertyObserversFor(mpv_handle *mpv);
     void handlePropertyChange(uint64_t id, mpv_event_property *prop);
+    // ── 影子内核（T-130 / 方案 1：双解码器预解码）──────────────────────────
+    // 只在 Windows D3D11 零拷贝管线下启用；失败时静默回落单内核，不影响原有播放路径。
+    bool shadowAvailable() const { return m_shadowMpv != nullptr && m_shadowRender != nullptr; }
+#if defined(Q_OS_WIN)
+    bool createShadowCoreD3D11(void *device);
+#endif
+    void destroyShadowCore();
+    void loadFileOnShadow(const QString &absolute);
+    void syncShadowSettings();
+    void syncShadowTrackState();
+    void handleShadowEvents();
+    void handleShadowEvent(mpv_event *event);
+    void handleShadowPropertyChange(mpv_event *event);
+    void requestShadowPrewarm(double target, bool forceRetarget);
+    void issueShadowPrewarm();
+    void onShadowPrewarmReady();
+    void onShadowPrewarmFailed(const QString &reason);
+    bool shadowReadyAt(double target) const;
+    void switchToShadowAndResume();
+    void fallbackSeekOnActive(double target);
+    void cancelShadowState();
     // 轨表与视频信息走 mpv_get_property_async：请求入队、结果在 GET_PROPERTY_REPLY 事件里，
     // GUI 线程永远不会因为等 mpv 核心锁而卡住。
     void parseTrackList(const mpv_node *node);
@@ -558,6 +585,7 @@ private:
     bool m_seekActive = false;
     bool m_seekSawTarget = false;
     bool m_pressSeekActive = false;
+    bool m_pressSeekOnShadow = false;
     double m_pressSeekTarget = -1.0;
     double m_seekTarget = -1.0;
     QElapsedTimer m_seekSequenceTimer;
@@ -568,6 +596,28 @@ private:
     void cancelFinalSeekForScrub();
     void finishFinalSeek();
     void onFinalSeekRestart();
+    // ── 影子内核状态（T-130）──────────────────────────────────────────────
+    // 渲染上下文可能在 GUI 线程切换（主/影子互换），渲染线程绘制时必须加锁取当前 active。
+    std::mutex m_renderMutex;
+    mpv_handle *m_shadowMpv = nullptr;
+    mpv_render_context *m_shadowRender = nullptr;
+    std::atomic<bool> m_shadowInitScheduled{false};
+    bool m_shadowLoaded = false;
+    double m_shadowPos = 0.0;
+    double m_shadowDuration = 0.0;
+    bool m_shadowEof = false;
+    bool m_shadowPrewarmActive = false;
+    bool m_shadowReady = false;
+    double m_shadowPrewarmTarget = -1.0;
+    double m_shadowReadyTarget = -1.0;
+    double m_shadowWantedTarget = -1.0;
+    bool m_shadowSwitchPending = false;
+    double m_shadowSwitchTarget = -1.0;
+    bool m_shadowSwitchPlay = false;
+    QElapsedTimer m_shadowPrewarmTimer;
+    QTimer *m_shadowWatchdog = nullptr;
+    // 用户显式添加的外挂字幕：影子内核加载文件后按同顺序重放，轨道号才对得上。
+    QStringList m_externalSubtitleFiles;
 };
 
 } // namespace palune

@@ -115,6 +115,27 @@ Item {
 
     readonly property Tokens tokens: Tokens
 
+    // 悬停停稳 70ms 后通知后台预热目标落点（影子内核提前精确解码），松手即可直接续播。
+    function scheduleHoverPrewarm() {
+        if (hoverPrewarmTimer.targetMs < 0 && seek.hoverRatio < 0)
+            return
+        if (seek.duration <= 0 || typeof win === "undefined")
+            return
+        hoverPrewarmTimer.targetMs = seek.hoverRatio * seek.duration
+        hoverPrewarmTimer.restart()
+    }
+    Timer {
+        id: hoverPrewarmTimer
+        property real targetMs: -1
+        interval: 70
+        repeat: false
+        onTriggered: {
+            if (hoverPrewarmTimer.targetMs >= 0 && seek.hoverRatio >= 0
+                    && seek.duration > 0 && typeof win !== "undefined")
+                win.action("seekPrewarm", hoverPrewarmTimer.targetMs)
+        }
+    }
+
     // 位置停下 90ms 再问后台：拖动时连发几十个请求也只留最后那一格。
     Timer {
         id: thumbDebounce
@@ -409,8 +430,15 @@ Item {
             // T-116：MouseArea.entered() 没有事件参数（Qt 6.9 头文件 entered()），
             // 以前写成 function (mouse) 取 mouse.x，进轨道那一刻抛 TypeError，悬停比例
             // 就没写上——光标停住不进 onPositionChanged 时干脆不出预览。改用 mouseX 属性。
-            onEntered: seek.hoverRatio = ratioAt(trackMouse.mouseX)
-            onExited: seek.hoverRatio = -1
+            onEntered: {
+                seek.hoverRatio = ratioAt(trackMouse.mouseX)
+                if (!pressed)
+                    seek.scheduleHoverPrewarm()
+            }
+            onExited: {
+                seek.hoverRatio = -1
+                hoverPrewarmTimer.stop()
+            }
 
             function chapterAt(x) {
                 if (!seek.chapters || seek.duration <= 0)
@@ -432,6 +460,7 @@ Item {
             onPressed: function (mouse) {
                 pressChapter = chapterAt(mouse.x)
                 pressX = mouse.x
+                hoverPrewarmTimer.stop()
                 const ratio = ratioAt(mouse.x)
                 seek.dragRatio = ratio
                 // 单击只记落点：按住期间就朝落点发一次精确解码（不放声），松手立刻续播；
@@ -443,7 +472,8 @@ Item {
             onPositionChanged: function (mouse) {
                 seek.hoverRatio = ratioAt(mouse.x)
                 if (!pressed)
-                    return
+                    return seek.scheduleHoverPrewarm()
+                hoverPrewarmTimer.stop()
                 const ratio = ratioAt(mouse.x)
                 seek.dragRatio = ratio
                 // 点一下不挪（位移 ≤ 2px）不算拖动：不进预览，那一下松手本来就是一次精确 seek。

@@ -206,6 +206,9 @@ public:
     // QML 不填默认参数，按参数个数区分两个重载。
     Q_INVOKABLE void action(const QString &name);
     Q_INVOKABLE void action(const QString &name, const QVariant &value);
+    // 探针用：锁屏/窗口未 exposed 时系统不回 present，主动走一次离屏抓帧逼场景图
+    // 产出当前帧（同一 D3D11 渲染管线），这样首帧耗时才有可观测载体。
+    Q_INVOKABLE void forceRenderProbe();
     // 调节进度的 OSD 图标（T-112）：往更早的时间走用 seek-back.svg，其余（往右 / 原地）用 seek-forward.svg。
     // 判的是「从哪儿到哪儿」而不是动作名：拖进度条松手时目标可能比原位置小，一律画前进箭头就错了。
     // 纯函数，单测直接钉；写在这里是因为 WindowController.cpp 只编进 Palune 可执行文件，不进 palune_core，单测链不到。

@@ -25,6 +25,8 @@ Item {
     // 这段时间滑块必须停在落点，否则会先弹回旧位置再跳到新位置——那一下就是用户说的
     //「拖完卡一下」。判据在 SeekScrub.js。
     property real pendingRatio: -1
+    // 慢片源自动切到关键帧即时续播（IINA Auto 思路）：落点不再停在上一个目标上等精确帧。
+    property bool fastSeek: false
     // 拖动预览（T-111）：按下后位移超过 2px 才进入，松手/取消退出。进入期间逐点发 scrubMoved
     // 把画面带到指针位置（win.action("seekScrubTo") → 播放器暂停态精确 seek），
     // 松手仍只发 seekRequested，由定位动作决定要不要再 seek 一次。
@@ -76,7 +78,7 @@ Item {
     // 这一帧该画的比例与该显示的时间：拖动 > 待落定 > 实时位置，三档只在这里判一次。
     readonly property var displayFrame: SeekScrub.frame(seek.dragRatio, seek.pendingRatio,
                                                        seek.pendingAt, seek.nowMs,
-                                                       seek.position, seek.duration)
+                                                       seek.position, seek.duration, seek.fastSeek)
     readonly property real shownRatio: seek.displayFrame.ratio
     // 预览位置：拖动优先，其次悬停；两者都没有时退回「这一帧该显示的位置」
     // （它已经含了松手后的落点，鼠标一离开轨道气泡不会跳回旧时间）。
@@ -190,7 +192,7 @@ Item {
         onTriggered: {
             seek.nowMs = Date.now()
             if (SeekScrub.settled(seek.pendingRatio, seek.pendingAt, seek.nowMs,
-                                  seek.position, seek.duration))
+                                  seek.position, seek.duration, seek.fastSeek))
                 seek.pendingRatio = -1
         }
     }

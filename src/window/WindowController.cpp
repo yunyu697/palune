@@ -2765,6 +2765,12 @@ void WindowController::startBurstShots()
         m_burstTimer->start();
 }
 
+void WindowController::forceRenderProbe()
+{
+    if (m_overlay)
+        (void)m_overlay->grabWindow();
+}
+
 void WindowController::captureUserScreenshot(int attempt)
 {
     if (!m_player) {

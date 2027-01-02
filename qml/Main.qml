@@ -1155,6 +1155,7 @@ Item {
                 SeekBar {
                     Layout.fillWidth: true
                     position: player.position
+                    fastSeek: player.fastSeekMode
                     duration: player.duration
                     live: player.live
                     previewEnabled: typeof prefs !== "undefined" ? prefs.seekPreview : true

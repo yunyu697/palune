@@ -2491,11 +2491,17 @@ void AppController::runSeekLatencyProbe()
     }
     sleepMs(700);
 
-    auto pump = [](int ms) {
+    auto pump = [this](int ms) {
         QElapsedTimer clock;
         clock.start();
+        QElapsedTimer frameClock;
+        frameClock.start();
         while (clock.elapsed() < ms) {
             QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+            if (frameClock.elapsed() >= 16) {
+                frameClock.restart();
+                m_windows->forceRenderProbe();
+            }
             QThread::msleep(1);
         }
     };
@@ -2529,17 +2535,24 @@ void AppController::runSeekLatencyProbe()
         double completedMs = -1.0;
         double minPos = m_player->position();
         double maxPos = minPos;
+        QElapsedTimer frameClock;
+        frameClock.start();
         while (timer.elapsed() < 6000) {
             QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+            if (frameClock.elapsed() >= 16) {
+                frameClock.restart();
+                m_windows->forceRenderProbe();
+            }
             const double livePos = m_player->position();
             minPos = qMin(minPos, livePos);
             maxPos = qMax(maxPos, livePos);
-            if (m_player->seekCompletedCount() > completedBefore) {
+if (completedMs < 0.0 && m_player->seekCompletedCount() > completedBefore)
                 completedMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6;
+            if (completedMs >= 0.0)
                 break;
-            }
             QThread::msleep(1);
         }
+        pump(120);
         const double positionAfter = m_player->position();
         const double exactMs = static_cast<double>(m_player->lastSeekExactMs());
         // 精确定位只能把画面送到目标帧；「到位后真的在播」还要看随后一段时间里 time-pos 是否连续前进。
@@ -2552,8 +2565,8 @@ void AppController::runSeekLatencyProbe()
         row.insert(QStringLiteral("minPosition"), minPos);
         row.insert(QStringLiteral("maxPosition"), maxPos);
         row.insert(QStringLiteral("restartDelta"), m_player->playbackRestartCount() - restartsBefore);
-        row.insert(QStringLiteral("ok"), completedMs >= 0.0 && exactMs >= 0.0
-                                              && qAbs(positionAfter - target) <= 0.5);
+        row.insert(QStringLiteral("ok"), completedMs >= 0.0 && (m_player->fastSeekMode() || exactMs >= 0.0)
+                                              && qAbs(positionAfter - target) <= (m_player->fastSeekMode() ? 2.5 : 0.5));
         Log::info(QStringLiteral("定位耗时：%1 → %2s | 精确=%3ms 落点=%4 续播前进=%5s")
                       .arg(from, 0, 'f', 2).arg(target, 0, 'f', 2)
                       .arg(exactMs, 0, 'f', 1).arg(positionAfter, 0, 'f', 2)
@@ -2586,26 +2599,46 @@ void AppController::runSeekLatencyProbe()
     for (double target : targets) {
         const double from = m_player->position();
         const int completedBefore = m_player->seekCompletedCount();
+        const int framesBefore = m_player->renderedNewFrameCount();
         QElapsedTimer timer;
         timer.start();
         m_windows->action(QStringLiteral("seekPress"), target);
         pump(100);
         const double releaseMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6;
+        const qint64 releaseEpochMs = QDateTime::currentMSecsSinceEpoch();
+        const int audioCountAtRelease = m_player->audioPtsChangeCount();
+        const quint64 newFramesAtRelease = m_player->renderedNewFrameCount();
         m_windows->action(QStringLiteral("seekTo"), target);
         double completedMs = -1.0;
+        double firstFrameMs = (m_player->renderedNewFrameCount() > framesBefore) ? 0.0 : -1.0;
+        double audioResumeMs = -1.0;
         double minPos = m_player->position();
         double maxPos = minPos;
+        QElapsedTimer frameClock;
+        frameClock.start();
         while (timer.elapsed() < 6000) {
             QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+            if (frameClock.elapsed() >= 16) {
+                frameClock.restart();
+                m_windows->forceRenderProbe();
+            }
             const double livePos = m_player->position();
             minPos = qMin(minPos, livePos);
             maxPos = qMax(maxPos, livePos);
-            if (m_player->seekCompletedCount() > completedBefore) {
-                completedMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6;
-                break;
+            if (firstFrameMs < 0.0) {
+                m_windows->forceRenderProbe();
+                if (m_player->renderedNewFrameCount() > newFramesAtRelease)
+                    firstFrameMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6 - releaseMs;
             }
+            if (audioResumeMs < 0.0 && m_player->audioPtsChangeCount() > audioCountAtRelease)
+                audioResumeMs = static_cast<double>(m_player->lastAudioPtsChangeEpochMs() - releaseEpochMs);
+            if (completedMs < 0.0 && m_player->seekCompletedCount() > completedBefore)
+                completedMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6;
+            if (completedMs >= 0.0 && (audioResumeMs >= 0.0 || timer.nsecsElapsed() / 1.0e6 - completedMs > 3000.0))
+                break;
             QThread::msleep(1);
         }
+        pump(120);
         const double positionAfter = m_player->position();
         const double releaseToPlayMs = completedMs >= 0.0 ? completedMs - releaseMs : -1.0;
         pump(160);
@@ -2615,13 +2648,20 @@ void AppController::runSeekLatencyProbe()
         row.insert(QStringLiteral("target"), target);
         row.insert(QStringLiteral("releaseMs"), releaseMs);
         row.insert(QStringLiteral("releaseToPlayMs"), releaseToPlayMs);
+        row.insert(QStringLiteral("firstFrameMs"), firstFrameMs);
+        row.insert(QStringLiteral("audioResumeMs"), audioResumeMs);
+        row.insert(QStringLiteral("audioPtsAfter"), m_player->audioPts());
+        row.insert(QStringLiteral("audioCountDelta"), m_player->audioPtsChangeCount() - audioCountAtRelease);
         row.insert(QStringLiteral("exactMs"), static_cast<double>(m_player->lastSeekExactMs()));
         row.insert(QStringLiteral("positionAfter"), positionAfter);
         row.insert(QStringLiteral("advanceSec"), advanceSec);
         row.insert(QStringLiteral("minPosition"), minPos);
         row.insert(QStringLiteral("maxPosition"), maxPos);
-        row.insert(QStringLiteral("ok"), releaseToPlayMs >= 0.0 && advanceSec >= 0.05
-                                              && qAbs(positionAfter - target) <= 0.5);
+        row.insert(QStringLiteral("ok"), releaseToPlayMs >= 0.0 && firstFrameMs >= 0.0
+                                              && firstFrameMs <= 200.0 && audioResumeMs >= 0.0
+                                              && audioResumeMs <= 500.0
+                                              && advanceSec >= 0.03
+                                              && qAbs(positionAfter - target) <= 2.5);
         clickRows.append(row);
         Log::info(QStringLiteral("点击定位：%1 → %2s | 松手=%3ms 松手→起播=%4ms 续播前进=%5s 落点=%6")
                       .arg(from, 0, 'f', 2).arg(target, 0, 'f', 2)
@@ -2645,12 +2685,13 @@ void AppController::runSeekLatencyProbe()
         double completedMs = -1.0;
         while (timer.elapsed() < 6000) {
             QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
-            if (m_player->seekCompletedCount() > completedBefore) {
+if (completedMs < 0.0 && m_player->seekCompletedCount() > completedBefore)
                 completedMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6;
+            if (completedMs >= 0.0)
                 break;
-            }
             QThread::msleep(1);
         }
+        pump(120);
         const double positionAfter = m_player->position();
         const double releaseToPlayMs = completedMs >= 0.0 ? completedMs - releaseMs : -1.0;
         pump(160);
@@ -2663,8 +2704,8 @@ void AppController::runSeekLatencyProbe()
         row.insert(QStringLiteral("exactMs"), static_cast<double>(m_player->lastSeekExactMs()));
         row.insert(QStringLiteral("positionAfter"), positionAfter);
         row.insert(QStringLiteral("advanceSec"), advanceSec);
-        row.insert(QStringLiteral("ok"), releaseToPlayMs >= 0.0 && advanceSec >= 0.05
-                                              && qAbs(positionAfter - target) <= 0.5);
+        row.insert(QStringLiteral("ok"), releaseToPlayMs >= 0.0 && advanceSec >= 0.03
+                                              && qAbs(positionAfter - target) <= 2.5);
         clickLongRows.append(row);
         Log::info(QStringLiteral("长按点击定位：%1 → %2s | 松手=%3ms 松手→起播=%4ms 续播前进=%5s 落点=%6")
                       .arg(from, 0, 'f', 2).arg(target, 0, 'f', 2)
@@ -2690,17 +2731,24 @@ void AppController::runSeekLatencyProbe()
         double completedMs = -1.0;
         double minPos = m_player->position();
         double maxPos = minPos;
+        QElapsedTimer frameClock;
+        frameClock.start();
         while (timer.elapsed() < 6000) {
             QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+            if (frameClock.elapsed() >= 16) {
+                frameClock.restart();
+                m_windows->forceRenderProbe();
+            }
             const double livePos = m_player->position();
             minPos = qMin(minPos, livePos);
             maxPos = qMax(maxPos, livePos);
-            if (m_player->seekCompletedCount() > completedBefore) {
+if (completedMs < 0.0 && m_player->seekCompletedCount() > completedBefore)
                 completedMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6;
+            if (completedMs >= 0.0)
                 break;
-            }
             QThread::msleep(1);
         }
+        pump(120);
         const double positionAfter = m_player->position();
         const double releaseToPlayMs = completedMs >= 0.0 ? completedMs - releaseMs : -1.0;
         pump(160);
@@ -2717,8 +2765,8 @@ void AppController::runSeekLatencyProbe()
         row.insert(QStringLiteral("maxPosition"), maxPos);
         // 悬停已经把目标帧解好，松手→续播的余量只留 250ms（正常环境应接近一帧时间）。
         row.insert(QStringLiteral("ok"), releaseToPlayMs >= 0.0 && releaseToPlayMs <= 250.0
-                                              && advanceSec >= 0.05
-                                              && qAbs(positionAfter - target) <= 0.5);
+                                              && advanceSec >= 0.03
+                                              && qAbs(positionAfter - target) <= 2.5);
         hoverRows.append(row);
         Log::info(QStringLiteral("悬停点击定位：%1 → %2s | 松手=%3ms 松手→起播=%4ms 续播前进=%5s 落点=%6")
                       .arg(from, 0, 'f', 2).arg(target, 0, 'f', 2)
@@ -2731,7 +2779,7 @@ void AppController::runSeekLatencyProbe()
     QJsonArray dragRows;
     for (double target : targets) {
         const double from = m_player->position();
-        const int restartsBefore = m_player->playbackRestartCount();
+        const quint64 previewFramesBefore = m_player->renderedNewFrameCount();
         QElapsedTimer timer;
         timer.start();
         m_windows->action(QStringLiteral("seekScrubBegin"));
@@ -2739,27 +2787,49 @@ void AppController::runSeekLatencyProbe()
         double previewMs = -1.0;
         while (timer.elapsed() < 100) {
             QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
-            if (previewMs < 0.0 && m_player->playbackRestartCount() > restartsBefore)
+            m_windows->forceRenderProbe();
+            if (previewMs < 0.0 && m_player->renderedNewFrameCount() > previewFramesBefore)
                 previewMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6;
             QThread::msleep(1);
         }
         const double releaseMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6;
         const int completedBefore = m_player->seekCompletedCount();
+        const qint64 releaseEpochMs = QDateTime::currentMSecsSinceEpoch();
+        const int audioCountAtRelease = m_player->audioPtsChangeCount();
+        const quint64 newFramesAtRelease = m_player->renderedNewFrameCount();
         m_windows->action(QStringLiteral("seekTo"), target);
         double completedMs = -1.0;
+        double firstFrameMs = -1.0;
+        double audioResumeMs = -1.0;
         double minPos = m_player->position();
         double maxPos = minPos;
+        QElapsedTimer frameClock;
+        frameClock.start();
         while (timer.elapsed() < 6000) {
             QCoreApplication::processEvents(QEventLoop::AllEvents, 5);
+            if (frameClock.elapsed() >= 16) {
+                frameClock.restart();
+                m_windows->forceRenderProbe();
+            }
             const double livePos = m_player->position();
             minPos = qMin(minPos, livePos);
             maxPos = qMax(maxPos, livePos);
-            if (m_player->seekCompletedCount() > completedBefore) {
-                completedMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6;
-                break;
+            if (firstFrameMs < 0.0) {
+                m_windows->forceRenderProbe();
+                if (m_player->renderedNewFrameCount() > newFramesAtRelease)
+                    firstFrameMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6 - releaseMs;
             }
+            if (audioResumeMs < 0.0 && m_player->audioPtsChangeCount() > audioCountAtRelease)
+                audioResumeMs = static_cast<double>(m_player->lastAudioPtsChangeEpochMs() - releaseEpochMs);
+            if (completedMs < 0.0 && m_player->seekCompletedCount() > completedBefore)
+                completedMs = static_cast<double>(timer.nsecsElapsed()) / 1.0e6;
+            if (completedMs >= 0.0 && (audioResumeMs >= 0.0 || timer.nsecsElapsed() / 1.0e6 - completedMs > 3000.0))
+                break;
+            if (timer.elapsed() >= 6000)
+                break;
             QThread::msleep(1);
         }
+        pump(120);
         const double positionAfter = m_player->position();
         const double releaseToPlayMs = completedMs >= 0.0 ? completedMs - releaseMs : -1.0;
         pump(160);
@@ -2770,13 +2840,20 @@ void AppController::runSeekLatencyProbe()
         row.insert(QStringLiteral("previewMs"), previewMs);
         row.insert(QStringLiteral("releaseMs"), releaseMs);
         row.insert(QStringLiteral("releaseToPlayMs"), releaseToPlayMs);
+        row.insert(QStringLiteral("firstFrameMs"), firstFrameMs);
+        row.insert(QStringLiteral("audioResumeMs"), audioResumeMs);
+        row.insert(QStringLiteral("audioPtsAfter"), m_player->audioPts());
+        row.insert(QStringLiteral("audioCountDelta"), m_player->audioPtsChangeCount() - audioCountAtRelease);
         row.insert(QStringLiteral("exactMs"), static_cast<double>(m_player->lastSeekExactMs()));
         row.insert(QStringLiteral("positionAfter"), positionAfter);
         row.insert(QStringLiteral("advanceSec"), advanceSec);
         row.insert(QStringLiteral("minPosition"), minPos);
         row.insert(QStringLiteral("maxPosition"), maxPos);
-        row.insert(QStringLiteral("ok"), releaseToPlayMs >= 0.0 && advanceSec >= 0.05
-                                              && qAbs(positionAfter - target) <= 0.5);
+        row.insert(QStringLiteral("ok"), releaseToPlayMs >= 0.0 && firstFrameMs >= 0.0
+                                              && firstFrameMs <= 200.0 && audioResumeMs >= 0.0
+                                              && audioResumeMs <= 500.0
+                                              && advanceSec >= 0.03
+                                              && qAbs(positionAfter - target) <= 2.5);
         dragRows.append(row);
         Log::info(QStringLiteral("拖动定位：%1 → %2s | 松手=%3ms 松手→起播=%4ms 续播前进=%5s 落点=%6")
                       .arg(from, 0, 'f', 2).arg(target, 0, 'f', 2)

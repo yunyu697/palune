@@ -28,7 +28,9 @@ function clamp01(v) {
 
 // 落点是否已经用完（该交还实时位置了）。
 // pendingRatio < 0 表示当前没有落点，直接算落定。
-function settled(pendingRatio, pendingAt, nowMs, position, duration) {
+function settled(pendingRatio, pendingAt, nowMs, position, duration, fastSeek) {
+    if (fastSeek)
+        return true;
     if (!(pendingRatio >= 0))
         return true;
     if (pendingAt > 0 && nowMs - pendingAt > SETTLE_TIMEOUT_MS)
@@ -43,14 +45,14 @@ function settled(pendingRatio, pendingAt, nowMs, position, duration) {
 //   pendingRatio >= 0 表示刚松手、还在等播放器到位
 //   position/duration 播放器读数（秒）
 // 返回 { ratio, time, pending }：ratio 画滑块与填充，time 给时间标签，pending 说明现在是「等」的状态。
-function frame(dragRatio, pendingRatio, pendingAt, nowMs, position, duration) {
+function frame(dragRatio, pendingRatio, pendingAt, nowMs, position, duration, fastSeek) {
     if (!(duration > 0))
         return { ratio: 0, time: 0, pending: false };
     if (dragRatio >= 0) {
         const dragged = clamp01(dragRatio);
         return { ratio: dragged, time: dragged * duration, pending: false };
     }
-    if (!settled(pendingRatio, pendingAt, nowMs, position, duration)) {
+    if (!settled(pendingRatio, pendingAt, nowMs, position, duration, fastSeek)) {
         const target = clamp01(pendingRatio);
         return { ratio: target, time: target * duration, pending: true };
     }

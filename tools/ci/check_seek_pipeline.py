@@ -86,25 +86,25 @@ def main() -> int:
     fallback_fn = block(mpv, "void MpvClient::fallbackSeekOnActive(double target)")
     if seek_fn:
         if '"absolute+exact"' not in seek_fn and "fallbackSeekOnActive(target)" not in seek_fn:
-            failures.append("S1 MpvClient::seek 缺 absolute+exact 或单内核兜底：松手不会落到精确帧")
-        if '"absolute+keyframes"' in seek_fn:
-            failures.append("S1 MpvClient::seek 又出现 absolute+keyframes：回退成两段式，画面会冻在关键帧")
+            failures.append("S1 MpvClient::seek 缺 absolute+exact 或单内核兜底：首次精确落点不可用")
+        if "m_fastSeekMode" not in seek_fn or '"absolute+keyframes"' not in seek_fn:
+            failures.append("S1 seek() 缺按片源自适应的关键帧即时续播分支")
         if "requestShadowPrewarm(" in seek_fn or "switchToShadowAndResume(" in seek_fn \
                 or "shadowAvailable(" in seek_fn:
             failures.append("S1 seek() 仍调用影子内核：松手可能再走切核状态机")
         if "m_pressSeekActive" not in seek_fn or "m_pressSeekTarget" not in seek_fn:
             failures.append("S1 seek() 不识别按住预定位同落点：松手会把刚解完的精确 seek 再重发一遍")
     if not fallback_fn:
-        failures.append("S1 找不到 fallbackSeekOnActive：影子失败时没有单内核精确兜底")
+        failures.append("S1 找不到 fallbackSeekOnActive：单主核定位入口缺失")
     else:
         if '"absolute+exact"' not in fallback_fn:
-            failures.append("S1 fallbackSeekOnActive 缺 absolute+exact：单内核兜底不精确")
-        if '"absolute+keyframes"' in fallback_fn:
-            failures.append("S1 fallbackSeekOnActive 出现 absolute+keyframes：兜底回退成两段式")
-        exact_at = fallback_fn.rfind('const char *args[] = {"seek", value.constData(), "absolute+exact", nullptr};')
-        tail = fallback_fn[exact_at:] if exact_at >= 0 else ""
-        if exact_at < 0 or '"pause"' not in tail or "ownedPause" not in tail:
-            failures.append("S1 fallbackSeekOnActive 在主 exact 命令之后没有立刻放开暂停：会先起播再定位或根本没放声")
+            failures.append("S1 fallbackSeekOnActive 缺 absolute+exact：首次定位不精确")
+        if '"absolute+keyframes"' not in fallback_fn or "m_fastSeekMode" not in fallback_fn:
+            failures.append("S1 fallbackSeekOnActive 缺慢片源关键帧即时续播分支")
+        cmd_at = fallback_fn.rfind('const char *mode = m_fastSeekMode ? "absolute+keyframes" : "absolute+exact";')
+        tail = fallback_fn[cmd_at:] if cmd_at >= 0 else ""
+        if cmd_at < 0 or '"pause"' not in tail or "ownedPause" not in tail:
+            failures.append("S1 fallbackSeekOnActive 在主 seek 命令之后没有立刻放开暂停：会先起播再定位或根本没放声")
 
     # S2 重启事件不再续发 seek；播放态以位置越过目标判定
     restart_fn = block(mpv, "void MpvClient::onFinalSeekRestart()")
@@ -170,6 +170,8 @@ def main() -> int:
     finish_fn = block(mpv, "void MpvClient::finishFinalSeek()")
     if finish_fn and "m_seekCompletedCount" not in finish_fn:
         failures.append("S6 finishFinalSeek 不记完成次数：探针无法判断定位收束")
+    if finish_fn and ("m_lastSeekExactMs > 100" not in finish_fn or "m_fastSeekMode = true" not in finish_fn):
+        failures.append("S6 finishFinalSeek 缺首次精确 seek >100ms 后切关键帧即时续播的判据")
     if "m_seekWatchdog, &QTimer::timeout" not in mpv:
         failures.append("S6 缺定位看门狗：PLAYBACK_RESTART 丢失时会把内核永久按住")
 

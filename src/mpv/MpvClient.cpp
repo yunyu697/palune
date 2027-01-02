@@ -64,6 +64,7 @@ struct MpvClient::RenderApi {
     int (*create)(mpv_render_context **, mpv_handle *, mpv_render_param *) = nullptr;
     void (*free)(mpv_render_context *) = nullptr;
     int (*render)(mpv_render_context *, mpv_render_param *) = nullptr;
+    int (*update)(mpv_render_context *) = nullptr;
     void (*setUpdateCallback)(mpv_render_context *, void (*)(void *), void *) = nullptr;
     int (*setParameter)(mpv_render_context *, mpv_render_param *) = nullptr;
 };
@@ -105,13 +106,14 @@ bool MpvClient::ensureRenderApiLoaded(QString *error)
         return true;
     m_renderApi = new RenderApi;
     const char *names[] = {"mpv_render_context_create", "mpv_render_context_free",
-                           "mpv_render_context_render", "mpv_render_context_set_update_callback",
+                           "mpv_render_context_render", "mpv_render_context_update",
+                           "mpv_render_context_set_update_callback",
                            "mpv_render_context_set_parameter"};
     // QLibrary::resolve 返回的是 QFunctionPointer（函数指针），不能落到 void* 里：
     // MSVC 允许这条隐式转换，GCC 直接报 invalid conversion（CI 的 Linux 覆盖率构建就死在这）。
     // 中间统一用 QFunctionPointer 收，再 reinterpret_cast 到各自函数指针类型，两端通吃。
-    QFunctionPointer fns[5] = {nullptr, nullptr, nullptr, nullptr, nullptr};
-    for (int i = 0; i < 5; ++i) {
+    QFunctionPointer fns[6] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+    for (int i = 0; i < 6; ++i) {
         fns[i] = m_library->resolve(names[i]);
         if (!fns[i]) {
             const QString missing = QString::fromLatin1(names[i]);
@@ -126,9 +128,10 @@ bool MpvClient::ensureRenderApiLoaded(QString *error)
     m_renderApi->create = reinterpret_cast<decltype(m_renderApi->create)>(fns[0]);
     m_renderApi->free = reinterpret_cast<decltype(m_renderApi->free)>(fns[1]);
     m_renderApi->render = reinterpret_cast<decltype(m_renderApi->render)>(fns[2]);
+    m_renderApi->update = reinterpret_cast<decltype(m_renderApi->update)>(fns[3]);
     m_renderApi->setUpdateCallback =
-        reinterpret_cast<decltype(m_renderApi->setUpdateCallback)>(fns[3]);
-    m_renderApi->setParameter = reinterpret_cast<decltype(m_renderApi->setParameter)>(fns[4]);
+        reinterpret_cast<decltype(m_renderApi->setUpdateCallback)>(fns[4]);
+    m_renderApi->setParameter = reinterpret_cast<decltype(m_renderApi->setParameter)>(fns[5]);
     return true;
 }
 
@@ -231,8 +234,20 @@ void MpvClient::renderD3D11Frame(void *texture, int width, int height)
         {MPV_RENDER_PARAM_D3D11_FBO, &target},
         {MPV_RENDER_PARAM_INVALID, nullptr},
     };
+    const int updateFlags = m_renderApi->update ? m_renderApi->update(m_render) : 1;
     m_renderApi->render(m_render, params);
     m_renderedFrameCount.fetch_add(1, std::memory_order_relaxed);
+    if (updateFlags & 1) {
+        m_renderedNewFrameCount.fetch_add(1, std::memory_order_relaxed);
+        // 快速档的完成点绑在「新帧真的渲染进输出纹理」：不靠 PLAYBACK_RESTART /
+        // 追到目标精确时间，避免已出画、已续播但状态还挂着的假等待。
+        if (m_fastFrameWait.load(std::memory_order_relaxed)) {
+            QMetaObject::invokeMethod(this, [this]() {
+                if (m_fastFrameWait.load(std::memory_order_relaxed) && m_seekActive)
+                    finishFinalSeek();
+            }, Qt::QueuedConnection);
+        }
+    }
     // 影子内核的待取帧顺手在这里取走：同一线程、同一设备、同一把锁。
     // 离屏纹理必须与真实输出同尺寸：尺寸不同会让 mpv 在切内核后重建输出/重编着色器，
     // 松手后白等一百多毫秒。
@@ -1206,6 +1221,13 @@ void MpvClient::applyCoreOptions(mpv_handle *mpv, qintptr wid, bool shadow)
 #endif
     opt("keep-open", "yes");
     opt("idle", "yes");
+    // 定位后 mpv 默认要等约 0.2s 音频缓冲填满才发 PLAYBACK_RESTART；压到 50ms
+    // 把松手到续播的那段固定等待削掉，音频输出仍按设备时基正常排空。
+    opt("audio-buffer", "0.05");
+    // 精确帧路径显式开 hr-seek：不打开时 libmpv 会在回扫 GOP 途中把中间帧送进渲染链，
+    // 拖动预览会先闪一下关键帧甚至半路帧，真正目标帧反而更晚到。
+    opt("hr-seek", "yes");
+    opt("hr-seek-framedrop", "yes");
     opt("osc", "no");
     // UI-14：mpv 自绘 OSD 默认会接管 seek/音量/倍速的提示，在无边框窗口里闪一层英文数字。
     // 界面自己的 toast/chip 已经有对应反馈，这里整层关掉（osd-level=0 连带禁掉 osd-msg/统计行）。
@@ -1309,6 +1331,9 @@ bool MpvClient::openFile(const QString &path)
         emit chaptersChanged();
     }
     m_filePath = absolute;
+    m_fastSeekMode = qEnvironmentVariable("PALUNE_SEEK_FAST") != QLatin1String("0");
+    m_fastFrameWait.store(false);
+    emit fastSeekModeChanged();
     cancelShadowState();
     m_externalSubtitleFiles.clear();
     if (shadowAvailable())
@@ -1355,6 +1380,10 @@ void MpvClient::cancelFinalSeekForScrub()
     m_seekActive = false;
     m_seekSawTarget = false;
     m_seekTarget = -1.0;
+    m_refiningExact = false;
+    m_refinePinActive = false;
+    m_refinePinTarget = -1.0;
+    m_fastFrameWait.store(false);
 }
 
 void MpvClient::fallbackSeekOnActive(double target)
@@ -1364,6 +1393,15 @@ void MpvClient::fallbackSeekOnActive(double target)
     if (m_scrubWatchdog)
         m_scrubWatchdog->stop();
     const bool ownedPause = m_scrubPausedByUs;
+    const bool ownedMute = m_scrubMutedByUs;
+    // 快速档：松手落点若正是拖动预览正在解的那个关键帧，直接把这次在飞的
+    // 预览 seek 升格为最终定位，别在它后面再排一条 seek 让松手多等一轮。
+    const bool promoteScrubSeek = m_fastSeekMode && m_scrubSeeking
+                                  && m_scrubLastExactTarget >= 0.0
+                                  && qAbs(target - m_scrubLastExactTarget) <= 0.05;
+    m_fastHasPendingPos = false;
+    m_fastPendingPos = -1.0;
+    m_fastFrameWait.store(m_fastSeekMode);
     m_pressSeekActive = false;
     m_pressSeekTarget = -1.0;
     m_pressSeekOnShadow = false;
@@ -1371,7 +1409,11 @@ void MpvClient::fallbackSeekOnActive(double target)
     m_scrubSeeking = false;
     m_scrubPendingTarget = -1.0;
     m_scrubPausedByUs = false;
+    m_scrubMutedByUs = false;
     m_scrubLastExactTarget = -1.0;
+    m_refiningExact = false;
+    m_refinePinActive = false;
+    m_refinePinTarget = -1.0;
     m_seekActive = true;
     m_seekSawTarget = qAbs(m_position - target) <= 0.10;
     m_seekTarget = target;
@@ -1382,13 +1424,23 @@ void MpvClient::fallbackSeekOnActive(double target)
         m_seekWatchdog->setInterval(4000);
         m_seekWatchdog->start();
     }
-    const QByteArray value = QByteArray::number(target, 'f', 3);
-    const char *args[] = {"seek", value.constData(), "absolute+exact", nullptr};
-    if (m_api->command(m_mpv, args) < 0)
-        Log::warn(QStringLiteral("精确定位 seek 失败：%1").arg(target));
+    if (!promoteScrubSeek) {
+        const QByteArray value = QByteArray::number(target, 'f', 3);
+        const char *mode = m_fastSeekMode ? "absolute+keyframes" : "absolute+exact";
+        m_seekUsedExact = !m_fastSeekMode;
+        const char *args[] = {"seek", value.constData(), mode, nullptr};
+        if (m_api->command(m_mpv, args) < 0)
+            Log::warn(QStringLiteral("精确定位 seek 失败：%1").arg(target));
+    } else {
+        m_seekUsedExact = false;
+    }
     if (ownedPause && !m_paused) {
         int flag = 0;
         m_api->setProperty(m_mpv, "pause", MPV_FORMAT_FLAG, &flag);
+    }
+    if (ownedMute) {
+        int flag = m_muted ? 1 : 0;
+        m_api->setProperty(m_mpv, "mute", MPV_FORMAT_FLAG, &flag);
     }
     m_lastSeekTimer.restart();
 }
@@ -1397,16 +1449,87 @@ void MpvClient::finishFinalSeek()
 {
     if (m_seekWatchdog)
         m_seekWatchdog->stop();
+    if (m_seekSequenceTimer.isValid() && m_lastSeekExactMs < 0)
+        m_lastSeekExactMs = m_seekSequenceTimer.elapsed();
+    // IINA Auto 思路：首次精确 seek 超过 100ms 的片源，后续直接走关键帧即时续播。
+    if (m_seekUsedExact && !m_fastSeekMode && m_lastSeekExactMs > 100
+        && qEnvironmentVariable("PALUNE_SEEK_FAST") != QLatin1String("0")) {
+        m_fastSeekMode = true;
+        emit fastSeekModeChanged();
+        Log::info(QStringLiteral("精确定位耗时 %1ms，本片源后续切换为关键帧即时续播")
+                      .arg(m_lastSeekExactMs));
+    }
+    m_seekUsedExact = false;
+    m_fastFrameWait.store(false);
+    if (m_fastHasPendingPos) {
+        m_fastHasPendingPos = false;
+        m_position = m_fastPendingPos;
+        m_fastPendingPos = -1.0;
+    }
+    m_refiningExact = false;
+    m_refinePinActive = false;
+    m_refinePinTarget = -1.0;
     m_seekActive = false;
     m_seekSawTarget = false;
     m_lastSeekTimer.restart();
     ++m_seekCompletedCount;
+    emit positionChanged();
+}
+
+void MpvClient::armKeyframeFallback(double target)
+{
+    QTimer::singleShot(120, this, [this, target]() {
+        if (!m_initialized || !m_seekActive || m_paused || m_fastSeekMode)
+            return;
+        if (m_seekTarget < 0.0 || qAbs(m_seekTarget - target) > 0.05)
+            return;
+        // 精确回扫超过一帧多还没出画：先用关键帧定位把画面和声音接上，避免长 GOP 最坏位置卡半秒。
+        const QByteArray value = QByteArray::number(target, 'f', 3);
+        const char *args[] = {"seek", value.constData(), "absolute+keyframes", nullptr};
+        if (m_api->command(m_mpv, args) < 0)
+            return;
+        m_fastFrameWait.store(true);
+        m_seekUsedExact = false;
+        Log::info(QStringLiteral("精确回扫超过 120ms，先落关键帧接续 %1s").arg(target, 0, 'f', 2));
+    });
+}
+
+void MpvClient::beginExactRefine()
+{
+    if (!m_seekActive || m_seekTarget < 0.0 || m_refiningExact || !m_api)
+        return;
+    m_refiningExact = true;
+    m_fastFrameWait.store(false);
+    m_refinePinActive = true;
+    m_refinePinTarget = m_seekTarget;
+    m_seekSawTarget = qAbs(m_position - m_seekTarget) <= 0.10;
+    emit positionChanged();
+    const QByteArray value = QByteArray::number(m_seekTarget, 'f', 3);
+    const char *args[] = {"seek", value.constData(), "absolute+exact", nullptr};
+    if (m_api->command(m_mpv, args) < 0) {
+        Log::warn(QStringLiteral("精确补齐 seek 失败：%1").arg(m_seekTarget));
+        finishFinalSeek();
+        return;
+    }
+    if (m_seekWatchdog) {
+        m_seekWatchdog->setInterval(3000);
+        m_seekWatchdog->start();
+    }
+    Log::info(QStringLiteral("关键帧已出画，后台补齐精确落点 %1s").arg(m_seekTarget, 0, 'f', 2));
 }
 
 void MpvClient::onFinalSeekRestart()
 {
     if (!m_seekActive)
         return;
+    if (m_refiningExact)
+        return;
+    if (m_fastSeekMode) {
+        if (m_seekSequenceTimer.isValid())
+            m_lastSeekExactMs = m_seekSequenceTimer.elapsed();
+        finishFinalSeek();
+        return;
+    }
     // 播放中不在 PLAYBACK_RESTART 上收工：松手瞬间若拖动预览的关键帧 seek 刚好收尾，
     // 它也会回这条事件（落点还是关键帧）；真正的「松手后直接续播」以位置真的越过目标为准，
     // 见 handlePropertyChange(ObsTimePos) 里的前进判定。暂停态没有「续播前进」，按落点位置收束。
@@ -1441,12 +1564,20 @@ void MpvClient::pressSeek(double seconds)
     m_seekTarget = target;
     m_seekSequenceTimer.restart();
     m_lastSeekExactMs = -1;
+    m_refiningExact = false;
+    m_refinePinActive = false;
+    m_refinePinTarget = -1.0;
     if (m_seekWatchdog) {
         m_seekWatchdog->setInterval(4000);
         m_seekWatchdog->start();
     }
     const QByteArray value = QByteArray::number(target, 'f', 3);
-    const char *args[] = {"seek", value.constData(), "absolute+exact", nullptr};
+    const char *mode = m_fastSeekMode ? "absolute+keyframes" : "absolute+exact";
+    m_seekUsedExact = !m_fastSeekMode;
+    m_fastHasPendingPos = false;
+    m_fastPendingPos = -1.0;
+    m_fastFrameWait.store(m_fastSeekMode);
+    const char *args[] = {"seek", value.constData(), mode, nullptr};
     if (m_api->command(m_mpv, args) < 0)
         Log::warn(QStringLiteral("按住预定位 seek 失败：%1").arg(target));
     m_lastSeekTimer.restart();
@@ -1480,7 +1611,12 @@ void MpvClient::seek(double seconds)
                 m_seekWatchdog->start();
             }
             const QByteArray value = QByteArray::number(target, 'f', 3);
-            const char *args[] = {"seek", value.constData(), "absolute+exact", nullptr};
+            const char *mode = m_fastSeekMode ? "absolute+keyframes" : "absolute+exact";
+            m_seekUsedExact = !m_fastSeekMode;
+            m_fastHasPendingPos = false;
+    m_fastPendingPos = -1.0;
+    m_fastFrameWait.store(m_fastSeekMode);
+            const char *args[] = {"seek", value.constData(), mode, nullptr};
             if (m_api->command(m_mpv, args) < 0)
                 Log::warn(QStringLiteral("精确定位 seek 失败：%1").arg(target));
         }
@@ -1516,14 +1652,12 @@ void MpvClient::beginScrub()
     m_scrubAnchor = qMax(0.0, m_position);
     m_scrubPendingTarget = -1.0;
     m_scrubLastExactTarget = -1.0;
-    // 拖动期间把内核按住：不按的话每个预览点都会从新位置起播一小截声音，拖起来就是「哒哒哒」。
-    // 有意不走 setPaused()：m_paused 是用户意图（界面暂停键看它），拖动只是内核层的临时按住。
-    if (!m_paused && !m_scrubPausedByUs) {
+    // 拖动期间静音但不暂停：暂停状态下解除 pause 时音频设备重启偶尔要等 400ms，
+    // 画面和声音都会在松手后卡一下。保持播放只把音量静音，松手只解除静音，设备不用重建。
+    if (!m_muted && !m_scrubMutedByUs) {
         int flag = 1;
-        if (m_api->setProperty(m_mpv, "pause", MPV_FORMAT_FLAG, &flag) >= 0) {
-            m_scrubPausedByUs = true;
-            ++m_scrubPauseEcho;
-        }
+        if (m_api->setProperty(m_mpv, "mute", MPV_FORMAT_FLAG, &flag) >= 0)
+            m_scrubMutedByUs = true;
     }
 }
 
@@ -1582,14 +1716,17 @@ void MpvClient::endScrub()
     if (!m_scrubActive)
         return;
     m_scrubActive = false;
-    // 松手先走 seek() 的话，临时暂停已经由 seek() 交还内核，这里不用再放一次。
-    if (m_seekActive || !m_scrubPausedByUs)
-        return;
+    const bool ownedPause = m_scrubPausedByUs;
+    const bool ownedMute = m_scrubMutedByUs;
     m_scrubPausedByUs = false;
-    // 只有用户意图仍是「在播」才放开：拖动期间按过暂停键的话 m_paused 已经是 true，保持暂停。
-    if (m_initialized && !m_paused) {
+    m_scrubMutedByUs = false;
+    if (ownedPause && m_initialized && !m_paused) {
         int flag = 0;
         m_api->setProperty(m_mpv, "pause", MPV_FORMAT_FLAG, &flag);
+    }
+    if (ownedMute && m_initialized) {
+        int flag = m_muted ? 1 : 0;
+        m_api->setProperty(m_mpv, "mute", MPV_FORMAT_FLAG, &flag);
     }
 }
 
@@ -3019,9 +3156,14 @@ void MpvClient::handleEvents()
                 int flag = 0;
                 m_api->setProperty(m_mpv, "pause", MPV_FORMAT_FLAG, &flag);
             }
+            if (m_scrubMutedByUs && m_api) {
+                int flag = m_muted ? 1 : 0;
+                m_api->setProperty(m_mpv, "mute", MPV_FORMAT_FLAG, &flag);
+            }
             m_scrubActive = false;
             m_scrubSeeking = false;
             m_scrubPausedByUs = false;
+            m_scrubMutedByUs = false;
             m_scrubPauseEcho = 0;
             m_scrubPendingTarget = -1.0;
             m_scrubLastExactTarget = -1.0;
@@ -3151,7 +3293,12 @@ void MpvClient::handleEvents()
                 int flag = 0;
                 m_api->setProperty(m_mpv, "pause", MPV_FORMAT_FLAG, &flag);
             }
+            if (m_scrubMutedByUs && m_api) {
+                int flag = m_muted ? 1 : 0;
+                m_api->setProperty(m_mpv, "mute", MPV_FORMAT_FLAG, &flag);
+            }
             m_scrubPausedByUs = false;
+            m_scrubMutedByUs = false;
             m_scrubActive = false;
             m_scrubSeeking = false;
             m_seekActive = false;
@@ -3261,6 +3408,9 @@ void MpvClient::setupPropertyObserversFor(mpv_handle *mpv)
 // 真值随后用 get_property_async 去取：既不用每 5ms 同步拉，也不用管节点内存归属。
     observe(ObsTrackList, "track-list", MPV_FORMAT_NONE);
     observe(ObsVideoParams, "video-params", MPV_FORMAT_NONE);
+    // 音频输出时钟：只走事件推送，供定位探针异步观察音频真正恢复的时刻；
+    // 绝不能在 GUI 线程同步 getProperty，核心锁被视频输出占住时会反过来拖慢定位。
+    observe(ObsAudioPts, "audio-pts", MPV_FORMAT_DOUBLE);
     // 生成的纯镜像标量：属性名与格式都来自 specs/mpv-props.tsv
 #define PALUNE_PROP_OBSERVE(Enum, Cap, name, type, fmt, mpvProp, cmp) \
     observe(Enum, mpvProp, fmt);
@@ -3354,6 +3504,13 @@ void MpvClient::handlePropertyChange(uint64_t id, mpv_event_property *prop)
         m_seekableHint = *static_cast<int *>(prop->data) != 0 ? 1 : 0;
         updateLiveState();
         break;
+    case ObsAudioPts:
+        if (prop->format != MPV_FORMAT_DOUBLE)
+            break;
+        m_audioPts = *static_cast<double *>(prop->data);
+        ++m_audioPtsChangeCount;
+        m_lastAudioPtsChangeEpochMs = QDateTime::currentMSecsSinceEpoch();
+        break;
     case ObsPartiallySeekable:
         if (prop->format != MPV_FORMAT_FLAG)
             break;
@@ -3396,6 +3553,11 @@ void MpvClient::handlePropertyChange(uint64_t id, mpv_event_property *prop)
         if (prop->format != MPV_FORMAT_FLAG)
             break;
         const bool value = *static_cast<int *>(prop->data) != 0;
+        // 拖动预览期间由我们自己静音，回执不写进 m_muted，界面静音图标不跟着闪。
+        if (value && m_scrubMutedByUs && !m_muted)
+            break;
+        if (!value)
+            m_scrubMutedByUs = false;
         if (value != m_muted) {
             m_muted = value;
             emit mutedChanged();

@@ -25,6 +25,7 @@ class MpvClient : public QObject
     Q_PROPERTY(double position READ position NOTIFY positionChanged)
     Q_PROPERTY(double duration READ duration NOTIFY durationChanged)
     Q_PROPERTY(bool paused READ paused NOTIFY pausedChanged)
+    Q_PROPERTY(bool fastSeekMode READ fastSeekMode NOTIFY fastSeekModeChanged)
     // 网络/大文件等缓存中：mpv 的 paused-for-cache + cache-buffering-state，界面据此给「正在缓冲」。
     Q_PROPERTY(bool cacheBuffering READ cacheBuffering NOTIFY bufferingChanged)
     Q_PROPERTY(int bufferingPercent READ bufferingPercent NOTIFY bufferingChanged)
@@ -140,10 +141,14 @@ public:
     qint64 lastPlaybackRestartMs() const { return m_lastPlaybackRestartMs; }
     int playbackRestartCount() const { return m_playbackRestartCount; }
     quint64 renderedFrameCount() const { return m_renderedFrameCount.load(); }
+    quint64 renderedNewFrameCount() const { return m_renderedNewFrameCount.load(); }
+    int audioPtsChangeCount() const { return m_audioPtsChangeCount; }
+    qint64 lastAudioPtsChangeEpochMs() const { return m_lastAudioPtsChangeEpochMs; }
     // 定位耗时（T-124 / T-127）：保留预览关键帧字段供旧报告兼容，实际完成看 lastSeekExactMs。
     qint64 lastSeekKeyframeMs() const { return m_lastSeekKeyframeMs; }
     qint64 lastSeekExactMs() const { return m_lastSeekExactMs; }
     int seekCompletedCount() const { return m_seekCompletedCount; }
+    bool fastSeekMode() const { return m_fastSeekMode; }
     // 暂停态下强制重绘当前帧（同位置 seek），用于失焦/最小化恢复时清除合成残留。
     Q_INVOKABLE void refreshFrame();
     Q_INVOKABLE void setVolume(double volume);
@@ -278,7 +283,7 @@ Q_INVOKABLE void frameStep(bool forward);
     // 长时压测用：循环播放避免样本先于压测时长结束（产品默认关闭）。
     void setLoopFile(bool enabled);
 
-    double position() const { return m_position; }
+    double position() const { return m_refinePinActive ? m_refinePinTarget : m_position; }
     double duration() const { return m_duration; }
     bool paused() const { return m_paused; }
     bool cacheBuffering() const { return m_cacheBuffering; }
@@ -333,6 +338,7 @@ signals:
     void positionChanged();
     void durationChanged();
     void pausedChanged();
+    void fastSeekModeChanged();
     void bufferingChanged();
     void liveChanged();
     void volumeChanged();
@@ -385,6 +391,7 @@ private:
         // mpv 0.35 之后没有 TRACKS_CHANGED / TRACK_SWITCHED 事件了，改为观察这两个属性。
         ObsTrackList,
         ObsVideoParams,
+        ObsAudioPts,
         // 生成的纯镜像标量：id 由 specs/mpv-props.tsv 派发（100 起），与手写项
         // 是同一个枚举类型，所以 observe() 与 switch 不需要任何 cast。
         PALUNE_MPV_SIMPLE_IDS
@@ -570,6 +577,7 @@ private:
     bool m_scrubSeeking = false;
     // 拖动开始那一刻由我们把 pause 写成了 1（否则原本就暂停着，不用动）。
     bool m_scrubPausedByUs = false;
+    bool m_scrubMutedByUs = false;
     // 自己写 pause=1 产生的属性回执数：ObsPause 见到它要吞掉，不能改写 m_paused。
     int m_scrubPauseEcho = 0;
     double m_scrubAnchor = 0.0;
@@ -579,6 +587,7 @@ private:
     qint64 m_lastPlaybackRestartMs = -1;
     int m_playbackRestartCount = 0;
     std::atomic<quint64> m_renderedFrameCount{0};
+    std::atomic<quint64> m_renderedNewFrameCount{0};
     // ── 单击/松手定位（T-124 / T-127）────────────────────────────────────────
     // 落点只发一次 absolute+exact，并在发完后立刻把拖动期间的临时暂停交还给 mpv，
     // 不做「关键帧先亮一下、按住等精确帧」的两段式。播放在位由 time-pos 越过目标判定。
@@ -593,9 +602,21 @@ private:
     qint64 m_lastSeekKeyframeMs = -1;
     qint64 m_lastSeekExactMs = -1;
     int m_seekCompletedCount = 0;
+    bool m_fastSeekMode = true;
+    std::atomic<bool> m_fastFrameWait{false};
+    double m_fastPendingPos = -1.0;
+    bool m_fastHasPendingPos = false;
+    bool m_refiningExact = false;
+    bool m_refinePinActive = false;
+    double m_refinePinTarget = -1.0;
+    int m_audioPtsChangeCount = 0;
+    qint64 m_lastAudioPtsChangeEpochMs = 0;
+    bool m_seekUsedExact = false;
     // 内部步骤：取消/接管拖动预览、收束单次精确定位、内核事件回调。
     void cancelFinalSeekForScrub();
     void finishFinalSeek();
+    void armKeyframeFallback(double target);
+    void beginExactRefine();
     void onFinalSeekRestart();
     // ── 影子内核状态（T-130）──────────────────────────────────────────────
     // 渲染上下文可能在 GUI 线程切换（主/影子互换），渲染线程绘制时必须加锁取当前 active。

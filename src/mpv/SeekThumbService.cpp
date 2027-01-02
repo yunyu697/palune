@@ -13,12 +13,26 @@
 #include <QImage>
 #include <QLibrary>
 #include <QMetaObject>
+#include <QThread>
 #include <QUrl>
+
+#if defined(Q_OS_WIN)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#endif
+#include <mpv/render.h>
+#include <mpv/render_d3d11.h>
+#if defined(Q_OS_WIN)
+#include <d3d11.h>
+#include <dxgi1_2.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <limits>
 #include <vector>
 
@@ -35,7 +49,12 @@ struct Api {
     void *(*waitEvent)(void *, double) = nullptr;
     void (*terminateDestroy)(void *) = nullptr;
     const char *(*errorString)(int) = nullptr;
+    int (*getProperty)(void *, const char *, int, void *) = nullptr;
     void (*freeNodeContents)(void *) = nullptr;
+    int (*renderCreate)(void **, void *, void *) = nullptr;
+    void (*renderFree)(void *) = nullptr;
+    int (*renderRender)(void *, void *) = nullptr;
+    unsigned long long (*renderUpdate)(void *) = nullptr;
 };
 
 // mpv 事件编号（mpv/event.h）。
@@ -107,6 +126,12 @@ bool loadApi(QLibrary &lib, Api &api)
     ok &= resolve(api.terminateDestroy, lib, "mpv_terminate_destroy");
     ok &= resolve(api.errorString, lib, "mpv_error_string");
     ok &= resolve(api.freeNodeContents, lib, "mpv_free_node_contents");
+    ok &= resolve(api.getProperty, lib, "mpv_get_property");
+    // 渲染 API 是可选硬件路径：缺失时仍可退回 vo=null + screenshot-raw 的软件取帧。
+    api.renderCreate = reinterpret_cast<decltype(api.renderCreate)>(lib.resolve("mpv_render_context_create"));
+    api.renderFree = reinterpret_cast<decltype(api.renderFree)>(lib.resolve("mpv_render_context_free"));
+    api.renderRender = reinterpret_cast<decltype(api.renderRender)>(lib.resolve("mpv_render_context_render"));
+    api.renderUpdate = reinterpret_cast<decltype(api.renderUpdate)>(lib.resolve("mpv_render_context_update"));
     return ok;
 }
 
@@ -171,6 +196,181 @@ QImage grabFrame(void *ctx, const Api &api)
     api.freeNodeContents(&result);
     return image;
 }
+
+#if defined(Q_OS_WIN)
+// 缩略图的硬件直取链路：独立 D3D11 设备 + libmpv 的 D3D11 渲染 API。
+// 解码留在显卡上，帧在显卡里缩到档位宽，只回读 720×405 这样的目标小图；
+// 不再像 screenshot-raw 那样把 4K 帧整张拷进内存再交给 Qt 缩放。
+struct D3D11Thumb {
+    ID3D11Device *device = nullptr;
+    ID3D11DeviceContext *dc = nullptr;
+    ID3D11Texture2D *target = nullptr;
+    ID3D11Texture2D *staging = nullptr;
+    void *renderCtx = nullptr;
+    int texW = 0;
+    int texH = 0;
+
+    bool createDevice()
+    {
+        // 优先挑独立显卡（显存最大的一块），别让默认适配器落到核显或虚拟显示上。
+        IDXGIFactory1 *factory = nullptr;
+        IDXGIAdapter1 *picked = nullptr;
+        SIZE_T bestMemory = 0;
+        if (SUCCEEDED(CreateDXGIFactory1(__uuidof(IDXGIFactory1), reinterpret_cast<void **>(&factory)))) {
+            for (UINT i = 0;; ++i) {
+                IDXGIAdapter1 *adapter = nullptr;
+                if (FAILED(factory->EnumAdapters1(i, &adapter)) || !adapter)
+                    break;
+                DXGI_ADAPTER_DESC1 desc{};
+                if (SUCCEEDED(adapter->GetDesc1(&desc))
+                    && !(desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)
+                    && desc.DedicatedVideoMemory > bestMemory) {
+                    bestMemory = desc.DedicatedVideoMemory;
+                    if (picked)
+                        picked->Release();
+                    picked = adapter;
+                } else {
+                    adapter->Release();
+                }
+            }
+            factory->Release();
+        }
+        D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0};
+        D3D_FEATURE_LEVEL got{};
+        HRESULT hr = D3D11CreateDevice(picked, picked ? D3D_DRIVER_TYPE_UNKNOWN : D3D_DRIVER_TYPE_HARDWARE,
+                                       nullptr, D3D11_CREATE_DEVICE_BGRA_SUPPORT, levels,
+                                       ARRAYSIZE(levels), D3D11_SDK_VERSION,
+                                       &device, &got, &dc);
+        if (picked)
+            picked->Release();
+        if (FAILED(hr) || !device || !dc || got < D3D_FEATURE_LEVEL_11_0) {
+            releaseDevice();
+            return false;
+        }
+        return true;
+    }
+
+    bool createRender(void *mpv, const Api &api)
+    {
+        if (!device || !api.renderCreate)
+            return false;
+        mpv_d3d11_init_params init{};
+        init.device = device;
+        int advanced = 0;
+        mpv_render_param params[] = {
+            {MPV_RENDER_PARAM_API_TYPE, const_cast<char *>(MPV_RENDER_API_TYPE_D3D11)},
+            {MPV_RENDER_PARAM_D3D11_INIT_PARAMS, &init},
+            {MPV_RENDER_PARAM_ADVANCED_CONTROL, &advanced},
+            {MPV_RENDER_PARAM_INVALID, nullptr},
+        };
+        mpv_render_context *rc = nullptr;
+        const int err = api.renderCreate(reinterpret_cast<void **>(&rc), mpv, params);
+        if (err < 0 || !rc) {
+            renderCtx = nullptr;
+            return false;
+        }
+        renderCtx = rc;
+        return true;
+    }
+
+    QImage grab(const Api &api, int wantWidth, int srcW, int srcH,
+                const std::function<bool()> &canceled = {})
+    {
+        if (!renderCtx || !device || !dc || srcW <= 0 || srcH <= 0)
+            return QImage();
+        const int w = qMax(2, qMin(wantWidth > 0 ? wantWidth : srcW, srcW));
+        const int h = qMax(2, int(qRound(double(w) * double(srcH) / double(srcW))));
+        if (!ensureTextures(w, h))
+            return QImage();
+        // 丢掉旧帧标记，等新帧就绪再渲染（限时 2 秒，拿不到就按当前帧试一次）。
+        QElapsedTimer waitClock;
+        waitClock.start();
+        bool canceledNow = false;
+        while (api.renderUpdate && !(api.renderUpdate(renderCtx) & 1) && waitClock.elapsed() < 2000) {
+            if (canceled && canceled()) {
+                canceledNow = true;
+                break;
+            }
+            QThread::msleep(1);
+        }
+        if (canceledNow)
+            return QImage();
+        mpv_d3d11_fbo fbo{};
+        fbo.tex = target;
+        mpv_render_param params[] = {
+            {MPV_RENDER_PARAM_D3D11_FBO, &fbo},
+            {MPV_RENDER_PARAM_INVALID, nullptr},
+        };
+        if (api.renderRender(renderCtx, params) < 0)
+            return QImage();
+        dc->CopyResource(staging, target);
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        if (FAILED(dc->Map(staging, 0, D3D11_MAP_READ, 0, &mapped)))
+            return QImage();
+        QImage image(w, h, QImage::Format_RGB32);
+        if (!image.isNull()) {
+            for (int y = 0; y < h; ++y) {
+                std::memcpy(image.scanLine(y),
+                            static_cast<const uchar *>(mapped.pData) + qsizetype(y) * mapped.RowPitch,
+                            size_t(w) * 4);
+            }
+        }
+        dc->Unmap(staging, 0);
+        return image;
+    }
+
+    bool ensureTextures(int w, int h)
+    {
+        if (target && staging && texW == w && texH == h)
+            return true;
+        if (target) {
+            target->Release();
+            target = nullptr;
+        }
+        if (staging) {
+            staging->Release();
+            staging = nullptr;
+        }
+        D3D11_TEXTURE2D_DESC desc{};
+        desc.Width = UINT(w);
+        desc.Height = UINT(h);
+        desc.MipLevels = 1;
+        desc.ArraySize = 1;
+        desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+        desc.SampleDesc.Count = 1;
+        desc.Usage = D3D11_USAGE_DEFAULT;
+        desc.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+        if (FAILED(device->CreateTexture2D(&desc, nullptr, &target))) {
+            target = nullptr;
+            return false;
+        }
+        desc.Usage = D3D11_USAGE_STAGING;
+        desc.BindFlags = 0;
+        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        if (FAILED(device->CreateTexture2D(&desc, nullptr, &staging))) {
+            staging = nullptr;
+            return false;
+        }
+        texW = w;
+        texH = h;
+        return true;
+    }
+
+    void releaseTextures()
+    {
+        if (target) { target->Release(); target = nullptr; }
+        if (staging) { staging->Release(); staging = nullptr; }
+        texW = texH = 0;
+    }
+
+    void releaseDevice()
+    {
+        releaseTextures();
+        if (dc) { dc->Release(); dc = nullptr; }
+        if (device) { device->Release(); device = nullptr; }
+    }
+};
+#endif
 
 } // namespace
 
@@ -250,7 +450,8 @@ SeekThumbService::~SeekThumbService()
         m_thread.join();
 }
 
-QString SeekThumbService::thumbFor(const QString &filePath, double seconds, const QString &tier)
+QString SeekThumbService::thumbFor(const QString &filePath, double seconds, const QString &tier,
+                                   double durationSec)
 {
     // 网络流（http/rtsp…）不在预览范围：独立实例重新拉一遍流既慢又占带宽，宁可只给时间。
     if (filePath.isEmpty() || filePath.contains(QStringLiteral("://")))
@@ -261,10 +462,19 @@ QString SeekThumbService::thumbFor(const QString &filePath, double seconds, cons
     const QString dir = cacheDir(normalized);
     const QString outFile = dir + QLatin1Char('/') + QStringLiteral("%1_w%2.jpg").arg(bucket).arg(width);
     const QString url = QUrl::fromLocalFile(outFile).toString();
-    if (QFileInfo::exists(outFile))
-        return url;
 
     std::lock_guard<std::mutex> lock(m_mutex);
+    // 缓存命中也算一次「鼠标到了哪」：方向要跟着缓存格更新，不能停在上一张冷取的桶上。
+    if (m_lastPath != normalized) {
+        m_lastPath = normalized;
+        m_lastBucket = -1;
+        m_prefetchDir = 1;
+    }
+    if (m_lastBucket >= 0 && bucket != m_lastBucket)
+        m_prefetchDir = bucket > m_lastBucket ? 1 : -1;
+    m_lastBucket = bucket;
+    if (QFileInfo::exists(outFile))
+        return url;
     if (m_activeKey == outFile || (m_hasRequest && m_pending.outFile == outFile))
         return QString();
     Request request;
@@ -273,10 +483,28 @@ QString SeekThumbService::thumbFor(const QString &filePath, double seconds, cons
     request.url = url;
     request.bucket = bucket;
     request.width = width;
+    request.durationSec = durationSec;
     m_pending = request;
     m_hasRequest = true;
     m_cv.notify_all();
     return QString();
+}
+
+void SeekThumbService::prepare(const QString &filePath)
+{
+    if (filePath.isEmpty() || filePath.contains(QStringLiteral("://")))
+        return;
+    const QString normalized = QDir::fromNativeSeparators(QFileInfo(filePath).absoluteFilePath());
+    std::lock_guard<std::mutex> lock(m_mutex);
+    if (m_quit || m_hasRequest)
+        return;
+    Request request;
+    request.filePath = normalized;
+    request.bucket = -1;
+    request.prefetch = true;
+    m_pending = request;
+    m_hasRequest = true;
+    m_cv.notify_all();
 }
 
 void SeekThumbService::run()
@@ -287,36 +515,76 @@ void SeekThumbService::run()
         Log::warn(QStringLiteral("进度条缩略图：找不到 libmpv 动态库，只保留时间气泡"));
         return;
     }
+    bool useHw = false;
+#if defined(Q_OS_WIN)
+    D3D11Thumb d3d;
+    if (api.renderCreate && api.renderFree && api.renderRender && api.renderUpdate
+        && d3d.createDevice())
+        useHw = true;
+#endif
+    const auto configure = [&api](void *handle, bool hw) {
+        const auto set = [&api, handle](const char *key, const char *value) {
+            api.setOptionString(handle, key, value);
+        };
+        // 只解码、不出窗、不出声、不读配置、不跑脚本、不缓存。
+        if (hw) {
+            set("vo", "libmpv");
+            set("hwdec", "d3d11va");
+            set("gpu-api", "d3d11");
+        } else {
+            set("vo", "null");
+            set("hwdec", "no");
+        }
+        set("ao", "null");
+        set("audio", "no");
+        set("pause", "yes");
+        set("idle", "yes");
+        set("keep-open", "yes");
+        set("cache", "no");
+        set("terminal", "no");
+        set("config", "no");
+        set("load-scripts", "no");
+        set("ytdl", "no");
+        set("osc", "no");
+        set("input-default-bindings", "no");
+        set("input-vo-keyboard", "no");
+        set("video-sync", "desync");
+        set("untimed", "yes");
+        set("video-latency-hacks", "yes");
+        set("msg-level", "all=error");
+    };
     void *ctx = api.create();
     if (!ctx) {
         Log::warn(QStringLiteral("进度条缩略图：内核创建失败"));
         return;
     }
-    const auto setOpt = [&api, ctx](const char *key, const char *value) {
-        api.setOptionString(ctx, key, value);
-    };
-    // 与探针验证过的一组一致：只解码、不出窗、不出声、不读配置、不跑脚本、不缓存。
-    // vo=libmpv 在没有渲染上下文的实例上初始化直接失败（实测 rc=-12），只能用 vo=null。
-    setOpt("vo", "null");
-    setOpt("ao", "null");
-    setOpt("audio", "no");
-    setOpt("pause", "yes");
-    setOpt("idle", "yes");
-    setOpt("keep-open", "yes");
-    setOpt("cache", "no");
-    setOpt("hwdec", "no");
-    setOpt("terminal", "no");
-    setOpt("config", "no");
-    setOpt("load-scripts", "no");
-    setOpt("ytdl", "no");
-    setOpt("osc", "no");
-    setOpt("input-default-bindings", "no");
-    setOpt("input-vo-keyboard", "no");
-    setOpt("video-sync", "desync");
-    setOpt("msg-level", "all=error");
-    if (api.initialize(ctx) < 0) {
+    configure(ctx, useHw);
+    int initRc = api.initialize(ctx);
+    bool renderReady = false;
+#if defined(Q_OS_WIN)
+    if (useHw) {
+        if (initRc >= 0)
+            renderReady = d3d.createRender(ctx, api);
+        if (!renderReady) {
+            // 显卡/D3D11 渲染上下文起不来就整条退回软件取帧，不让缩略图功能消失。
+            Log::warn(QStringLiteral("进度条缩略图：D3D11 渲染上下文不可用，回落软件解码"));
+            api.terminateDestroy(ctx);
+            d3d.releaseDevice();
+            useHw = false;
+            ctx = api.create();
+            if (!ctx)
+                return;
+            configure(ctx, false);
+            initRc = api.initialize(ctx);
+        }
+    }
+#endif
+    if (initRc < 0) {
         Log::warn(QStringLiteral("进度条缩略图：内核初始化失败"));
         api.terminateDestroy(ctx);
+#if defined(Q_OS_WIN)
+        d3d.releaseDevice();
+#endif
         return;
     }
 
@@ -344,18 +612,29 @@ void SeekThumbService::run()
 
     const QString cacheRoot = QDir(AppPaths::configDir()).absoluteFilePath(QStringLiteral("seek-thumbs"));
     QString loadedPath;
-    while (true) {
-        Request request;
-        {
-            std::unique_lock<std::mutex> lock(m_mutex);
-            m_cv.wait(lock, [this]() { return m_quit || m_hasRequest; });
-            if (m_quit)
-                break;
-            request = m_pending;
-            m_hasRequest = false;
-            m_activeKey = request.outFile;
+    int videoW = 0;
+    int videoH = 0;
+    const auto readDims = [&]() {
+        if (!api.getProperty)
+            return;
+        int64_t w = 0;
+        int64_t h = 0;
+        if (api.getProperty(ctx, "dwidth", kFormatInt64, &w) == 0
+            && api.getProperty(ctx, "dheight", kFormatInt64, &h) == 0
+            && w > 0 && h > 0) {
+            videoW = int(w);
+            videoH = int(h);
+            return;
         }
-
+        w = h = 0;
+        if (api.getProperty(ctx, "video-params/w", kFormatInt64, &w) == 0
+            && api.getProperty(ctx, "video-params/h", kFormatInt64, &h) == 0
+            && w > 0 && h > 0) {
+            videoW = int(w);
+            videoH = int(h);
+        }
+    };
+    const auto process = [&](const Request &request) -> bool {
         bool generated = false;
         if (request.filePath != loadedPath) {
             const QByteArray src = QDir::toNativeSeparators(request.filePath).toUtf8();
@@ -363,20 +642,40 @@ void SeekThumbService::run()
             if (api.command(ctx, args) >= 0 && waitFor(ctx, kEventFileLoaded, 5000)) {
                 loadedPath = request.filePath;
                 drain(ctx);
+                videoW = videoH = 0;
+                readDims();
+                if (request.prefetch && renderReady && videoW > 0 && videoH > 0) {
+#if defined(Q_OS_WIN)
+                    // 提前把首帧走一遍渲染管线，把着色器/纹理解建的首次开销挪到后台。
+                    // 用户已经发出真实请求就立刻让路，不能为预热挡住悬停缩略图。
+                    d3d.grab(api, 720, videoW, videoH, [this]() {
+                        std::lock_guard<std::mutex> lock(m_mutex);
+                        return m_quit || m_hasRequest;
+                    });
+#endif
+                }
             } else {
                 loadedPath.clear();
                 Log::warn(QStringLiteral("进度条缩略图：载片失败 %1").arg(request.filePath));
             }
         }
-
-        if (loadedPath == request.filePath) {
+        if (loadedPath == request.filePath && request.bucket >= 0) {
             drain(ctx);
             const QByteArray target = QByteArray::number(request.bucket, 'f', 3);
             const char *args[] = {"seek", target.constData(), "absolute+exact", nullptr};
             if (api.command(ctx, args) >= 0) {
                 // 同一位置再 seek 可能不发 PLAYBACK_RESTART：等不到也照样试取帧。
+                // 硬件取帧也必须过这道栅栏，否则 renderUpdate 会立刻拿到上一格旧帧。
                 waitFor(ctx, kEventPlaybackRestart, 2500);
-                QImage frame = grabFrame(ctx, api);
+                if (videoW <= 0 || videoH <= 0)
+                    readDims();
+                QImage frame;
+#if defined(Q_OS_WIN)
+                if (renderReady && videoW > 0 && videoH > 0)
+                    frame = d3d.grab(api, request.width, videoW, videoH);
+#endif
+                if (frame.isNull())
+                    frame = grabFrame(ctx, api);
                 if (!frame.isNull()) {
                     const int targetW = qMin(request.width, frame.width());
                     const QImage scaled = frame.width() > targetW
@@ -394,25 +693,85 @@ void SeekThumbService::run()
                 }
             }
         }
-
-        {
-            std::lock_guard<std::mutex> lock(m_mutex);
-            if (m_activeKey == request.outFile)
-                m_activeKey.clear();
-        }
-
-        if (generated) {
-            pruneCache(cacheRoot, kCacheLimitBytes);
-            const QString url = request.url;
-            const int bucket = request.bucket;
+        return generated;
+    };
+    const auto clearActive = [this](const QString &key) {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        if (m_activeKey == key)
+            m_activeKey.clear();
+    };
+    const auto emitReady = [this](const Request &request) {
+        const QString url = request.url;
+        const int bucket = request.bucket;
+        if (!request.prefetch) {
             Log::info(QStringLiteral("进度条缩略图已生成：%1（%2 秒，宽 %3）")
                           .arg(request.outFile).arg(bucket).arg(request.width));
-            QMetaObject::invokeMethod(
-                this, [this, url, bucket]() { emit thumbReady(url, bucket); },
-                Qt::QueuedConnection);
+        }
+        QMetaObject::invokeMethod(
+            this, [this, url, bucket]() { emit thumbReady(url, bucket); },
+            Qt::QueuedConnection);
+    };
+    while (true) {
+        Request request;
+        {
+            std::unique_lock<std::mutex> lock(m_mutex);
+            m_cv.wait(lock, [this]() { return m_quit || m_hasRequest; });
+            if (m_quit)
+                break;
+            request = m_pending;
+            m_hasRequest = false;
+            m_activeKey = request.outFile;
+        }
+
+        const bool generated = process(request);
+        clearActive(request.outFile);
+        if (generated) {
+            pruneCache(cacheRoot, kCacheLimitBytes);
+            emitReady(request);
+        }
+
+        // 空闲时沿最近一次移动方向预热后续 3 秒：连续拖动经过的相邻格直接命中缓存。
+        // 任何真实请求到达都会立刻打断预热，先把最新一格做出来。
+        if (request.filePath.isEmpty() || request.durationSec <= 0.0 || !QFileInfo::exists(request.outFile))
+            continue;
+        const QString dirPath = QFileInfo(request.outFile).absolutePath();
+        for (int step = 1; step <= 3; ++step) {
+            int bucket = -1;
+            {
+                std::lock_guard<std::mutex> lock(m_mutex);
+                if (m_quit || m_hasRequest)
+                    break;
+                bucket = request.bucket + m_prefetchDir * step;
+            }
+            if (bucket < 0 || double(bucket) >= request.durationSec - 0.25)
+                break;
+            const QString outFile = dirPath + QLatin1Char('/') + QStringLiteral("%1_w%2.jpg").arg(bucket).arg(request.width);
+            if (QFileInfo::exists(outFile))
+                continue;
+            Request pre{request.filePath, outFile, QUrl::fromLocalFile(outFile).toString(),
+                        bucket, request.width, request.durationSec, true};
+            {
+                std::lock_guard<std::mutex> lock(m_mutex);
+                if (m_quit || m_hasRequest || m_activeKey == outFile)
+                    break;
+                m_activeKey = outFile;
+            }
+            const bool ok = process(pre);
+            clearActive(outFile);
+            if (ok) {
+                pruneCache(cacheRoot, kCacheLimitBytes);
+                emitReady(pre);
+            }
         }
     }
+#if defined(Q_OS_WIN)
+    if (renderReady && api.renderFree && d3d.renderCtx)
+        api.renderFree(d3d.renderCtx);
+#endif
     api.terminateDestroy(ctx);
+#if defined(Q_OS_WIN)
+    d3d.releaseDevice();
+#endif
 }
 
 } // namespace palune

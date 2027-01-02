@@ -216,7 +216,7 @@ if(WIN32)
     # advapi32：CredentialStore 用 CredWriteW / CredReadW / CredDeleteW。
     # WindowsApp：SystemMediaControls 用 C++/WinRT（RoGetActivationFactory、
     # ISystemMediaTransportControlsInterop、GlobalSystemMediaTransportControlsSessionManager）。
-    target_link_libraries(palune_core PUBLIC user32 dwmapi shell32 psapi ole32 advapi32 WindowsApp d3d11)
+    target_link_libraries(palune_core PUBLIC user32 dwmapi shell32 psapi ole32 advapi32 WindowsApp d3d11 dxgi)
 endif()
 
 # 系统媒体控制：三平台各一份后端 TU（facade 在 SystemMediaControls.cpp）。
@@ -960,6 +960,11 @@ add_executable(tst_showmodel tests/unit/tst_showmodel.cpp)
 target_link_libraries(tst_showmodel PRIVATE palune_core Qt6::Test Qt6::Qml)
 add_test(NAME showmodel COMMAND tst_showmodel)
 
+# 进度条缩略图：冷取必须出图，首张后沿移动方向预热，相邻格再问应直接命中缓存。
+add_executable(tst_seekthumb tests/unit/tst_seekthumb.cpp)
+target_link_libraries(tst_seekthumb PRIVATE palune_core Qt6::Test)
+add_test(NAME seekthumb COMMAND tst_seekthumb)
+
 # 所有测试程序一律获得与 Palune 同等的部署：Qt DLL、platforms 插件、Qt6Test.dll、
 # CRT、qt.conf、运行时库。它们和 Palune.exe 同目录，同样会被直接双击。
 foreach(_tst_target tst_version tst_manifest tst_settings tst_theme tst_media tst_core
@@ -967,7 +972,7 @@ foreach(_tst_target tst_version tst_manifest tst_settings tst_theme tst_media ts
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
                      tst_droppaths tst_subtitlesearch tst_subtitlememory tst_seriesresume tst_watchhistory
                      tst_live_detection tst_playback_polish tst_docklayout tst_surface tst_seekscrub
-                     tst_queuedock tst_showmodel)
+                     tst_queuedock tst_showmodel tst_seekthumb)
     palune_deploy_dependencies(${_tst_target})
 endforeach()
 
@@ -986,7 +991,7 @@ if(WIN32 AND Python3_Interpreter_FOUND)
                      tst_single_instance tst_file_associations tst_subtitle_autoselect tst_queuewatch
                      tst_droppaths tst_subtitlesearch tst_subtitlememory tst_seriesresume tst_watchhistory
                      tst_live_detection tst_playback_polish tst_docklayout tst_surface tst_seekscrub
-                     tst_queuedock tst_showmodel)
+                     tst_queuedock tst_showmodel tst_seekthumb)
 endif()
 
 # QML 启动自检：逐个加载 qrc 里的 QML，任何“属性名写错/类型缺失”都会让

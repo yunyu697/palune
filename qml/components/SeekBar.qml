@@ -138,10 +138,10 @@ Item {
         }
     }
 
-    // 位置停下 90ms 再问后台：拖动时连发几十个请求也只留最后那一格。
+    // 位置停下 35ms 再问后台：既过滤拖动连发，又不让首张缩略图多等。
     Timer {
         id: thumbDebounce
-        interval: 90
+        interval: 35
         repeat: false
         onTriggered: seek.requestThumb()
     }

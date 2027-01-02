@@ -325,6 +325,22 @@ WindowController::WindowController(MpvClient *player,
             // 「启动时自动播放」关闭时，文件加载完成后停在暂停态。
             if (m_preferences && !m_preferences->autoPlay() && m_player && !m_player->paused())
                 m_player->setPaused(true);
+            // 缩略图后台内核提前载片：等主播放先开出首帧，再把文件交给后台，首次悬停少等一次载片。
+            const QString thumbPath = m_player ? m_player->filePath() : QString();
+            if (m_preferences && m_preferences->seekThumb() && !thumbPath.isEmpty()
+                && !thumbPath.contains(QStringLiteral("://"))) {
+                QTimer::singleShot(800, this, [this, thumbPath]() {
+                    if (!m_player || m_player->filePath() != thumbPath
+                        || !m_preferences || !m_preferences->seekThumb())
+                        return;
+                    if (!m_seekThumbs) {
+                        m_seekThumbs = new SeekThumbService(this);
+                        connect(m_seekThumbs, &SeekThumbService::thumbReady, this,
+                                [this](const QString &url, int bucket) { emit seekThumbReady(url, bucket); });
+                    }
+                    m_seekThumbs->prepare(thumbPath);
+                });
+            }
         });
         // 直播源进入直播态后记一笔：断了才重连，普通远程点播出错不自动重试。
         connect(m_player, &MpvClient::liveChanged, this, [this]() {
@@ -1969,7 +1985,8 @@ QString WindowController::seekThumb(int bucketSeconds)
         connect(m_seekThumbs, &SeekThumbService::thumbReady, this,
                 [this](const QString &url, int bucket) { emit seekThumbReady(url, bucket); });
     }
-    return m_seekThumbs->thumbFor(path, double(bucketSeconds), m_preferences->seekThumbSize());
+    return m_seekThumbs->thumbFor(path, double(bucketSeconds), m_preferences->seekThumbSize(),
+                                  m_player->duration());
 }
 
 void WindowController::tryCaptureThumbnail()

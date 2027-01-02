@@ -43,7 +43,11 @@ public:
 
     // GUI 线程调用：命中缓存直接回 URL；没命中就排进后台（只留最新一条）并回空串。
     // 有结果时发 thumbReady(url, bucket)，同一桶只发一次。
-    QString thumbFor(const QString &filePath, double seconds, const QString &tier);
+    QString thumbFor(const QString &filePath, double seconds, const QString &tier,
+                     double durationSec = 0.0);
+
+    // 文件打开后提前让后台内核把片载好（不取帧、不发信号）；首次悬停时只剩定位取帧。
+    void prepare(const QString &filePath);
 
 signals:
     void thumbReady(const QString &url, int bucket);
@@ -55,6 +59,8 @@ private:
         QString url;
         int bucket = 0;
         int width = 0;
+        double durationSec = 0.0;
+        bool prefetch = false;
     };
     void run();
     void submitLatest(const Request &request);
@@ -66,6 +72,9 @@ private:
     bool m_quit = false;
     Request m_pending;
     QString m_activeKey; // 后台手上那一条的 outFile；重复请求不重复排
+    QString m_lastPath;
+    int m_lastBucket = -1;
+    int m_prefetchDir = 1;
 };
 
 } // namespace palune

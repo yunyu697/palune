@@ -309,6 +309,8 @@ public:
     Q_INVOKABLE void openSeries(const QVariantList &paths, int index, const QString &title);
     // 无边框窗口的原生拖拽 / 边缘缩放 / 最大化：交给系统处理，保证与 Snap、多屏 DPI 一致。
     Q_INVOKABLE void startSystemMove();
+    // 非控件区拖窗阈值：用系统 startDragDistance，不在 QML 里写死像素（T-102）。
+    Q_INVOKABLE int startDragDistance() const;
     Q_INVOKABLE void startSystemResize(int edges);
     Q_INVOKABLE void toggleMaximize();
     Q_INVOKABLE void minimizeWindow();

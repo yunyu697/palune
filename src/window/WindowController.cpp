@@ -73,6 +73,7 @@
 #include <QQuickItem>
 #include <QScreen>
 #include <QStandardPaths>
+#include <QStyleHints>
 #include <QSystemTrayIcon>
 #include <QMessageBox>
 #include <QTimer>
@@ -1613,6 +1614,11 @@ void WindowController::startSystemMove()
     // 无边框窗口自己算位移会丢 Snap、抖动且跨 DPI 会漂移；交给系统移动循环。
     if (m_overlay && !m_fullscreen)
         m_overlay->startSystemMove();
+}
+
+int WindowController::startDragDistance() const
+{
+    return QGuiApplication::styleHints()->startDragDistance();
 }
 
 void WindowController::startSystemResize(int edges)

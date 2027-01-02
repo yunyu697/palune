@@ -10,6 +10,7 @@ import "components/LayoutMetrics.js" as Metrics
 import "components/QueueDock.js" as QueueDock
 import "components/ShowModel.js" as ShowModel
 import "components/WheelAction.js" as WheelAction
+import "components/WindowDrag.js" as WindowDrag
 
 // shell：视频承载 + 布局槽位 + 覆盖层。
 // 布局由 C++ LayoutHost 挂到 layoutSlot；VideoHost 永远在布局树外。
@@ -381,11 +382,26 @@ Item {
         }
     }
 
+    // T-102：除控件区外整窗可拖。这一层本来就铺满整窗、位于布局/控件之下；
+    // 按下只记基线，左键移动超过系统拖动阈值才 startSystemMove，
+    // 这样视频区单击播放/暂停、双击全屏、右键菜单、滚轮都保留。
+    // 控件在自己的 MouseArea 里先吃掉按下（控制条空白另有 chromeBlankClickGuard），不会误拖。
     MouseArea {
+        id: videoMouseArea
+        objectName: "videoMouseArea"
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.BackButton | Qt.ForwardButton
         enabled: !ShowModel.isOverlayPanel(root.panelName)
+        property bool dragArmed: false
+        property bool dragStarted: false
+        property real pressX: 0
+        property real pressY: 0
+        readonly property int dragThreshold: typeof win !== "undefined" ? win.startDragDistance() : 6
         onPressed: function (mouse) {
+            dragArmed = mouse.button === Qt.LeftButton
+            dragStarted = false
+            pressX = mouse.x
+            pressY = mouse.y
             if (mouse.button === Qt.BackButton || mouse.button === Qt.ForwardButton) {
                 const side = typeof prefs !== "undefined" ? prefs.sideButtonAction : "prevEpisode"
                 if (mouse.button === Qt.BackButton)
@@ -394,7 +410,25 @@ Item {
                     root.fireMouseAction(side === "prevEpisode" ? "nextEpisode" : "prevEpisode")
             }
         }
+        onPositionChanged: function (mouse) {
+            if (!WindowDrag.shouldBegin(dragArmed, pressed, dragStarted,
+                                        typeof win !== "undefined" && win.fullscreen,
+                                        mouse.x, mouse.y, pressX, pressY, dragThreshold))
+                return
+            dragStarted = true
+            // 拖动已成立：撤掉待触发的单击闸门，松手后不能让画面又播放/暂停一次。
+            clickGate.stop()
+            root.pendingClickAction = ""
+            win.startSystemMove()
+        }
+        onReleased: {
+            dragArmed = false
+        }
         onClicked: function (mouse) {
+            if (dragStarted) {
+                dragStarted = false
+                return
+            }
             if (mouse.button === Qt.RightButton) {
                 const wantsMenu = typeof prefs === "undefined" || prefs.contextMenuOnRightClick
                 if (wantsMenu && root.hasFile)
@@ -408,6 +442,10 @@ Item {
             }
         }
         onDoubleClicked: function (mouse) {
+            if (dragStarted) {
+                dragStarted = false
+                return
+            }
             // 第二击一到就把挂起的单击撤掉——双击不该顺带产生一次单击的后果。
             clickGate.stop()
             root.pendingClickAction = ""
@@ -913,6 +951,7 @@ Item {
     // 位于背景之上、布局之下：布局里的按钮优先接收点击，标题栏空白处落到这里。
     Item {
         id: dragStrip
+        objectName: "dragStrip"
         anchors { top: parent.top; left: parent.left; right: parent.right }
         height: root.dragStripHeight
         visible: !win.fullscreen

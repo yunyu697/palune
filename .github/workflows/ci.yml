@@ -70,6 +70,8 @@ jobs:
         run: python tools/ci/check_library_interaction.py
       - name: 定位响应判据（按下关键帧预览 / 松手精确收束 / 看门狗 / 探针留存）
         run: python tools/ci/check_seek_pipeline.py
+      - name: 非控件区整窗拖窗判据（左键过系统阈值进系统移动 / 单击双击滚轮保留 / 控件不误拖）
+        run: python tools/ci/check_window_drag.py
 
       - name: 同心圆角（贴窗缘 chrome 与主窗口同心）
         run: python tools/ci/check_concentric.py

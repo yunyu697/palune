@@ -196,6 +196,7 @@
 | `qml/components/ViewModeToggle.qml` | L1 | 海报 / 列表切换 | 无 | ✅ |
 | `qml/components/VolumeBar.qml` | L1 | 音量条 | 无 | ✅ |
 | `qml/components/WheelAction.js` | L1 | 滚轮语义唯一份 | 无 | 🧩 单源 |
+| `qml/components/WindowDrag.js` | L1 | 非控件区整窗拖拽判定（左键、系统拖动阈值、全屏/已起拖拦截） | 无 | 🧩 单源（`tst_windowdrag`） |
 | `qml/components/WindowButtons.qml` | L1 | 窗控三键 | 无 | ⚠️ 组件单点、几何仍在各布局（T-43） |
 | `qml/layouts/LayoutA/LayoutA.qml` | L2 | 布局 A：经典播放器 | 皮肤 A | ⚠️ 条几何待搬（T-43） |
 | `qml/layouts/LayoutC/LayoutC.qml` | L2 | 布局 C：紧凑影院 | 皮肤 C | ⚠️ 条几何待搬（T-43） |

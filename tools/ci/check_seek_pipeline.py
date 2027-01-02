@@ -86,11 +86,12 @@ def main() -> int:
     fallback_fn = block(mpv, "void MpvClient::fallbackSeekOnActive(double target)")
     if seek_fn:
         if '"absolute+exact"' not in seek_fn and "fallbackSeekOnActive(target)" not in seek_fn:
-            failures.append("S1 MpvClient::seek 缺 absolute+exact 或影子/兜底交接：松手不会落到精确帧")
+            failures.append("S1 MpvClient::seek 缺 absolute+exact 或单内核兜底：松手不会落到精确帧")
         if '"absolute+keyframes"' in seek_fn:
             failures.append("S1 MpvClient::seek 又出现 absolute+keyframes：回退成两段式，画面会冻在关键帧")
-        if "switchToShadowAndResume()" not in seek_fn or "shadowReadyAt(target)" not in seek_fn:
-            failures.append("S1 seek() 松手没走影子内核就绪交接：预解码好的帧不会被直接接管")
+        if "requestShadowPrewarm(" in seek_fn or "switchToShadowAndResume(" in seek_fn \
+                or "shadowAvailable(" in seek_fn:
+            failures.append("S1 seek() 仍调用影子内核：松手可能再走切核状态机")
         if "m_pressSeekActive" not in seek_fn or "m_pressSeekTarget" not in seek_fn:
             failures.append("S1 seek() 不识别按住预定位同落点：松手会把刚解完的精确 seek 再重发一遍")
     if not fallback_fn:
@@ -217,54 +218,30 @@ def main() -> int:
             if marker in source:
                 failures.append(f"S8 {path_name} 残留临时调试开关 {marker}")
 
-    # S9 影子内核预解码（T-130）：悬停预热、按下预热、松手交接、失败兜底与门禁登记
-    for fn in ("bool MpvClient::createShadowCoreD3D11(void *device)",
-               "void MpvClient::requestShadowPrewarm(double target, bool forceRetarget, bool autoPlay)",
-               "void MpvClient::startShadowPreroll(double target)",
-               "void MpvClient::stopShadowPreroll()",
-               "void MpvClient::switchToShadowAndResume()"):
-        if not block(mpv, fn):
-            failures.append(f"S9 缺影子内核实现：{fn}")
-    if "prewarmSeek" not in mpv_h or "shadowReadyAt" not in mpv_h:
-        failures.append("S9 MpvClient.h 缺影子预热接口声明")
-    if 'name == QLatin1String("seekPrewarm")' not in window or "prewarmSeek" not in window:
-        failures.append("S9 WindowController 缺 seekPrewarm 入口：进度条悬停预热到不了内核")
-    if 'win.action("seekPrewarm"' not in seek:
-        failures.append("S9 SeekBar 悬停没有触发 seekPrewarm：影子内核来不及在松手前解好目标帧")
+    # S9 单主核直接命令（T-134）：不再创建第二内核，定位/拖动/悬停都不再触发影子预热或切核
+    d3d_ctx = block(mpv, "bool MpvClient::ensureD3D11RenderContext(void *device, QString *error)")
+    if "createShadowCoreD3D11" in d3d_ctx or "m_shadowInitScheduled" in d3d_ctx:
+        failures.append("S9 D3D11 渲染初始化仍创建影子内核：会恢复双解码器抢资源")
     press_fn = block(mpv, "void MpvClient::pressSeek(double seconds)")
-    if press_fn and "requestShadowPrewarm(target, true, !m_paused)" not in press_fn:
-        failures.append("S9 pressSeek 没走影子内核静音自动起播预热：按住期间仍只在主内核上回扫或等松手冷启动")
-    if press_fn and "startShadowPreroll(target)" not in press_fn:
-        failures.append("S9 pressSeek 没在就绪时启动静音预滚：松手切换后还要等音频输出启动")
-    issue_fn = block(mpv, "void MpvClient::issueShadowPrewarm()")
-    if issue_fn and ("if (autoPlay)" not in issue_fn or "int pause = 0;" not in issue_fn
-                     or "m_shadowPrewarmAuto = autoPlay" not in issue_fn):
-        failures.append("S9 按下预定位没让影子边精确解边静音起播：松手切换仍需冷启音频/渲染")
-    ready_fn = block(mpv, "void MpvClient::onShadowPrewarmReady()")
-    if ready_fn and ("m_scrubActive" not in ready_fn
-                     or "scrubMatch" not in ready_fn):
-        failures.append("S9 onShadowPrewarmReady 没接拖动期预滚：拖动松手仍要等冷启动")
-    if 'autoPlayed' not in mpv or 'm_shadowPrewarmAuto = false;' not in mpv:
-        failures.append("S9 预热就绪没识别自动起播态：切换点仍按暂停态处理")
-    timeout_fn = mpv[mpv.find("m_shadowPrerollTimer, &QTimer::timeout"):] if "m_shadowPrerollTimer, &QTimer::timeout" in mpv else ""
-    if 'requestShadowPrewarm(target, true, !m_paused)' not in timeout_fn:
-        failures.append("S9 预滚超 200ms 后的再预定位没保持静音自动起播：长按后松手会变慢")
-    switch_fn = block(mpv, "void MpvClient::switchToShadowAndResume()")
-    if switch_fn and ("m_shadowPrerolling" not in switch_fn
-                      or 'getProperty(m_shadowMpv, "time-pos"' not in switch_fn):
-        failures.append("S9 switchToShadowAndResume 没处理预滚中的实时位置与静音恢复")
-    if 'm_shadowPrerollTimer->setInterval(200)' not in mpv:
-        failures.append("S9 缺静音预滚上限：长按进度条后松手位置会提前一截")
-    if ('m_shadowFramePending.exchange(false)' not in mpv
-            or 'm_shadowDummyTexture' not in mpv
-            or 'shadowRenderUpdateThunk' not in mpv):
-        failures.append("S9 影子离屏帧没被取走：vo=libmpv 会等 200ms 超时才完成预热")
+    if press_fn and ("requestShadowPrewarm" in press_fn or "startShadowPreroll" in press_fn
+                     or "shadowAvailable" in press_fn):
+        failures.append("S9 pressSeek 仍走影子预热/预滚：按住期会再起第二个内核")
+    scrub_fn = block(mpv, "void MpvClient::scrubTo(double seconds)")
+    if scrub_fn and "requestShadowPrewarm(" in scrub_fn:
+        failures.append("S9 scrubTo 仍向影子内核发预热：拖动会双解码")
+    prewarm_fn = block(mpv, "void MpvClient::prewarmSeek(double seconds)")
+    if prewarm_fn and "requestShadowPrewarm" in prewarm_fn:
+        failures.append("S9 悬停预热仍调用影子内核：单主核模式下必须为空操作")
+    seek_fn = block(mpv, "void MpvClient::seek(double seconds)")
+    if seek_fn and ("requestShadowPrewarm(" in seek_fn or "switchToShadowAndResume(" in seek_fn
+                    or "shadowAvailable(" in seek_fn):
+        failures.append("S9 seek() 仍含影子切核分支：松手会被影子状态机接管")
 
     if failures:
         for item in failures:
             print(f"[FAIL] {item}")
         return 1
-    print("[PASS] 定位响应门禁：按住预定位→松手立刻放声→越过目标续播 + 影子内核预解码 + D3D11 零拷贝管线（S1–S9）")
+    print("[PASS] 定位响应门禁：单主核按住预定位→松手立刻放声→越过目标续播 + D3D11 零拷贝管线（S1–S9）")
     return 0
 
 

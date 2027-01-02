@@ -214,15 +214,7 @@ bool MpvClient::ensureD3D11RenderContext(void *device, QString *error)
     }
     m_render = ctx;
     m_renderApi->setUpdateCallback(m_render, &MpvClient::renderUpdateThunk, this);
-    Log::info(QStringLiteral("mpv 渲染上下文已创建（D3D11，单窗零拷贝管线）"));
-    // 影子内核必须在 GUI 线程建 mpv 句柄（渲染线程只允许调 mpv_render_*），
-    // 这里只把 D3D11 设备指针带过去排队创建；失败则保持单内核路径。
-    if (!m_shadowInitScheduled.exchange(true)) {
-        QMetaObject::invokeMethod(this, [this, device]() {
-            if (!createShadowCoreD3D11(device))
-                Log::warn(QStringLiteral("影子内核创建失败，回落单内核定位路径"));
-        }, Qt::QueuedConnection);
-    }
+    Log::info(QStringLiteral("mpv 渲染上下文已创建（D3D11，单窗零拷贝管线 / 单主核）"));
     return true;
 }
 
@@ -583,10 +575,8 @@ void MpvClient::issueShadowPrewarm()
 
 void MpvClient::prewarmSeek(double seconds)
 {
-    if (!m_initialized || m_live || m_filePath.isEmpty())
-        return;
-    // 悬停目标随时变化：新目标立刻抢占在飞的旧目标，别等过期目标准备完。
-    requestShadowPrewarm(seconds, true, false);
+    // 单主核模式：悬停不再启动第二内核预热，避免双解码器抢硬件与状态机分叉。
+    Q_UNUSED(seconds);
 }
 
 bool MpvClient::shadowReadyAt(double target) const
@@ -1377,9 +1367,6 @@ void MpvClient::fallbackSeekOnActive(double target)
     m_pressSeekActive = false;
     m_pressSeekTarget = -1.0;
     m_pressSeekOnShadow = false;
-    m_shadowSwitchPending = false;
-    m_shadowSwitchTarget = -1.0;
-    m_shadowSwitchPlay = false;
     m_scrubActive = false;
     m_scrubSeeking = false;
     m_scrubPendingTarget = -1.0;
@@ -1447,9 +1434,8 @@ void MpvClient::pressSeek(double seconds)
         }
     }
     m_pressSeekActive = true;
-    m_pressSeekOnShadow = shadowAvailable() && !m_live && !m_filePath.isEmpty();
+    m_pressSeekOnShadow = false;
     m_pressSeekTarget = target;
-    m_shadowPrerollBlocked = false;
     m_seekActive = true;
     m_seekSawTarget = qAbs(m_position - target) <= 0.10;
     m_seekTarget = target;
@@ -1459,16 +1445,10 @@ void MpvClient::pressSeek(double seconds)
         m_seekWatchdog->setInterval(4000);
         m_seekWatchdog->start();
     }
-    if (m_pressSeekOnShadow) {
-        requestShadowPrewarm(target, true, !m_paused);
-        if (!m_paused && shadowReadyAt(target))
-            startShadowPreroll(target);
-    } else {
-        const QByteArray value = QByteArray::number(target, 'f', 3);
-        const char *args[] = {"seek", value.constData(), "absolute+exact", nullptr};
-        if (m_api->command(m_mpv, args) < 0)
-            Log::warn(QStringLiteral("按住预定位 seek 失败：%1").arg(target));
-    }
+    const QByteArray value = QByteArray::number(target, 'f', 3);
+    const char *args[] = {"seek", value.constData(), "absolute+exact", nullptr};
+    if (m_api->command(m_mpv, args) < 0)
+        Log::warn(QStringLiteral("按住预定位 seek 失败：%1").arg(target));
     m_lastSeekTimer.restart();
 }
 
@@ -1477,31 +1457,12 @@ void MpvClient::seek(double seconds)
     if (!m_initialized)
         return;
     const double target = m_duration > 0.0 ? qBound(0.0, seconds, m_duration) : qMax(0.0, seconds);
-    // 单击松手：按下时已朝同一落点做过准备（影子预热或单内核 exact），这里直接交接。
+    // 单主核直接命令：按下已对同一落点发过精确 seek，松手只放开临时暂停，不重发。
     if (m_pressSeekActive && qAbs(target - m_pressSeekTarget) <= 0.02) {
-        const bool usedShadow = m_pressSeekOnShadow;
         m_pressSeekActive = false;
         m_pressSeekTarget = -1.0;
         m_pressSeekOnShadow = false;
         m_lastSeekTimer.restart();
-        if (usedShadow) {
-            if (shadowAvailable() && !m_live) {
-                if (shadowReadyAt(target)) {
-                    m_shadowSwitchTarget = target;
-                    switchToShadowAndResume();
-                    return;
-                }
-                if (m_shadowPrewarmActive && qAbs(m_shadowPrewarmTarget - target) <= 0.05) {
-                    m_shadowSwitchPending = true;
-                    m_shadowSwitchTarget = target;
-                    m_shadowSwitchPlay = !m_paused;
-                    return;
-                }
-            }
-            // 影子没准备好（未加载/预热未命中/创建失败）：退回单内核精确 seek，由它交还临时暂停。
-            fallbackSeekOnActive(target);
-            return;
-        }
         if (m_scrubPausedByUs) {
             m_scrubPausedByUs = false;
             if (!m_paused) {
@@ -1510,7 +1471,6 @@ void MpvClient::seek(double seconds)
             }
         }
         if (!m_seekActive) {
-            // 按住超过看门狗兜底时间才会走到这里：重新发一次精确 seek 收束。
             m_seekActive = true;
             m_seekSawTarget = qAbs(m_position - target) <= 0.10;
             m_seekTarget = target;
@@ -1529,46 +1489,6 @@ void MpvClient::seek(double seconds)
     m_pressSeekActive = false;
     m_pressSeekTarget = -1.0;
     m_pressSeekOnShadow = false;
-    // 影子内核已把目标帧精确解码好（或正在解同一落点）：松手直接切内核，避免再走单内核回扫。
-    const bool shadowCanServe = shadowAvailable() && !m_live && m_shadowLoaded && !m_filePath.isEmpty()
-        && (shadowReadyAt(target)
-            || (m_shadowPrewarmActive && qAbs(m_shadowPrewarmTarget - target) <= 0.05));
-    if (shadowCanServe) {
-        if (m_scrubWatchdog)
-            m_scrubWatchdog->stop();
-        m_scrubActive = false;
-        m_scrubSeeking = false;
-        m_scrubPendingTarget = -1.0;
-        m_scrubLastExactTarget = -1.0;
-        // 若此刻还在播且不是临时按住状态，先让旧 active 停在原地，等影子就绪后一次切过去并续播。
-        if (!m_paused && !m_scrubPausedByUs) {
-            int flag = 1;
-            if (m_api->setProperty(m_mpv, "pause", MPV_FORMAT_FLAG, &flag) >= 0) {
-                m_scrubPausedByUs = true;
-                ++m_scrubPauseEcho;
-            }
-        }
-        m_seekActive = true;
-        m_seekSawTarget = qAbs(m_position - target) <= 0.10;
-        m_seekTarget = target;
-        m_seekSequenceTimer.restart();
-        m_lastSeekKeyframeMs = -1;
-        m_lastSeekExactMs = -1;
-        if (m_seekWatchdog) {
-            m_seekWatchdog->setInterval(4000);
-            m_seekWatchdog->start();
-        }
-        if (shadowReadyAt(target)) {
-            m_shadowSwitchTarget = target;
-            switchToShadowAndResume();
-        } else {
-            m_shadowSwitchPending = true;
-            m_shadowSwitchTarget = target;
-            m_shadowSwitchPlay = !m_paused;
-        }
-        m_lastSeekTimer.restart();
-        return;
-    }
     fallbackSeekOnActive(target);
 }
 
@@ -1618,9 +1538,6 @@ void MpvClient::scrubTo(double seconds)
     // 反过来每来一次鼠标移动就发一条，内核会不停把上一条打回去重解，快拖时反而一帧都不出。
     if (!m_scrubSeeking)
         issueScrubSeek();
-    // 影子内核在后台跟随拖动落点做精确预解码；拖快时只保留最新落点，避免两头互相拖慢。
-    // 非暂停态让影子在解完后静音续上，松手切过去即可直接出声。
-    requestShadowPrewarm(target, false, !m_paused);
 }
 
 void MpvClient::issueScrubSeek()

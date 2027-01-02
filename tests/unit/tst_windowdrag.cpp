@@ -83,5 +83,20 @@ private slots:
     }
 };
 
-QTEST_MAIN(TestWindowDrag)
+// 理由同 tst_docklayout：纯计算用例，无头 Linux 上换成 offscreen，
+// 免得「机器没有屏幕」被算成「判据失败」。
+int main(int argc, char *argv[])
+{
+#if defined(Q_OS_LINUX)
+    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM")
+        && qEnvironmentVariableIsEmpty("DISPLAY")
+        && qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")) {
+        qputenv("QT_QPA_PLATFORM", QByteArrayLiteral("offscreen"));
+    }
+#endif
+    QGuiApplication app(argc, argv);
+    TestWindowDrag tc;
+    QTEST_SET_MAIN_SOURCE_PATH
+    return QTest::qExec(&tc, argc, argv);
+}
 #include "tst_windowdrag.moc"

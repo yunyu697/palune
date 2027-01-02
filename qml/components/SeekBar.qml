@@ -54,6 +54,8 @@ Item {
     // 当前气泡的缩略图地址与所属整秒桶：桶对不上不换图，
     // 免得出现「时间已经指到新的落点、画面还停着上一格」。
     property string thumbUrl: ""
+    // 已经解码完成、正在卡片上显示的地址；新图在后台解码完才替换，切格时卡片不空白。
+    property string thumbShownUrl: ""
     property int thumbBucket: -1
     property bool thumbImageReady: false
     // 截图/取证用：不按下鼠标也能强制显示预览气泡。
@@ -104,9 +106,10 @@ Item {
     // 气泡要的是哪一秒的缩略图（整秒桶，与时间标签向下取整一致）；<0 = 不要。
     readonly property int thumbWantedBucket: seek.thumbEnabled && seek.thumbHovering
         ? Math.floor(seek.hoverRatioShown * seek.duration) : -1
-    // 图已就绪且桶对得上才把时间气泡换成缩略图卡；否则退回纯时间气泡。
-    readonly property bool thumbReady: seek.thumbWantedBucket >= 0 && seek.thumbUrl !== ""
-        && seek.thumbBucket === seek.thumbWantedBucket && seek.thumbImageReady
+    // 图已就绪才把时间气泡换成缩略图卡；换格期间保留上一张已解码图，
+    // 新图由 loader 解好再原子替换，不闪回纯时间气泡。
+    readonly property bool thumbReady: seek.thumbWantedBucket >= 0
+        && seek.thumbShownUrl !== "" && seek.thumbImageReady
     // 显示尺寸：按片子长宽比装进档位框（宽 seekThumbW、高 seekThumbH），竖屏不撑出画面。
     readonly property real thumbAspect: thumbImage.implicitWidth > 0 && thumbImage.implicitHeight > 0
         ? thumbImage.implicitHeight / thumbImage.implicitWidth : 9 / 16
@@ -138,26 +141,16 @@ Item {
         }
     }
 
-    // 位置停下 35ms 再问后台：既过滤拖动连发，又不让首张缩略图多等。
-    Timer {
-        id: thumbDebounce
-        interval: 35
-        repeat: false
-        onTriggered: seek.requestThumb()
-    }
+    // 换格不等待防抖：立刻向后台要目标格（无缓存约 50ms 出关键帧预览、随后补精确帧）。
     onThumbWantedBucketChanged: {
         if (seek.thumbWantedBucket < 0) {
             seek.thumbBucket = -1
             seek.thumbUrl = ""
+            seek.thumbShownUrl = ""
             seek.thumbImageReady = false
-            thumbDebounce.stop()
             return
         }
-        if (seek.thumbWantedBucket !== seek.thumbBucket) {
-            seek.thumbUrl = ""
-            seek.thumbImageReady = false
-        }
-        thumbDebounce.restart()
+        seek.requestThumb()
     }
     // 命中缓存时同步拿到地址；没命中则由后台生成后发 seekThumbReady 回来。
     function requestThumb() {
@@ -322,16 +315,30 @@ Item {
             x: Math.round(Math.min(trackBg.width - width,
                                    Math.max(0, trackBg.width * seek.previewRatio - width / 2)))
 
+            // 后台预解码下一张：解好后才把显示地址切过去，卡片在切格时保持上一张不空白。
+            Image {
+                id: thumbLoader
+                visible: false
+                source: seek.thumbUrl
+                asynchronous: true
+                cache: true
+                fillMode: Image.PreserveAspectFit
+                onStatusChanged: {
+                    if (status === Image.Ready) {
+                        seek.thumbShownUrl = source
+                        seek.thumbImageReady = true
+                    }
+                }
+            }
             Image {
                 id: thumbImage
                 visible: false
                 anchors.fill: parent
-                source: seek.thumbUrl
-                asynchronous: true
-                cache: false
+                source: seek.thumbShownUrl
+                asynchronous: false
+                cache: true
                 smooth: true
                 fillMode: Image.PreserveAspectFit
-                onStatusChanged: seek.thumbImageReady = status === Image.Ready
             }
             // 蒙版源必须自己开层：MultiEffect 的 maskSource 只认带纹理的项，
             // 只给 Rectangle 开 visible:false 的话遮罩拿不到内容，整张缩略图不画。

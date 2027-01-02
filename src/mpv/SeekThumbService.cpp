@@ -475,18 +475,24 @@ QString SeekThumbService::thumbFor(const QString &filePath, double seconds, cons
     m_lastBucket = bucket;
     if (QFileInfo::exists(outFile))
         return url;
-    if (m_activeKey == outFile || (m_hasRequest && m_pending.outFile == outFile))
-        return QString();
-    Request request;
-    request.filePath = normalized;
-    request.outFile = outFile;
-    request.url = url;
-    request.bucket = bucket;
-    request.width = width;
-    request.durationSec = durationSec;
-    m_pending = request;
-    m_hasRequest = true;
-    m_cv.notify_all();
+    if (!(m_activeKey == outFile || (m_hasRequest && m_pending.outFile == outFile))) {
+        Request request;
+        request.filePath = normalized;
+        request.outFile = outFile;
+        request.url = url;
+        request.bucket = bucket;
+        request.width = width;
+        request.durationSec = durationSec;
+        m_pending = request;
+        m_hasRequest = true;
+        m_cv.notify_all();
+    }
+    // 精确帧还在后台做时，先把已经生成的关键帧预览图交给界面，避免整块空白等待。
+    const QString previewFile = outFile.endsWith(QLatin1String(".jpg"))
+        ? outFile.left(outFile.size() - 4) + QStringLiteral("_p.jpg")
+        : outFile + QStringLiteral("_p");
+    if (QFileInfo::exists(previewFile))
+        return QUrl::fromLocalFile(previewFile).toString();
     return QString();
 }
 
@@ -588,11 +594,15 @@ void SeekThumbService::run()
         return;
     }
 
-    const auto waitFor = [&api](void *handle, int wanted, int timeoutMs) {
+    const auto waitFor = [&api](void *handle, int wanted, int timeoutMs,
+                                const std::function<bool()> &canceled = {}) {
         QElapsedTimer clock;
         clock.start();
         while (clock.elapsed() < timeoutMs) {
-            auto *event = static_cast<int *>(api.waitEvent(handle, 0.05));
+            if (canceled && canceled())
+                return false;
+            // 20ms 轮询让新请求能在 20ms 内打断旧定位，而不是等旧格彻底取完。
+            auto *event = static_cast<int *>(api.waitEvent(handle, 0.02));
             if (!event)
                 continue;
             if (event[0] == wanted)
@@ -634,12 +644,16 @@ void SeekThumbService::run()
             videoH = int(h);
         }
     };
-    const auto process = [&](const Request &request) -> bool {
+    const auto superseded = [this]() {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        return m_quit || m_hasRequest;
+    };
+    const auto process = [&](const Request &request, const char *seekMode) -> bool {
         bool generated = false;
         if (request.filePath != loadedPath) {
             const QByteArray src = QDir::toNativeSeparators(request.filePath).toUtf8();
             const char *args[] = {"loadfile", src.constData(), "replace", nullptr};
-            if (api.command(ctx, args) >= 0 && waitFor(ctx, kEventFileLoaded, 5000)) {
+            if (api.command(ctx, args) >= 0 && waitFor(ctx, kEventFileLoaded, 5000, superseded)) {
                 loadedPath = request.filePath;
                 drain(ctx);
                 videoW = videoH = 0;
@@ -648,34 +662,39 @@ void SeekThumbService::run()
 #if defined(Q_OS_WIN)
                     // 提前把首帧走一遍渲染管线，把着色器/纹理解建的首次开销挪到后台。
                     // 用户已经发出真实请求就立刻让路，不能为预热挡住悬停缩略图。
-                    d3d.grab(api, 720, videoW, videoH, [this]() {
-                        std::lock_guard<std::mutex> lock(m_mutex);
-                        return m_quit || m_hasRequest;
-                    });
+                    d3d.grab(api, 720, videoW, videoH, superseded);
 #endif
                 }
-            } else {
+            } else if (!superseded()) {
                 loadedPath.clear();
                 Log::warn(QStringLiteral("进度条缩略图：载片失败 %1").arg(request.filePath));
             }
         }
         if (loadedPath == request.filePath && request.bucket >= 0) {
+            if (superseded())
+                return false;
             drain(ctx);
             const QByteArray target = QByteArray::number(request.bucket, 'f', 3);
-            const char *args[] = {"seek", target.constData(), "absolute+exact", nullptr};
+            const char *args[] = {"seek", target.constData(), seekMode, nullptr};
             if (api.command(ctx, args) >= 0) {
                 // 同一位置再 seek 可能不发 PLAYBACK_RESTART：等不到也照样试取帧。
                 // 硬件取帧也必须过这道栅栏，否则 renderUpdate 会立刻拿到上一格旧帧。
-                waitFor(ctx, kEventPlaybackRestart, 2500);
+                waitFor(ctx, kEventPlaybackRestart, 2500, superseded);
+                if (superseded())
+                    return false;
                 if (videoW <= 0 || videoH <= 0)
                     readDims();
                 QImage frame;
 #if defined(Q_OS_WIN)
                 if (renderReady && videoW > 0 && videoH > 0)
-                    frame = d3d.grab(api, request.width, videoW, videoH);
+                    frame = d3d.grab(api, request.width, videoW, videoH, superseded);
 #endif
+                if (superseded())
+                    return false;
                 if (frame.isNull())
                     frame = grabFrame(ctx, api);
+                if (superseded())
+                    return false;
                 if (!frame.isNull()) {
                     const int targetW = qMin(request.width, frame.width());
                     const QImage scaled = frame.width() > targetW
@@ -703,7 +722,7 @@ void SeekThumbService::run()
     const auto emitReady = [this](const Request &request) {
         const QString url = request.url;
         const int bucket = request.bucket;
-        if (!request.prefetch) {
+        if (!request.prefetch && !request.preview) {
             Log::info(QStringLiteral("进度条缩略图已生成：%1（%2 秒，宽 %3）")
                           .arg(request.outFile).arg(bucket).arg(request.width));
         }
@@ -723,12 +742,40 @@ void SeekThumbService::run()
             m_activeKey = request.outFile;
         }
 
-        const bool generated = process(request);
-        clearActive(request.outFile);
-        if (generated) {
-            pruneCache(cacheRoot, kCacheLimitBytes);
-            emitReady(request);
+        bool generated = false;
+        if (!request.prefetch) {
+            // 两段出图：先取目标所在关键帧（硬件路径约 50ms）立刻交给界面，
+            // 再在后台解到目标精确帧替换；期间来了新悬停请求就立刻让路，精确帧不挡下一格预览。
+            const QString previewFile = request.outFile.endsWith(QLatin1String(".jpg"))
+                ? request.outFile.left(request.outFile.size() - 4) + QStringLiteral("_p.jpg")
+                : request.outFile + QStringLiteral("_p");
+            if (!QFileInfo::exists(previewFile)) {
+                Request preview = request;
+                preview.outFile = previewFile;
+                preview.url = QUrl::fromLocalFile(previewFile).toString();
+                preview.preview = true;
+                if (process(preview, "absolute+keyframes")) {
+                    pruneCache(cacheRoot, kCacheLimitBytes);
+                    if (!superseded())
+                        emitReady(preview);
+                }
+            }
+            if (!superseded()) {
+                generated = process(request, "absolute+exact");
+                if (generated) {
+                    pruneCache(cacheRoot, kCacheLimitBytes);
+                    if (!superseded())
+                        emitReady(request);
+                }
+            }
+        } else {
+            generated = process(request, "absolute+exact");
+            if (generated) {
+                pruneCache(cacheRoot, kCacheLimitBytes);
+                emitReady(request);
+            }
         }
+        clearActive(request.outFile);
 
         // 空闲时沿最近一次移动方向预热后续 3 秒：连续拖动经过的相邻格直接命中缓存。
         // 任何真实请求到达都会立刻打断预热，先把最新一格做出来。
@@ -756,7 +803,7 @@ void SeekThumbService::run()
                     break;
                 m_activeKey = outFile;
             }
-            const bool ok = process(pre);
+            const bool ok = process(pre, "absolute+exact");
             clearActive(outFile);
             if (ok) {
                 pruneCache(cacheRoot, kCacheLimitBytes);

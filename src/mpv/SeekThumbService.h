@@ -61,6 +61,7 @@ private:
         int width = 0;
         double durationSec = 0.0;
         bool prefetch = false;
+        bool preview = false;
     };
     void run();
     void submitLatest(const Request &request);

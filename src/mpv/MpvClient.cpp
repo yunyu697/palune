@@ -1451,7 +1451,7 @@ void MpvClient::finishFinalSeek()
         m_seekWatchdog->stop();
     if (m_seekSequenceTimer.isValid() && m_lastSeekExactMs < 0)
         m_lastSeekExactMs = m_seekSequenceTimer.elapsed();
-    // IINA Auto 思路：首次精确 seek 超过 100ms 的片源，后续直接走关键帧即时续播。
+    // 自动快速档：首次精确 seek 超过 100ms 的片源，后续直接走关键帧即时续播。
     if (m_seekUsedExact && !m_fastSeekMode && m_lastSeekExactMs > 100
         && qEnvironmentVariable("PALUNE_SEEK_FAST") != QLatin1String("0")) {
         m_fastSeekMode = true;

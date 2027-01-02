@@ -25,7 +25,7 @@ Item {
     // 这段时间滑块必须停在落点，否则会先弹回旧位置再跳到新位置——那一下就是用户说的
     //「拖完卡一下」。判据在 SeekScrub.js。
     property real pendingRatio: -1
-    // 慢片源自动切到关键帧即时续播（IINA Auto 思路）：落点不再停在上一个目标上等精确帧。
+    // 慢片源自适应切到关键帧即时续播：落点不再停在上一个目标上等精确帧。
     property bool fastSeek: false
     // 拖动预览（T-111）：按下后位移超过 2px 才进入，松手/取消退出。进入期间逐点发 scrubMoved
     // 把画面带到指针位置（win.action("seekScrubTo") → 播放器暂停态精确 seek），

@@ -127,6 +127,10 @@ public:
 
 
     OverlayWindow *overlay() const { return m_overlay; }
+    // 探针口径（T-129）：frameSwapped 是场景图真正提交完成的事件，与纹理渲染分开计数；
+    // 首帧上屏耗时只认这个计数在松手后的变化，不拿「纹理已画」冒充「用户已看见」。
+    quint64 presentedFrameCount() const { return m_presentedFrameCount; }
+    qint64 lastPresentedEpochMs() const { return m_lastPresentedEpochMs; }
 
     // 舞台底色：无画面时跟界面明暗，有画面时黑场。切外观、开关文件都要重算。
     void updateStageColor();
@@ -512,6 +516,8 @@ private:
     bool m_ready = false;
     // 首帧只打点一次（frameSwapped 每帧都会来）。
     bool m_firstFrameReported = false;
+    quint64 m_presentedFrameCount = 0;
+    qint64 m_lastPresentedEpochMs = 0;
     QVariantMap m_panelOpenMs;
     // 「贴合视频比例」的延迟重试状态（mpv 的 video-params 在文件加载后才可用）。
     bool m_fitVideoPending = false;

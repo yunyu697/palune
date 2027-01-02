@@ -791,6 +791,8 @@ bool WindowController::start(int width, int height)
     StartupClock::checkpoint(QStringLiteral("windowsShown"));
     // 首帧真正呈现（GPU 交换完成）时打点，用来区分「窗口创建」与「画面可见」。
     connect(m_overlay, &QQuickWindow::frameSwapped, this, [this]() {
+        ++m_presentedFrameCount;
+        m_lastPresentedEpochMs = QDateTime::currentMSecsSinceEpoch();
         if (m_firstFrameReported)
             return;
         m_firstFrameReported = true;

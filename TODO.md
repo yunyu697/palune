@@ -1,6 +1,6 @@
 # Palune 待办（唯一清单）
 
-**待办 130 · 进行中 0 · 待验收 23 · 已完成 91 · 挂账 15 · 待开工 2**
+**待办 130 · 进行中 0 · 待验收 24 · 已完成 91 · 挂账 15 · 待开工 1**
 
 主线（2026-12-26 四次校准）：产品目标是「原生感标杆的上手体验 + 高控制粒度播放器的可控性 + 媒体库连接，整体体验超过两者」，**不是**复刻 mpv 配置生态。执行顺序改为**先有全局设计，再谈功能**：
 
@@ -77,7 +77,7 @@
 | T-126 | **设置页音频页五张示意图全部不见且行间多出空白**（我实际截图看见的）：声道声场图、下混归一化动态图、音频直通链路图、音量归一化动态图、夜间模式动态图都不显示 | 五张图恢复 300 宽右对齐到控件列，行距恢复正常；G5 扫全部 QML 守住布局内依赖父宽的 Item 必须声明布局宽度 | 已完成（4.9.0-beta36）：根因是五个 ColumnLayout 里的 Item 容器缺 Layout.fillWidth: true，宽度 0 使图按 Math.min(300, parent.width) 压成 0 但仍留出 Layout.preferredHeight 空白；补 Layout.fillWidth: true；G5 注入回红 exit 1、还原 SHA-256 一致 exit 0；机侧 A/C 与窄窗 560 截图五图全部可见 |
 | T-127 | 松手后不像对照播放器那样直接续播：先亮关键帧再按住等精确帧 | 按下按住期预解码、松手立刻放声；播放态越过目标才算完成，真拖动才走关键帧预览 | 已完成（4.9.0-beta37）：4K HEVC 2s GOP 单击松手→续播 157–426ms、拖动 287–661ms，落点误差≤0.11s；探针 PASS、门禁 S1–S7 更新并回红验证 |
 | T-128 | Windows 播放输出仍是 OpenGL 上传 + `d3d11va-copy` 拷贝式硬解，4K 松手仍顿 | Windows 单窗改 Qt Quick Direct3D11 RHI + libmpv D3D11 render API 零拷贝；门禁 S8 守回归 | 已完成（4.9.0-beta38）：见 CHANGELOG「待办清单瘦身：T-128」 |
-| T-129 | 定位验收口径未量「首帧真正上屏」与「音频恢复断口」，探针仍按 `time-pos` 越过目标判续播 | 探针记录松手后首帧 present 事件与音频恢复时间；样片带 AAC 音轨；出口判据改「松手→首帧上屏→音频恢复」 | 待开工 |
+| T-129 | 定位探针量首帧真正上屏与音频恢复断口 | 松手后以 QQuickWindow::frameSwapped 计上屏、audio-pts 计恢复；上屏≤200ms、恢复≤500ms；锁屏无样本落 NOT_VERIFIED | 待验收（代码/门禁绿；本机锁屏无 frameSwapped，解锁重跑；读数见 CHANGELOG） |
 | T-130 | **松手后仍要顿一下才续播**：单内核精确 seek 必须从关键帧顺序解到目标帧，悬停/按下期间没有可用帧，松手才起算 | 双解码器影子内核在悬停/按下/拖动时后台精确预解码，松手直接切内核续播；单内核路径作兜底；门禁 S1–S9 与 `--seek-latency-probe` 悬停组守回归 | 已完成（4.9.0-beta39）：读数与取证移入 CHANGELOG「待办清单瘦身：T-130」 |
 | T-131 | beta39 后松手仍顿一下：影子内核预热等约 200ms 超时、切后 64×64 离屏纹理触发重编着色器约 160ms、松手才起音频输出 | 影子帧同尺寸离屏取走不再等超时；按住就绪即静音预滚，松手按实时位置交接立刻有声；200ms 上限；S9 与探针守回归 | 已完成（4.9.0-beta40）：读数与取证移入 CHANGELOG「待办清单瘦身：T-131」 |
 | T-132 | 设置里切测试通道后检查不到更新：beta 清单地址指向 `releases/latest/download/latest-beta.json` 固定 404；发布流水线从不刷新固定指针 `update-rc/latest.json`（停在 beta38）；补发与清单修复工作流也不同步指针 | beta 通道直读 `update-rc/latest.json`，正式/测试切换只改写官方 feed、自定义 feed 不动；发布/补发/清单修复三条工作流自动刷新指针；发布匿名断言轮询校验指针 `version`；新增 `check_update_channels.py` 接入 CI 与 Release，单测守通道切换 | 已完成（4.9.0-beta41，a5f8a3c）：服务端热修后旧版探针直连/旧地址回退均 uptodate=4.9.0-beta40；CI 53115629687 绿、Release 53116686814 绿（匿名断言含指针版本）、macOS 补发 53116686813 绿；匿名 GET update-rc 读回 version=4.9.0-beta41、三平台 artifacts 齐全（latest.json 3847B，asset updatedAt 09:16:44Z）；beta41 探针直连指针 state=uptodate、available=4.9.0-beta41、验签通过；ctest 33/33、30 项静态门禁与 check_docs/check_i18n 通过；新增两条通道单测；check_update_channels 通过，URL 与工作流两处注入均 exit 1、还原哈希一致复绿 |

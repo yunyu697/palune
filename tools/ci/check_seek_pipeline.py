@@ -17,7 +17,8 @@ S3 拖动预览 issueScrubSeek 只发 absolute+keyframes；
 S4 松手 seekTo 一律调用 m_player->seek(target)，不得按 scrubLandedTarget 跳过；
 S5 SeekBar 按下走 seekPress（不立刻 scrubMoved），只有位移 >2px 才 scrubStarted；
 S6 按住预定位 pressSeek 存在且用 absolute+exact，看门狗与完成计数保留；
-S7 机侧探针保留 --seek-latency-probe，覆盖 playing/click/drag/paused 且出口含「续播前进 ≥0.05s」；
+S7 机侧探针保留 --seek-latency-probe，覆盖 playing/click/drag/paused 且出口含「续播前进 ≥0.05s」，
+   松手后真正上屏首帧来自 QQuickWindow::frameSwapped，并量音频恢复断口（T-129）；
 S8 Windows 单窗走 Qt Quick Direct3D11 RHI + libmpv D3D11 render API 零拷贝：主程序强制 Direct3D11、
    mpv 设 gpu-api=d3d11 / hwdec=d3d11va、渲染项用 D3D11 render context 直接画进 RHI 纹理、
    窗口在 Windows 下创建 MpvD3D11Item，且不留临时调试环境变量开关。
@@ -33,6 +34,7 @@ ROOT = Path(__file__).resolve().parents[2]
 MPV = ROOT / "src" / "mpv" / "MpvClient.cpp"
 MPV_H = ROOT / "src" / "mpv" / "MpvClient.h"
 WINDOW = ROOT / "src" / "window" / "WindowController.cpp"
+WINDOW_H = ROOT / "src" / "window" / "WindowController.h"
 SEEK = ROOT / "qml" / "components" / "SeekBar.qml"
 MAIN = ROOT / "src" / "app" / "main.cpp"
 APP = ROOT / "src" / "app" / "AppController.cpp"
@@ -74,6 +76,7 @@ def main() -> int:
     mpv = read(MPV)
     mpv_h = read(MPV_H)
     window = read(WINDOW)
+    window_h = read(WINDOW_H)
     seek = read(SEEK)
     main_cpp = read(MAIN)
     app = read(APP)
@@ -193,8 +196,26 @@ def main() -> int:
             failures.append("S7 click 探针没有模拟按住期 seekPress：测不到真实单击路径")
         if "长按点击定位" not in probe_fn or "pump(280)" not in probe_fn:
             failures.append("S7 探针缺长按（280ms）单击档：覆盖不到静音预滚超 200ms 上限后的再预定位路径")
+        # T-129：松手后必须量「真正上屏的首帧」（QQuickWindow::frameSwapped）与音频恢复断口，
+        # 不能拿纹理已渲染或 time-pos 越过目标冒充「用户已经看见/听见」。
+        if "presentedFrameCount" not in probe_fn or "firstPresentMs" not in probe_fn:
+            failures.append("S7 探针未量松手后真正上屏首帧（QQuickWindow::frameSwapped）：仍拿纹理渲染冒充上屏")
+        if "audioResumeMs" not in probe_fn or "lastAudioPtsChangeEpochMs" not in probe_fn:
+            failures.append("S7 探针未量松手后音频恢复时间：听感断口不可核对")
+        if "firstPresentMs <= 200.0" not in probe_fn or "audioResumeMs <= 500.0" not in probe_fn:
+            failures.append("S7 探针出口判据缺首帧上屏 ≤200ms / 音频恢复 ≤500ms 两条阈值")
+        if "presentAtRelease" not in probe_fn or "audioCountAtRelease" not in probe_fn:
+            failures.append("S7 探针未在松手瞬间取上屏/音频基线：会把松手前的帧算进耗时")
+        if "presentObserved" not in probe_fn or "NOT_VERIFIED" not in probe_fn:
+            failures.append("S7 锁屏/无可见桌面时没有把首帧上屏落成 NOT_VERIFIED：无样本会冒充通过或误报 FAIL")
     else:
         failures.append("S7 找不到 runSeekLatencyProbe 实现")
+    if "QQuickWindow::frameSwapped" not in window:
+        failures.append("S7 WindowController 未监听 QQuickWindow::frameSwapped：真正上屏事件没有来源")
+    if "m_presentedFrameCount" not in window or "m_lastPresentedEpochMs" not in window:
+        failures.append("S7 WindowController 未记录 presentedFrameCount / lastPresentedEpochMs：探针无法取上屏时间")
+    if "presentedFrameCount()" not in window_h or "lastPresentedEpochMs()" not in window_h:
+        failures.append("S7 WindowController.h 未暴露上屏计数与最近上屏时间")
 
     # S8 Windows D3D11 零拷贝单窗管线
     win_api = re.search(r"#if defined\(Q_OS_WIN\)(.*?)#else(.*?)#endif", main_cpp, re.S)
